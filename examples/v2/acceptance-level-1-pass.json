@@ -1,0 +1,47 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "digest": {
+        "gitTree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d"
+      }
+    }
+  ],
+  "predicateType": "https://slsa.dev/verification_summary/v1",
+  "predicate": {
+    "verifier": {
+      "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+      "version": {
+        "zti-core": "2.0.0"
+      }
+    },
+    "timeVerified": "2026-12-03T15:04:43Z",
+    "resourceUri": "https://github.com/acme/payments",
+    "policy": {
+      "uri": "https://plane.example/contracts/acme/payments/v7",
+      "digest": {
+        "sha256": "c6f9bb35610b3cd7a76930f0f365a7188996fa087ae9ae7c06233a79c89f2211"
+      }
+    },
+    "inputAttestations": [
+      {
+        "name": "enrollment",
+        "digest": {
+          "sha256": "ddfd48ed85f8b2d098eb30f1cc36737de07edd3ceaa23492d4d02956d66da71f"
+        }
+      },
+      {
+        "name": "completion",
+        "digest": {
+          "sha256": "9d5e0f3c4b2a1908f7e6d5c4b3a29180f7e6d5c4b3a29180f7e6d5c4b3a29180"
+        }
+      }
+    ],
+    "verificationResult": "PASSED",
+    "verifiedLevels": [
+      "ZTIP_COMPLETION_LEVEL_1"
+    ],
+    "https://zerotrustintelligence.io/ztip/reasonCodes": [],
+    "https://zerotrustintelligence.io/ztip/nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I"
+  }
+}

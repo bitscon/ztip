@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "identifiers.schema.json",
+  "title": "ZTIP 2.0 identifiers",
+  "description": "The restricted character set for identifiers in ZTIP statements: repository names, gate ids, check ids, session ids, agent names and event kinds. Generated from ztip/v2/identifiers.py by scripts/generate-identifier-schema.py; do not edit by hand.",
+  "$comment": "Patterns end with (?![\\s\\S]) rather than $: validators that use Python's re let $ match before a final newline, so 'lint\\n' would pass.",
+  "$defs": {
+    "eventKind": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^(?:[a-z0-9_]{1,64})(?![\\s\\S])"
+    },
+    "gateId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._~-]{0,127})(?![\\s\\S])"
+    },
+    "gateIssuerId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 137,
+      "pattern": "^(?:zti\\-gate:(?:[A-Za-z0-9][A-Za-z0-9._~-]{0,127}))(?![\\s\\S])"
+    },
+    "namePart": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127})(?![\\s\\S])"
+    },
+    "repositoryName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,127})*)(?![\\s\\S])"
+    }
+  }
+}

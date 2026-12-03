@@ -18,6 +18,11 @@ stay in sync with it — a change to either updates both in the same commit.
 
 Current protocol working version: `1.0-draft`
 
+ZTIP 2.0, in development, replaces the execution receipt with signed in-toto statements
+whose field definitions live in `docs/v2/` and whose schemas live in `schemas/v2/`. This
+document stays the field model for `1.0-draft` envelopes, which remain readable as legacy
+records.
+
 This document should be read alongside `SPEC.md`, which defines the transaction lifecycle,
 governance model, and core concepts that this schema implements.
 
@@ -617,6 +622,12 @@ requirements.
 ---
 
 ## Execution Receipt Envelope
+
+> **1.0-draft (legacy).** In ZTIP 2.0 the receipt of record is a signed completion
+> statement issued by the gate or the build server that ran the checks, never by the
+> target actor, and its result is only `PASSED` or `FAILED`. See `SPEC.md`, section
+> "Signed Completion Receipts (ZTIP 2.0)", and `docs/v2/completion-v1.md`. This section
+> is kept for reading legacy receipts.
 
 The execution receipt is the outcome record of a ZTIP transaction. It is produced by the
 target actor (or a validator actor) after execution completes — whether successfully or not.

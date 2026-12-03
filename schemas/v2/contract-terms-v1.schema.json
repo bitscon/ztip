@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contract-terms-v1.schema.json",
+  "title": "ZTIP contract terms, v1",
+  "description": "The members of a published contract that the ZTIP acceptance rules read. The contract digest is the SHA-256 of the exact bytes the plane serves. Members other than these are allowed, but a current contract carrying one counts as tightening every older version (fail closed).",
+  "type": "object",
+  "required": ["repository", "checks"],
+  "properties": {
+    "repository": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"$ref": "identifiers.schema.json#/$defs/repositoryName"},
+        "uri": {"$ref": "common.schema.json#/$defs/httpsUri"},
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]{1,20}(?![\\s\\S])"
+        }
+      }
+    },
+    "requiredLevel": {"$ref": "common.schema.json#/$defs/level"},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "definition"],
+        "properties": {
+          "id": {"$ref": "identifiers.schema.json#/$defs/namePart"},
+          "definition": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+        }
+      }
+    },
+    "forbiddenPaths": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "allowedPaths": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "requireEnforcement": {"type": "boolean"},
+    "minIssuerProfile": {"type": "integer", "minimum": 1},
+    "nonceLifetimeMinutes": {"type": "integer", "minimum": 1, "maximum": 1440}
+  }
+}

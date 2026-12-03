@@ -1,0 +1,33 @@
+{
+  "repository": {
+    "name": "acme/payments",
+    "uri": "https://github.com/acme/payments",
+    "id": "123456"
+  },
+  "requiredLevel": "level-1",
+  "checks": [
+    {
+      "id": "unit-tests",
+      "definition": {
+        "sha256": "c3b206874e8a7a233c1954889847b7d584a619e7ae1a29c44cfa2f1b06214867"
+      }
+    },
+    {
+      "id": "lint",
+      "definition": {
+        "sha256": "a0e3ed3d50f590907493cef09ea66c5b2e93004d9486d41e3d1f4e3531ebcc93"
+      }
+    }
+  ],
+  "forbiddenPaths": [
+    ".github/workflows/**",
+    "ci/**"
+  ],
+  "allowedPaths": [
+    "src/**",
+    "tests/**"
+  ],
+  "requireEnforcement": false,
+  "minIssuerProfile": 1,
+  "nonceLifetimeMinutes": 60
+}

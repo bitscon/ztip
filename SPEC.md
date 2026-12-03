@@ -24,6 +24,12 @@ version string shared by the spec, the schemas, and the examples.
 Treat `1.0-draft` envelopes as pre-release: suitable for evaluation and reference
 implementations, not yet a frozen target for production guarantees.
 
+**ZTIP 2.0 (development draft).** The next version re-bases the receipt on signed
+statements: see [Signed Completion Receipts (ZTIP 2.0)](#signed-completion-receipts-ztip-20).
+Where this document's 1.0-draft text says who produces a receipt or which terminal states a
+receipt reports, it is marked legacy; it stays so that receipts written under `1.0-draft`
+can still be read.
+
 ---
 
 ## Purpose
@@ -136,6 +142,12 @@ corresponds to the authorized action.
 
 Receipts are produced for all terminal outcomes: success, failure, rejection, cancellation,
 and expiry.
+
+> **1.0-draft (legacy).** In ZTIP 2.0 the receipt of record is a signed completion
+> statement issued by the gate or the build server that ran the checks, never by the
+> executor, and its result is only `PASSED` or `FAILED`. See
+> [Signed Completion Receipts (ZTIP 2.0)](#signed-completion-receipts-ztip-20). The
+> 1.0-draft text is kept for reading legacy receipts.
 
 ### ZTIP Control Plane
 
@@ -282,6 +294,13 @@ created
 - `cancelled` is terminal. The original transaction cannot be resumed.
 - `expired` is terminal. Expiry is equivalent to failure for audit purposes.
 - All terminal states must produce a receipt.
+
+> **1.0-draft (legacy).** In ZTIP 2.0 the receipt of record is a signed completion
+> statement issued by the gate or the build server that ran the checks, never by the
+> executor, and its result is only `PASSED` or `FAILED`; the other terminal states above
+> are not receipt results in 2.0. See
+> [Signed Completion Receipts (ZTIP 2.0)](#signed-completion-receipts-ztip-20). The
+> 1.0-draft text is kept for reading legacy receipts.
 
 ---
 
@@ -468,6 +487,12 @@ envelope to the target actor. The delivery mechanism is transport-specific and o
 The envelope delivered must include the authorization record appended by the control plane.
 
 ### 6. Receive Receipt
+
+> **1.0-draft (legacy).** In ZTIP 2.0 the receipt of record is a signed completion
+> statement issued by the gate or the build server that ran the checks, never by the
+> executor, and its result is only `PASSED` or `FAILED`. See
+> [Signed Completion Receipts (ZTIP 2.0)](#signed-completion-receipts-ztip-20). The
+> 1.0-draft text is kept for reading legacy receipts.
 
 Accept a receipt envelope from the target actor or validator. The receipt must reference the
 original transaction by its stable identifier and by the hash of the original request envelope.
@@ -1134,6 +1159,12 @@ State: `verifying`
 
 **Step 8: Receipt is produced and returned.**
 
+> **1.0-draft (legacy).** In ZTIP 2.0 the receipt of record is a signed completion
+> statement issued by the gate or the build server that ran the checks, never by the
+> executor, and its result is only `PASSED` or `FAILED`. See
+> [Signed Completion Receipts (ZTIP 2.0)](#signed-completion-receipts-ztip-20). The
+> 1.0-draft text is kept for reading legacy receipts.
+
 The executor produces a ZTIP receipt containing:
 - the transaction identifier,
 - the hash of the original request envelope,
@@ -1160,6 +1191,71 @@ The control plane now holds a complete, hash-linked record of:
 
 Any of these records can be independently verified. The chain of hashes makes tampering
 detectable at any link.
+
+---
+
+## Signed Completion Receipts (ZTIP 2.0)
+
+*Development draft. Field names and rules may still change before 2.0 is released.*
+
+A ZTIP 2.0 receipt answers one question for anyone who holds it: did checks the contract
+names pass on exactly this git tree, run by a party the agent could not impersonate? It is
+one file, `receipt-<tree>.intoto.jsonl`, of up to three [in-toto](https://github.com/in-toto/attestation)
+statements, one per line, each in a [DSSE](https://github.com/secure-systems-lab/dsse)
+envelope. Signatures cover the exact bytes; nothing is re-canonicalized.
+
+| Line | Statement | Signed by | Present at | Document |
+|---|---|---|---|---|
+| 1 | Gate-key enrollment: this public key may issue completions for these repositories, up to this level | the plane's acceptance key | early warning, level 1 | [`docs/v2/gate-key-v1.md`](docs/v2/gate-key-v1.md) |
+| 2 | Completion: these checks ran on this tree under this contract, with this result | the gate key, or a platform identity at level 2 | always | [`docs/v2/completion-v1.md`](docs/v2/completion-v1.md) |
+| 3 | Acceptance: a SLSA verification summary naming lines 1 and 2 by digest | the plane's acceptance key | always | [`docs/v2/acceptance-v1.md`](docs/v2/acceptance-v1.md) |
+
+**Who issues a receipt.** The party that ran the checks signs the completion, never the
+executor whose work is checked. The control plane checks it against the acceptance rules and
+signs the acceptance. The executor's own claim is recorded (`executorClaim`) and is never
+evidence.
+
+**Three assurance levels.** Every claim states its level:
+
+| Level | Value | Who signs the completion | What it is |
+|---|---|---|---|
+| Early warning | `early-warning` | a gate key in the developer's own account, which the agent can read | "Early warning: not proof". Catches honest mistakes, not an agent that reads the key. |
+| Level 1 | `level-1` | a gate service under a separate account the agent cannot read; clean copy of the tree | Proof against the agent alone. |
+| Level 2 | `level-2` | a build server's short-lived platform identity | Proof against the agent and a colluding developer. |
+
+The contract states the level a merge needs (`requiredLevel`, default `level-1`). An
+early-warning receipt lets a change merge only when the contract says `early-warning` itself.
+
+**What each completion field means.**
+
+| Field | Meaning |
+|---|---|
+| subject | Exactly one `gitTree` digest: the tree the checks ran on. 40 hex (SHA-1) or 64 hex (SHA-256), as `objectFormat` says. |
+| `result`, `reasonCodes` | `PASSED` with no codes, or `FAILED` with at least one issuer code. |
+| `assurance.level`, `assurance.cleanCopy` | The level claimed, and whether every check ran on a fresh copy of exactly the subject tree (required at level 1 and 2). |
+| `issuer.id`, `issuer.profile`, `issuer.software` | Who signed (`zti-gate:<gate id>` or a workflow identity URI), which version of the issuer rules it implements, and its software versions. |
+| `repository.name`, `repository.binding` | The repository, and where the name came from: the plane's enrollment (line 1, by digest) or the platform certificate. Never the issuer's own word. |
+| `contract.version`, `contract.digest` | The contract version the checks ran under; the SHA-256 of its exact served bytes decides. |
+| `checks[]` | One entry per check: id, a digest of the exact definition bytes taken from the contract or the base revision (never the tree under test), result, and optionally a digest of the output. |
+| `nonce`, `plane.id` | A single-use value the plane issued for this repository and tree, and the plane that issued it. |
+| `enforcement` | When the contract requires runtime enforcement: the session and the window the enforcement point covered, with no gap. |
+| `executorClaim` | What the agent said. Recorded, never evidence. |
+| `startedOn`, `finishedOn`, `issuedOn` | RFC 3339 UTC times, in that order. |
+
+The full field tables are in the predicate documents above. The rest of ZTIP 2.0:
+
+| Topic | Document | Schema |
+|---|---|---|
+| Acceptance rules R1 to R25 and their reason codes | [`docs/v2/acceptance-rules.md`](docs/v2/acceptance-rules.md) | |
+| The one identifier character rule | [`docs/v2/identifiers.md`](docs/v2/identifiers.md) | `schemas/v2/identifiers.schema.json` |
+| Contract terms the rules read | [`docs/v2/contract-terms-v1.md`](docs/v2/contract-terms-v1.md) | `schemas/v2/contract-terms-v1.schema.json` |
+| Statement schemas | | `schemas/v2/completion-v1.schema.json`, `schemas/v2/gate-key-v1.schema.json`, `schemas/v2/acceptance-v1.schema.json` |
+| Worked examples | `examples/v2/` | |
+
+Predicate type names live under `https://zerotrustintelligence.io/ztip/`. The reference
+package (`ztip` 2.0) carries the statement names, the identifier rule and the acceptance
+rules as pure functions (`ztip.v2`); signature verification is not in it yet. The 1.0-draft
+envelope reader (`ztip.chain`, `ztip verify`) is unchanged and stays for legacy receipts.
 
 ---
 

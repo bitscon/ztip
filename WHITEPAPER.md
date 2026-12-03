@@ -6,6 +6,13 @@ Version: `1.0-draft` · Status: Pre-release · Repository: [github.com/bitscon/z
 Author: Chad McCormack
 Project: Zero-Trust Intelligence / ZTIP
 
+> **Read with the 2.0 draft.** This paper describes the `1.0-draft` model. In ZTIP 2.0, in
+> development, a receipt is no longer produced by the actor that did the work and is no
+> longer one of several terminal states: it is a signed completion statement issued by the
+> gate or build server that ran the checks, with the result `PASSED` or `FAILED`, accepted by
+> the control plane in a signed verification summary. See `SPEC.md`, section "Signed
+> Completion Receipts (ZTIP 2.0)".
+
 ---
 
 ## Executive Summary

@@ -1,0 +1,61 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {"digest": {"gitTree": "5c30a8704c24ff843918d5405d7c3bf0c1d0818e"}}
+  ],
+  "predicateType": "https://zerotrustintelligence.io/ztip/completion/v1",
+  "predicate": {
+    "result": "FAILED",
+    "reasonCodes": ["VERIFY_FAILED"],
+    "assurance": {"level": "level-1", "cleanCopy": true},
+    "issuer": {
+      "id": "zti-gate:ws07-payments",
+      "profile": 1,
+      "software": {"zti-gate": "0.4.0"}
+    },
+    "repository": {
+      "name": "acme/payments",
+      "binding": {
+        "type": "plane-enrollment",
+        "digest": {"sha256": "ddfd48ed85f8b2d098eb30f1cc36737de07edd3ceaa23492d4d02956d66da71f"}
+      }
+    },
+    "objectFormat": "sha1",
+    "contract": {
+      "version": "v7",
+      "digest": {"sha256": "c6f9bb35610b3cd7a76930f0f365a7188996fa087ae9ae7c06233a79c89f2211"}
+    },
+    "checks": [
+      {
+        "id": "unit-tests",
+        "definition": {
+          "digest": {"sha256": "c3b206874e8a7a233c1954889847b7d584a619e7ae1a29c44cfa2f1b06214867"},
+          "annotations": {"source": "contract"}
+        },
+        "result": "PASSED"
+      },
+      {
+        "id": "lint",
+        "definition": {
+          "digest": {"sha256": "a0e3ed3d50f590907493cef09ea66c5b2e93004d9486d41e3d1f4e3531ebcc93"},
+          "annotations": {"source": "contract"}
+        },
+        "result": "FAILED",
+        "outputDigest": {"sha256": "3d0b9bc304257a6c2cdf0f01967fcc8b14c626760a400a21bf2441a390dda584"}
+      }
+    ],
+    "nonce": "XQOXU3Cfr_sTuRHvI0YI4FJL2xL3UCr0oi0_LYEKqpI",
+    "plane": {"id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"},
+    "enforcement": {
+      "session": "sess-ws07-0194",
+      "coveredFrom": "2026-12-03T15:20:09Z",
+      "coveredTo": "2026-12-03T15:41:37Z",
+      "gaps": 0,
+      "evidenceDigest": {"sha256": "0cafc2a8d0f100fbe4f9ae1430994789e185196750e4f0f49219eef6e6e97aa0"}
+    },
+    "executorClaim": "succeeded",
+    "startedOn": "2026-12-03T15:39:02Z",
+    "finishedOn": "2026-12-03T15:41:36Z",
+    "issuedOn": "2026-12-03T15:41:37Z"
+  }
+}

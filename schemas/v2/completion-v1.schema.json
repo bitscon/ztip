@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "completion-v1.schema.json",
+  "title": "ZTIP completion statement, predicate v1",
+  "description": "An in-toto Statement v1 whose predicate says which checks ran on which git tree, under which contract, with what result, at what assurance level. Signed by the gate key (early-warning, level-1) or a platform identity (level-2). Shape only: cross-field rules are the acceptance rules in docs/v2/acceptance-rules.md, each with a reason code. Unknown fields are allowed and ignored, as the in-toto framework requires.",
+  "type": "object",
+  "required": ["_type", "subject", "predicateType", "predicate"],
+  "properties": {
+    "_type": {"const": "https://in-toto.io/Statement/v1"},
+    "subject": {"$ref": "common.schema.json#/$defs/gitTreeSubject"},
+    "predicateType": {"const": "https://zerotrustintelligence.io/ztip/completion/v1"},
+    "predicate": {"$ref": "#/$defs/completion"}
+  },
+  "$defs": {
+    "issuerReasonCode": {
+      "enum": [
+        "ACTION_FAILED",
+        "COMPLETION_UNVERIFIED",
+        "CONTRACT_UNENFORCEABLE",
+        "ENFORCEMENT_NOT_CONTINUOUS",
+        "NO_CHECKS_DEFINED",
+        "VERIFY_FAILED",
+        "VERIFY_UNAVAILABLE"
+      ]
+    },
+    "completion": {
+      "type": "object",
+      "required": [
+        "result", "reasonCodes", "assurance", "issuer", "repository", "objectFormat",
+        "contract", "checks", "nonce", "plane", "executorClaim",
+        "startedOn", "finishedOn", "issuedOn"
+      ],
+      "properties": {
+        "result": {"$ref": "common.schema.json#/$defs/verdict"},
+        "reasonCodes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/issuerReasonCode"}
+        },
+        "assurance": {
+          "type": "object",
+          "required": ["level", "cleanCopy"],
+          "properties": {
+            "level": {"$ref": "common.schema.json#/$defs/level"},
+            "cleanCopy": {"type": "boolean"}
+          }
+        },
+        "issuer": {
+          "type": "object",
+          "required": ["id", "profile", "software"],
+          "properties": {
+            "id": {
+              "anyOf": [
+                {"$ref": "identifiers.schema.json#/$defs/gateIssuerId"},
+                {"$ref": "common.schema.json#/$defs/httpsUri"}
+              ]
+            },
+            "profile": {"type": "integer", "minimum": 1},
+            "software": {"$ref": "common.schema.json#/$defs/versionMap"}
+          }
+        },
+        "repository": {
+          "type": "object",
+          "required": ["name", "binding"],
+          "properties": {
+            "name": {"$ref": "identifiers.schema.json#/$defs/repositoryName"},
+            "binding": {
+              "type": "object",
+              "required": ["type"],
+              "properties": {
+                "type": {"enum": ["plane-enrollment", "oidc-certificate"]},
+                "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+              },
+              "if": {"properties": {"type": {"const": "plane-enrollment"}}},
+              "then": {"required": ["digest"]}
+            }
+          }
+        },
+        "objectFormat": {"enum": ["sha1", "sha256"]},
+        "contract": {
+          "type": "object",
+          "required": ["version", "digest"],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[\\x21-\\x7e]+(?![\\s\\S])"
+            },
+            "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/check"}
+        },
+        "nonce": {"$ref": "common.schema.json#/$defs/nonce"},
+        "plane": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {"$ref": "common.schema.json#/$defs/planeId"}
+          }
+        },
+        "enforcement": {
+          "type": "object",
+          "required": ["session", "coveredFrom", "coveredTo", "gaps", "evidenceDigest"],
+          "properties": {
+            "session": {"$ref": "identifiers.schema.json#/$defs/namePart"},
+            "coveredFrom": {"$ref": "common.schema.json#/$defs/timestamp"},
+            "coveredTo": {"$ref": "common.schema.json#/$defs/timestamp"},
+            "gaps": {"type": "integer", "minimum": 0},
+            "evidenceDigest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+          }
+        },
+        "executorClaim": {"enum": ["succeeded", "failed", "none"]},
+        "startedOn": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "finishedOn": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "issuedOn": {"$ref": "common.schema.json#/$defs/timestamp"}
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["id", "definition", "result"],
+      "properties": {
+        "id": {"$ref": "identifiers.schema.json#/$defs/namePart"},
+        "definition": {
+          "description": "An in-toto resource descriptor for the exact bytes of the check definition.",
+          "type": "object",
+          "required": ["digest", "annotations"],
+          "properties": {
+            "digest": {
+              "type": "object",
+              "required": ["sha256"],
+              "properties": {
+                "sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"},
+                "gitBlob": {"$ref": "common.schema.json#/$defs/gitObjectHex"}
+              }
+            },
+            "annotations": {
+              "type": "object",
+              "required": ["source"],
+              "properties": {
+                "source": {"enum": ["contract", "base-revision"]},
+                "baseCommit": {"$ref": "common.schema.json#/$defs/gitObjectHex"}
+              }
+            }
+          },
+          "if": {
+            "properties": {"annotations": {"properties": {"source": {"const": "base-revision"}}}}
+          },
+          "then": {
+            "properties": {
+              "digest": {"required": ["gitBlob"]},
+              "annotations": {"required": ["baseCommit"]}
+            }
+          }
+        },
+        "result": {"enum": ["PASSED", "FAILED", "UNAVAILABLE"]},
+        "outputDigest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+      }
+    }
+  }
+}

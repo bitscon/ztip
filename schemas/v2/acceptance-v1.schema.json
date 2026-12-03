@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "acceptance-v1.schema.json",
+  "title": "ZTIP acceptance statement: profile v1 of the SLSA verification summary",
+  "description": "An in-toto Statement v1 with a SLSA verification summary v1 predicate, as ZTIP fills it: the plane's record that it checked a completion against the acceptance rules. Line 3 of a receipt, signed by the plane's acceptance key. Narrower than the SLSA schema where ZTIP fixes a value; shape only; unknown fields are allowed and ignored.",
+  "type": "object",
+  "required": ["_type", "subject", "predicateType", "predicate"],
+  "properties": {
+    "_type": {"const": "https://in-toto.io/Statement/v1"},
+    "subject": {"$ref": "common.schema.json#/$defs/gitTreeSubject"},
+    "predicateType": {"const": "https://slsa.dev/verification_summary/v1"},
+    "predicate": {"$ref": "#/$defs/summary"}
+  },
+  "$defs": {
+    "acceptanceReasonCode": {
+      "enum": [
+        "ACCEPTANCE_MISMATCH",
+        "ACCEPTANCE_MISSING",
+        "CHECK_DEFINITION_MISMATCH",
+        "CHECK_SOURCE_UNTRUSTED",
+        "CONFLICTING_RECEIPTS",
+        "CONTRACT_TIGHTENED",
+        "CONTRACT_UNKNOWN",
+        "CONTRACT_UNVERIFIABLE",
+        "ENFORCEMENT_EVIDENCE_MISSING",
+        "ENFORCEMENT_NOT_CONTINUOUS",
+        "ENVELOPE_INVALID",
+        "EVIDENCE_DIGEST_MISMATCH",
+        "IDENTIFIER_INVALID",
+        "ISSUER_PROFILE_TOO_OLD",
+        "KEY_EXPIRED",
+        "KEY_REVOKED",
+        "LEGACY_UNSIGNED",
+        "LEVEL_INSUFFICIENT",
+        "LEVEL_OVERCLAIMED",
+        "NONCE_EXPIRED",
+        "NONCE_REUSED",
+        "NONCE_UNKNOWN",
+        "NOT_CLEAN_COPY",
+        "NO_CHECK_RESULTS",
+        "POLICY_NOT_PUBLISHED",
+        "PREDICATE_UNKNOWN",
+        "REASON_CODES_INCONSISTENT",
+        "REPOSITORY_MISMATCH",
+        "RESULTS_CONTRADICT_STATUS",
+        "RESULTS_DO_NOT_COVER_REQUEST",
+        "SIGNATURE_INVALID",
+        "SUBJECT_INVALID",
+        "SUBJECT_MISMATCH",
+        "TIME_INVALID"
+      ]
+    },
+    "namedInput": {
+      "type": "object",
+      "required": ["name", "digest"],
+      "properties": {
+        "name": {"enum": ["enrollment", "completion"]},
+        "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "verifier", "timeVerified", "resourceUri", "policy", "inputAttestations",
+        "verificationResult", "verifiedLevels",
+        "https://zerotrustintelligence.io/ztip/reasonCodes",
+        "https://zerotrustintelligence.io/ztip/nonce"
+      ],
+      "properties": {
+        "verifier": {
+          "type": "object",
+          "required": ["id", "version"],
+          "properties": {
+            "id": {"$ref": "common.schema.json#/$defs/planeId"},
+            "version": {"$ref": "common.schema.json#/$defs/versionMap"}
+          }
+        },
+        "timeVerified": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "resourceUri": {"$ref": "common.schema.json#/$defs/httpsUri"},
+        "policy": {
+          "type": "object",
+          "required": ["uri", "digest"],
+          "properties": {
+            "uri": {"$ref": "common.schema.json#/$defs/httpsUri"},
+            "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+          }
+        },
+        "inputAttestations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {"$ref": "#/$defs/namedInput"},
+          "contains": {"properties": {"name": {"const": "completion"}}}
+        },
+        "verificationResult": {"$ref": "common.schema.json#/$defs/verdict"},
+        "verifiedLevels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "enum": [
+              "ZTIP_COMPLETION_EARLY_WARNING",
+              "ZTIP_COMPLETION_LEVEL_1",
+              "ZTIP_COMPLETION_LEVEL_2",
+              "FAILED"
+            ]
+          }
+        },
+        "https://zerotrustintelligence.io/ztip/reasonCodes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/acceptanceReasonCode"}
+        },
+        "https://zerotrustintelligence.io/ztip/nonce": {
+          "$ref": "common.schema.json#/$defs/nonce"
+        }
+      }
+    }
+  }
+}

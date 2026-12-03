@@ -1,0 +1,68 @@
+"""Names that identify ZTIP 2.0 statements.
+
+A ZTIP 2.0 receipt is a file of up to three in-toto statements, one per line,
+each in a DSSE envelope (``receipt-<tree>.intoto.jsonl``):
+
+=====  ==========================  ======================================
+Line   Statement                   Signed by
+=====  ==========================  ======================================
+1      gate-key enrollment         the plane's acceptance key
+2      completion                  the gate key, or a platform identity
+3      acceptance (SLSA summary)   the plane's acceptance key
+=====  ==========================  ======================================
+
+Line 1 is present at early warning and level 1, absent at level 2.
+"""
+
+STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
+PAYLOAD_TYPE = "application/vnd.in-toto+json"
+
+#: The permanent home of the ZTIP predicate type names.
+ZTIP_BASE = "https://zerotrustintelligence.io/ztip/"
+
+COMPLETION_PREDICATE = ZTIP_BASE + "completion/v1"
+GATE_KEY_PREDICATE = ZTIP_BASE + "gate-key/v1"
+ACCEPTANCE_PREDICATE = "https://slsa.dev/verification_summary/v1"
+
+#: Extension fields ZTIP adds to the SLSA verification summary.
+REASON_CODES_EXTENSION = ZTIP_BASE + "reasonCodes"
+NONCE_EXTENSION = ZTIP_BASE + "nonce"
+
+#: Assurance levels, lowest first.
+EARLY_WARNING = "early-warning"
+LEVEL_1 = "level-1"
+LEVEL_2 = "level-2"
+LEVELS = (EARLY_WARNING, LEVEL_1, LEVEL_2)
+LEVEL_RANK = {level: rank for rank, level in enumerate(LEVELS)}
+
+#: What every screen says about the lowest level.
+EARLY_WARNING_LABEL = "Early warning: not proof"
+
+#: The ``verifiedLevels`` value the acceptance summary records for each level.
+VERIFIED_LEVEL = {
+    EARLY_WARNING: "ZTIP_COMPLETION_EARLY_WARNING",
+    LEVEL_1: "ZTIP_COMPLETION_LEVEL_1",
+    LEVEL_2: "ZTIP_COMPLETION_LEVEL_2",
+}
+
+#: The level a contract requires when it does not say. Early warning lets a
+#: change merge only when the contract says ``early-warning`` in so many words.
+DEFAULT_REQUIRED_LEVEL = LEVEL_1
+
+#: Nonce lifetime: 60 minutes unless the contract raises it, never above a day.
+DEFAULT_NONCE_LIFETIME_MINUTES = 60
+MAX_NONCE_LIFETIME_MINUTES = 24 * 60
+
+#: Clock skew allowed before a time counts as in the future.
+CLOCK_SKEW_SECONDS = 5 * 60
+
+#: Binding types: where the completion's repository name came from.
+BINDING_ENROLLMENT = "plane-enrollment"
+BINDING_CERTIFICATE = "oidc-certificate"
+
+#: Where a check definition may come from. Never the tree under test.
+TRUSTED_CHECK_SOURCES = frozenset({"contract", "base-revision"})
+
+#: The ``inputAttestations`` names in the acceptance summary.
+INPUT_ENROLLMENT = "enrollment"
+INPUT_COMPLETION = "completion"

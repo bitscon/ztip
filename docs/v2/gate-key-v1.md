@@ -1,0 +1,54 @@
+# Predicate: ZTIP gate-key enrollment v1
+
+Predicate type: `https://zerotrustintelligence.io/ztip/gate-key/v1`
+Version: 1.0.0.
+Schema: [`schemas/v2/gate-key-v1.schema.json`](../../schemas/v2/gate-key-v1.schema.json).
+Status: ZTIP 2.0 development draft.
+
+## Purpose
+
+The enrollment statement is line 1 of a receipt at `early-warning` and `level-1`. The plane
+signs it with its acceptance key. It binds a gate's Ed25519 public key to the repositories
+that gate may issue completions for, and to the highest level it may claim, so that the
+gate can choose neither for itself. A verifier takes the gate's public key from this line,
+trusting it because the plane signed it. At `level-2` there is no line 1: the platform
+certificate does this job.
+
+An X.509 certificate is the usual way to bind a key to an identity. ZTIP uses an in-toto
+statement instead so that a receipt has one format and one verifier, and a single-tenant
+plane needs no certificate authority.
+
+## Subject
+
+Exactly one subject: `{"digest": {"sha256": "<hex>"}}`, the SHA-256 of the raw 32-byte
+public key. It must equal the SHA-256 of `key.publicKey` (R5).
+
+## Fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `gate` | yes | The gate this key belongs to. |
+| `gate.id` | yes | The gate id, restricted characters ([identifiers](identifiers.md)). The completion's `issuer.id` must be `zti-gate:` followed by this id (R7). |
+| `key` | yes | The public key. |
+| `key.algorithm` | yes | `ed25519`. |
+| `key.publicKey` | yes | The raw 32-byte public key, standard base64 with padding. |
+| `key.keyId` | yes | `SHA256:<hex>`, the subject digest, the same form as the evidence-pack fingerprint. A `keyid` in a DSSE envelope only narrows the search for a key; it never decides. |
+| `repositories` | yes | The repository names this key may issue completions for, restricted characters. The completion's `repository.name` must be one of them (R7). |
+| `ceiling` | yes | `early-warning` or `level-1`: the highest level a completion signed by this key may claim (R8). An enrolled key never reaches `level-2`. |
+| `posture` | with ceiling `level-1` | The result of the separate-account check the plane relied on. |
+| `posture.result` | yes, in the block | `PASSED` or `FAILED`. Anything but `PASSED` makes the ceiling `early-warning` whatever `ceiling` says (R8). |
+| `posture.checkedOn` | yes, in the block | When the posture was last checked. |
+| `posture.reportDigest` | no | `{"sha256": ...}` of the posture report. |
+| `plane` | yes | The plane that enrolled the key. |
+| `plane.id` | yes | The plane's stable id, `urn:uuid:...`. |
+| `validFrom` | yes | Start of the enrollment's validity. |
+| `validUntil` | yes | End of the enrollment's validity. Ninety days after `validFrom` by default; renewed with proof of possession. A completion issued outside the window is refused `KEY_EXPIRED` (R3). |
+| `issuedOn` | yes | When the plane signed this enrollment. |
+
+Times are RFC 3339, UTC, `Z` suffix. Unknown fields are ignored.
+
+## Worked example
+
+[`examples/v2/gate-key-level-1.json`](../../examples/v2/gate-key-level-1.json). Its public key
+is the published test-vector key from RFC 8032 section 7.1, TEST 1: a test-only value, never
+to be enrolled anywhere.

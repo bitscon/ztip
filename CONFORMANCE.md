@@ -404,6 +404,12 @@ A conforming implementation must:
 
 ## Receipt Conformance
 
+> **1.0-draft (legacy).** In ZTIP 2.0 the receipt of record is a signed completion
+> statement issued by the gate or the build server that ran the checks, never by the
+> target actor, and its result is only `PASSED` or `FAILED`. See `SPEC.md`, section
+> "Signed Completion Receipts (ZTIP 2.0)", and `docs/v2/completion-v1.md`. This section
+> is kept for reading legacy receipts.
+
 Every terminal transaction state must produce an `execution_receipt`. A conforming
 implementation must not allow a transaction to reach a terminal state without a receipt.
 

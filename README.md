@@ -55,6 +55,13 @@ summary is also published as an individual Internet-Draft,
 [draft-mccormack-ztip](https://datatracker.ietf.org/doc/draft-mccormack-ztip/);
 an Internet-Draft is a working document, not an IETF standard.
 
+**ZTIP 2.0 is in development:** a receipt becomes up to three signed in-toto
+statements, issued by the party that ran the checks and accepted by the control plane, at a
+stated assurance level. The statement schemas, the identifier rule and the acceptance rules
+are here (`docs/v2/`, `schemas/v2/`, `ztip.v2`); signature verification is not yet. The
+`ztip verify` command above is the 1.0-draft reader and stays for legacy receipts. See
+[SPEC.md](SPEC.md#signed-completion-receipts-ztip-20).
+
 ---
 
 ## What Is ZTIP?

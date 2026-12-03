@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate-key-v1.schema.json",
+  "title": "ZTIP gate-key enrollment statement, predicate v1",
+  "description": "An in-toto Statement v1, signed by the plane's acceptance key, binding a gate's Ed25519 public key to the repositories it may issue completions for and to its highest allowed level. Line 1 of a receipt at early-warning and level-1. Shape only; unknown fields are allowed and ignored.",
+  "type": "object",
+  "required": ["_type", "subject", "predicateType", "predicate"],
+  "properties": {
+    "_type": {"const": "https://in-toto.io/Statement/v1"},
+    "subject": {
+      "description": "Exactly one subject: the SHA-256 of the raw 32-byte public key.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["digest"],
+        "properties": {
+          "digest": {
+            "type": "object",
+            "required": ["sha256"],
+            "additionalProperties": false,
+            "properties": {
+              "sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"}
+            }
+          }
+        }
+      }
+    },
+    "predicateType": {"const": "https://zerotrustintelligence.io/ztip/gate-key/v1"},
+    "predicate": {"$ref": "#/$defs/gateKey"}
+  },
+  "$defs": {
+    "gateKey": {
+      "type": "object",
+      "required": [
+        "gate", "key", "repositories", "ceiling", "plane", "validFrom", "validUntil",
+        "issuedOn"
+      ],
+      "properties": {
+        "gate": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {"$ref": "identifiers.schema.json#/$defs/gateId"}
+          }
+        },
+        "key": {
+          "type": "object",
+          "required": ["algorithm", "publicKey", "keyId"],
+          "properties": {
+            "algorithm": {"const": "ed25519"},
+            "publicKey": {
+              "description": "The raw 32-byte public key, standard base64 with padding.",
+              "type": "string",
+              "minLength": 44,
+              "maxLength": 44,
+              "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![\\s\\S])"
+            },
+            "keyId": {
+              "type": "string",
+              "pattern": "^SHA256:[0-9a-f]{64}(?![\\s\\S])"
+            }
+          }
+        },
+        "repositories": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "identifiers.schema.json#/$defs/repositoryName"}
+        },
+        "ceiling": {"enum": ["early-warning", "level-1"]},
+        "posture": {
+          "type": "object",
+          "required": ["result", "checkedOn"],
+          "properties": {
+            "result": {"$ref": "common.schema.json#/$defs/verdict"},
+            "checkedOn": {"$ref": "common.schema.json#/$defs/timestamp"},
+            "reportDigest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+          }
+        },
+        "plane": {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": {"$ref": "common.schema.json#/$defs/planeId"}
+          }
+        },
+        "validFrom": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "validUntil": {"$ref": "common.schema.json#/$defs/timestamp"},
+        "issuedOn": {"$ref": "common.schema.json#/$defs/timestamp"}
+      }
+    }
+  }
+}

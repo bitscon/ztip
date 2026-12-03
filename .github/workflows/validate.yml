@@ -26,7 +26,7 @@ jobs:
       - name: Validate schema JSON syntax
         run: |
           set -euo pipefail
-          for f in schemas/*.json; do
+          for f in schemas/*.json schemas/v2/*.json examples/v2/*.json examples/v2/contracts/*.json; do
             python -m json.tool "$f" > /dev/null
           done
 
