@@ -32,6 +32,18 @@ Scope of the claim — read this before treating "no findings" as assurance:
     is not a ZTIP envelope, a reference that resolves to nothing, and a
     ``succeeded`` receipt that recorded no check results are all findings, not
     silent passes.
+
+Legacy reader. This module reads ``1.0-draft`` envelopes and stays unchanged so
+that legacy receipts read the same way during the changeover to ZTIP 2.0. It is
+not an acceptance verifier, and these known gaps are left open on purpose and
+pinned by ``tests/test_legacy_acceptance_gaps.py``: a succeeded receipt that
+answers none of the declared checks, or has one failed required check; a missing
+or rejected authorization; two different succeeded receipts for one transaction;
+evidence whose hash does not match its content; a receipt dated outside its
+authorization; a receipt naming a decision that does not exist, or other actors;
+and members whose names start with an underscore, which the hash leaves out even
+inside sealed content. The ZTIP 2.0 acceptance rules in ``ztip.v2.rules``
+replace this module for new receipts and refuse every one of these cases.
 """
 
 from __future__ import annotations
@@ -59,8 +71,9 @@ ENVELOPE_TYPES = frozenset({
 #: legacy name because it sits inside the hashed content (see SCHEMA.md).
 SUPPORTED_PROTOCOL_MAJORS = frozenset({"1"})
 
-#: Terminal states an execution receipt may report
-#: (``schemas/execution-receipt.schema.json``).
+#: Terminal states a ``1.0-draft`` execution receipt may report
+#: (``schemas/execution-receipt.schema.json``). Legacy: a ZTIP 2.0 completion's
+#: result is only ``PASSED`` or ``FAILED`` (``docs/v2/completion-v1.md``).
 RECEIPT_STATUSES = frozenset({
     "succeeded",
     "failed",
