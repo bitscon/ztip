@@ -181,6 +181,12 @@ def test_every_other_acceptance_node_set_to_another_type_never_raises():
 # lookup) or a reviewer adds it here with a reason.
 OWN = "the key is a value of the package's own making, never read from an input"
 REVIEWED = {
+    ("conformance.py", "run_bounded", "got[stream]"): OWN,
+    ("conformance.py", "run_bounded", "caps[stream]"): OWN,
+    ("conformance.py", "run_bounded", "names[stream]"): OWN,
+    ("conformance.py", "run_bounded", "got[proc.stdout]"): OWN,
+    ("conformance.py", "run_bounded", "got[proc.stderr]"): OWN,
+    ("conformance.py", "display_problem", "lines[-1]"): OWN,
     ("certificates.py", "_claims_of", "oid[len(_FULCIO):] in _EXTENSIONS"):
         "an OID's dotted string from the cryptography library: always a str",
     ("certificates.py", "_claims_of", "_EXTENSIONS[oid[len(_FULCIO):]]"):

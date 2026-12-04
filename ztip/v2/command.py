@@ -51,6 +51,7 @@ from typing import Any
 
 from .display import show
 from .limits import (
+    MAX_REVOCATION_AGE_DAYS,
     MAX_CONTRACT_BYTES,
     MAX_KEY_FILE_BYTES,
     MAX_OUTPUT_BYTES,
@@ -73,8 +74,7 @@ from .verify import (
 _HEX_OBJECT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _DIGITS = re.compile(r"[0-9]{1,20}")
 _DAYS = re.compile(r"[0-9]{1,5}")
-#: The longest --revocation-max-age, in days: a hundred years.
-MAX_REVOCATION_AGE_DAYS = 36500
+
 
 PROG = "ztip verify-receipt"
 #: The parser's description. A constant, never read from a docstring: under

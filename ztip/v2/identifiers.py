@@ -51,14 +51,16 @@ from __future__ import annotations
 import re
 from typing import Any
 
-NAME_PART_MAX = 128
-GATE_ID_MAX = 128
-REPOSITORY_MAX = 256
-EVENT_KIND_MAX = 64
-LABEL_MAX = 64
-HTTPS_URI_MAX = 2048
-PATH_PATTERN_MAX = 1024
-GIT_REF_MAX = 255
+from .limits import (  # noqa: E402
+    EVENT_KIND_MAX,
+    GATE_ID_MAX,
+    GIT_REF_MAX,
+    HTTPS_URI_MAX,
+    LABEL_MAX,
+    NAME_PART_MAX,
+    PATH_PATTERN_MAX,
+    REPOSITORY_MAX,
+)
 
 #: The end-of-input anchor used in patterns. JSON Schema validators written in
 #: Python search with ``re``, where ``$`` also matches before a final newline,

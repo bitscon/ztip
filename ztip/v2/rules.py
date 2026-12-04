@@ -53,7 +53,15 @@ from . import revocations as revocation_list
 from . import schema
 from .guard import lookup, member
 from .identifiers import IDENTIFIER_FIELDS, gate_id_of, is_valid, is_valid_issuer_id
-from .limits import MAX_OUTPUT_BYTES, MAX_SIGNATURES
+from .limits import (
+    CLOCK_SKEW_SECONDS,
+    DEFAULT_REVOCATION_MAX_AGE_DAYS,
+    MAX_NONCE_LIFETIME_MINUTES,
+    MAX_FRACTION_DIGITS,
+    MAX_OUTPUT_BYTES,
+    MAX_SHOWN,
+    MAX_SIGNATURES,
+)
 from .model import (
     CertificateIdentity,
     ContractHistory,
@@ -69,7 +77,6 @@ from .statements import (
     BINDING_ENROLLMENT,
     BINDING_OF_ROUTE,
     BINDING_WITNESSED,
-    CLOCK_SKEW_SECONDS,
     COMPLETION_PREDICATE,
     CURRENT_CONTRACT_EXTENSION,
     DEFAULT_REQUIRED_LEVEL,
@@ -83,7 +90,7 @@ from .statements import (
     LEVEL_1,
     LEVEL_2,
     LEVEL_RANK,
-    MAX_NONCE_LIFETIME_MINUTES,
+
     NONCE_EXTENSION,
     NONCE_ISSUED_EXTENSION,
     PAYLOAD_TYPE,
@@ -106,7 +113,7 @@ NEEDS_SIGNATURE_VERIFIER = "signature-verifier"
 _SKEW = timedelta(seconds=CLOCK_SKEW_SECONDS)
 #: The longest input value quoted in a rule's detail, in characters: well under a
 #: terminal row, as every value the text report prints (``ztip.v2.display``).
-SHOWN_IN_DETAIL = 64
+SHOWN_IN_DETAIL = MAX_SHOWN
 
 
 @dataclass(frozen=True)
@@ -428,7 +435,7 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
 #: The oldest revocation list a verifier counts by default, measured against its
 #: own clock (``--revocation-max-age`` changes it). An older list gives "revocation
 #: not checked" and the verdict is at best PARTIAL.
-DEFAULT_REVOCATION_MAX_AGE = timedelta(days=7)
+DEFAULT_REVOCATION_MAX_AGE = timedelta(days=DEFAULT_REVOCATION_MAX_AGE_DAYS)
 
 
 def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = None,
@@ -1904,7 +1911,8 @@ RULE_IDS = frozenset({
 # -- helpers -------------------------------------------------------------------
 
 _TIME = re.compile(
-    r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:[.]([0-9]{1,6}))?Z")
+    r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:[.]([0-9]{1,%d}))?Z"
+    % MAX_FRACTION_DIGITS)
 
 
 def parse_time(value: Any) -> datetime | None:

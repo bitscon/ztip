@@ -35,12 +35,12 @@ from __future__ import annotations
 import textwrap
 from typing import Any
 
-#: The most characters one printed value takes, after escaping, the cut mark included.
-MAX_SHOWN = 64
+#: The most characters one printed value takes, after escaping, the cut mark
+#: included (``MAX_SHOWN``), and the widest line of the text report, in columns
+#: (``REPORT_WIDTH``): from the constants table.
+from .limits import MAX_SHOWN, REPORT_WIDTH  # noqa: E402
 #: The mark that ends a value that was cut.
 CUT_MARK = "...[cut]"
-#: The widest line of the text report, in columns.
-REPORT_WIDTH = 79
 #: How a line longer than :data:`REPORT_WIDTH` goes on.
 CONTINUATION = "  ... "
 

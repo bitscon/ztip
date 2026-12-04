@@ -16,9 +16,8 @@ from typing import Any, Mapping, NamedTuple
 
 from . import jsonio, schema
 from .keys import UNSAFE_KEY_REASON, is_unsafe_key
-from .limits import MAX_CONTRACT_BYTES
+from .limits import DEFAULT_NONCE_LIFETIME_MINUTES, MAX_CONTRACT_BYTES
 from .statements import (
-    DEFAULT_NONCE_LIFETIME_MINUTES,
     DEFAULT_REQUIRED_LEVEL,
     DEFAULT_SIGNING_ROUTES,
     HOSTED_RUNNER,

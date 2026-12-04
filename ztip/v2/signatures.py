@@ -40,12 +40,8 @@ from .keys import (
     UNSAFE_KEYS,
     is_unsafe_key,
 )
-from .limits import MAX_KEY_FILE_BYTES, MAX_SIGNATURES
+from .limits import MAX_KEY_FILE_BYTES, MAX_SIGNATURES, PUBLIC_KEY_BYTES, SIGNATURE_BYTES
 from .receipt import decode_base64
-
-#: Length of an Ed25519 public key and of a signature, in bytes.
-PUBLIC_KEY_BYTES = 32
-SIGNATURE_BYTES = 64
 
 _FINGERPRINT = re.compile(r"SHA256:[0-9a-f]{64}")
 

@@ -33,10 +33,9 @@ from typing import Any
 #: is 2, and a document of exactly ``MAX_DEPTH`` nested arrays or objects is
 #: read while one more is refused. ZTIP statements nest about six levels; the
 #: limit only keeps a hostile document from exhausting the stack.
-MAX_DEPTH = 64
-
-#: The largest integer magnitude every JSON reader holds exactly (2**53 - 1).
-MAX_EXACT_INTEGER = 2 ** 53 - 1
+#: The largest integer magnitude every JSON reader holds exactly (2**53 - 1) is
+#: ``MAX_EXACT_INTEGER``. Both come from the constants table.
+from .limits import MAX_DEPTH, MAX_EXACT_INTEGER  # noqa: E402
 
 
 class JSONFormatError(ValueError):

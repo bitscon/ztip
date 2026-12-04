@@ -68,12 +68,8 @@ VERIFIED_LEVEL = {
 #: change merge only when the contract says ``early-warning`` in so many words.
 DEFAULT_REQUIRED_LEVEL = LEVEL_1
 
-#: Nonce lifetime: 60 minutes unless the contract raises it, never above a day.
-DEFAULT_NONCE_LIFETIME_MINUTES = 60
-MAX_NONCE_LIFETIME_MINUTES = 24 * 60
-
-#: Clock skew allowed before a time counts as in the future.
-CLOCK_SKEW_SECONDS = 5 * 60
+# The nonce lifetimes and the clock skew are in the constants table
+# (ztip/v2/constants.json, read by ztip.v2.limits).
 
 #: Binding types: where the completion's repository name came from.
 BINDING_ENROLLMENT = "plane-enrollment"

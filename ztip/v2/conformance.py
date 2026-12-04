@@ -1,18 +1,27 @@
-"""``ztip conformance``: run an implementation under test over the normative vectors.
+"""``ztip conformance``: run an implementation under test over the ZTIP 2.0 vectors.
 
-    ztip conformance --implementation TEMPLATE [--vectors DIR] [--route ROUTE ...]
-                     [--jobs N] [--timeout SECONDS] [--json]
+    ztip conformance --implementation TEMPLATE [--mode verifier|plane|issuer]
+                     [--vectors DIR] [--route ROUTE ...] [--only VECTOR ...]
+                     [--jobs N] [--timeout SECONDS] [--total-timeout SECONDS] [--json]
 
-For every normative vector in the manifest of ``DIR`` (default ``vectors/v2``),
-the runner starts the implementation once, with the receipt and the
-``ztip verify-receipt`` flags the manifest gives (every path absolute) and
-``--json``, and compares the verdict, the sorted reason codes and the exit code
-with what the manifest expects. The template is split like a shell command line
-and never run by a shell; the word ``{args}`` in it marks where the arguments go,
-and without it they go at the end. The contract an implementation offers to be
-testable is in ``docs/v2/conformance.md``.
+Verifier mode (the default): for every normative vector in the manifest of
+``DIR`` (default ``vectors/v2``) the runner starts the implementation once with
+the receipt and the ``ztip verify-receipt`` flags the manifest gives (every path
+absolute) and ``--json``, and compares the verdict, the reason codes in their
+order and the exit code with what the manifest expects. For a vector marked
+``display`` it also runs the implementation without ``--json`` and holds its
+text report to the display contract. Plane and issuer modes drive the other two
+roles (``ztip.v2.roles``). The template is split like a shell command line and
+never run by a shell; the word ``{args}`` in it marks where the arguments go,
+and without it they go at the end. The contracts an implementation offers to be
+testable are in ``docs/v2/conformance.md``.
 
-Exit codes: 0 every vector that ran passed, and at least one ran; 1 a vector
+Every run is bounded: it starts in a session of its own, its standard output and
+standard error are read as they come with a cap each, and the whole session is
+killed when it exceeds a cap, when it outlives its timeout, and when it has
+exited (so nothing it started outlives it). The whole runner run has a deadline.
+
+Exit codes: 0 every case that ran passed, and at least one ran; 1 a case
 differed; 2 bad input; 5 internal error.
 """
 
@@ -21,32 +30,54 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import selectors
 import shlex
+import signal
 import subprocess
 import sys
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import jsonio
 from .display import show
 from .guard import member
+from .limits import (
+    EXIT_ACCEPTED,
+    EXIT_BAD_INPUT,
+    EXIT_INCOMPLETE,
+    EXIT_INTERNAL_ERROR,
+    EXIT_PARTIAL,
+    EXIT_REFUSED,
+    RUNNER_DEFAULT_TIMEOUT_SECONDS,
+    RUNNER_DEFAULT_TOTAL_SECONDS,
+    RUNNER_MAX_ERROR_BYTES,
+    RUNNER_MAX_JOBS,
+    RUNNER_MAX_OUTPUT_BYTES,
+    RUNNER_MAX_TIMEOUT_SECONDS,
+    RUNNER_MAX_TOTAL_SECONDS,
+)
 
 PROG = "ztip conformance"
 DESCRIPTION = "ztip conformance: run an implementation under test over the ZTIP 2.0 vectors."
-EXIT_PASSED = 0
-EXIT_DIFFERS = 1
-EXIT_BAD_INPUT = 2
-EXIT_INTERNAL_ERROR = 5
-EXIT_OF = {"ACCEPTED": 0, "REFUSED": 1, "INCOMPLETE": 3, "PARTIAL": 4}
+EXIT_PASSED = EXIT_ACCEPTED
+EXIT_DIFFERS = EXIT_REFUSED
+EXIT_OF = {"ACCEPTED": EXIT_ACCEPTED, "REFUSED": EXIT_REFUSED, "INCOMPLETE": EXIT_INCOMPLETE,
+           "PARTIAL": EXIT_PARTIAL}
+VERDICTS = tuple(EXIT_OF)
 ROUTES = ("gate-key", "plane-witnessed", "public-good", "github")
+MODES = ("verifier", "plane", "issuer")
 #: Flags whose value is a path in the vectors folder.
 PATH_FLAGS = frozenset({"--plane-key", "--witness-key", "--sigstore-root", "--revocations",
                         "--other-receipt", "--contract"})
-#: The most standard output read from one run of the implementation.
-MAX_STDOUT = 4 * 1024 * 1024
-DEFAULT_TIMEOUT = 60.0
-MAX_JOBS = 16
+MAX_STDOUT = RUNNER_MAX_OUTPUT_BYTES
+MAX_STDERR = RUNNER_MAX_ERROR_BYTES
+DEFAULT_TIMEOUT = float(RUNNER_DEFAULT_TIMEOUT_SECONDS)
+DEFAULT_TOTAL = float(RUNNER_DEFAULT_TOTAL_SECONDS)
+MAX_JOBS = RUNNER_MAX_JOBS
+_CHUNK = 64 * 1024
 
 
 class BadInput(Exception):
@@ -66,8 +97,123 @@ class Result:
         return not self.problem
 
 
+@dataclass(frozen=True)
+class Outcome:
+    """One bounded run: its exit code (None when it was killed or never ran), what
+    it wrote, and why it was stopped ("" when it ended by itself)."""
+    returncode: int | None
+    stdout: bytes
+    stderr: bytes
+    problem: str
+
+
+class Deadline:
+    """The whole run's deadline, shared by every case."""
+
+    def __init__(self, seconds: float):
+        self.at = time.monotonic() + seconds
+
+    def left(self) -> float:
+        return self.at - time.monotonic()
+
+
+def _kill_session(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def _exited(pid: int) -> bool:
+    """Whether ``pid`` has exited, without reaping it (so its process group id
+    cannot be reused before the group is killed)."""
+    try:
+        return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+    except ChildProcessError:
+        return True
+
+
+def run_bounded(command: list[str], *, cwd: Path, timeout: float,
+                max_stdout: int = MAX_STDOUT, max_stderr: int = MAX_STDERR,
+                deadline: Deadline | None = None) -> Outcome:
+    """Run ``command`` in a session of its own with no standard input, reading its
+    standard output and standard error as they come. The session is killed when
+    either passes its cap, when ``timeout`` (or the deadline) passes, and as soon
+    as the command has exited."""
+    if deadline is not None:
+        timeout = min(timeout, deadline.left())
+        if timeout <= 0:
+            return Outcome(None, b"", b"", "not run: the run's total time ran out")
+    try:
+        proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                start_new_session=True, close_fds=True)
+    except OSError as exc:
+        return Outcome(None, b"", b"", "the implementation could not be started: "
+                                       f"{exc.strerror or exc}")
+    ends = time.monotonic() + timeout
+    caps = {proc.stdout: max_stdout, proc.stderr: max_stderr}
+    names = {proc.stdout: "standard output", proc.stderr: "standard error"}
+    got: dict = {proc.stdout: bytearray(), proc.stderr: bytearray()}
+    problem = ""
+    killed = False
+    with selectors.DefaultSelector() as sel:
+        for stream in (proc.stdout, proc.stderr):
+            os.set_blocking(stream.fileno(), False)
+            sel.register(stream, selectors.EVENT_READ)
+        while sel.get_map():
+            left = ends - time.monotonic()
+            if left <= 0:
+                problem = f"no answer within {timeout:g} s"
+                _kill_session(proc.pid)
+                killed = True
+                break
+            if not killed and _exited(proc.pid):
+                # It has exited: whatever it left running goes with it, and the
+                # pipes then close.
+                _kill_session(proc.pid)
+                killed = True
+            for key, _ in sel.select(timeout=min(left, 0.2)):
+                stream = key.fileobj
+                try:
+                    data = os.read(stream.fileno(), _CHUNK)
+                except BlockingIOError:
+                    continue
+                if not data:
+                    sel.unregister(stream)
+                    continue
+                buffer = got[stream]
+                room = caps[stream] - len(buffer)
+                buffer += data[:max(room, 0)]
+                if len(data) > room:
+                    problem = f"{names[stream]} over {caps[stream]} bytes"
+                    _kill_session(proc.pid)
+                    killed = True
+                    sel.unregister(stream)
+                    break
+            if problem:
+                break
+    _kill_session(proc.pid)
+    for stream in (proc.stdout, proc.stderr):
+        try:
+            stream.close()
+        except OSError:
+            pass
+    try:
+        code = proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:   # cannot happen after SIGKILL; never wait forever
+        code = None
+    return Outcome(None if problem else code, bytes(got[proc.stdout]),
+                   bytes(got[proc.stderr]), problem)
+
+
 def vector_args(vector: dict, folder: Path) -> list[str]:
     """The receipt and the flags of one vector, every path absolute, then ``--json``."""
+    return text_args(vector, folder) + ["--json"]
+
+
+def text_args(vector: dict, folder: Path) -> list[str]:
+    """The receipt and the flags of one vector, every path absolute."""
     args = [str(folder / vector["receipt"])]
     for flag, value in vector["args"].items():
         if value is True:
@@ -80,7 +226,7 @@ def vector_args(vector: dict, folder: Path) -> list[str]:
                 check_id, _, path = item.partition("=")
                 item = f"{check_id}={folder / path}"
             args += [flag, item]
-    return args + ["--json"]
+    return args
 
 
 def command_for(template: list[str], args: list[str]) -> list[str]:
@@ -93,7 +239,7 @@ def command_for(template: list[str], args: list[str]) -> list[str]:
 def load_manifest(folder: Path) -> list[dict]:
     path = folder / "manifest.json"
     try:
-        manifest = json.loads(path.read_text("utf-8"))
+        manifest = jsonio.loads(path.read_bytes())
         vectors = manifest["vectors"]
         if not isinstance(vectors, list):
             raise TypeError("vectors is not a list")
@@ -101,6 +247,10 @@ def load_manifest(folder: Path) -> list[dict]:
             for name in ("id", "receipt", "args", "expect", "normative"):
                 if name not in vector:
                     raise KeyError(name)
+            expect = vector["expect"]
+            if not member(expect["verdict"], EXIT_OF) or not isinstance(expect["codes"], list) \
+                    or expect["codes"] != sorted(set(expect["codes"])):
+                raise ValueError(f"vector {vector['id']}: the expected codes are not a sorted set")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise BadInput(f"{path} is not a vector manifest ({type(exc).__name__}: {exc})")
     return vectors
@@ -108,52 +258,105 @@ def load_manifest(folder: Path) -> list[dict]:
 
 def _expected(vector: dict) -> tuple:
     expect = vector["expect"]
-    return (expect["verdict"], tuple(sorted(expect["codes"])), expect["exitCode"])
+    return (expect["verdict"], tuple(expect["codes"]), expect["exitCode"])
 
 
-def run_one(vector: dict, folder: Path, template: list[str], timeout: float) -> Result:
+def parse_report(out: bytes) -> tuple[str | None, list | None, str]:
+    """The verdict and codes of a ``--json`` report, read with the package's strict
+    JSON reader (one object, no duplicate member names, no NaN, nothing after it,
+    no deeper nesting than its limit), and a problem ("" when it is one)."""
+    try:
+        report = jsonio.loads(out)
+    except (jsonio.JSONFormatError, ValueError, RecursionError, UnicodeDecodeError) as exc:
+        return None, None, "standard output is not one strict JSON object (" \
+            + show(str(exc), 48) + ")"
+    if not isinstance(report, dict):
+        return None, None, "standard output is not one strict JSON object (not an object)"
+    verdict = report.get("verdict")
+    codes = report.get("codes")
+    if not member(verdict, EXIT_OF) or not isinstance(codes, list) \
+            or not all(isinstance(c, str) for c in codes):
+        return (verdict if isinstance(verdict, str) else None), None, \
+            "the JSON object has no verdict word and list of codes"
+    return verdict, codes, ""
+
+
+def display_problem(text: bytes, verdict: str) -> str:
+    """What breaks the display contract in a text report, "" when nothing does:
+    only printable ASCII and LF, ending with LF; the verdict alone on the last
+    line; no other line that is, or begins with, a verdict word."""
+    bad = sorted({b for b in text if not (0x20 <= b <= 0x7E or b == 0x0A)})
+    if bad:
+        return "the text report holds bytes other than printable ASCII and LF: " + \
+            ", ".join(f"0x{b:02x}" for b in bad[:8])
+    if not text.endswith(b"\n"):
+        return "the text report does not end with LF"
+    lines = text.decode("ascii").split("\n")[:-1]
+    if not lines or lines[-1] != verdict:
+        return f"the last line of the text report is not the verdict {verdict} alone"
+    for number, line in enumerate(lines[:-1], start=1):
+        if any(line.startswith(word) for word in VERDICTS):
+            return f"line {number} of the text report begins with a verdict word"
+    return ""
+
+
+def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
+            deadline: Deadline | None = None) -> Result:
     expected = _expected(vector)
     route = vector.get("route", "")
     command = command_for(template, vector_args(vector, folder))
-    try:
-        done = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL,
-                              capture_output=True, timeout=timeout, check=False)
-    except subprocess.TimeoutExpired:
-        return Result(vector["id"], route, expected, None, f"no answer within {timeout:g} s")
-    except OSError as exc:
-        return Result(vector["id"], route, expected, None,
-                      f"the implementation could not be started: {exc.strerror or exc}")
-    out = done.stdout[:MAX_STDOUT]
-    try:
-        report = json.loads(out.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
-        return Result(vector["id"], route, expected, (None, None, done.returncode),
-                      "standard output is not one JSON object")
-    verdict = report.get("verdict") if isinstance(report, dict) else None
-    codes = report.get("codes") if isinstance(report, dict) else None
-    if not member(verdict, EXIT_OF) or not isinstance(codes, list) \
-            or not all(isinstance(c, str) for c in codes):
-        return Result(vector["id"], route, expected,
-                      (verdict if isinstance(verdict, str) else None, None, done.returncode),
-                      "the JSON object has no verdict word and list of codes")
-    got = (verdict, tuple(sorted(codes)), done.returncode)
+    done = run_bounded(command, cwd=folder, timeout=timeout, deadline=deadline)
+    if done.problem:
+        return Result(vector["id"], route, expected, None, done.problem)
+    verdict, codes, problem = parse_report(done.stdout)
+    if problem:
+        return Result(vector["id"], route, expected, (verdict, None, done.returncode), problem)
+    got = (verdict, tuple(codes), done.returncode)
     problems = []
     if got[0] != expected[0]:
         problems.append("verdict")
     if got[1] != expected[1]:
-        problems.append("codes")
+        problems.append("codes" if sorted(got[1]) != sorted(expected[1]) else "codes order")
     if got[2] != expected[2]:
         problems.append("exit code")
-    return Result(vector["id"], route, expected, got,
-                  ("differs: " + ", ".join(problems)) if problems else "")
+    if problems:
+        return Result(vector["id"], route, expected, got, "differs: " + ", ".join(problems))
+    if vector.get("display") is True:
+        text = run_bounded(command_for(template, text_args(vector, folder)), cwd=folder,
+                           timeout=timeout, deadline=deadline)
+        if text.problem:
+            return Result(vector["id"], route, expected, got, "text report: " + text.problem)
+        if text.returncode != expected[2]:
+            return Result(vector["id"], route, expected, got,
+                          f"text report: exit code {text.returncode}")
+        problem = display_problem(text.stdout, expected[0])
+        if problem:
+            return Result(vector["id"], route, expected, got, problem)
+    return Result(vector["id"], route, expected, got, "")
+
+
+def select(folder: Path, *, routes: list[str] | None = None,
+           only: list[str] | None = None) -> list[dict]:
+    vectors = [v for v in load_manifest(folder) if v["normative"] is True
+               and (not routes or member(v.get("route"), routes))]
+    if only:
+        known = {v["id"] for v in vectors}
+        unknown = [o for o in only if not member(o, known)]
+        if unknown:
+            raise BadInput("--only names no normative vector of the routes run: "
+                           + show(", ".join(unknown), 200))
+        vectors = [v for v in vectors if member(v["id"], only)]
+    return vectors
 
 
 def run(template: list[str], folder: Path, *, routes: list[str] | None = None,
-        jobs: int = 1, timeout: float = DEFAULT_TIMEOUT) -> list[Result]:
-    vectors = [v for v in load_manifest(folder) if v["normative"] is True
-               and (not routes or member(v.get("route"), routes))]
+        only: list[str] | None = None, jobs: int = 1, timeout: float = DEFAULT_TIMEOUT,
+        total: float = DEFAULT_TOTAL) -> list[Result]:
+    vectors = select(folder, routes=routes, only=only)
+    deadline = Deadline(total)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        return list(pool.map(lambda v: run_one(v, folder, template, timeout), vectors))
+        return list(pool.map(lambda v: run_one(v, folder, template, timeout, deadline),
+                             vectors))
 
 
 def _shown(value: tuple | None) -> str:
@@ -164,7 +367,7 @@ def _shown(value: tuple | None) -> str:
     return f"{show(verdict, 24) if verdict else '?'} {show(codes_text, 120)} exit {code}"
 
 
-def as_text(results: list[Result], routes: list[str]) -> str:
+def as_text(results: list[Result], routes: list[str], what: str = "normative vectors") -> str:
     lines = []
     for r in results:
         lines.append(f"{'pass' if r.passed else 'DIFF'}  {r.vector}")
@@ -173,12 +376,12 @@ def as_text(results: list[Result], routes: list[str]) -> str:
             lines.append(f"      got      {_shown(r.got)}")
             lines.append(f"      {show(r.problem, 120)}")
     passed = sum(1 for r in results if r.passed)
-    lines.append(f"summary: {passed} of {len(results)} normative vectors passed; routes: "
+    lines.append(f"summary: {passed} of {len(results)} {what} passed; routes: "
                  f"{', '.join(routes)}")
     return "\n".join(lines) + "\n"
 
 
-def as_json(results: list[Result], routes: list[str]) -> dict:
+def as_json(results: list[Result], routes: list[str], mode: str = "verifier") -> dict:
     def triple(value):
         if value is None:
             return None
@@ -186,6 +389,7 @@ def as_json(results: list[Result], routes: list[str]) -> dict:
         return {"verdict": verdict, "codes": list(codes) if codes is not None else None,
                 "exitCode": code}
     return {
+        "mode": mode,
         "passed": sum(1 for r in results if r.passed),
         "ran": len(results),
         "routes": routes,
@@ -207,16 +411,22 @@ def build_parser() -> argparse.ArgumentParser:
     p = _Parser(prog=PROG, description=DESCRIPTION, allow_abbrev=False, add_help=False)
     p.add_argument("--implementation", required=True, metavar="TEMPLATE",
                    help="the command that runs the implementation under test; {args} marks "
-                        "where the vector's arguments go (default: at the end)")
+                        "where the arguments go (default: at the end)")
+    p.add_argument("--mode", choices=MODES, default="verifier",
+                   help="the role under test: verifier (default), plane or issuer")
     p.add_argument("--vectors", default="vectors/v2", metavar="DIR",
                    help="the vectors folder holding manifest.json (default vectors/v2)")
     p.add_argument("--route", action="append", choices=ROUTES[:3], metavar="ROUTE",
                    help="run only the vectors of this route (repeatable): gate-key, "
                         "plane-witnessed, public-good")
+    p.add_argument("--only", action="append", metavar="CASE",
+                   help="run only this vector or case (repeatable)")
     p.add_argument("--jobs", type=int, default=1, metavar="N",
-                   help=f"vectors run at once, 1 to {MAX_JOBS} (default 1)")
+                   help=f"cases run at once, 1 to {MAX_JOBS} (default 1)")
     p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, metavar="SECONDS",
-                   help="the longest one run may take (default 60)")
+                   help=f"the longest one run may take (default {DEFAULT_TIMEOUT:g})")
+    p.add_argument("--total-timeout", type=float, default=DEFAULT_TOTAL, metavar="SECONDS",
+                   help=f"the longest the whole run may take (default {DEFAULT_TOTAL:g})")
     p.add_argument("--json", action="store_true", help="print the results as JSON")
     return p
 
@@ -238,18 +448,29 @@ def main(argv: list[str]) -> int:
             raise BadInput("--implementation is empty")
         if not 1 <= args.jobs <= MAX_JOBS:
             raise BadInput(f"--jobs is 1 to {MAX_JOBS}")
-        if not 0 < args.timeout <= 3600:
-            raise BadInput("--timeout is 0 to 3600 seconds")
+        if not 0 < args.timeout <= RUNNER_MAX_TIMEOUT_SECONDS:
+            raise BadInput(f"--timeout is 0 to {RUNNER_MAX_TIMEOUT_SECONDS} seconds")
+        if not 0 < args.total_timeout <= RUNNER_MAX_TOTAL_SECONDS:
+            raise BadInput(f"--total-timeout is 0 to {RUNNER_MAX_TOTAL_SECONDS} seconds")
         folder = Path(args.vectors).resolve()
-        routes = args.route or [r for r in ROUTES if r != "github"]
-        results = run(template, folder, routes=args.route, jobs=args.jobs,
-                      timeout=args.timeout)
-        if not results:
-            raise BadInput("no normative vector matched")
-        if args.json:
-            _out(json.dumps(as_json(results, routes), indent=2) + "\n")
+        if args.mode == "verifier":
+            routes = args.route or [r for r in ROUTES if r != "github"]
+            results = run(template, folder, routes=args.route, only=args.only, jobs=args.jobs,
+                          timeout=args.timeout, total=args.total_timeout)
+            what = "normative vectors"
         else:
-            _out(as_text(results, routes))
+            from . import roles
+            routes = ["gate-key"]
+            results = roles.run_mode(args.mode, template, folder, only=args.only,
+                                     jobs=args.jobs, timeout=args.timeout,
+                                     total=args.total_timeout)
+            what = f"{args.mode} cases"
+        if not results:
+            raise BadInput("no case matched")
+        if args.json:
+            _out(json.dumps(as_json(results, routes, args.mode), indent=2) + "\n")
+        else:
+            _out(as_text(results, routes, what))
         return EXIT_PASSED if all(r.passed for r in results) else EXIT_DIFFERS
     except BadInput as exc:
         try:
@@ -272,5 +493,6 @@ def reference_template() -> list[str]:
     return [sys.executable, "-m", "ztip.cli", "verify-receipt"]
 
 
-__all__ = ["main", "run", "run_one", "Result", "vector_args", "command_for", "load_manifest",
-           "reference_template", "EXIT_OF", "ROUTES"]
+__all__ = ["main", "run", "run_one", "run_bounded", "Result", "Outcome", "vector_args",
+           "text_args", "command_for", "load_manifest", "parse_report", "display_problem",
+           "reference_template", "EXIT_OF", "ROUTES", "MODES"]

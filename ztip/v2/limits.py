@@ -1,4 +1,12 @@
-"""Size limits of ZTIP 2.0: every count and length a verifier accepts is bounded.
+"""Limits, sizes, times and counts of ZTIP 2.0, read from ONE table.
+
+The table is ``ztip/v2/constants.json``: every limit, size, time and count that a
+document in ``docs/v2`` states, each with its unit and the documents that state
+it. This module reads it and gives each entry as a module constant of the same
+name; the rest of the package imports them from here and never writes the
+number again. ``scripts/build-conformance-index.py --check`` holds the documents
+to the same table: a document that states a number the table does not hold, or
+holds for another document, fails the check.
 
 Everything a verifier reads before it checks a signature is chosen by whoever
 handed it the file, so nothing in a receipt or a contract may be unbounded. The
@@ -6,85 +14,99 @@ receipt reader (``ztip.v2.receipt``) applies the byte and line caps before it
 parses any JSON and refuses an oversized receipt with ``RECEIPT_TOO_LARGE``
 (rule R1); a contract text over its cap is refused unread (rule R0); the schemas
 carry the item caps as ``maxItems`` (a test holds the two to the same values);
-every string in the schemas has a ``maxLength``.
-
-Each cap is chosen to fit real use with room to spare, and the byte caps are
-chosen so that every statement the schemas allow, with every list at its cap
-and every string at its longest, still fits (the documents give the arithmetic).
+every string in the schemas has a ``maxLength``. Each cap's reason is its
+``meaning`` in the table and its arithmetic is in the documents.
 """
 
-#: Checks in one contract version, and results in one completion. GitHub Actions
-#: runs at most 256 jobs from one matrix, and level 2 runs one fresh job per
-#: check, so no level-2 contract can have more; real contracts have a handful.
-MAX_CHECKS = 256
+from __future__ import annotations
 
-#: Patterns in ``forbiddenPaths`` and in ``allowedPaths``, each. Real contracts
-#: list a few directories; 256 leaves room for generated lists.
-MAX_PATH_PATTERNS = 256
+import json
+from datetime import timedelta
+from pathlib import Path
 
-#: Level 2: signing workflows a contract allows, and approved commits of each.
-#: An operator approves each release of the signing workflow; 64 commits is
-#: years of releases, and older ones should be removed as they are retired.
-MAX_SIGNERS = 8
-MAX_SIGNER_DIGESTS = 64
+#: Where the table is.
+TABLE_PATH = Path(__file__).with_name("constants.json")
+#: The units a constant may have.
+UNITS = ("bytes", "seconds", "minutes", "days", "count", "characters", "columns", "exit")
 
-#: Repositories one gate key is enrolled for. A gate serves one developer
-#: machine; a developer working across more repositories enrolls again.
-MAX_REPOSITORIES = 256
 
-#: Reason codes in a completion: the issuer vocabulary has seven codes and each
-#: may appear once, so this is the vocabulary's size.
-MAX_ISSUER_CODES = 7
+def _load() -> dict[str, int]:
+    table = json.loads(TABLE_PATH.read_text("utf-8"))
+    values: dict[str, int] = {}
+    for entry in table["constants"]:
+        name, value, unit = entry["name"], entry["value"], entry["unit"]
+        if not isinstance(name, str):
+            raise ValueError("constants.json: a name is not a string")
+        if not isinstance(unit, str):
+            raise ValueError(f"constants.json: {name}: the unit is not a string")
+        if type(value) is not int or unit not in UNITS or name in values:
+            raise ValueError(f"constants.json: bad entry {name}")
+        values[name] = value
+    return values
 
-#: Reason codes in an acceptance: each code once, and room above the size of
-#: the acceptance vocabulary for codes later profiles add.
-MAX_ACCEPTANCE_CODES = 64
 
-#: Members of a software-version map (``issuer.software``, ``verifier.version``).
-MAX_SOFTWARE_ENTRIES = 16
+#: Every constant of the table, by name.
+CONSTANTS: dict[str, int] = _load()
 
-#: Algorithms in one digest set (in-toto lets a subject carry several).
-MAX_DIGEST_ALGORITHMS = 8
+MAX_CHECKS = CONSTANTS["MAX_CHECKS"]
+MAX_PATH_PATTERNS = CONSTANTS["MAX_PATH_PATTERNS"]
+MAX_SIGNERS = CONSTANTS["MAX_SIGNERS"]
+MAX_SIGNER_DIGESTS = CONSTANTS["MAX_SIGNER_DIGESTS"]
+MAX_REPOSITORIES = CONSTANTS["MAX_REPOSITORIES"]
+MAX_ISSUER_CODES = CONSTANTS["MAX_ISSUER_CODES"]
+MAX_ACCEPTANCE_CODES = CONSTANTS["MAX_ACCEPTANCE_CODES"]
+MAX_SOFTWARE_ENTRIES = CONSTANTS["MAX_SOFTWARE_ENTRIES"]
+MAX_DIGEST_ALGORITHMS = CONSTANTS["MAX_DIGEST_ALGORITHMS"]
+MAX_DIGEST_LENGTH = CONSTANTS["MAX_DIGEST_LENGTH"]
+MAX_SIGNATURES = CONSTANTS["MAX_SIGNATURES"]
+MAX_LINE_BYTES = CONSTANTS["MAX_LINE_BYTES"]
+MAX_LINES = CONSTANTS["MAX_LINES"]
+MAX_RECEIPT_BYTES = CONSTANTS["MAX_RECEIPT_BYTES"]
+MAX_CONTRACT_BYTES = CONSTANTS["MAX_CONTRACT_BYTES"]
+MAX_REVOCATION_BYTES = CONSTANTS["MAX_REVOCATION_BYTES"]
+MAX_REVOKED_KEYS = CONSTANTS["MAX_REVOKED_KEYS"]
+MAX_KEY_FILE_BYTES = CONSTANTS["MAX_KEY_FILE_BYTES"]
+MAX_TRUSTED_ROOT_BYTES = CONSTANTS["MAX_TRUSTED_ROOT_BYTES"]
+MAX_OUTPUT_BYTES = CONSTANTS["MAX_OUTPUT_BYTES"]
+MAX_DEPTH = CONSTANTS["MAX_DEPTH"]
+MAX_EXACT_INTEGER = CONSTANTS["MAX_EXACT_INTEGER"]
+MAX_FRACTION_DIGITS = CONSTANTS["MAX_FRACTION_DIGITS"]
+DEFAULT_NONCE_LIFETIME_MINUTES = CONSTANTS["DEFAULT_NONCE_LIFETIME_MINUTES"]
+MAX_NONCE_LIFETIME_MINUTES = CONSTANTS["MAX_NONCE_LIFETIME_MINUTES"]
+CLOCK_SKEW_SECONDS = CONSTANTS["CLOCK_SKEW_SECONDS"]
+DEFAULT_REVOCATION_MAX_AGE_DAYS = CONSTANTS["DEFAULT_REVOCATION_MAX_AGE_DAYS"]
+MAX_REVOCATION_AGE_DAYS = CONSTANTS["MAX_REVOCATION_AGE_DAYS"]
+REVOCATION_LIST_INTERVAL_DAYS = CONSTANTS["REVOCATION_LIST_INTERVAL_DAYS"]
+ENROLLMENT_VALIDITY_DAYS = CONSTANTS["ENROLLMENT_VALIDITY_DAYS"]
+PUBLIC_KEY_BYTES = CONSTANTS["PUBLIC_KEY_BYTES"]
+SIGNATURE_BYTES = CONSTANTS["SIGNATURE_BYTES"]
+SMALL_ORDER_ENCODING_COUNT = CONSTANTS["SMALL_ORDER_ENCODING_COUNT"]
+SHA1_HEX_LENGTH = CONSTANTS["SHA1_HEX_LENGTH"]
+SHA256_HEX_LENGTH = CONSTANTS["SHA256_HEX_LENGTH"]
+NAME_PART_MAX = CONSTANTS["NAME_PART_MAX"]
+GATE_ID_MAX = CONSTANTS["GATE_ID_MAX"]
+REPOSITORY_MAX = CONSTANTS["REPOSITORY_MAX"]
+EVENT_KIND_MAX = CONSTANTS["EVENT_KIND_MAX"]
+LABEL_MAX = CONSTANTS["LABEL_MAX"]
+HTTPS_URI_MAX = CONSTANTS["HTTPS_URI_MAX"]
+PATH_PATTERN_MAX = CONSTANTS["PATH_PATTERN_MAX"]
+GIT_REF_MAX = CONSTANTS["GIT_REF_MAX"]
+MAX_SHOWN = CONSTANTS["MAX_SHOWN"]
+REPORT_WIDTH = CONSTANTS["REPORT_WIDTH"]
+EXIT_ACCEPTED = CONSTANTS["EXIT_ACCEPTED"]
+EXIT_REFUSED = CONSTANTS["EXIT_REFUSED"]
+EXIT_BAD_INPUT = CONSTANTS["EXIT_BAD_INPUT"]
+EXIT_INCOMPLETE = CONSTANTS["EXIT_INCOMPLETE"]
+EXIT_PARTIAL = CONSTANTS["EXIT_PARTIAL"]
+EXIT_INTERNAL_ERROR = CONSTANTS["EXIT_INTERNAL_ERROR"]
+RUNNER_MAX_OUTPUT_BYTES = CONSTANTS["RUNNER_MAX_OUTPUT_BYTES"]
+RUNNER_MAX_ERROR_BYTES = CONSTANTS["RUNNER_MAX_ERROR_BYTES"]
+RUNNER_DEFAULT_TIMEOUT_SECONDS = CONSTANTS["RUNNER_DEFAULT_TIMEOUT_SECONDS"]
+RUNNER_MAX_TIMEOUT_SECONDS = CONSTANTS["RUNNER_MAX_TIMEOUT_SECONDS"]
+RUNNER_DEFAULT_TOTAL_SECONDS = CONSTANTS["RUNNER_DEFAULT_TOTAL_SECONDS"]
+RUNNER_MAX_TOTAL_SECONDS = CONSTANTS["RUNNER_MAX_TOTAL_SECONDS"]
+RUNNER_MAX_JOBS = CONSTANTS["RUNNER_MAX_JOBS"]
 
-#: Longest digest value in a digest set: 128 hex characters is SHA-512.
-MAX_DIGEST_LENGTH = 128
-
-#: Signature entries on one DSSE envelope. One per signer is the normal case;
-#: each further entry costs a signature verification.
-MAX_SIGNATURES = 16
-
-#: Bytes in one receipt line, without its LF: the envelope, its base64 payload
-#: and its signatures. The largest completion the schemas allow (256 checks, every
-#: string at its longest) is under 300 KiB as a line.
-MAX_LINE_BYTES = 512 * 1024
-
-#: Lines in one receipt file: three ZTIP lines and room for lines of other kinds,
-#: which a verifier ignores.
-MAX_LINES = 16
-
-#: Bytes in one receipt file. Three lines at their largest fit with room to spare.
-MAX_RECEIPT_BYTES = 2 * 1024 * 1024
-
-#: Bytes in one contract text. The largest contract the schema allows (256
-#: checks, 256 forbidden and 256 allowed path patterns of the longest length)
-#: is under 600 KiB.
-MAX_CONTRACT_BYTES = 1024 * 1024
-
-#: Bytes in a revocation list file (one envelope line). A list of
-#: ``MAX_REVOKED_KEYS`` entries is about 600 KiB as a line.
-MAX_REVOCATION_BYTES = 1024 * 1024
-
-#: Keys one revocation list names. A plane enrolls one gate key per developer
-#: machine and replaces each every 90 days; retired keys may be dropped from the
-#: list once every enrollment of theirs has expired.
-MAX_REVOKED_KEYS = 4096
-
-#: Bytes in a public key file a verifier is given (PEM or base64 of 32 bytes).
-MAX_KEY_FILE_BYTES = 4096
-
-#: Bytes in a Sigstore trusted root file. Sigstore's public-good root is about
-#: 7 KiB and GitHub's about 32 KiB.
-MAX_TRUSTED_ROOT_BYTES = 1024 * 1024
-
-#: Bytes in a kept check output a verifier is given (rule R25).
-MAX_OUTPUT_BYTES = 16 * 1024 * 1024
+#: The same times as durations.
+CLOCK_SKEW = timedelta(seconds=CLOCK_SKEW_SECONDS)
+DEFAULT_REVOCATION_MAX_AGE = timedelta(days=DEFAULT_REVOCATION_MAX_AGE_DAYS)

@@ -27,6 +27,14 @@ from typing import Any, Mapping, Sequence
 
 from . import rules as R
 from .display import fold, show
+from .limits import (
+    EXIT_ACCEPTED,
+    EXIT_BAD_INPUT,
+    EXIT_INCOMPLETE,
+    EXIT_INTERNAL_ERROR,
+    EXIT_PARTIAL,
+    EXIT_REFUSED,
+)
 from .model import ContractHistory, ContractVersion, JudgedRepository, TrustAnchors
 from .receipt import parse
 from .signatures import key_id, signed_by
@@ -43,9 +51,8 @@ from .verdict import ACCEPTED, INCOMPLETE, PARTIAL, REFUSED, Inputs, Verdict, ev
 #: Exit codes of ``ztip verify-receipt``. 0 means ACCEPTED and nothing else. 2 is
 #: bad input: something the auditor supplied about themselves (a flag, a path, an
 #: anchor file), and also help and version. 5 is an internal error: no verdict.
-EXIT_CODES = {ACCEPTED: 0, REFUSED: 1, INCOMPLETE: 3, PARTIAL: 4}
-EXIT_BAD_INPUT = 2
-EXIT_INTERNAL_ERROR = 5
+EXIT_CODES = {ACCEPTED: EXIT_ACCEPTED, REFUSED: EXIT_REFUSED, INCOMPLETE: EXIT_INCOMPLETE,
+              PARTIAL: EXIT_PARTIAL}
 
 #: The level values the protocol defines; anything else is printed as unknown.
 KNOWN_LEVELS = (EARLY_WARNING, LEVEL_1, LEVEL_2)
