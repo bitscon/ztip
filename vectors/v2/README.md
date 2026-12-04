@@ -79,6 +79,24 @@ flag a vector leaves out is not given.
 | `settled-public-good-no-root-sha256` | public-good without the Sigstore trusted root: the certificate is not verified, so not accepted: not checked | INCOMPLETE |
 | `settled-public-good-no-root-partial-sha1` | public-good without the trusted root, with a partial verdict asked for: still not checked, never partial | INCOMPLETE |
 | `settled-public-good-no-root-partial-sha256` | public-good without the trusted root, with a partial verdict asked for: still not checked, never partial | INCOMPLETE |
+| `settled-member-duplicate-sha1` | a line whose object gives one member name twice, with the same value: not one strict JSON object, refused | REFUSED |
+| `settled-member-duplicate-sha256` | a line whose object gives one member name twice, with the same value: not one strict JSON object, refused | REFUSED |
+| `settled-member-case-folded-sha1` | a line whose object gives two member names that are equal after case folding: refused | REFUSED |
+| `settled-member-case-folded-sha256` | a line whose object gives two member names that are equal after case folding: refused | REFUSED |
+| `settled-depth-at-limit-sha1` | a line nested exactly 64 arrays and objects deep, the limit: read | ACCEPTED |
+| `settled-depth-at-limit-sha256` | a line nested exactly 64 arrays and objects deep, the limit: read | ACCEPTED |
+| `settled-depth-one-past-sha1` | a line nested 65 arrays and objects deep, one past the limit: refused | REFUSED |
+| `settled-depth-one-past-sha256` | a line nested 65 arrays and objects deep, one past the limit: refused | REFUSED |
+| `settled-second-signature-sha1` | the acceptance line carries two signatures and only the second is the plane's: every signature entry is tried | ACCEPTED |
+| `settled-second-signature-sha256` | the acceptance line carries two signatures and only the second is the plane's: every signature entry is tried | ACCEPTED |
+| `settled-hostile-display-sha1` | the completion claims a level holding an escape sequence, a carriage return and line feeds followed by a verdict word: refused, and the text report shows it as visible escapes with the real verdict alone on the last line | REFUSED |
+| `settled-hostile-display-sha256` | the completion claims a level holding an escape sequence, a carriage return and line feeds followed by a verdict word: refused, and the text report shows it as visible escapes with the real verdict alone on the last line | REFUSED |
+| `settled-current-contract-listed-first-sha1` | two contract versions are given and the current one is listed first: which is current comes from the plane's signed acceptance, never from the order | ACCEPTED |
+| `settled-current-contract-listed-first-sha256` | two contract versions are given and the current one is listed first: which is current comes from the plane's signed acceptance, never from the order | ACCEPTED |
+| `settled-completion-failed-own-code-sha1` | the completion failed and the plane's acceptance names another code only: the verdict still carries COMPLETION_FAILED, which is the verifier's own | REFUSED |
+| `settled-completion-failed-own-code-sha256` | the completion failed and the plane's acceptance names another code only: the verdict still carries COMPLETION_FAILED, which is the verifier's own | REFUSED |
+| `settled-plane-codes-filtered-sha1` | the plane's FAILED acceptance lists a verdict word among its codes: only reason codes are copied into the verdict | REFUSED |
+| `settled-plane-codes-filtered-sha256` | the plane's FAILED acceptance lists a verdict word among its codes: only reason codes are copied into the verdict | REFUSED |
 
 ## One receipt for every reason code
 
@@ -158,13 +176,22 @@ Each shows one point the documents now state, for both tree sizes.
 | `settled-binding-type-list-sha1` | `settled-binding-type-list-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `ENFORCEMENT_EVIDENCE_MISSING`, `REPOSITORY_MISMATCH`, `SIGNATURE_INVALID`, `STATEMENT_INVALID` | the completion's binding type is a list, not a string: a coded refusal, never an internal error |
 | `settled-binding-type-object-sha1` | `settled-binding-type-object-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `ENFORCEMENT_EVIDENCE_MISSING`, `REPOSITORY_MISMATCH`, `SIGNATURE_INVALID`, `STATEMENT_INVALID` | the completion's binding type is an object, not a string: a coded refusal, never an internal error |
 | `settled-certificate-two-uris-sha1` | `settled-certificate-two-uris-sha256` | REFUSED | `REPOSITORY_MISMATCH`, `SIGNER_NOT_ALLOWED` | public-good: the certificate's alternative name holds two URIs, not exactly one |
+| `settled-completion-failed-own-code-sha1` | `settled-completion-failed-own-code-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `COMPLETION_FAILED`, `TIME_INVALID` | the completion failed and the plane's acceptance names another code only: the verdict still carries COMPLETION_FAILED, which is the verifier's own |
+| `settled-current-contract-listed-first-sha1` | `settled-current-contract-listed-first-sha256` | ACCEPTED | none | two contract versions are given and the current one is listed first: which is current comes from the plane's signed acceptance, never from the order |
+| `settled-depth-at-limit-sha1` | `settled-depth-at-limit-sha256` | ACCEPTED | none | a line nested exactly 64 arrays and objects deep, the limit: read |
+| `settled-depth-one-past-sha1` | `settled-depth-one-past-sha256` | REFUSED | `ACCEPTANCE_MISSING`, `ENVELOPE_INVALID` | a line nested 65 arrays and objects deep, one past the limit: refused |
 | `settled-failed-codes-sorted-sha1` | `settled-failed-codes-sorted-sha256` | REFUSED | `NONCE_REUSED`, `TIME_INVALID` | a FAILED acceptance's codes are copied into the verdict, sorted |
+| `settled-hostile-display-sha1` | `settled-hostile-display-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `LEVEL_INSUFFICIENT`, `LEVEL_OVERCLAIMED`, `REPOSITORY_MISMATCH`, `STATEMENT_INVALID` | the completion claims a level holding an escape sequence, a carriage return and line feeds followed by a verdict word: refused, and the text report shows it as visible escapes with the real verdict alone on the last line |
+| `settled-member-case-folded-sha1` | `settled-member-case-folded-sha256` | REFUSED | `ACCEPTANCE_MISSING`, `ENVELOPE_INVALID` | a line whose object gives two member names that are equal after case folding: refused |
+| `settled-member-duplicate-sha1` | `settled-member-duplicate-sha256` | REFUSED | `ACCEPTANCE_MISSING`, `ENVELOPE_INVALID` | a line whose object gives one member name twice, with the same value: not one strict JSON object, refused |
 | `settled-no-revocations-sha1` | `settled-no-revocations-sha256` | PARTIAL | none | no revocation list is given and nothing else is missing: partial without being asked for |
 | `settled-no-tree-sha1` | `settled-no-tree-sha256` | INCOMPLETE | none | no tree is given: the subject is not compared, nothing refused, so the verdict is not accepted: not checked |
 | `settled-other-receipt-future-sha1` | `settled-other-receipt-future-sha256` | REFUSED | `TIME_INVALID` | another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree |
 | `settled-other-receipt-unsigned-sha1` | `settled-other-receipt-unsigned-sha256` | REFUSED | `SIGNATURE_INVALID` | bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input |
 | `settled-partial-asked-sha1` | `settled-partial-asked-sha256` | PARTIAL | none | no tree is given and an offline partial verdict is asked for: partial, never accepted |
+| `settled-plane-codes-filtered-sha1` | `settled-plane-codes-filtered-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `STATEMENT_INVALID`, `TIME_INVALID` | the plane's FAILED acceptance lists a verdict word among its codes: only reason codes are copied into the verdict |
 | `settled-public-good-no-root-sha1` | `settled-public-good-no-root-sha256` | INCOMPLETE | none | public-good without the Sigstore trusted root: the certificate is not verified, so not accepted: not checked |
 | `settled-public-good-no-root-partial-sha1` | `settled-public-good-no-root-partial-sha256` | INCOMPLETE | none | public-good without the trusted root, with a partial verdict asked for: still not checked, never partial |
 | `settled-revocations-future-sha1` | `settled-revocations-future-sha256` | REFUSED | `TIME_INVALID` | the revocation list is dated a second past the verifier's clock plus the five-minute skew |
 | `settled-revocations-stale-sha1` | `settled-revocations-stale-sha256` | PARTIAL | none | the revocation list is more than 7 days old at the verifier's clock |
+| `settled-second-signature-sha1` | `settled-second-signature-sha256` | ACCEPTED | none | the acceptance line carries two signatures and only the second is the plane's: every signature entry is tried |

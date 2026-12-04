@@ -186,6 +186,11 @@ def _nested(depth, opener="[", closer="]"):
     return opener * depth + closer * depth
 
 
+#: The depth limit the documents state, written here and not read from the code under
+#: test: a test that reads the constant it checks cannot fail when the constant is wrong.
+DEPTH_LIMIT = 64
+
+
 @pytest.mark.requirement("RF-6")
 @pytest.mark.parametrize("opener,closer,leaf", [("[", "]", ""), ("[", "]", "1"),
                                                 ('{"a":', "}", None)])
@@ -194,13 +199,13 @@ def test_the_depth_limit_is_exact_on_both_sides(opener, closer, leaf):
         if leaf is None:
             return '{"a":' * (depth - 1) + "{}" + "}" * (depth - 1)
         return opener * depth + leaf + closer * depth
-    jsonio.loads(doc(jsonio.MAX_DEPTH))
+    jsonio.loads(doc(DEPTH_LIMIT))
     with pytest.raises(jsonio.JSONFormatError, match="nested"):
-        jsonio.loads(doc(jsonio.MAX_DEPTH + 1))
+        jsonio.loads(doc(DEPTH_LIMIT + 1))
 
 
 def test_the_schema_validator_uses_the_same_exact_depth_limit():
-    assert schema.MAX_DEPTH == jsonio.MAX_DEPTH
+    assert schema.MAX_DEPTH == DEPTH_LIMIT
     _, completion, _ = statements()
 
     def with_extra(depth):
@@ -209,10 +214,10 @@ def test_the_schema_validator_uses_the_same_exact_depth_limit():
             value = [value]
         completion["predicate"]["extra"] = value   # root, predicate, then depth - 2 arrays
         return completion
-    assert jsonio.nesting(with_extra(jsonio.MAX_DEPTH)) == jsonio.MAX_DEPTH
-    assert schema.validate("completion", with_extra(jsonio.MAX_DEPTH)) == []
+    assert jsonio.nesting(with_extra(DEPTH_LIMIT)) == DEPTH_LIMIT
+    assert schema.validate("completion", with_extra(DEPTH_LIMIT)) == []
     assert any("nested" in p for p in schema.validate("completion",
-                                                      with_extra(jsonio.MAX_DEPTH + 1)))
+                                                      with_extra(DEPTH_LIMIT + 1)))
 
 
 @pytest.mark.requirement("RF-4")
