@@ -29,8 +29,9 @@ def render() -> str:
         "title": "ZTIP 2.0 identifiers",
         "description": (
             "The restricted character set for identifiers in ZTIP statements: "
-            "repository names, gate ids, check ids, session ids, agent names and "
-            "event kinds. Generated from ztip/v2/identifiers.py by "
+            "repository names, gate ids, check ids, session ids, agent names, "
+            "event kinds, version labels, https URIs and contract path patterns. "
+            "Generated from ztip/v2/identifiers.py by "
             "scripts/generate-identifier-schema.py; do not edit by hand."),
         "$comment": (
             "Patterns end with " + SCHEMA_END + " rather than $: validators that use "

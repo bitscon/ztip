@@ -11,7 +11,8 @@ Line   Statement                   Signed by
 3      acceptance (SLSA summary)   the plane's acceptance key
 =====  ==========================  ======================================
 
-Line 1 is present at early warning and level 1, absent at level 2.
+Line 1 is present at early warning and level 1, absent at level 2. Lines are
+found by predicate type, never by position (``ztip.v2.receipt``).
 """
 
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
@@ -27,6 +28,14 @@ ACCEPTANCE_PREDICATE = "https://slsa.dev/verification_summary/v1"
 #: Extension fields ZTIP adds to the SLSA verification summary.
 REASON_CODES_EXTENSION = ZTIP_BASE + "reasonCodes"
 NONCE_EXTENSION = ZTIP_BASE + "nonce"
+#: When the plane issued the nonce (its own clock), so an offline verifier can
+#: hold ``issuedOn`` between the nonce and the acceptance (R19).
+NONCE_ISSUED_EXTENSION = ZTIP_BASE + "nonceIssuedOn"
+#: The contract version current at ``timeVerified``: the plane's sequence number
+#: and the digest of its exact bytes (R9, R11, R12, R20).
+CURRENT_CONTRACT_EXTENSION = ZTIP_BASE + "currentContract"
+#: The work session the plane minted: its id and the plane-recorded start (R21).
+SESSION_EXTENSION = ZTIP_BASE + "session"
 
 #: Assurance levels, lowest first.
 EARLY_WARNING = "early-warning"

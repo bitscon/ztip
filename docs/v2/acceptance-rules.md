@@ -1,62 +1,141 @@
 # ZTIP 2.0 acceptance rules
 
-Status: ZTIP 2.0 development draft. Code: [`ztip/v2/rules.py`](../../ztip/v2/rules.py).
+Status: ZTIP 2.0 development draft. Code: [`ztip/v2/rules.py`](../../ztip/v2/rules.py) (the
+rules) and [`ztip/v2/verdict.py`](../../ztip/v2/verdict.py) (the one verdict).
 Tests: [`tests/test_v2_rules.py`](../../tests/test_v2_rules.py), one passing and at least one
-failing case per rule, and a table test that holds this page, the code and the schemas to
-the same codes.
+failing case per rule, and table tests that hold this page, the code and the schemas to the
+same rules and codes; [`tests/test_v2_verdict.py`](../../tests/test_v2_verdict.py) for the
+verdict.
 
-The plane runs every rule before it signs an acceptance summary. An offline verifier runs
-every rule it has the inputs for and lists the rest as not checked. A rule has three
-outcomes: it held; it refused, with reason codes (every condition that was true is
-recorded); or it was not checked because an input was not supplied. Only a set of results
-in which every rule held is accepted.
+The plane runs every rule before it signs an acceptance summary. A verifier holding a
+receipt runs every rule too. Each rule is a pure function over parsed statements and
+explicit inputs; none reads a clock, a file or the network. No rule raises on any JSON
+value: an attacker chooses the shape of what reaches a verifier, so a malformed statement
+is refused with a code, never crashed on.
 
-Each rule is a pure function over parsed statements and explicit inputs: the tree in hand,
-the contract versions, the enrollment, the nonce record, the current time. None reads a
-clock, a file or the network.
+## The verdict
 
-Signature verification is not part of this release of the package. The rules marked
-"needs the signature verifier" are declared with their inputs and refuse until it exists: a
-signature nobody checked counts as invalid. The other rules assume their statements came
-out of envelopes whose signatures were verified; alone, they show consistency, not
-authenticity.
+One function, `evaluate`, runs every rule in the table below against one input bundle and
+decides. It needs exactly one result for every rule id. A receipt is **accepted** only
+when all of these hold:
 
-| Rule | Testable statement | Inputs | Decided | Reason codes |
+- every rule held;
+- the completion's `result` is `PASSED`;
+- the acceptance's `verificationResult` is `PASSED`;
+- R23 decided `PASSED`: the newest acceptance for the tree passed.
+
+Otherwise the verdict is **refused**, with every reason code that applies. When the
+completion itself says `FAILED`, the verdict carries `COMPLETION_FAILED`, which is also
+the code the plane writes into a `FAILED` acceptance for a failed completion. When the
+acceptance says `FAILED`, the verdict carries the acceptance's own codes.
+
+When nothing refused but some rule could not be checked because an input was not given,
+the verdict is **not accepted: not checked** (the rules are listed). A caller that asks
+for an offline partial verdict gets **partial: not checked ...** instead: a different,
+named outcome, never the word accepted. The per-rule functions stay available as building
+blocks; there is no other public way to turn results into "accepted".
+
+The rules marked "needs the signature verifier" refuse until it exists: a signature
+nobody checked counts as invalid. Until then no receipt is accepted. The other rules
+assume their statements came out of envelopes whose signatures were verified; alone, they
+show consistency, not authenticity.
+
+## Required inputs
+
+| Input | Why it is required |
+|---|---|
+| The receipt file's exact bytes | Line digests are computed by the verifier, never taken from anyone ([receipt file](receipt-file.md)). |
+| The repository being judged: name, address, and numeric id at level 2 | The verifier says which repository it is asking about. The completion, the enrollment's repository list (or the certificate at level 2), every contract text in hand and the acceptance's `resourceUri` must all name it (R7, R22). |
+| The expected plane id | The verifier's trust anchor names it. The enrollment's `plane.id`, the completion's `plane.id` (the nonce's issuer) and the acceptance's `verifier.id` must all equal it (R7, R18, R22). |
+
+Optional inputs: the tree computed from the repository (R6); the contract texts, each as
+the exact bytes the plane serves (R0, R9 to R13, R17, R18, R20, R21); the plane's nonce
+and session records and its numbered contract history (online); the level-2 certificate's
+verified claims (R7); kept check outputs (R25); other acceptances for the same tree
+(R23).
+
+## Times
+
+Every time is RFC 3339 in UTC with a `Z` suffix and ASCII digits, with at most six
+fraction digits (microseconds): a seventh digit is refused, never truncated. A leap
+second (`:60`) is refused. The gate's times are never taken on their own word: the
+completion's `issuedOn` must fall between the plane's nonce issue time and the plane's
+`timeVerified`, each with five minutes of clock skew (R19), and the signing key's
+enrollment is judged at the plane's `timeVerified`, never at a time the gate wrote (R3).
+
+## Numbers
+
+Wherever a field is an integer (`issuer.profile`, `enforcement.gaps`,
+`minIssuerProfile`, `nonceLifetimeMinutes`, `currentContract.number`), it is a JSON number
+written without a fraction or exponent. `1.0` is refused, although JSON Schema 2020-12
+alone would accept it; ZTIP verifiers read numbers as written.
+
+## The rules
+
+"Offline" says what a verifier without the plane's own records does: it uses what the
+plane wrote into its signed acceptance, or reports the rule not checked.
+
+| Rule | Testable statement | Reason codes | Inputs | Offline |
 |---|---|---|---|---|
-| R1 | Each line is a DSSE envelope with payload type `application/vnd.in-toto+json`, a non-empty base64 payload and at least one non-empty signature | the envelope | here (shape only) | `ENVELOPE_INVALID` |
-| R2 | Each signature verifies under a trusted key for its role; the `keyid` only narrows the search | every envelope; trusted keys by role | needs the signature verifier | `SIGNATURE_INVALID` |
-| R3 | The signing key was enrolled and not revoked at `issuedOn` | the enrollment; the completion; a plane-signed revocation list | needs the signature verifier | `KEY_REVOKED`, `KEY_EXPIRED` |
-| R4 | Statement type and predicate type are the known v1 values, line by line | the statements | here | `PREDICATE_UNKNOWN` |
-| R5 | Exactly one subject, a `gitTree` whose length matches `objectFormat`; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | the statements | here | `SUBJECT_INVALID` |
-| R6 | The subject equals the tree being judged, computed by the verifier | the completion; the tree in hand | here | `SUBJECT_MISMATCH` |
-| R7 | The repository equals the binding: at early warning and level 1, line 1 (by digest), its repository list and its gate id; at level 2, the certificate's repository address and numeric id as published with the contract | the completion; the enrollment and its envelope digest, or the certificate's claims and the contract | here; the level-2 claims come from the signature verifier | `REPOSITORY_MISMATCH` |
-| R8 | The level claimed is not above the key's ceiling; a ceiling of `level-1` holds only with a `PASSED` posture; an enrolled key never reaches `level-2` | the completion; the enrollment | here | `LEVEL_OVERCLAIMED` |
-| R9 | The level is at least what the current contract requires for a merge; a contract that does not say requires `level-1`; `early-warning` is enough only when the contract says so itself | the completion; the contract versions | here | `LEVEL_INSUFFICIENT` |
-| R10 | The repository has a published contract, and the completion's contract digest names one of its versions | the completion; the contract versions | here | `POLICY_NOT_PUBLISHED`, `CONTRACT_UNKNOWN` |
-| R11 | An older contract version passes only if the current one does not tighten it: a check added or redefined, a forbidden path added, an allowed path removed or reworded, an allow-list introduced, runtime enforcement switched on, or a member the rule does not know | the completion; the contract versions with texts | here | `CONTRACT_TIGHTENED`, `CONTRACT_UNVERIFIABLE` |
-| R12 | When an older version is named and its text or the current text is not in hand, R11 cannot be decided and fails closed | the completion; the contract versions | here | `CONTRACT_UNVERIFIABLE` |
-| R13 | Every check of the named contract version has exactly one result, matched by id and definition digest | the completion; the named contract text | here | `RESULTS_DO_NOT_COVER_REQUEST`, `CHECK_DEFINITION_MISMATCH` |
-| R14 | No check definition comes from the tree under test: its source is `contract` or `base-revision` | the completion | here | `CHECK_SOURCE_UNTRUSTED` |
-| R15 | `PASSED` needs at least one check, every check `PASSED` and no reason code; `FAILED` needs a reason code | the completion | here | `NO_CHECK_RESULTS`, `RESULTS_CONTRADICT_STATUS`, `REASON_CODES_INCONSISTENT` |
-| R16 | Level 1 and level 2 need `cleanCopy` true | the completion | here | `NOT_CLEAN_COPY` |
-| R17 | Every identifier (repository, gate, check, session) uses the restricted characters of [identifiers.md](identifiers.md); identifiers are never placed inside a command | the completion; the enrollment | here (the second half binds implementations) | `IDENTIFIER_INVALID` |
-| R18 | The nonce was issued by this plane for this repository and tree, used once, within its lifetime (60 minutes unless the contract raises it, never above 24 hours); offline, it equals the nonce in the acceptance line | the completion and its envelope digest; the nonce record; the current time; or, offline, the acceptance line | here | `NONCE_UNKNOWN`, `NONCE_REUSED`, `NONCE_EXPIRED` |
-| R19 | `startedOn` <= `finishedOn` <= `issuedOn`, all RFC 3339 UTC, none more than 5 minutes in the future | the completion; the current time | here | `TIME_INVALID` |
-| R20 | `issuer.profile` is at least the current contract's minimum | the completion; the contract versions | here | `ISSUER_PROFILE_TOO_OLD` |
-| R21 | If the named contract version requires runtime enforcement, the enforcement block is present, inside the issuer's own statement, and covers `startedOn` to `finishedOn` with no gap | the completion; the named contract text | here | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` |
-| R22 | The acceptance line names the same subject, names lines 1 and 2 by digest, and its policy digest equals the completion's contract digest; its verifier, result, level, reason codes, nonce and repository address agree with the completion and the contract | the completion; the acceptance line; the envelope digests; the contract versions | here | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` |
-| R22.signature | The acceptance line is signed by the plane acceptance key | line 3's envelope; the plane's public key | needs the signature verifier | `SIGNATURE_INVALID` |
-| R23 | Two or more receipts for one tree and repository: all are kept; the newest acceptance decides and the answer says "passed after N failures"; two newest with the same time and different results fail | every acceptance for the tree | here | `CONFLICTING_RECEIPTS` |
-| R24 | An unsigned receipt in the old format counts only during the changeover grace; a newly shipped one never counts | whether the receipt is legacy and newly shipped; the end of the grace; the current time | here | `LEGACY_UNSIGNED` |
-| R25 | If a check output is supplied, its SHA-256 equals the check's `outputDigest` | the completion; the supplied outputs | here | `EVIDENCE_DIGEST_MISMATCH` |
+| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt has one completion line and at most one line of each known kind | `STATEMENT_INVALID` | the receipt; the contract texts | same |
+| R1 | The file is lines ending in a single LF, no CR, no empty line; each line is a DSSE envelope with payload type `application/vnd.in-toto+json`, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`; no duplicate member names | `ENVELOPE_INVALID` | the receipt | same |
+| R2 | For each line, at least one signature verifies under a trusted key for that line's role; other signatures on the line are ignored; the `keyid` only narrows the search | `SIGNATURE_INVALID` | every envelope; trusted keys by role | needs the signature verifier |
+| R3 | At the plane's `timeVerified`, the signing key's enrollment was valid (`validFrom` <= time <= `validUntil`, issued no later) and the key was not revoked | `KEY_REVOKED`, `KEY_EXPIRED` | the enrollment; `timeVerified`; a plane-signed revocation list | the validity window is decided (`KEY_EXPIRED`); the rest needs the signature verifier |
+| R4 | Statement type and predicate type are the known v1 values, line by line | `PREDICATE_UNKNOWN` | the statements | same |
+| R5 | Exactly one subject; its `gitTree` is 40 hex for `objectFormat` `sha1` and 64 for `sha256`, and the two must agree (neither wins); other digest algorithms are ignored; the acceptance names a tree of the same format; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | `SUBJECT_INVALID` | the statements | same |
+| R6 | The subject equals the tree being judged, computed by the verifier | `SUBJECT_MISMATCH` | the completion; the tree in hand | not checked without the tree |
+| R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address; at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2, the certificate's repository address and numeric id are the judged repository's and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier |
+| R8 | The level claimed is not above the key's ceiling; a ceiling of `level-1` holds only with a `PASSED` posture; an enrolled key never reaches `level-2` | `LEVEL_OVERCLAIMED` | the completion; the enrollment | same |
+| R9 | The level is at least what the current contract requires for a merge; a contract that does not say requires `level-1`; `early-warning` is enough only when the contract says so itself | `LEVEL_INSUFFICIENT` | the completion; the current contract text | current = the acceptance's `currentContract`; not checked without its text |
+| R10 | The repository has a published contract, and the completion's contract digest names one of its versions | `POLICY_NOT_PUBLISHED`, `CONTRACT_UNKNOWN` | the completion; the contract versions | the supplied contract files |
+| R11 | An older contract version passes only if the current one does not tighten it: a check added or redefined, a forbidden path added, an allowed path removed or reworded, an allow-list introduced, runtime enforcement switched on, the repository's address or id changed, or a member the rule does not know (at the top level, in the repository block, in a check or in a check's definition) | `CONTRACT_TIGHTENED`, `CONTRACT_UNVERIFIABLE` | the completion; the contract versions with texts; which version is current | current = the acceptance's `currentContract`; without it, not checked |
+| R12 | When an older version is named and its text or the current text is not in hand, R11 cannot be decided and fails closed | `CONTRACT_UNVERIFIABLE` | the completion; the contract versions; which version is current | as R11 |
+| R13 | The results answer exactly the named contract's checks: each check exactly once, matched by id and definition digest; no result for a check the contract does not have; a `PASSED` completion under a contract with no checks is refused | `RESULTS_DO_NOT_COVER_REQUEST`, `CHECK_DEFINITION_MISMATCH`, `CHECK_NOT_IN_CONTRACT`, `NO_CHECK_RESULTS` | the completion; the named contract text | not checked without the text |
+| R14 | No check definition comes from the tree under test: its source is `contract` or `base-revision` | `CHECK_SOURCE_UNTRUSTED` | the completion | same |
+| R15 | `PASSED` needs at least one check, every check `PASSED` and no reason code; `FAILED` needs a reason code; every reason code is an issuer code, listed once | `NO_CHECK_RESULTS`, `RESULTS_CONTRADICT_STATUS`, `REASON_CODES_INCONSISTENT` | the completion | same |
+| R16 | Level 1 and level 2 need `cleanCopy` true | `NOT_CLEAN_COPY` | the completion | same |
+| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second half binds implementations) |
+| R18 | The nonce was issued by the expected plane for this repository and tree, used once, within its lifetime (60 minutes unless the contract raises it, never above 24 hours); reuse and expiry are both reported when both are true | `NONCE_UNKNOWN`, `NONCE_REUSED`, `NONCE_EXPIRED` | the completion and its line digest; the plane's nonce record and time | the nonce equals the acceptance's; the plane's `timeVerified` is within the named contract's lifetime after its `nonceIssuedOn`; not checked without the named contract text |
+| R19 | `startedOn` <= `finishedOn` <= `issuedOn`; the plane's nonce issue time <= `issuedOn` <= the plane's `timeVerified`, with five minutes of skew; a `timeVerified` ahead of the verifier's own clock by more than the skew is refused | `TIME_INVALID` | the completion; the plane's nonce issue time and `timeVerified`; optionally the verifier's clock | `nonceIssuedOn` and `timeVerified` from the acceptance |
+| R20 | `issuer.profile` is at least the current contract's minimum | `ISSUER_PROFILE_TOO_OLD` | the completion; the current contract text | as R9 |
+| R21 | If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record | the session id and start from the acceptance; refused if the plane named none |
+| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |
+| R22.signature | The acceptance line is signed by the plane acceptance key | `SIGNATURE_INVALID` | line 3's envelope; the plane's public key | needs the signature verifier |
+| R23 | All receipts for one tree and repository are kept; the newest acceptance decides and the answer says "passed after N failures"; a newest `FAILED` is refused; two newest with the same time and different results conflict | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED` | this receipt's acceptance; every other acceptance for the tree | the acceptances the holder has |
+| R24 | An unsigned receipt in the old format counts only during the changeover grace; a newly shipped one never counts | `LEGACY_UNSIGNED` | whether the receipt is legacy and newly shipped; the end of the grace; the current time | a ZTIP 2.0 receipt file is never legacy |
+| R25 | Every kept check output (a check with `outputDigest`) that is supplied matches; a supplied output for a check that kept none is refused; a kept output not supplied leaves the rule not checked; when no check kept an output the rule holds and says nothing could be compared | `EVIDENCE_DIGEST_MISMATCH` | the completion; the supplied outputs | same |
+
+`COMPLETION_FAILED` is not a rule's code: the verdict adds it whenever the completion
+says `FAILED`, and the plane writes it into the acceptance it signs for such a completion.
 
 ## Which contract version a rule reads
 
 | Rules | Version | Why |
 |---|---|---|
 | R9, R20 | the current one | What a merge needs is decided at merge time. |
-| R13, R21 | the one the completion names | What the gate was asked to run. A current version that asks for more is caught by R11. |
+| R13, R18, R21 | the one the completion names | What the gate was asked to run, and the nonce lifetime it ran under. A current version that asks for more is caught by R11. |
 | R11, R12 | both | They compare the two. |
+
+Which version is current is never taken from the order a caller lists versions in.
+Online, the plane numbers its versions 1, 2, ... and the highest is current. Offline, the
+current one is the version whose digest the plane named in its signed acceptance
+(`https://zerotrustintelligence.io/ztip/currentContract`), as it stood at `timeVerified`.
+Without either, R9, R11, R12 and R20 are not checked, and the verdict cannot be accepted.
+
+## Stated limits
+
+- **Work before the session.** The work window is the session the plane minted. Work an
+  agent did before that session started is outside every receipt: R21 covers the session
+  from its plane-recorded start to the end of the check run, and nothing earlier.
+- **Paths.** No rule proves that a change touched only the allowed paths or none of the
+  forbidden ones: the completion does not list changed paths. The path lists matter to the
+  acceptance rules only when the contract changes (R11). See
+  [contract terms](contract-terms-v1.md).
+- **What the checks test.** No rule shows that a check tests anything useful.
+- **Receipts never shown.** R23 orders the acceptances it is given; a failure that was
+  never submitted, or that the holder does not have, cannot be seen.
+- **The plane.** At early warning and level 1 the plane is a trust root by construction:
+  the rules show that its statements agree, not that it is honest.
 
 ## What the rules replace
 

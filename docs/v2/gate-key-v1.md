@@ -21,7 +21,8 @@ plane needs no certificate authority.
 ## Subject
 
 Exactly one subject: `{"digest": {"sha256": "<hex>"}}`, the SHA-256 of the raw 32-byte
-public key. It must equal the SHA-256 of `key.publicKey` (R5).
+public key. It must equal the SHA-256 of `key.publicKey` (R5). Other digest algorithms
+beside `sha256` are ignored.
 
 ## Fields
 
@@ -40,15 +41,16 @@ public key. It must equal the SHA-256 of `key.publicKey` (R5).
 | `posture.checkedOn` | yes, in the block | When the posture was last checked. |
 | `posture.reportDigest` | no | `{"sha256": ...}` of the posture report. |
 | `plane` | yes | The plane that enrolled the key. |
-| `plane.id` | yes | The plane's stable id, `urn:uuid:...`. |
+| `plane.id` | yes | The plane's stable id, `urn:uuid:...`. Must be the plane the verifier trusts (R7). |
 | `validFrom` | yes | Start of the enrollment's validity. |
-| `validUntil` | yes | End of the enrollment's validity. Ninety days after `validFrom` by default; renewed with proof of possession. A completion issued outside the window is refused `KEY_EXPIRED` (R3). |
-| `issuedOn` | yes | When the plane signed this enrollment. |
+| `validUntil` | yes | End of the enrollment's validity. Ninety days after `validFrom` by default; renewed with proof of possession. Judged at the plane's `timeVerified`, never at a time the gate wrote: outside the window the key is refused `KEY_EXPIRED` (R3). |
+| `issuedOn` | yes | When the plane signed this enrollment; no later than `timeVerified` (R3). |
 
 Times are RFC 3339, UTC, `Z` suffix. Unknown fields are ignored.
 
 ## Worked example
 
-[`examples/v2/gate-key-level-1.json`](../../examples/v2/gate-key-level-1.json). Its public key
-is the published test-vector key from RFC 8032 section 7.1, TEST 1: a test-only value, never
-to be enrolled anywhere.
+[`examples/v2/gate-key-level-1.json`](../../examples/v2/gate-key-level-1.json), line 1 of the
+worked receipts. Its public key is the published test-vector key from RFC 8032 section 7.1,
+TEST 1, which also signs the worked completions: a test-only value, never to be enrolled
+anywhere.

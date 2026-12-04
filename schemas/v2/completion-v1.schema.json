@@ -81,12 +81,7 @@
           "type": "object",
           "required": ["version", "digest"],
           "properties": {
-            "version": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128,
-              "pattern": "^[\\x21-\\x7e]+(?![\\s\\S])"
-            },
+            "version": {"$ref": "identifiers.schema.json#/$defs/label"},
             "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
           }
         },

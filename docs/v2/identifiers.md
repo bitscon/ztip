@@ -11,14 +11,40 @@ generated from it by `scripts/generate-identifier-schema.py`; a test fails if th
 | Identifier | Allowed | Length | Schema definition |
 |---|---|---|---|
 | Name part: check id, session id, agent name | ASCII letters, digits, `.` `_` `-`; the first character a letter or digit | 1 to 128 | `namePart` |
-| Repository | name parts joined by `/`; so no part is empty, `.` or `..` (the same as the owner and repository rules of common hosts) | 1 to 256 | `repositoryName` |
+| Repository | segments joined by `/`; a segment is ASCII letters, digits, `.` `_` `-`, starts with a letter, a digit or `.` (so `org/.github` and `user/.dotfiles` are valid), and is never made of dots only (`.`, `..`, `...` are refused); no empty segment | 1 to 256 | `repositoryName` |
 | Gate id | a name part that may also carry `~` (the hashed form `gate~slug~hash` must fit) | 1 to 128 | `gateId` |
 | Event kind | lowercase letters, digits, `_` | 1 to 64 | `eventKind` |
 | Key-signed issuer id | `zti-gate:` followed by a gate id | | `gateIssuerId` |
+| Version label: `contract.version`, software and plane versions | ASCII letters, digits, `.` `_` `-` `+` `~`; the first character a letter or digit | 1 to 64 | `label` |
+| HTTPS URI: a level-2 issuer id, `resourceUri`, `policy.uri`, `inputAttestations[].uri`, a contract's `repository.uri` | `https://`, a host of letters, digits, `.` and `-`, an optional port, then path, query and fragment of letters, digits, `-` `.` `_` `~` `!` `*` `+` `,` `=` `:` `@` `/` `?` and `%XX` escapes | 1 to 2048 | `httpsUri` |
+| Contract path pattern | see [contract terms](contract-terms-v1.md#path-patterns) | 1 to 1024 | `pathPattern` |
 
-No other character: no space, quote, backslash, `$`, backtick, control character,
-invisible or right-to-left character, nothing outside ASCII. A leading `-` is refused, so
-no identifier reads as a command option.
+No other character: no space, quote, backslash, `$`, `(`, `)`, `;`, `&`, `'`, backtick,
+control character, invisible or right-to-left character, nothing outside ASCII, in any
+kind, URIs included. A leading `-` is refused, so no identifier reads as a command option.
+
+## Every identifier field
+
+`IDENTIFIER_FIELDS` in [`ztip/v2/identifiers.py`](../../ztip/v2/identifiers.py) lists every
+field that holds an identifier, with its kind. Rule R17 checks every one of them; the
+schemas use the same kinds; a table test sets each field to each of `$ ( ) ; & '` and
+requires both R17 and the schema to refuse it, and another test requires the table and the
+schemas to list the same fields.
+
+| Statement | Fields |
+|---|---|
+| Completion | `repository.name`; `issuer.id` (`gateIssuerId` or `httpsUri`); `issuer.software` names (`namePart`) and versions (`label`); `contract.version` (`label`); `checks[].id`; `enforcement.session` |
+| Enrollment | `gate.id`; `repositories[]` |
+| Acceptance | `verifier.version` names and versions; `resourceUri`; `policy.uri`; `inputAttestations[].uri`; `https://zerotrustintelligence.io/ztip/session.id` |
+| Contract terms | `repository.name`; `repository.uri`; `checks[].id`; `forbiddenPaths[]`; `allowedPaths[]` |
+
+## One definition for the protocol and the product
+
+The repository-name rule here is the one the product's own name check must apply,
+character for character, including the leading-dot change that admits `org/.github`. The
+single definition is `REPOSITORY` in `ztip/v2/identifiers.py` (with its schema projection
+`repositoryName`); an implementation that checks names elsewhere copies it from there and
+tests itself against the identifier table in `tests/test_v2_statements.py`.
 
 Identifiers are compared and displayed, never placed inside a command. Where an
 implementation shows a command a person may copy, it quotes every value with one shared

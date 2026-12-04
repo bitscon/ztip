@@ -1246,15 +1246,26 @@ The full field tables are in the predicate documents above. The rest of ZTIP 2.0
 
 | Topic | Document | Schema |
 |---|---|---|
-| Acceptance rules R1 to R25 and their reason codes | [`docs/v2/acceptance-rules.md`](docs/v2/acceptance-rules.md) | |
+| The receipt file: lines, line digests, strict JSON, signatures, the contract bytes, known limits with common tools | [`docs/v2/receipt-file.md`](docs/v2/receipt-file.md) | |
+| Acceptance rules R0 to R25, their reason codes, and the one verdict | [`docs/v2/acceptance-rules.md`](docs/v2/acceptance-rules.md) | |
 | The one identifier character rule | [`docs/v2/identifiers.md`](docs/v2/identifiers.md) | `schemas/v2/identifiers.schema.json` |
 | Contract terms the rules read | [`docs/v2/contract-terms-v1.md`](docs/v2/contract-terms-v1.md) | `schemas/v2/contract-terms-v1.schema.json` |
 | Statement schemas | | `schemas/v2/completion-v1.schema.json`, `schemas/v2/gate-key-v1.schema.json`, `schemas/v2/acceptance-v1.schema.json` |
-| Worked examples | `examples/v2/` | |
+| Worked examples, every digest computed | `examples/v2/` | |
+
+**The verdict.** A verifier judges a receipt for a repository it names and against a plane
+it trusts: both are required inputs, never taken from the receipt. A receipt is accepted
+only when every acceptance rule held, the completion and the acceptance both say `PASSED`
+and the newest acceptance for the tree passed. A rule that could not be checked is never
+accepted; an offline caller may ask for a partial verdict, which says "partial" and what
+was not checked. Times are the plane's: the gate's `issuedOn` must fall between the plane's
+nonce issue time and its `timeVerified`, and keys are judged at `timeVerified`.
 
 Predicate type names live under `https://zerotrustintelligence.io/ztip/`. The reference
-package (`ztip` 2.0) carries the statement names, the identifier rule and the acceptance
-rules as pure functions (`ztip.v2`); signature verification is not in it yet. The 1.0-draft
+package (`ztip` 2.0) carries the statement names, the identifier rule, strict JSON
+reading, the receipt-file reader, structural validation against the schemas with no
+dependency, the acceptance rules as pure functions and the one verdict (`ztip.v2`);
+signature verification is not in it yet, so it accepts no receipt today. The 1.0-draft
 envelope reader (`ztip.chain`, `ztip verify`) is unchanged and stays for legacy receipts.
 
 ---

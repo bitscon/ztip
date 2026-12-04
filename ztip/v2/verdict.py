@@ -1,0 +1,256 @@
+"""The one verdict over a ZTIP 2.0 receipt.
+
+:func:`evaluate` runs every rule of :data:`ztip.v2.rules.RULES` against one
+input bundle (:class:`Inputs`) and returns a :class:`Verdict`. It is the only
+public way to say a receipt is accepted.
+
+A receipt is ``ACCEPTED`` only when all of these hold:
+
+* there is exactly one result for every rule id in ``RULE_IDS``, and every one
+  is ``ok``;
+* the completion's ``result`` is ``PASSED``;
+* the acceptance's ``verificationResult`` is ``PASSED``;
+* R23 decided ``PASSED`` (the newest acceptance for the tree passed).
+
+Otherwise the outcome is ``REFUSED`` (some rule refused, or the completion or
+the acceptance says ``FAILED``; ``codes`` says why), or, when nothing refused
+but some rule was not checked, ``INCOMPLETE``. Only a caller that asks for an
+offline partial verdict (``partial=True``) gets ``PARTIAL`` instead of
+``INCOMPLETE``: "partial: not checked ...", a different outcome, never the word
+accepted.
+
+The three rules that need a signature verifier (R2, R3, R22.signature) refuse
+until that verifier exists, so today no receipt is ``ACCEPTED``.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Mapping
+
+from . import codes as C
+from . import rules as R
+from .model import (
+    CertificateIdentity,
+    ContractHistory,
+    JudgedRepository,
+    NonceRecord,
+    SessionRecord,
+)
+from .receipt import Receipt, parse
+from .statements import CURRENT_CONTRACT_EXTENSION, NONCE_ISSUED_EXTENSION
+
+ACCEPTED = "ACCEPTED"
+REFUSED = "REFUSED"
+PARTIAL = "PARTIAL"
+INCOMPLETE = "INCOMPLETE"
+
+
+@dataclass(frozen=True)
+class Inputs:
+    """Everything a verdict reads. ``receipt``, ``repository`` and ``plane_id``
+    are required.
+
+    ``receipt``
+        The receipt file's exact bytes. Line digests are computed from them here,
+        never taken from the caller.
+    ``repository``
+        The repository being judged (name, address, numeric id at level 2).
+    ``plane_id``
+        The plane the verifier trusts (``urn:uuid:...``), named by its trust
+        anchor. The enrollment, the nonce and the acceptance must all come from it.
+    ``contracts``
+        The published contract versions, each built from its exact bytes with
+        ``ContractVersion.from_bytes``. Online the plane's numbered history;
+        offline the files the holder has, and the acceptance names the current one.
+    ``tree``
+        The tree being judged, computed by the verifier from the repository.
+    ``nonce_record``, ``session_record``
+        The plane's own records (online).
+    ``certificate``
+        Level 2: the verified certificate's claims.
+    ``outputs``
+        Check outputs in hand, by check id.
+    ``other_acceptances``
+        Every other acceptance for the same tree and repository (R23).
+    ``now``
+        The verifier's clock, used only to refuse a ``timeVerified`` in the future.
+    ``revocations``, ``trusted_keys``
+        For the signature rules.
+    """
+
+    receipt: bytes
+    repository: JudgedRepository
+    plane_id: str
+    contracts: ContractHistory = field(default_factory=ContractHistory)
+    tree: str | None = None
+    nonce_record: NonceRecord | None = None
+    session_record: SessionRecord | None = None
+    certificate: CertificateIdentity | None = None
+    outputs: Mapping[str, bytes] | None = None
+    other_acceptances: tuple[Any, ...] = ()
+    now: datetime | None = None
+    revocations: Any = None
+    trusted_keys: Any = None
+
+
+@dataclass(frozen=True)
+class Verdict:
+    outcome: str
+    results: tuple[R.RuleResult, ...]
+    codes: tuple[str, ...]
+    not_checked: tuple[str, ...]
+
+    @property
+    def accepted(self) -> bool:
+        return self.outcome == ACCEPTED
+
+    def summary(self) -> str:
+        if self.outcome == ACCEPTED:
+            return "accepted"
+        if self.outcome == REFUSED:
+            return "refused: " + ", ".join(self.codes)
+        label = "partial" if self.outcome == PARTIAL else "not accepted"
+        return f"{label}: not checked " + ", ".join(self.not_checked)
+
+
+@dataclass(frozen=True)
+class _Context:
+    inputs: Inputs
+    receipt: Receipt
+    completion: Any
+    enrollment: Any
+    acceptance: Any
+    completion_digest: str | None
+    enrollment_digest: str | None
+    contracts: ContractHistory
+    time_verified: datetime | None
+    nonce_issued_at: datetime | None
+
+
+def _context(inputs: Inputs) -> _Context:
+    receipt = parse(inputs.receipt)
+    acceptance = receipt.statement("acceptance")
+    contracts = inputs.contracts if isinstance(inputs.contracts, ContractHistory) \
+        else ContractHistory()
+    if contracts.current_digest is None and not contracts.numbered:
+        named_current = R._get(acceptance, "predicate", CURRENT_CONTRACT_EXTENSION,
+                               "digest", "sha256")
+        if isinstance(named_current, str):
+            contracts = ContractHistory(contracts.versions, current_digest=named_current)
+    record = inputs.nonce_record if isinstance(inputs.nonce_record, NonceRecord) else None
+    return _Context(
+        inputs=inputs,
+        receipt=receipt,
+        completion=receipt.statement("completion"),
+        enrollment=receipt.statement("enrollment"),
+        acceptance=acceptance,
+        completion_digest=receipt.digest("completion"),
+        enrollment_digest=receipt.digest("enrollment"),
+        contracts=contracts,
+        time_verified=R.parse_time(R._get(acceptance, "predicate", "timeVerified")),
+        nonce_issued_at=(record.issued_at if record is not None else R.parse_time(
+            R._get(acceptance, "predicate", NONCE_ISSUED_EXTENSION))),
+    )
+
+
+def _envelopes(ctx: _Context) -> list:
+    return [line.envelope for line in ctx.receipt.lines]
+
+
+#: How each rule reads the input bundle. A test holds these keys to RULE_IDS.
+_APPLY = {
+    "R0": lambda c: R.r0_statements(receipt=c.receipt, contracts=c.contracts),
+    "R1": lambda c: R.r1_receipt(c.receipt),
+    "R2": lambda c: R.r2_signatures(envelopes=_envelopes(c),
+                                    trusted_keys=c.inputs.trusted_keys),
+    "R3": lambda c: R.r3_key_status(enrollment=c.enrollment, time_verified=c.time_verified,
+                                    revocations=c.inputs.revocations),
+    "R4": lambda c: R.r4_predicate_types(c.completion, enrollment=c.enrollment,
+                                         acceptance=c.acceptance),
+    "R5": lambda c: R.r5_subjects(c.completion, enrollment=c.enrollment,
+                                  acceptance=c.acceptance),
+    "R6": lambda c: R.r6_subject_is_tree(c.completion, tree=c.inputs.tree),
+    "R7": lambda c: R.r7_repository_binding(
+        c.completion, repository=c.inputs.repository, plane_id=c.inputs.plane_id,
+        enrollment=c.enrollment, enrollment_digest=c.enrollment_digest,
+        certificate=c.inputs.certificate, contracts=c.contracts),
+    "R8": lambda c: R.r8_level_ceiling(c.completion, enrollment=c.enrollment),
+    "R9": lambda c: R.r9_level_required(c.completion, contracts=c.contracts),
+    "R10": lambda c: R.r10_contract_published(c.completion, contracts=c.contracts),
+    "R11": lambda c: R.r11_contract_not_tightened(c.completion, contracts=c.contracts),
+    "R12": lambda c: R.r12_contract_verifiable(c.completion, contracts=c.contracts),
+    "R13": lambda c: R.r13_results_cover_contract(c.completion, contracts=c.contracts),
+    "R14": lambda c: R.r14_check_sources(c.completion),
+    "R15": lambda c: R.r15_result_consistency(c.completion),
+    "R16": lambda c: R.r16_clean_copy(c.completion),
+    "R17": lambda c: R.r17_identifiers(c.completion, enrollment=c.enrollment,
+                                       acceptance=c.acceptance, contracts=c.contracts),
+    "R18": lambda c: R.r18_nonce(
+        c.completion, plane_id=c.inputs.plane_id, nonce_record=c.inputs.nonce_record,
+        completion_digest=c.completion_digest, time_verified=c.time_verified,
+        acceptance=c.acceptance, contracts=c.contracts),
+    "R19": lambda c: R.r19_times(c.completion, nonce_issued_at=c.nonce_issued_at,
+                                 time_verified=c.time_verified, now=c.inputs.now),
+    "R20": lambda c: R.r20_issuer_profile(c.completion, contracts=c.contracts),
+    "R21": lambda c: R.r21_enforcement(c.completion, contracts=c.contracts,
+                                       session_record=c.inputs.session_record,
+                                       acceptance=c.acceptance),
+    "R22": lambda c: R.r22_acceptance(
+        c.completion, c.acceptance, completion_digest=c.completion_digest,
+        repository=c.inputs.repository, plane_id=c.inputs.plane_id,
+        enrollment_digest=c.enrollment_digest, contracts=c.contracts,
+        nonce_record=c.inputs.nonce_record, session_record=c.inputs.session_record),
+    "R22.signature": lambda c: R.r22_acceptance_signature(
+        acceptance_envelope=(c.receipt.line("acceptance").envelope
+                             if c.receipt.line("acceptance") else None),
+        plane_key=c.inputs.trusted_keys),
+    "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.inputs.other_acceptances),
+    "R24": lambda c: R.r24_legacy_receipt(is_legacy=False, newly_shipped=False, now=None),
+    "R25": lambda c: R.r25_check_outputs(c.completion, outputs=c.inputs.outputs),
+}
+
+
+def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
+    """Run every rule against ``inputs`` and decide. Never raises on the content
+    of the receipt or the contracts."""
+    if not isinstance(inputs, Inputs):
+        raise TypeError("evaluate() takes an Inputs bundle")
+    ctx = _context(inputs)
+    results = tuple(_APPLY[rule.id](ctx) for rule in R.RULES)
+    counts = Counter(result.rule for result in results)
+    if set(counts) != R.RULE_IDS or any(n != 1 for n in counts.values()) \
+            or {rule.id for rule in R.RULES} != R.RULE_IDS:
+        raise RuntimeError("the rule table does not give exactly one result per rule id")
+    codes: list[str] = []
+    for result in results:
+        if result.status == R.REFUSED:
+            codes.extend(result.codes)
+    if R._get(ctx.completion, "predicate", "result") == "FAILED":
+        codes.append(C.COMPLETION_FAILED)
+    acceptance_codes = R._get(ctx.acceptance, "predicate", R.REASON_CODES_EXTENSION)
+    if R._get(ctx.acceptance, "predicate", "verificationResult") == "FAILED" \
+            and isinstance(acceptance_codes, list):
+        codes.extend(c for c in acceptance_codes if R._member(c, C.ACCEPTANCE_REASON_CODES))
+    codes = list(dict.fromkeys(codes))
+    not_checked = tuple(r.rule for r in results if r.status == R.NOT_CHECKED)
+    by_id = {r.rule: r for r in results}
+    passed = (
+        R._get(ctx.completion, "predicate", "result") == "PASSED"
+        and R._get(ctx.acceptance, "predicate", "verificationResult") == "PASSED"
+        and (by_id["R23"].facts or {}).get("decided") == "PASSED"
+    )
+    if codes or not passed:
+        # Not passed with no code cannot happen while R22 and R23 hold; refuse anyway.
+        outcome = REFUSED
+        codes = codes or [C.ACCEPTANCE_MISMATCH]
+    elif not_checked:
+        outcome = PARTIAL if partial else INCOMPLETE
+    elif all(r.status == R.OK for r in results):
+        outcome = ACCEPTED
+    else:
+        outcome = REFUSED
+        codes = [C.ACCEPTANCE_MISMATCH]
+    return Verdict(outcome, results, tuple(codes), not_checked)

@@ -3,7 +3,7 @@
   "$id": "common.schema.json",
   "title": "ZTIP 2.0 common definitions",
   "description": "Digests, times, levels and other values shared by the ZTIP 2.0 statement schemas.",
-  "$comment": "Patterns end with (?![\\s\\S]) rather than $: validators that use Python's re let $ match before a final newline.",
+  "$comment": "Patterns end with (?![\\s\\S]) rather than $: validators that use Python's re let $ match before a final newline. Digit classes are [0-9], never \\d, which matches non-ASCII digits in some engines. Wherever a ZTIP schema says \"type\": \"integer\", it means a JSON number written without a fraction or exponent: ZTIP verifiers refuse 1.0, although JSON Schema 2020-12 alone would accept it.",
   "$defs": {
     "sha256Hex": {
       "type": "string",
@@ -34,21 +34,22 @@
         "not": {"required": ["name"]},
         "properties": {
           "digest": {
+            "description": "A digest set: gitTree is required; other algorithms may appear and are ignored, as in-toto requires of consumers.",
             "type": "object",
             "required": ["gitTree"],
-            "additionalProperties": false,
             "properties": {
               "gitTree": {"$ref": "#/$defs/gitObjectHex"}
-            }
+            },
+            "additionalProperties": {"type": "string"}
           }
         }
       }
     },
     "timestamp": {
-      "description": "RFC 3339, UTC, with a Z suffix.",
+      "description": "RFC 3339, UTC, with a Z suffix: no offset, at most six fraction digits (microseconds), no leap second, no year 0000.",
       "type": "string",
       "format": "date-time",
-      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,9})?Z(?![\\s\\S])"
+      "pattern": "^(?!0000)[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,6})?Z(?![\\s\\S])"
     },
     "planeId": {
       "description": "A plane's stable id: a lowercase UUID URN.",
@@ -69,21 +70,15 @@
       "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048](?![\\s\\S])"
     },
     "httpsUri": {
-      "type": "string",
-      "format": "uri",
-      "pattern": "^https://[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]+(?![\\s\\S])"
+      "description": "An https URI in the restricted characters of identifiers.schema.json: no $ ( ) ; & ' or brackets.",
+      "$ref": "identifiers.schema.json#/$defs/httpsUri"
     },
     "versionMap": {
-      "description": "Component name to version, for example {\"zti-gate\": \"0.4.0\"}.",
+      "description": "Component name to version label, for example {\"example-gate\": \"1.4.2\"}. Informational.",
       "type": "object",
       "minProperties": 1,
       "propertyNames": {"$ref": "identifiers.schema.json#/$defs/namePart"},
-      "additionalProperties": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 64,
-        "pattern": "^[\\x21-\\x7e]+(?![\\s\\S])"
-      }
+      "additionalProperties": {"$ref": "identifiers.schema.json#/$defs/label"}
     }
   }
 }

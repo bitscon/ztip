@@ -182,9 +182,9 @@ def _mutations():
         "no subject": setp(["subject"], []),
         "sha256 subject instead of gitTree": setp(["subject"], [
             {"digest": {"sha256": "a" * 64}}]),
-        "subject with a second digest": setp(["subject"], [
+        "subject with a second digest that is not a string": setp(["subject"], [
             {"digest": {"gitTree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
-                        "sha256": "a" * 64}}]),
+                        "sha256": 7}}]),
         "subject with a name": setp(["subject"], [
             {"name": "acme/payments",
              "digest": {"gitTree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d"}}]),
@@ -203,7 +203,7 @@ def _mutations():
         "repository with ..": setp([p, "repository", "name"], "acme/.."),
         "repository with a space": setp([p, "repository", "name"], "acme/pay ments"),
         "repository with trailing newline": setp([p, "repository", "name"], "acme/payments\n"),
-        "repository with RLO": setp([p, "repository", "name"], "acme/‮payments"),
+        "repository with RLO": setp([p, "repository", "name"], "acme/\u202epayments"),
         "unknown binding type": setp([p, "repository", "binding", "type"], "gate-says-so"),
         "enrollment binding without digest": delp([p, "repository", "binding", "digest"]),
         "unknown object format": setp([p, "objectFormat"], "sha512"),
@@ -221,6 +221,16 @@ def _mutations():
         "executor claim invented": setp([p, "executorClaim"], "verified"),
         "time with an offset": setp([p, "issuedOn"], "2026-12-03T15:04:41+01:00"),
         "time not a time": setp([p, "issuedOn"], "yesterday"),
+        "time with full-width digits": setp([p, "issuedOn"], "2026-12-03T15:04:\uff14\uff11Z"),
+        "time with seven fraction digits": setp([p, "issuedOn"],
+                                                "2026-12-03T15:04:41.1234567Z"),
+        "time on a leap second": setp([p, "issuedOn"], "2016-12-31T23:59:60Z"),
+        "contract version with $(": setp([p, "contract", "version"], "v7$(id)"),
+        "contract version with a space": setp([p, "contract", "version"], "v 7"),
+        "software version with a quote": setp([p, "issuer", "software", "example-gate"], "1'"),
+        "empty nonce": setp([p, "nonce"], ""),
+        "boolean evidence digest": setp([p, "enforcement", "evidenceDigest"], True),
+        "level-2 issuer URI with $(": setp([p, "issuer", "id"], "https://example.org/$(id)"),
         "missing nonce": delp([p, "nonce"]),
         "missing contract": delp([p, "contract"]),
         "missing executorClaim": delp([p, "executorClaim"]),
@@ -258,6 +268,12 @@ def test_a_sha256_repository_tree_is_accepted():
     doc = _completion()
     doc["subject"] = [{"digest": {"gitTree": "ab" * 32}}]
     doc["predicate"]["objectFormat"] = "sha256"
+    assert errors("completion-v1.schema.json", doc) == []
+
+
+def test_extra_subject_digest_algorithms_are_ignored_as_in_toto_requires():
+    doc = _completion()
+    doc["subject"][0]["digest"]["sha256"] = "a" * 64
     assert errors("completion-v1.schema.json", doc) == []
 
 
@@ -346,9 +362,9 @@ IDENTIFIER_TABLE = [
     ("name_part", "a\nb", False),
     ("name_part", "ab\n", False),
     ("name_part", "a\tb", False),
-    ("name_part", "a​b", False),
-    ("name_part", "a‮b", False),
-    ("name_part", "café", False),
+    ("name_part", "a\u200bb", False),
+    ("name_part", "a\u202eb", False),
+    ("name_part", "caf\u00e9", False),
     ("name_part", "a/b", False),
     ("name_part", "a~b", False),
     ("name_part", "a:b", False),
@@ -376,6 +392,49 @@ IDENTIFIER_TABLE = [
     ("repository", "acme/payments\n", False),
     ("repository", "acme;rm -rf ~", False),
     ("repository", "acme/~x", False),
+    ("repository", "org/.github", True),
+    ("repository", ".github", True),
+    ("repository", "user/.dotfiles", True),
+    ("repository", "a/..b", True),
+    ("repository", "a/...", False),
+    ("repository", "./a", False),
+    ("repository", "acme/_x", False),
+    ("repository", "acme/pay$ments", False),
+    ("repository", "acme/pay(ments)", False),
+    ("label", "v7", True),
+    ("label", "1.4.2+build.7~rc1", True),
+    ("label", "x" * 64, True),
+    ("label", "x" * 65, False),
+    ("label", "v7$(id)", False),
+    ("label", "v7;", False),
+    ("label", "v7&", False),
+    ("label", "'v7'", False),
+    ("label", "-v7", False),
+    ("label", "v 7", False),
+    ("https_uri", "https://github.com/acme/payments", True),
+    ("https_uri", "https://github.com/acme/payments/.github/workflows/z.yml@refs/heads/main",
+     True),
+    ("https_uri", "https://plane.example:8443/c/v7?x=1#top", True),
+    ("https_uri", "https://a.example/%2Fx", True),
+    ("https_uri", "http://github.com/acme", False),
+    ("https_uri", "https://a.example/$(id)", False),
+    ("https_uri", "https://a.example/a;b", False),
+    ("https_uri", "https://a.example/a&b", False),
+    ("https_uri", "https://a.example/a'b", False),
+    ("https_uri", "https://a.example/(x)", False),
+    ("https_uri", "https://a.example/[x]", False),
+    ("https_uri", "https://a.example/a b", False),
+    ("https_uri", "https://a.example/%2", False),
+    ("https_uri", "https://a.example/\u00e9", False),
+    ("https_uri", "https://", False),
+    ("path_pattern", ".github/workflows/**", True),
+    ("path_pattern", "src/*.py", True),
+    ("path_pattern", "**", True),
+    ("path_pattern", "/etc/passwd", False),
+    ("path_pattern", "src/../secrets", False),
+    ("path_pattern", "-rf", False),
+    ("path_pattern", "a b", False),
+    ("path_pattern", "a/$(x)", False),
     ("event_kind", "gate_start", True),
     ("event_kind", "x" * 64, True),
     ("event_kind", "x" * 65, False),
@@ -390,6 +449,9 @@ SCHEMA_DEF_FOR_KIND = {
     "gate_id": "gateId",
     "repository": "repositoryName",
     "event_kind": "eventKind",
+    "label": "label",
+    "https_uri": "httpsUri",
+    "path_pattern": "pathPattern",
 }
 
 
@@ -475,6 +537,7 @@ def test_spec_has_the_signed_receipt_section_and_points_at_each_document():
     spec = (REPO_ROOT / "SPEC.md").read_text("utf-8")
     assert "## Signed Completion Receipts (ZTIP 2.0)" in spec
     for name in ("completion-v1.md", "gate-key-v1.md", "acceptance-v1.md",
-                 "acceptance-rules.md", "identifiers.md", "contract-terms-v1.md"):
+                 "acceptance-rules.md", "identifiers.md", "contract-terms-v1.md",
+                 "receipt-file.md"):
         assert f"docs/v2/{name}" in spec, name
         assert (DOCS / name).exists(), name

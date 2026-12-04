@@ -12,7 +12,7 @@
     "verifier": {
       "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
       "version": {
-        "zti-core": "2.0.0"
+        "example-plane": "3.1.0"
       }
     },
     "timeVerified": "2026-12-03T15:04:43Z",
@@ -20,21 +20,23 @@
     "policy": {
       "uri": "https://plane.example/contracts/acme/payments/v7",
       "digest": {
-        "sha256": "c6f9bb35610b3cd7a76930f0f365a7188996fa087ae9ae7c06233a79c89f2211"
+        "sha256": "ef05afe734191b7e8a600ccfd6eefe78edb742086c4dd9f6e0d185b768a7c6f3"
       }
     },
     "inputAttestations": [
       {
         "name": "enrollment",
         "digest": {
-          "sha256": "ddfd48ed85f8b2d098eb30f1cc36737de07edd3ceaa23492d4d02956d66da71f"
-        }
+          "sha256": "18cdfad981b4560e4952519b6b5d8b565ef780141f00022f163cc6b68d3952d8"
+        },
+        "uri": "https://plane.example/receipts/1813be90555ebce12f8c98e4d189f43fb0fdd99d/enrollment"
       },
       {
         "name": "completion",
         "digest": {
-          "sha256": "9d5e0f3c4b2a1908f7e6d5c4b3a29180f7e6d5c4b3a29180f7e6d5c4b3a29180"
-        }
+          "sha256": "5b61da56525d7029f665024ece4853d114fd5e011c335ad7555fd6de8ad814b3"
+        },
+        "uri": "https://plane.example/receipts/1813be90555ebce12f8c98e4d189f43fb0fdd99d/completion"
       }
     ],
     "verificationResult": "PASSED",
@@ -42,6 +44,17 @@
       "ZTIP_COMPLETION_LEVEL_1"
     ],
     "https://zerotrustintelligence.io/ztip/reasonCodes": [],
-    "https://zerotrustintelligence.io/ztip/nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I"
+    "https://zerotrustintelligence.io/ztip/nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I",
+    "https://zerotrustintelligence.io/ztip/nonceIssuedOn": "2026-12-03T15:01:00Z",
+    "https://zerotrustintelligence.io/ztip/currentContract": {
+      "number": 7,
+      "digest": {
+        "sha256": "ef05afe734191b7e8a600ccfd6eefe78edb742086c4dd9f6e0d185b768a7c6f3"
+      }
+    },
+    "https://zerotrustintelligence.io/ztip/session": {
+      "id": "sess-ws07-0193",
+      "startedOn": "2026-12-03T14:31:02Z"
+    }
   }
 }

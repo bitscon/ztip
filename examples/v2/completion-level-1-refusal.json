@@ -1,57 +1,86 @@
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [
-    {"digest": {"gitTree": "5c30a8704c24ff843918d5405d7c3bf0c1d0818e"}}
+    {
+      "digest": {
+        "gitTree": "5c30a8704c24ff843918d5405d7c3bf0c1d0818e"
+      }
+    }
   ],
   "predicateType": "https://zerotrustintelligence.io/ztip/completion/v1",
   "predicate": {
     "result": "FAILED",
-    "reasonCodes": ["VERIFY_FAILED"],
-    "assurance": {"level": "level-1", "cleanCopy": true},
+    "reasonCodes": [
+      "VERIFY_FAILED"
+    ],
+    "assurance": {
+      "level": "level-1",
+      "cleanCopy": true
+    },
     "issuer": {
       "id": "zti-gate:ws07-payments",
       "profile": 1,
-      "software": {"zti-gate": "0.4.0"}
+      "software": {
+        "example-gate": "1.4.2"
+      }
     },
     "repository": {
       "name": "acme/payments",
       "binding": {
         "type": "plane-enrollment",
-        "digest": {"sha256": "ddfd48ed85f8b2d098eb30f1cc36737de07edd3ceaa23492d4d02956d66da71f"}
+        "digest": {
+          "sha256": "18cdfad981b4560e4952519b6b5d8b565ef780141f00022f163cc6b68d3952d8"
+        }
       }
     },
     "objectFormat": "sha1",
     "contract": {
       "version": "v7",
-      "digest": {"sha256": "c6f9bb35610b3cd7a76930f0f365a7188996fa087ae9ae7c06233a79c89f2211"}
+      "digest": {
+        "sha256": "ef05afe734191b7e8a600ccfd6eefe78edb742086c4dd9f6e0d185b768a7c6f3"
+      }
     },
     "checks": [
       {
         "id": "unit-tests",
         "definition": {
-          "digest": {"sha256": "c3b206874e8a7a233c1954889847b7d584a619e7ae1a29c44cfa2f1b06214867"},
-          "annotations": {"source": "contract"}
+          "digest": {
+            "sha256": "0a185a7d60d0334412223f0d7100736b115b69cb7788d1adc9c77df700113d0b"
+          },
+          "annotations": {
+            "source": "contract"
+          }
         },
         "result": "PASSED"
       },
       {
         "id": "lint",
         "definition": {
-          "digest": {"sha256": "a0e3ed3d50f590907493cef09ea66c5b2e93004d9486d41e3d1f4e3531ebcc93"},
-          "annotations": {"source": "contract"}
+          "digest": {
+            "sha256": "8fe06cff69593eeb70810ec5e1bf6cae790e05387c50ad50b5b34d0916051f37"
+          },
+          "annotations": {
+            "source": "contract"
+          }
         },
         "result": "FAILED",
-        "outputDigest": {"sha256": "3d0b9bc304257a6c2cdf0f01967fcc8b14c626760a400a21bf2441a390dda584"}
+        "outputDigest": {
+          "sha256": "f91defd62215e4dc23f1debed17f15c5f91d8c51ca0468cbc1a53393c61d8368"
+        }
       }
     ],
     "nonce": "XQOXU3Cfr_sTuRHvI0YI4FJL2xL3UCr0oi0_LYEKqpI",
-    "plane": {"id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"},
+    "plane": {
+      "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
+    },
     "enforcement": {
       "session": "sess-ws07-0194",
       "coveredFrom": "2026-12-03T15:20:09Z",
       "coveredTo": "2026-12-03T15:41:37Z",
       "gaps": 0,
-      "evidenceDigest": {"sha256": "0cafc2a8d0f100fbe4f9ae1430994789e185196750e4f0f49219eef6e6e97aa0"}
+      "evidenceDigest": {
+        "sha256": "b06c8d3c53df806cb38829e8620d8347e6a3f90f38b49451a5e0ad909bdc1ab1"
+      }
     },
     "executorClaim": "succeeded",
     "startedOn": "2026-12-03T15:39:02Z",

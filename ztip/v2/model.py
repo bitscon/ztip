@@ -2,24 +2,28 @@
 
 The rules in ``ztip.v2.rules`` read parsed statements (plain ``dict`` values, as
 JSON decodes them) and the inputs defined here. Nothing is read from ambient
-state: the tree in hand, the contract versions, the nonce record, the
-certificate identity and the current time are all arguments.
+state: the repository being judged, the expected plane, the tree in hand, the
+contract versions, the nonce and session records and the certificate identity
+are all arguments.
 """
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Mapping, NamedTuple
 
+from . import jsonio, schema
 from .statements import (
     DEFAULT_NONCE_LIFETIME_MINUTES,
     DEFAULT_REQUIRED_LEVEL,
 )
 
-#: The contract-terms members the acceptance rules know. A current contract that
-#: carries any other member is treated as tightened (fail closed): a rule that
-#: does not know what a member means cannot tell whether it loosens or tightens.
+#: The contract-terms members the acceptance rules know, at each level of the
+#: document. A current contract that carries any other member, at any of these
+#: levels, is treated as tightened (fail closed): a rule that does not know what a
+#: member means cannot tell whether it loosens or tightens.
 KNOWN_CONTRACT_KEYS = frozenset({
     "repository",
     "requiredLevel",
@@ -30,6 +34,23 @@ KNOWN_CONTRACT_KEYS = frozenset({
     "minIssuerProfile",
     "nonceLifetimeMinutes",
 })
+KNOWN_REPOSITORY_KEYS = frozenset({"name", "uri", "id"})
+KNOWN_CHECK_KEYS = frozenset({"id", "definition"})
+KNOWN_DEFINITION_KEYS = frozenset({"sha256"})
+
+
+class JudgedRepository(NamedTuple):
+    """The repository being judged: a required input of every verdict.
+
+    The verifier says which repository it is asking about; the receipt never
+    decides that. ``name`` is the repository name, ``uri`` the address the
+    operator publishes with the contract, ``id`` the hosting platform's fixed
+    numeric id (needed at level 2).
+    """
+
+    name: str
+    uri: str
+    id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -37,8 +58,8 @@ class ContractTerms:
     """The parts of a published contract version the acceptance rules read.
 
     Built from a contract-terms document (``schemas/v2/contract-terms-v1.schema.json``)
-    with :meth:`from_document`. Validate the document against the schema first;
-    this constructor refuses a shape it cannot read rather than guessing.
+    with :meth:`from_document`, which raises ``ValueError`` (and nothing else) on
+    a shape it cannot read rather than guessing.
     """
 
     repository_name: str
@@ -55,18 +76,25 @@ class ContractTerms:
     unknown_keys: frozenset[str] = field(default_factory=frozenset)
 
     @classmethod
-    def from_document(cls, doc: Mapping[str, Any]) -> "ContractTerms":
+    def from_document(cls, doc: Any) -> "ContractTerms":
         if not isinstance(doc, Mapping):
             raise ValueError("contract terms must be a JSON object")
+        unknown = {k for k in doc if k not in KNOWN_CONTRACT_KEYS}
         repo = doc.get("repository")
         if not isinstance(repo, Mapping) or not isinstance(repo.get("name"), str):
             raise ValueError("contract terms must name the repository")
+        unknown |= {f"repository.{k}" for k in repo if k not in KNOWN_REPOSITORY_KEYS}
         checks = []
         for item in _list(doc.get("checks", []), "checks"):
-            definition = item.get("definition") if isinstance(item, Mapping) else None
+            if not isinstance(item, Mapping):
+                raise ValueError("each contract check must be an object")
+            definition = item.get("definition")
             digest = definition.get("sha256") if isinstance(definition, Mapping) else None
             if not isinstance(item.get("id"), str) or not isinstance(digest, str):
                 raise ValueError("each contract check needs an id and a definition digest")
+            unknown |= {f"checks[].{k}" for k in item if k not in KNOWN_CHECK_KEYS}
+            unknown |= {f"checks[].definition.{k}" for k in definition
+                        if k not in KNOWN_DEFINITION_KEYS}
             checks.append((item["id"], digest))
         level = doc.get("requiredLevel", DEFAULT_REQUIRED_LEVEL)
         if not isinstance(level, str):
@@ -92,7 +120,7 @@ class ContractTerms:
             require_enforcement=enforce,
             min_issuer_profile=profile,
             nonce_lifetime_minutes=lifetime,
-            unknown_keys=frozenset(k for k in doc if k not in KNOWN_CONTRACT_KEYS),
+            unknown_keys=frozenset(unknown),
         )
 
     def tightenings(self, older: "ContractTerms") -> list[str]:
@@ -100,9 +128,11 @@ class ContractTerms:
 
         Tightening: a check that is new or whose definition changed, a forbidden
         path added, an allowed path removed or reworded, an allow-list where
-        there was none, the runtime-enforcement rule switched on, or any member
-        the rule does not know. Dropping a check or a forbidden path, or adding
-        an allowed path, loosens and is not listed.
+        there was none, the runtime-enforcement rule switched on, the repository's
+        address or id changed, or any member the rule does not know, at the top
+        level, in the repository block, in a check or in a check's definition.
+        Dropping a check or a forbidden path, or adding an allowed path, loosens
+        and is not listed.
         """
         found = []
         added = sorted(set(self.checks) - set(older.checks))
@@ -117,6 +147,9 @@ class ContractTerms:
                 found.append("allowed path removed or reworded")
         if self.require_enforcement and not older.require_enforcement:
             found.append("runtime enforcement switched on")
+        if (self.repository_name, self.repository_uri, self.repository_id) != (
+                older.repository_name, older.repository_uri, older.repository_id):
+            found.append("repository name, address or id changed")
         if self.unknown_keys:
             found.append("member the rule does not know: " + ", ".join(sorted(self.unknown_keys)))
         return found
@@ -124,28 +157,79 @@ class ContractTerms:
 
 @dataclass(frozen=True)
 class ContractVersion:
-    """One published version: its label, the SHA-256 of its exact served bytes,
-    and its terms when the text is in hand (``None`` when it is not)."""
+    """One published contract version.
+
+    ``digest`` is the SHA-256 of its exact bytes as the plane serves them.
+    ``terms`` is ``None`` when the text is not in hand, or when it is in hand but
+    does not match the contract-terms schema (``problems`` then says why; rule R0
+    refuses it). ``number`` is the plane's sequence number for the version
+    (1, 2, ...), known online; ``None`` when the holder supplied the file.
+    """
 
     version: str
     digest: str
     terms: ContractTerms | None
+    number: int | None = None
+    problems: tuple[str, ...] = ()
+    document: Any = field(default=None, compare=False, repr=False)
+
+    @classmethod
+    def from_bytes(cls, data: bytes, *, number: int | None = None,
+                   version: str = "") -> "ContractVersion":
+        """A contract version from its exact served bytes: the digest is computed
+        here, the text read with the strict JSON reader and checked against the
+        contract-terms schema. Never raises on the content of ``data``."""
+        if not isinstance(data, (bytes, bytearray)):
+            raise TypeError("contract text must be the exact bytes the plane serves")
+        digest = hashlib.sha256(bytes(data)).hexdigest()
+        try:
+            doc = jsonio.loads(bytes(data))
+        except jsonio.JSONFormatError as exc:
+            return cls(version, digest, None, number, (f"contract text: {exc}",))
+        problems = tuple(schema.validate("contract", doc))
+        if problems:
+            return cls(version, digest, None, number, problems, doc)
+        try:
+            terms = ContractTerms.from_document(doc)
+        except ValueError as exc:
+            return cls(version, digest, None, number, (str(exc),), doc)
+        return cls(version, digest, terms, number, (), doc)
 
 
 @dataclass(frozen=True)
 class ContractHistory:
-    """Every published version for one repository, oldest first; the last is current.
+    """The published versions of one repository's contract, and which is current.
+
+    Which version is current is never taken from the order the caller listed them
+    in. It is ``current_digest`` when given: offline, the digest the plane named in
+    its signed acceptance (``.../ztip/currentContract``). Otherwise, when every
+    version carries the plane's sequence ``number`` (online, the plane's own
+    records) and the numbers are distinct, it is the highest. Otherwise it is
+    unknown, and the rules that need it (R9, R11, R12, R20) are not checked.
 
     An empty history means the repository has no published contract.
     """
 
     versions: tuple[ContractVersion, ...] = ()
+    current_digest: str | None = None
+
+    @property
+    def numbered(self) -> bool:
+        numbers = [v.number for v in self.versions]
+        return (bool(numbers) and all(_is_int(n) for n in numbers)
+                and len(set(numbers)) == len(numbers))
 
     @property
     def current(self) -> ContractVersion | None:
-        return self.versions[-1] if self.versions else None
+        if self.current_digest is not None:
+            return self.find(self.current_digest)
+        if self.numbered:
+            return max(self.versions, key=lambda v: v.number)
+        return None
 
     def find(self, digest: Any) -> ContractVersion | None:
+        if not isinstance(digest, str):
+            return None
         for version in self.versions:
             if version.digest == digest:
                 return version
@@ -155,9 +239,9 @@ class ContractHistory:
 class NonceRecord(NamedTuple):
     """What the plane recorded when it issued a nonce.
 
-    ``consumed_by`` is the SHA-256 of the completion envelope that used the nonce,
-    or ``None`` while it is unused. ``lifetime`` comes from the contract (60
-    minutes unless raised) and is capped at a day by the rule.
+    ``consumed_by`` is the SHA-256 of the completion envelope line that used the
+    nonce, or ``None`` while it is unused. ``lifetime`` comes from the contract
+    (60 minutes unless raised) and is capped at a day by the rule.
     """
 
     nonce: str
@@ -169,15 +253,33 @@ class NonceRecord(NamedTuple):
     consumed_by: str | None = None
 
 
+class SessionRecord(NamedTuple):
+    """A work session the plane minted, as the plane recorded it.
+
+    The plane mints a session when the agent's work starts and records the start
+    on its own clock; the completion's ``enforcement.session`` names it, and the
+    acceptance repeats the id and start (``.../ztip/session``) for offline
+    verifiers. Work done before ``started_at`` is outside every receipt.
+    """
+
+    session_id: str
+    plane_id: str
+    repository: str
+    started_at: datetime
+
+
 class CertificateIdentity(NamedTuple):
-    """Repository claims from a level-2 signing certificate.
+    """Claims from a level-2 signing certificate.
 
     Read from the certificate by the signature verifier, after it has verified the
-    certificate chain; the rules only compare them.
+    certificate chain; the rules only compare them. ``signer`` is the identity
+    the certificate was issued to (the workflow identity URI); the completion's
+    ``issuer.id`` must equal it.
     """
 
     repository_uri: str | None
     repository_id: str | None
+    signer: str | None
 
 
 def _list(value: Any, name: str) -> list:

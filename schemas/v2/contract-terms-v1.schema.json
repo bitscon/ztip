@@ -8,7 +8,7 @@
   "properties": {
     "repository": {
       "type": "object",
-      "required": ["name"],
+      "required": ["name", "uri"],
       "properties": {
         "name": {"$ref": "identifiers.schema.json#/$defs/repositoryName"},
         "uri": {"$ref": "common.schema.json#/$defs/httpsUri"},
@@ -33,13 +33,13 @@
     "forbiddenPaths": {
       "type": "array",
       "uniqueItems": true,
-      "items": {"type": "string", "minLength": 1}
+      "items": {"$ref": "identifiers.schema.json#/$defs/pathPattern"}
     },
     "allowedPaths": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": {"type": "string", "minLength": 1}
+      "items": {"$ref": "identifiers.schema.json#/$defs/pathPattern"}
     },
     "requireEnforcement": {"type": "boolean"},
     "minIssuerProfile": {"type": "integer", "minimum": 1},

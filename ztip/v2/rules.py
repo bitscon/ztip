@@ -1,4 +1,4 @@
-"""ZTIP 2.0 acceptance rules R1 to R25 as pure functions.
+"""ZTIP 2.0 acceptance rules R0 to R25 as pure functions.
 
 Each rule reads parsed statements (``dict`` values, as JSON decodes them) and
 explicit inputs, and returns a :class:`RuleResult`. No rule reads a clock, a
@@ -15,8 +15,11 @@ Three outcomes:
     recorded.
 ``not_checked``
     The caller did not supply an input the rule needs (the tree in hand, the
-    contract text, ...). Nothing is claimed either way, and :func:`accepted`
-    treats it as not accepted. A verifier lists such rules as not checked.
+    contract text, ...). Nothing is claimed either way.
+
+The rules here are building blocks. Only :func:`ztip.v2.verdict.evaluate`, which
+runs every rule in :data:`RULES` against one input bundle, says whether a receipt
+is accepted; there is no other public way to turn results into "accepted".
 
 Rules that need a signature verifier (R2, R3 and the signature half of R22) are
 declared here with their inputs and refuse until that verifier exists, with
@@ -25,8 +28,8 @@ counts as an invalid one. The rules below them assume their statements came out
 of envelopes whose signatures were verified; on their own they establish
 consistency, not authenticity.
 
-Malformed statements are refused, never raised on: an attacker chooses the
-shape of what reaches a verifier.
+No rule raises on any JSON value: an attacker chooses the shape of what reaches
+a verifier. Malformed statements are refused (R0 first of all), never raised on.
 """
 
 from __future__ import annotations
@@ -41,14 +44,23 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
 
 from . import codes as C
-from .identifiers import gate_id_of, is_valid
-from .model import CertificateIdentity, ContractHistory, NonceRecord
+from . import schema
+from .identifiers import IDENTIFIER_FIELDS, gate_id_of, is_valid, is_valid_issuer_id
+from .model import (
+    CertificateIdentity,
+    ContractHistory,
+    JudgedRepository,
+    NonceRecord,
+    SessionRecord,
+)
+from .receipt import Receipt, decode_base64
 from .statements import (
     ACCEPTANCE_PREDICATE,
     BINDING_CERTIFICATE,
     BINDING_ENROLLMENT,
     CLOCK_SKEW_SECONDS,
     COMPLETION_PREDICATE,
+    CURRENT_CONTRACT_EXTENSION,
     DEFAULT_REQUIRED_LEVEL,
     EARLY_WARNING,
     GATE_KEY_PREDICATE,
@@ -57,11 +69,12 @@ from .statements import (
     LEVEL_1,
     LEVEL_2,
     LEVEL_RANK,
-    LEVELS,
     MAX_NONCE_LIFETIME_MINUTES,
     NONCE_EXTENSION,
+    NONCE_ISSUED_EXTENSION,
     PAYLOAD_TYPE,
     REASON_CODES_EXTENSION,
+    SESSION_EXTENSION,
     STATEMENT_TYPE,
     TRUSTED_CHECK_SOURCES,
     VERIFIED_LEVEL,
@@ -73,6 +86,8 @@ NOT_CHECKED = "not_checked"
 
 #: Marks a result that cannot be decided until signatures are verified.
 NEEDS_SIGNATURE_VERIFIER = "signature-verifier"
+
+_SKEW = timedelta(seconds=CLOCK_SKEW_SECONDS)
 
 
 @dataclass(frozen=True)
@@ -89,12 +104,6 @@ class RuleResult:
         return self.status == OK
 
 
-def accepted(results: Iterable[RuleResult]) -> bool:
-    """True only when there is at least one result and every one is ``ok``."""
-    results = list(results)
-    return bool(results) and all(r.status == OK for r in results)
-
-
 def _ok(rule: str, detail: str = "", facts: Mapping[str, Any] | None = None) -> RuleResult:
     return RuleResult(rule, OK, (), detail, None, facts)
 
@@ -109,37 +118,99 @@ def _not_checked(rule: str, detail: str) -> RuleResult:
     return RuleResult(rule, NOT_CHECKED, (), detail)
 
 
-# ── R1 to R3: the envelope and its signatures ──────────────────────────────
+# -- R0: structure -------------------------------------------------------------
 
-def r1_envelope(envelope: Any) -> RuleResult:
-    """R1. A line is a DSSE envelope with payload type ``application/vnd.in-toto+json``.
+def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
+                  enrollment: Any = None, acceptance: Any = None,
+                  contracts: ContractHistory | None = None) -> RuleResult:
+    """R0. Every statement and every contract text in hand matches its JSON Schema.
 
-    Shape only: a non-empty base64 payload and at least one non-empty base64
-    signature. Whether a signature verifies is R2.
+    With ``receipt``, the statements are its lines (found by predicate type) and
+    its line problems count too: a payload that is not one strict JSON statement,
+    two lines of one kind, no completion line. Without it, the statements given
+    are judged and the completion is required. Implemented with no dependency by
+    ``ztip.v2.schema``, proven equal to the schemas by a test.
     """
-    rule = "R1"
-    if not isinstance(envelope, Mapping):
-        return _refuse(rule, [C.ENVELOPE_INVALID], "the line is not a JSON object")
-    if envelope.get("payloadType") != PAYLOAD_TYPE:
-        return _refuse(rule, [C.ENVELOPE_INVALID],
-                       f"payloadType is {_safe(envelope.get('payloadType'))}, "
-                       f"not {PAYLOAD_TYPE}")
-    if not _b64(envelope.get("payload")):
-        return _refuse(rule, [C.ENVELOPE_INVALID], "payload is not non-empty base64")
-    signatures = envelope.get("signatures")
-    if not isinstance(signatures, list) or not signatures:
-        return _refuse(rule, [C.ENVELOPE_INVALID], "no signatures")
-    for sig in signatures:
-        if not isinstance(sig, Mapping) or not _b64(sig.get("sig")):
-            return _refuse(rule, [C.ENVELOPE_INVALID],
-                           "a signature entry has no non-empty base64 sig")
-        if "keyid" in sig and not isinstance(sig["keyid"], str):
-            return _refuse(rule, [C.ENVELOPE_INVALID], "a keyid is not a string")
+    rule = "R0"
+    problems: list[str] = []
+    if receipt is not None:
+        problems.extend(receipt.kind_problems)
+        for line in receipt.lines:
+            problems.extend(line.statement_problems)
+        completion = receipt.statement("completion")
+        enrollment = receipt.statement("enrollment")
+        acceptance = receipt.statement("acceptance")
+    elif completion is None:
+        problems.append("no completion")
+    for kind, statement in (("completion", completion), ("enrollment", enrollment),
+                            ("acceptance", acceptance)):
+        if statement is not None:
+            problems.extend(f"{kind} {p}" for p in schema.validate(kind, statement))
+    for version in (contracts.versions if isinstance(contracts, ContractHistory) else ()):
+        problems.extend(f"contract {_safe(version.digest)}: {p}" for p in version.problems)
+    if problems:
+        shown = "; ".join(problems[:5]) + ("; ..." if len(problems) > 5 else "")
+        return _refuse(rule, [C.STATEMENT_INVALID], shown)
     return _ok(rule)
 
 
+# -- R1 to R3: the envelope and its signatures ---------------------------------
+
+def r1_envelope(envelope: Any) -> RuleResult:
+    """R1, one line. A DSSE envelope with payload type ``application/vnd.in-toto+json``.
+
+    Shape only: a non-empty base64 payload and at least one signature entry with
+    a non-empty base64 ``sig``. Whether a signature verifies is R2.
+    """
+    rule = "R1"
+    problem = _envelope_problem(envelope)
+    if problem:
+        return _refuse(rule, [C.ENVELOPE_INVALID], problem)
+    return _ok(rule)
+
+
+def r1_receipt(receipt: Receipt) -> RuleResult:
+    """R1. The file is lines ending in a single LF, and every line is an envelope."""
+    rule = "R1"
+    if not isinstance(receipt, Receipt):
+        return _refuse(rule, [C.ENVELOPE_INVALID], "no receipt file")
+    problems = list(receipt.framing_problems)
+    for line in receipt.lines:
+        problems.extend(line.envelope_problems)
+        if not line.envelope_problems:
+            problem = _envelope_problem(line.envelope)
+            if problem:
+                problems.append(f"line {line.number}: {problem}")
+    if not receipt.lines and not problems:
+        problems.append("no lines")
+    if problems:
+        return _refuse(rule, [C.ENVELOPE_INVALID], "; ".join(problems[:5]))
+    return _ok(rule)
+
+
+def _envelope_problem(envelope: Any) -> str | None:
+    if not isinstance(envelope, Mapping):
+        return "the line is not a JSON object"
+    if envelope.get("payloadType") != PAYLOAD_TYPE:
+        return (f"payloadType is {_safe(envelope.get('payloadType'))}, "
+                f"not {PAYLOAD_TYPE}")
+    if decode_base64(envelope.get("payload")) is None:
+        return "payload is not non-empty base64"
+    signatures = envelope.get("signatures")
+    if not isinstance(signatures, list) or not signatures:
+        return "no signatures"
+    for sig in signatures:
+        if not isinstance(sig, Mapping) or decode_base64(sig.get("sig")) is None:
+            return "a signature entry has no non-empty base64 sig"
+        if "keyid" in sig and not isinstance(sig["keyid"], str):
+            return "a keyid is not a string"
+    return None
+
+
 def r2_signatures(*, envelopes: Any = None, trusted_keys: Any = None) -> RuleResult:
-    """R2. Each signature verifies under a trusted key for its role.
+    """R2. For each line, at least one signature verifies under a trusted key for
+    that line's role; other signatures on the line are ignored; a line with no
+    signature is invalid (R1).
 
     Inputs: every envelope of the receipt, and the trusted public keys by role
     (the plane's acceptance key, the enrolled gate key from line 1; or the
@@ -152,21 +223,35 @@ def r2_signatures(*, envelopes: Any = None, trusted_keys: Any = None) -> RuleRes
                    needs=NEEDS_SIGNATURE_VERIFIER)
 
 
-def r3_key_status(*, enrollment: Any = None, completion: Any = None,
+def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = None,
                   revocations: Any = None) -> RuleResult:
-    """R3. The signing key was enrolled and not revoked at the completion's ``issuedOn``.
+    """R3. At the plane's ``timeVerified``, the signing key's enrollment was valid
+    (``validFrom`` <= time <= ``validUntil``, issued no later) and the key was not
+    revoked.
 
-    Inputs: the verified enrollment (``validFrom``, ``validUntil``, ``key.keyId``),
-    the verified completion, and a verified plane-signed revocation list. Which
-    key actually signed comes from R2, so this needs the signature verifier too.
+    Never judged at a time the gate wrote (``issuedOn``). Inputs: the verified
+    enrollment, the plane's ``timeVerified`` and a verified plane-signed revocation
+    list. The validity window is decided here: outside it, ``KEY_EXPIRED``. Which
+    key actually signed comes from R2 and the revocation list needs a signature
+    too, so otherwise the rule refuses until the signature verifier exists.
     """
-    return _refuse("R3", [C.KEY_REVOKED],
+    rule = "R3"
+    p = _get(enrollment, "predicate")
+    start, end, issued = (parse_time(_get(p, k))
+                          for k in ("validFrom", "validUntil", "issuedOn"))
+    if isinstance(time_verified, datetime) and _aware(time_verified) \
+            and isinstance(enrollment, Mapping):
+        if None in (start, end, issued) or not (
+                issued <= time_verified and start <= time_verified <= end):
+            return _refuse(rule, [C.KEY_EXPIRED],
+                           "the enrollment was not valid at the plane's timeVerified")
+    return _refuse(rule, [C.KEY_REVOKED],
                    "the signing key's status cannot be established without the "
                    "signature verifier; until it exists the key counts as revoked",
                    needs=NEEDS_SIGNATURE_VERIFIER)
 
 
-# ── R4 to R8: what the statements are about, and who may say it ───────────
+# -- R4 to R8: what the statements are about, and who may say it ---------------
 
 def r4_predicate_types(completion: Any, *, enrollment: Any = None,
                        acceptance: Any = None) -> RuleResult:
@@ -196,23 +281,27 @@ _HEX = re.compile(r"[0-9a-f]+")
 
 def r5_subjects(completion: Any, *, enrollment: Any = None,
                 acceptance: Any = None) -> RuleResult:
-    """R5. Exactly one subject, a ``gitTree`` whose length matches ``objectFormat``.
+    """R5. Exactly one subject, whose ``gitTree`` length agrees with ``objectFormat``.
 
-    The acceptance line names one ``gitTree`` too; the enrollment line names the
-    SHA-256 of its own public key, and its ``keyId`` is that digest.
+    40 hex characters is SHA-1, 64 is SHA-256; the length and ``objectFormat``
+    must agree, and neither wins over the other. Other digest algorithms beside
+    ``gitTree`` are ignored, as in-toto requires. The acceptance names one tree of
+    the same format; the enrollment's subject is the SHA-256 of its own public
+    key, and its ``keyId`` is that digest.
     """
     rule = "R5"
     problems = []
     fmt = _get(completion, "predicate", "objectFormat")
     tree = _single_tree(completion)
-    if fmt not in _TREE_LENGTH:
+    want = _TREE_LENGTH.get(fmt) if isinstance(fmt, str) else None
+    if want is None:
         problems.append("objectFormat is not sha1 or sha256")
-    elif tree is None or len(tree) != _TREE_LENGTH[fmt]:
+    elif tree is None or len(tree) != want:
         problems.append(f"completion subject is not one {fmt} gitTree")
     if acceptance is not None:
         accepted_tree = _single_tree(acceptance)
-        if accepted_tree is None or len(accepted_tree) not in (40, 64):
-            problems.append("acceptance subject is not one gitTree")
+        if accepted_tree is None or (want is not None and len(accepted_tree) != want):
+            problems.append("acceptance subject is not one gitTree of the same format")
     if enrollment is not None:
         problems.extend(_enrollment_subject_problems(enrollment))
     if problems:
@@ -222,11 +311,10 @@ def r5_subjects(completion: Any, *, enrollment: Any = None,
 
 def _enrollment_subject_problems(enrollment: Any) -> list[str]:
     subject = _get(enrollment, "subject")
-    if not (isinstance(subject, list) and len(subject) == 1
-            and isinstance(_get(subject, 0, "digest"), Mapping)
-            and set(_get(subject, 0, "digest")) == {"sha256"}):
-        return ["enrollment subject is not one sha256 digest"]
     digest = _get(subject, 0, "digest", "sha256")
+    if not (isinstance(subject, list) and len(subject) == 1 and isinstance(digest, str)
+            and len(digest) == 64 and _HEX.fullmatch(digest)):
+        return ["enrollment subject is not one sha256 digest"]
     raw = _b64_std(_get(enrollment, "predicate", "key", "publicKey"))
     if raw is None or hashlib.sha256(raw).hexdigest() != digest:
         return ["enrollment subject is not the SHA-256 of its public key"]
@@ -242,73 +330,91 @@ def r6_subject_is_tree(completion: Any, *, tree: str | None) -> RuleResult:
         return _not_checked(rule, "no tree in hand: the subject was not compared with "
                                   "anything the verifier computed")
     subject = _single_tree(completion)
-    if subject is None or subject != tree:
+    if subject is None or not isinstance(tree, str) or subject != tree:
         return _refuse(rule, [C.SUBJECT_MISMATCH],
                        f"subject {_safe(subject)} is not the tree in hand {_safe(tree)}")
     return _ok(rule)
 
 
-def r7_repository_binding(completion: Any, *, enrollment: Any = None,
+def r7_repository_binding(completion: Any, *, repository: JudgedRepository | None,
+                          plane_id: str | None, enrollment: Any = None,
                           enrollment_digest: str | None = None,
                           certificate: CertificateIdentity | None = None,
                           contracts: ContractHistory | None = None) -> RuleResult:
-    """R7. The repository is the binding's, never the issuer's own word.
+    """R7. The repository is the one being judged, and the binding's, never the
+    issuer's own word.
 
-    Early warning and level 1: ``repository.binding`` names line 1 by digest, the
-    repository is one the enrollment lists, and the issuer is the enrolled gate.
-    Level 2: the certificate's repository address and numeric id equal the ones
-    the operator published with the contract. ``enrollment_digest`` is the
-    SHA-256 of line 1's exact envelope bytes, computed by the caller.
+    ``repository`` (the repository being judged) is a required input. The
+    completion's repository and every contract text in hand must name it, with
+    its address. Early warning and level 1: ``repository.binding`` names line 1
+    by digest, line 1 lists the repository, was enrolled by the expected plane
+    (``plane_id``), and the issuer is the enrolled gate. Level 2: the
+    certificate's repository address and numeric id are the judged repository's,
+    and the issuer id is the identity the certificate was issued to.
+    ``enrollment_digest`` is the SHA-256 of line 1's exact bytes.
     """
     rule = "R7"
-    level = _get(completion, "predicate", "assurance", "level")
-    binding = _get(completion, "predicate", "repository", "binding")
-    name = _get(completion, "predicate", "repository", "name")
+    if not isinstance(repository, JudgedRepository) or not isinstance(repository.name, str) \
+            or not isinstance(repository.uri, str):
+        return _refuse(rule, [C.REPOSITORY_MISMATCH],
+                       "the repository being judged was not given")
+    problems = []
+    p = _get(completion, "predicate")
+    level = _get(p, "assurance", "level")
+    binding = _get(p, "repository", "binding")
+    if _get(p, "repository", "name") != repository.name:
+        problems.append("the completion names another repository")
+    versions = contracts.versions if isinstance(contracts, ContractHistory) else ()
+    for version in versions:
+        terms = version.terms
+        if terms is None:
+            continue
+        if terms.repository_name != repository.name or terms.repository_uri != repository.uri:
+            problems.append(f"contract {_safe(version.digest)[:12]} is for another repository")
+        elif level == LEVEL_2 and terms.repository_id != repository.id:
+            problems.append("the contract's repository id is not the judged repository's")
     btype = _get(binding, "type")
     if btype == BINDING_ENROLLMENT:
         if level not in (EARLY_WARNING, LEVEL_1):
-            return _refuse(rule, [C.REPOSITORY_MISMATCH],
-                           "an enrollment binding cannot carry level " + _safe(level))
+            problems.append("an enrollment binding cannot carry level " + _safe(level))
         if enrollment is None or enrollment_digest is None:
-            return _refuse(rule, [C.REPOSITORY_MISMATCH],
-                           "no enrollment line to bind the repository to")
-        problems = []
-        if _get(binding, "digest", "sha256") != enrollment_digest:
-            problems.append("the binding names another enrollment line")
-        repositories = _get(enrollment, "predicate", "repositories")
-        if not isinstance(repositories, list) or name not in repositories:
-            problems.append(f"repository {_safe(name)} is not enrolled for this key")
-        gate = gate_id_of(_get(completion, "predicate", "issuer", "id"))
-        if gate is None or gate != _get(enrollment, "predicate", "gate", "id"):
-            problems.append("the issuer is not the enrolled gate")
-        if problems:
-            return _refuse(rule, [C.REPOSITORY_MISMATCH], "; ".join(problems))
-        return _ok(rule)
-    if btype == BINDING_CERTIFICATE:
+            problems.append("no enrollment line to bind the repository to")
+        else:
+            if _get(binding, "digest", "sha256") != enrollment_digest:
+                problems.append("the binding names another enrollment line")
+            repositories = _get(enrollment, "predicate", "repositories")
+            if not isinstance(repositories, list) or repository.name not in repositories:
+                problems.append("the judged repository is not enrolled for this key")
+            gate = gate_id_of(_get(p, "issuer", "id"))
+            if gate is None or gate != _get(enrollment, "predicate", "gate", "id"):
+                problems.append("the issuer is not the enrolled gate")
+            if not isinstance(plane_id, str) or \
+                    _get(enrollment, "predicate", "plane", "id") != plane_id:
+                problems.append("the enrollment comes from another plane")
+    elif btype == BINDING_CERTIFICATE:
         if level != LEVEL_2:
-            return _refuse(rule, [C.REPOSITORY_MISMATCH],
-                           "a certificate binding is for level-2 only")
+            problems.append("a certificate binding is for level-2 only")
         if certificate is None:
+            if problems:
+                return _refuse(rule, [C.REPOSITORY_MISMATCH], "; ".join(problems))
             return _refuse(rule, [C.REPOSITORY_MISMATCH],
-                           "the certificate's repository claims come from the signature "
-                           "verifier, which does not exist yet",
-                           needs=NEEDS_SIGNATURE_VERIFIER)
-        terms = _current_terms(contracts)
-        if terms is None:
-            return _not_checked(rule, "no published contract to compare the certificate "
-                                      "with")
-        problems = []
-        if terms.repository_uri is None or certificate.repository_uri != terms.repository_uri:
-            problems.append("certificate repository address is not the published one")
-        if terms.repository_id is None or certificate.repository_id != terms.repository_id:
-            problems.append("certificate repository id is not the published one")
-        if name != terms.repository_name:
-            problems.append("repository name is not the published one")
-        if problems:
-            return _refuse(rule, [C.REPOSITORY_MISMATCH], "; ".join(problems))
-        return _ok(rule)
-    return _refuse(rule, [C.REPOSITORY_MISMATCH],
-                   f"unknown binding type {_safe(btype)}")
+                           "the certificate's claims come from the signature verifier, "
+                           "which does not exist yet", needs=NEEDS_SIGNATURE_VERIFIER)
+        if not isinstance(certificate, CertificateIdentity):
+            problems.append("the certificate claims are not readable")
+        else:
+            if certificate.repository_uri != repository.uri:
+                problems.append("certificate repository address is not the judged one")
+            if repository.id is None or certificate.repository_id != repository.id:
+                problems.append("certificate repository id is not the judged one")
+            if not isinstance(certificate.signer, str) or \
+                    _get(p, "issuer", "id") != certificate.signer:
+                problems.append("the issuer id is not the certificate's identity")
+    else:
+        problems.append(f"unknown binding type {_safe(btype)}")
+    if problems:
+        return _refuse(rule, [C.REPOSITORY_MISMATCH], "; ".join(problems))
+    return _ok(rule)
 
 
 def r8_level_ceiling(completion: Any, *, enrollment: Any = None) -> RuleResult:
@@ -320,7 +426,7 @@ def r8_level_ceiling(completion: Any, *, enrollment: Any = None) -> RuleResult:
     """
     rule = "R8"
     level = _get(completion, "predicate", "assurance", "level")
-    if level not in LEVELS:
+    if not _member(level, LEVEL_RANK):
         return _refuse(rule, [C.LEVEL_OVERCLAIMED], f"unknown level {_safe(level)}")
     btype = _get(completion, "predicate", "repository", "binding", "type")
     if btype == BINDING_CERTIFICATE:
@@ -337,23 +443,26 @@ def r8_level_ceiling(completion: Any, *, enrollment: Any = None) -> RuleResult:
     return _ok(rule)
 
 
-# ── R9 to R13: the contract ─────────────────────────────────────────────────
+# -- R9 to R13: the contract ---------------------------------------------------
 
 def r9_level_required(completion: Any, *, contracts: ContractHistory | None) -> RuleResult:
     """R9. The level is at least what the current contract requires for a merge.
 
     A contract that does not say requires ``level-1``. ``early-warning`` is
-    enough only when the contract says ``early-warning`` itself.
+    enough only when the contract says ``early-warning`` itself. Which version is
+    current is the plane's word (its records, or ``currentContract`` in its
+    signed acceptance), never the order the caller listed versions in.
     """
     rule = "R9"
     terms = _current_terms(contracts)
     if terms is None:
-        return _not_checked(rule, "no current contract text")
+        return _not_checked(rule, "the current contract is unknown or its text is not "
+                                  "in hand")
     required = terms.required_level
     if required == EARLY_WARNING and not terms.required_level_explicit:
         required = DEFAULT_REQUIRED_LEVEL
     level = _get(completion, "predicate", "assurance", "level")
-    if required not in LEVELS or level not in LEVELS:
+    if not _member(required, LEVEL_RANK) or not _member(level, LEVEL_RANK):
         return _refuse(rule, [C.LEVEL_INSUFFICIENT],
                        f"cannot compare level {_safe(level)} with {_safe(required)}")
     if LEVEL_RANK[level] < LEVEL_RANK[required]:
@@ -366,7 +475,7 @@ def r10_contract_published(completion: Any, *,
                            contracts: ContractHistory | None) -> RuleResult:
     """R10. The repository has a published contract and the digest names one version."""
     rule = "R10"
-    if contracts is None or not contracts.versions:
+    if not isinstance(contracts, ContractHistory) or not contracts.versions:
         return _refuse(rule, [C.POLICY_NOT_PUBLISHED], "no published contract")
     if contracts.find(_contract_digest(completion)) is None:
         return _refuse(rule, [C.CONTRACT_UNKNOWN],
@@ -378,16 +487,17 @@ def r11_contract_not_tightened(completion: Any, *,
                                contracts: ContractHistory | None) -> RuleResult:
     """R11. An older contract version passes only if the current one does not tighten it.
 
-    Without both texts the comparison cannot be made, and the rule fails closed
-    with ``CONTRACT_UNVERIFIABLE`` (that case is R12).
+    Needs to know which version is current: online the plane's numbered history,
+    offline the digest the plane named in its acceptance. Without that, it is not
+    checked. Without both texts it fails closed with ``CONTRACT_UNVERIFIABLE``
+    (that case is R12).
     """
     rule = "R11"
-    named = contracts.find(_contract_digest(completion)) if contracts else None
-    current = contracts.current if contracts else None
-    if named is None or current is None:
-        return _not_checked(rule, "the named contract is not published (R10)")
+    named, current, reason = _named_and_current(completion, contracts)
+    if reason:
+        return _not_checked(rule, reason)
     if named.digest == current.digest:
-        return _ok(rule)
+        return _ok(rule, "the named version is the current one")
     if named.terms is None or current.terms is None:
         return _refuse(rule, [C.CONTRACT_UNVERIFIABLE],
                        "an older contract version was named and its text or the current "
@@ -395,8 +505,7 @@ def r11_contract_not_tightened(completion: Any, *,
     tightened = current.terms.tightenings(named.terms)
     if tightened:
         return _refuse(rule, [C.CONTRACT_TIGHTENED],
-                       f"current {_safe(current.version)} tightens "
-                       f"{_safe(named.version)}: " + "; ".join(tightened))
+                       "the current version tightens the named one: " + "; ".join(tightened))
     return _ok(rule)
 
 
@@ -404,29 +513,52 @@ def r12_contract_verifiable(completion: Any, *,
                             contracts: ContractHistory | None) -> RuleResult:
     """R12. When an older version is named, both texts must be in hand, or it fails closed."""
     rule = "R12"
-    named = contracts.find(_contract_digest(completion)) if contracts else None
-    current = contracts.current if contracts else None
-    if named is None or current is None:
-        return _not_checked(rule, "the named contract is not published (R10)")
+    named, current, reason = _named_and_current(completion, contracts)
+    if reason:
+        return _not_checked(rule, reason)
     if named.digest == current.digest:
-        return _ok(rule)
+        return _ok(rule, "the named version is the current one")
     if named.terms is None or current.terms is None:
         return _refuse(rule, [C.CONTRACT_UNVERIFIABLE],
                        "older contract named without the texts to compare")
     return _ok(rule)
 
 
+def _named_and_current(completion: Any, contracts: Any):
+    if not isinstance(contracts, ContractHistory):
+        return None, None, "no contract history"
+    named = contracts.find(_contract_digest(completion))
+    if named is None:
+        return None, None, "the named contract is not published (R10)"
+    current = contracts.current
+    if current is None:
+        return None, None, ("which version is current is not known from the plane, so "
+                            "currency was not checked")
+    return named, current, ""
+
+
 def r13_results_cover_contract(completion: Any, *,
                                contracts: ContractHistory | None) -> RuleResult:
-    """R13. Every check of the named contract has exactly one result, by id and digest."""
+    """R13. The results answer exactly the named contract's checks.
+
+    Every check of the named contract version has exactly one result, matched by
+    id and definition digest; every result is for a check of that version; and
+    a ``PASSED`` completion under a contract with no checks is refused
+    (``NO_CHECK_RESULTS``): nothing it requires was verified.
+    """
     rule = "R13"
-    named = contracts.find(_contract_digest(completion)) if contracts else None
+    named = contracts.find(_contract_digest(completion)) \
+        if isinstance(contracts, ContractHistory) else None
     if named is None or named.terms is None:
         return _not_checked(rule, "the named contract's text is not in hand")
     checks = _get(completion, "predicate", "checks")
     if not isinstance(checks, list):
         return _refuse(rule, [C.RESULTS_DO_NOT_COVER_REQUEST], "checks is not an array")
     found_codes, problems = [], []
+    required_ids = {check_id for check_id, _ in named.terms.checks}
+    if not named.terms.checks and _get(completion, "predicate", "result") == "PASSED":
+        found_codes.append(C.NO_CHECK_RESULTS)
+        problems.append("PASSED under a contract with no checks")
     for check_id, digest in named.terms.checks:
         matching = [c for c in checks if _get(c, "id") == check_id]
         if len(matching) != 1:
@@ -435,12 +567,16 @@ def r13_results_cover_contract(completion: Any, *,
         elif _get(matching[0], "definition", "digest", "sha256") != digest:
             found_codes.append(C.CHECK_DEFINITION_MISMATCH)
             problems.append(f"{check_id}: definition is not the contract's")
+    extra = [_safe(_get(c, "id")) for c in checks if not _member(_get(c, "id"), required_ids)]
+    if extra:
+        found_codes.append(C.CHECK_NOT_IN_CONTRACT)
+        problems.append("results for checks the contract does not have: " + ", ".join(extra))
     if found_codes:
         return _refuse(rule, found_codes, "; ".join(problems))
     return _ok(rule)
 
 
-# ── R14 to R17: the checks and the claim ────────────────────────────────────
+# -- R14 to R17: the checks and the claim --------------------------------------
 
 def r14_check_sources(completion: Any) -> RuleResult:
     """R14. No check definition comes from the tree under test."""
@@ -449,7 +585,8 @@ def r14_check_sources(completion: Any) -> RuleResult:
     if not isinstance(checks, list):
         return _refuse(rule, [C.CHECK_SOURCE_UNTRUSTED], "checks is not an array")
     bad = [_safe(_get(c, "id")) for c in checks
-           if _get(c, "definition", "annotations", "source") not in TRUSTED_CHECK_SOURCES]
+           if not _member(_get(c, "definition", "annotations", "source"),
+                          TRUSTED_CHECK_SOURCES)]
     if bad:
         return _refuse(rule, [C.CHECK_SOURCE_UNTRUSTED],
                        "definition not from the contract or base revision: " + ", ".join(bad))
@@ -458,7 +595,7 @@ def r14_check_sources(completion: Any) -> RuleResult:
 
 def r15_result_consistency(completion: Any) -> RuleResult:
     """R15. PASSED has at least one check, every check PASSED and no reason code;
-    FAILED has at least one reason code."""
+    FAILED has at least one reason code; every reason code is an issuer code."""
     rule = "R15"
     result = _get(completion, "predicate", "result")
     reasons = _get(completion, "predicate", "reasonCodes")
@@ -468,6 +605,10 @@ def r15_result_consistency(completion: Any) -> RuleResult:
         found.append(C.REASON_CODES_INCONSISTENT)
         problems.append("reasonCodes is not an array")
         reasons = None
+    elif not all(_member(r, C.ISSUER_REASON_CODES) for r in reasons) \
+            or len(set(reasons)) != len(reasons):
+        found.append(C.REASON_CODES_INCONSISTENT)
+        problems.append("a reason code is not an issuer code, or one is repeated")
     if result == "PASSED":
         if not isinstance(checks, list) or not checks:
             found.append(C.NO_CHECK_RESULTS)
@@ -502,108 +643,180 @@ def r16_clean_copy(completion: Any) -> RuleResult:
     return _ok(rule)
 
 
-_URI = re.compile(r"https://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+")
-
-
-def r17_identifiers(completion: Any, *, enrollment: Any = None) -> RuleResult:
+def r17_identifiers(completion: Any, *, enrollment: Any = None, acceptance: Any = None,
+                    contracts: ContractHistory | None = None) -> RuleResult:
     """R17. Every identifier uses the restricted character set (``ztip.v2.identifiers``).
 
-    Repository, gate, check and session ids; a level-2 issuer is an ``https`` URI
-    of URI characters only. That identifiers are never placed inside a command
-    is a rule for implementations, not something a receipt can show.
+    Every field listed in ``IDENTIFIER_FIELDS``, in every statement and every
+    contract text in hand: repository names, gate, check and session ids, version
+    labels, URIs (including a level-2 issuer id) and path patterns. That
+    identifiers are never placed inside a command is a rule for implementations,
+    not something a receipt can show.
     """
     rule = "R17"
+    documents = {"completion": [completion], "enrollment": [enrollment],
+                 "acceptance": [acceptance],
+                 "contract": [v.document for v in (contracts.versions if isinstance(
+                     contracts, ContractHistory) else ()) if v.document is not None]}
     bad = []
-    p = _get(completion, "predicate")
-    if not is_valid("repository", _get(p, "repository", "name")):
-        bad.append("repository")
-    issuer = _get(p, "issuer", "id")
-    if gate_id_of(issuer) is not None:
-        if not is_valid("gate_issuer_id", issuer):
-            bad.append("gate id")
-    elif not (isinstance(issuer, str) and _URI.fullmatch(issuer)):
-        bad.append("issuer id")
-    checks = _get(p, "checks")
-    for check in checks if isinstance(checks, list) else [None]:
-        if not is_valid("check_id", _get(check, "id")):
-            bad.append("check id")
-            break
-    enforcement = _get(p, "enforcement")
-    if enforcement is not None and not is_valid("session_id", _get(enforcement, "session")):
-        bad.append("session id")
-    if enrollment is not None:
-        if not is_valid("gate_id", _get(enrollment, "predicate", "gate", "id")):
-            bad.append("enrolled gate id")
-        repos = _get(enrollment, "predicate", "repositories")
-        if not isinstance(repos, list) or not all(is_valid("repository", r) for r in repos):
-            bad.append("enrolled repository")
+    for statement, path, kind, required in IDENTIFIER_FIELDS:
+        for document in documents[statement]:
+            if document is None:
+                continue
+            for value in _walk(document, path, required):
+                ok = is_valid_issuer_id(value) if kind == "issuer_id" else is_valid(kind, value)
+                if not ok:
+                    bad.append(f"{statement} {'.'.join(path)}")
+                    break
     if bad:
         return _refuse(rule, [C.IDENTIFIER_INVALID],
-                       "outside the restricted characters: " + ", ".join(bad))
+                       "outside the restricted characters: " + ", ".join(dict.fromkeys(bad)))
     return _ok(rule)
 
 
-# ── R18 to R21: freshness, time, issuer, enforcement ────────────────────────
+_ABSENT = object()
 
-def r18_nonce(completion: Any, *, nonce_record: NonceRecord | None = None,
-              completion_digest: str | None = None, now: datetime | None = None,
-              acceptance: Any = None) -> RuleResult:
-    """R18. The nonce was issued by this plane for this repository and tree, used
-    once, within its lifetime.
+
+def _walk(node: Any, path: tuple[str, ...], required: bool):
+    """Every value at ``path``; a missing required value yields ``_ABSENT``."""
+    if not path:
+        yield node
+        return
+    head, rest = path[0], path[1:]
+    if head == "*":
+        if isinstance(node, list):
+            for item in node:
+                yield from _walk(item, rest, required)
+        elif required:
+            yield _ABSENT
+    elif head in ("<key>", "<value>"):
+        if isinstance(node, Mapping):
+            for key, value in node.items():
+                yield key if head == "<key>" else value
+        elif required:
+            yield _ABSENT
+    elif isinstance(node, Mapping) and head in node:
+        yield from _walk(node[head], rest, required)
+    elif required:
+        yield _ABSENT
+
+
+# -- R18 to R21: freshness, time, issuer, enforcement --------------------------
+
+def r18_nonce(completion: Any, *, plane_id: str | None, nonce_record: NonceRecord | None = None,
+              completion_digest: str | None = None, time_verified: datetime | None = None,
+              acceptance: Any = None, contracts: ContractHistory | None = None) -> RuleResult:
+    """R18. The nonce was issued by the expected plane for this repository and
+    tree, used once, within its lifetime.
 
     Online (the plane): ``nonce_record`` is what the plane recorded when it issued
-    the nonce, ``completion_digest`` the SHA-256 of this completion's envelope
-    bytes, ``now`` the plane's clock. Resubmitting the same completion is not
+    the nonce, ``completion_digest`` the SHA-256 of this completion's line,
+    ``time_verified`` the plane's clock. Resubmitting the same completion is not
     reuse. The lifetime is capped at a day whatever the record says.
-    Offline: without a record, the nonce must equal the one the acceptance line
-    was issued for.
+    Offline: the nonce must equal the one the plane's acceptance names, and the
+    acceptance's ``timeVerified`` must fall within the named contract's nonce
+    lifetime after the plane-recorded ``nonceIssuedOn``. Every condition that is
+    true is reported: a nonce can be both reused and expired.
     """
     rule = "R18"
     p = _get(completion, "predicate")
     nonce = _get(p, "nonce")
+    if not isinstance(plane_id, str) or _get(p, "plane", "id") != plane_id:
+        return _refuse(rule, [C.NONCE_UNKNOWN], "the nonce was not issued by the expected plane")
     if nonce_record is not None:
+        if not isinstance(nonce_record, NonceRecord):
+            return _refuse(rule, [C.NONCE_UNKNOWN], "the nonce record is not readable")
         issued_for = (nonce_record.nonce, nonce_record.plane_id, nonce_record.repository,
                       nonce_record.tree)
-        claimed = (nonce, _get(p, "plane", "id"), _get(p, "repository", "name"),
-                   _single_tree(completion))
+        claimed = (nonce, plane_id, _get(p, "repository", "name"), _single_tree(completion))
         if not isinstance(nonce, str) or issued_for != claimed:
             return _refuse(rule, [C.NONCE_UNKNOWN],
                            "the plane did not issue this nonce for this plane, repository "
                            "and tree")
+        found, problems = [], []
         if (nonce_record.consumed_by is not None
                 and (completion_digest is None
                      or nonce_record.consumed_by != completion_digest)):
-            return _refuse(rule, [C.NONCE_REUSED],
-                           "the nonce was already used by another completion")
-        if now is None:
-            return _not_checked(rule, "no current time given, so the lifetime was not "
-                                      "checked")
-        lifetime = min(nonce_record.lifetime, timedelta(minutes=MAX_NONCE_LIFETIME_MINUTES))
-        if now > nonce_record.issued_at + lifetime:
-            return _refuse(rule, [C.NONCE_EXPIRED], "the nonce's lifetime has passed")
+            found.append(C.NONCE_REUSED)
+            problems.append("the nonce was already used by another completion")
+        lifetime = nonce_record.lifetime if isinstance(nonce_record.lifetime, timedelta) \
+            else timedelta(0)
+        issued_at = nonce_record.issued_at
+        expired = _expired(issued_at, lifetime, time_verified)
+        if expired:
+            found.append(C.NONCE_EXPIRED)
+            problems.append("the nonce's lifetime has passed")
+        if found:
+            return _refuse(rule, found, "; ".join(problems))
+        if expired is None:
+            return _not_checked(rule, "no plane time given, so the lifetime was not checked")
         return _ok(rule)
     if acceptance is not None:
-        if not isinstance(nonce, str) or _get(acceptance, "predicate", NONCE_EXTENSION) != nonce:
+        a = _get(acceptance, "predicate")
+        if not isinstance(nonce, str) or _get(a, NONCE_EXTENSION) != nonce:
             return _refuse(rule, [C.NONCE_UNKNOWN],
                            "the nonce is not the one the acceptance line was issued for")
+        named = contracts.find(_contract_digest(completion)) \
+            if isinstance(contracts, ContractHistory) else None
+        if named is None or named.terms is None:
+            return _not_checked(rule, "the nonce matches the acceptance; its lifetime needs "
+                                      "the named contract's text")
+        lifetime = timedelta(minutes=named.terms.nonce_lifetime_minutes)
+        expired = _expired(parse_time(_get(a, NONCE_ISSUED_EXTENSION)), lifetime,
+                           parse_time(_get(a, "timeVerified")))
+        if expired is None:
+            return _refuse(rule, [C.NONCE_UNKNOWN], "the acceptance gives no readable nonce "
+                                                    "issue time or verification time")
+        if expired:
+            return _refuse(rule, [C.NONCE_EXPIRED],
+                           "the plane accepted the completion after the nonce's lifetime")
         return _ok(rule)
     return _refuse(rule, [C.NONCE_UNKNOWN],
                    "no nonce record and no acceptance line to compare the nonce with")
 
 
-def r19_times(completion: Any, *, now: datetime) -> RuleResult:
-    """R19. ``startedOn`` <= ``finishedOn`` <= ``issuedOn``, all RFC 3339 UTC, none
-    more than five minutes in the future."""
+def _expired(issued_at: Any, lifetime: timedelta, time_verified: Any) -> bool | None:
+    if not (isinstance(issued_at, datetime) and _aware(issued_at)
+            and isinstance(time_verified, datetime) and _aware(time_verified)):
+        return None
+    lifetime = min(max(lifetime, timedelta(0)), timedelta(minutes=MAX_NONCE_LIFETIME_MINUTES))
+    return time_verified > issued_at + lifetime
+
+
+def r19_times(completion: Any, *, nonce_issued_at: datetime | None,
+              time_verified: datetime | None, now: datetime | None = None) -> RuleResult:
+    """R19. The completion's times are in order and inside the plane's own times.
+
+    ``startedOn`` <= ``finishedOn`` <= ``issuedOn``, all RFC 3339 UTC; the nonce's
+    issue time <= ``issuedOn`` <= the acceptance's ``timeVerified``, each with
+    five minutes of clock skew, so a time the gate wrote is never taken on its
+    own word. ``nonce_issued_at`` and ``time_verified`` are the plane's clock: its
+    nonce record and its own time online, ``nonceIssuedOn`` and ``timeVerified``
+    from its signed acceptance offline. With ``now`` (the verifier's clock), a
+    ``timeVerified`` more than five minutes ahead of it is refused too.
+    """
     rule = "R19"
     p = _get(completion, "predicate")
     started, finished, issued = (parse_time(_get(p, k))
                                  for k in ("startedOn", "finishedOn", "issuedOn"))
     if started is None or finished is None or issued is None:
         return _refuse(rule, [C.TIME_INVALID], "a time is not RFC 3339 UTC")
+    problems = []
     if not started <= finished <= issued:
-        return _refuse(rule, [C.TIME_INVALID], "times are out of order")
-    if issued > now + timedelta(seconds=CLOCK_SKEW_SECONDS):
-        return _refuse(rule, [C.TIME_INVALID], "issued in the future beyond clock skew")
+        problems.append("times are out of order")
+    known = all(isinstance(t, datetime) and _aware(t) for t in (nonce_issued_at, time_verified))
+    if known:
+        if issued < nonce_issued_at - _SKEW:
+            problems.append("issued before the plane issued the nonce")
+        if issued > time_verified + _SKEW:
+            problems.append("issued after the plane verified it")
+        if isinstance(now, datetime) and _aware(now) and time_verified > now + _SKEW:
+            problems.append("the plane's verification time is in the future")
+    if problems:
+        return _refuse(rule, [C.TIME_INVALID], "; ".join(problems))
+    if not known:
+        return _not_checked(rule, "without the plane's nonce issue time and verification "
+                                  "time the completion's times were only checked for order")
     return _ok(rule)
 
 
@@ -612,34 +825,60 @@ def r20_issuer_profile(completion: Any, *, contracts: ContractHistory | None) ->
     rule = "R20"
     terms = _current_terms(contracts)
     if terms is None:
-        return _not_checked(rule, "no current contract text")
+        return _not_checked(rule, "the current contract is unknown or its text is not "
+                                  "in hand")
     profile = _get(completion, "predicate", "issuer", "profile")
-    if not isinstance(profile, int) or isinstance(profile, bool) \
-            or profile < terms.min_issuer_profile:
+    if not _is_int(profile) or profile < terms.min_issuer_profile:
         return _refuse(rule, [C.ISSUER_PROFILE_TOO_OLD],
                        f"issuer profile {_safe(profile)} is below the contract's "
                        f"minimum {terms.min_issuer_profile}")
     return _ok(rule)
 
 
-def r21_enforcement(completion: Any, *, contracts: ContractHistory | None) -> RuleResult:
+def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
+                    session_record: SessionRecord | None = None,
+                    acceptance: Any = None) -> RuleResult:
     """R21. If the named contract requires runtime enforcement, the issuer's own
-    enforcement block covers the whole work window with no gap.
+    enforcement block covers the agent's whole work session, from the start the
+    plane recorded to the end of the check run, with no gap.
 
-    The block sits inside the issuer-signed statement, so once R2 holds it was
-    written by the issuing gate; a helper beside the gate cannot add it.
+    The work window is a session the plane minted: online ``session_record``,
+    offline the plane's ``.../ztip/session`` in its acceptance. The block must
+    name that session, start at or before the plane-recorded start and at or
+    before ``startedOn``, end at or after ``finishedOn``, and report no gap.
+    Work done before the session started is not covered by any receipt. The block
+    sits inside the issuer-signed statement, so once R2 holds it was written by
+    the issuing gate; a helper beside the gate cannot add it.
     """
     rule = "R21"
-    named = contracts.find(_contract_digest(completion)) if contracts else None
+    named = contracts.find(_contract_digest(completion)) \
+        if isinstance(contracts, ContractHistory) else None
     if named is None or named.terms is None:
         return _not_checked(rule, "the named contract's text is not in hand")
     if not named.terms.require_enforcement:
-        return _ok(rule)
+        return _ok(rule, "the named contract does not require runtime enforcement")
     p = _get(completion, "predicate")
     block = _get(p, "enforcement")
-    if not isinstance(block, Mapping) or not _get(block, "evidenceDigest", "sha256"):
+    if not isinstance(block, Mapping) or not isinstance(_get(block, "evidenceDigest", "sha256"),
+                                                         str):
         return _refuse(rule, [C.ENFORCEMENT_EVIDENCE_MISSING],
                        "the contract requires enforcement evidence and there is none")
+    if session_record is not None:
+        if not isinstance(session_record, SessionRecord):
+            return _refuse(rule, [C.ENFORCEMENT_EVIDENCE_MISSING],
+                           "the session record is not readable")
+        session_id, session_start = session_record.session_id, session_record.started_at
+    elif acceptance is not None:
+        session = _get(acceptance, "predicate", SESSION_EXTENSION)
+        session_id, session_start = _get(session, "id"), parse_time(_get(session, "startedOn"))
+        if not isinstance(session_id, str) or session_start is None:
+            return _refuse(rule, [C.ENFORCEMENT_EVIDENCE_MISSING],
+                           "the plane named no work session for this completion")
+    else:
+        return _not_checked(rule, "no plane record of the work session")
+    if _get(block, "session") != session_id:
+        return _refuse(rule, [C.ENFORCEMENT_EVIDENCE_MISSING],
+                       "the enforcement evidence is for another session")
     covered_from = parse_time(_get(block, "coveredFrom"))
     covered_to = parse_time(_get(block, "coveredTo"))
     started = parse_time(_get(p, "startedOn"))
@@ -648,41 +887,52 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None) -> Ru
     reasons = _get(p, "reasonCodes")
     continuous = (
         None not in (covered_from, covered_to, started, finished)
-        and covered_from <= started and covered_to >= finished
-        and isinstance(gaps, int) and not isinstance(gaps, bool) and gaps == 0
+        and isinstance(session_start, datetime) and _aware(session_start)
+        and covered_from <= session_start and covered_from <= started
+        and covered_to >= finished
+        and _is_int(gaps) and gaps == 0
         and not (isinstance(reasons, list) and C.ENFORCEMENT_NOT_CONTINUOUS in reasons)
     )
     if not continuous:
         return _refuse(rule, [C.ENFORCEMENT_NOT_CONTINUOUS],
-                       "enforcement evidence does not cover the work window without a gap")
+                       "enforcement evidence does not cover the session from its start to the "
+                       "end of the check run without a gap")
     return _ok(rule)
 
 
-# ── R22 to R25: acceptance, history, legacy, evidence ───────────────────────
+# -- R22 to R25: acceptance, history, legacy, evidence -------------------------
 
-def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str,
+def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str | None,
+                   repository: JudgedRepository | None, plane_id: str | None,
                    enrollment_digest: str | None = None,
-                   contracts: ContractHistory | None = None) -> RuleResult:
-    """R22. The acceptance line names the same subject, names lines 1 and 2 by
-    digest, and its policy digest is the completion's contract digest.
+                   contracts: ContractHistory | None = None,
+                   nonce_record: NonceRecord | None = None,
+                   session_record: SessionRecord | None = None) -> RuleResult:
+    """R22. The acceptance line agrees with the completion, the receipt and the
+    inputs.
 
-    Also: its verifier is the plane that issued the nonce, its result, level,
-    reason codes and nonce agree with the completion, and its ``resourceUri`` is
-    the repository address published with the contract. The digests are SHA-256
-    of the exact envelope bytes, computed by the caller. Whether the plane key
-    signed it is the signature half (needs the signature verifier).
+    It names the same subject, names lines 1 and 2 by digest (and no other), its
+    policy digest is the completion's contract digest, its verifier is the
+    expected plane, its ``resourceUri`` is the judged repository's address, its
+    result, level and reason codes agree with the completion (``COMPLETION_FAILED``
+    exactly when the completion failed; only acceptance codes), and its nonce,
+    nonce issue time, current contract and session agree with the completion and
+    with the plane's records when they are given. The digests are SHA-256 of the
+    exact line bytes. Whether the plane key signed it is the signature half.
     """
     rule = "R22"
     if acceptance is None:
         return _refuse(rule, [C.ACCEPTANCE_MISSING], "no acceptance line")
     a = _get(acceptance, "predicate")
-    p = _get(completion, "predicate")
-    problems = []
     if (not isinstance(acceptance, Mapping) or acceptance.get("_type") != STATEMENT_TYPE
             or acceptance.get("predicateType") != ACCEPTANCE_PREDICATE
             or not isinstance(a, Mapping)):
         return _refuse(rule, [C.ACCEPTANCE_MISMATCH],
                        "the acceptance line is not a verification summary")
+    if not isinstance(completion, Mapping):
+        return _refuse(rule, [C.ACCEPTANCE_MISMATCH], "there is no completion to match")
+    p = _get(completion, "predicate")
+    problems = []
     tree = _single_tree(completion)
     if tree is None or _single_tree(acceptance) != tree:
         problems.append("another subject")
@@ -690,7 +940,7 @@ def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str,
     if named is None:
         problems.append("inputAttestations are not distinct named digests")
         named = {}
-    if named.get(INPUT_COMPLETION) != completion_digest:
+    if completion_digest is not None and named.get(INPUT_COMPLETION) != completion_digest:
         problems.append("does not name this completion")
     btype = _get(p, "repository", "binding", "type")
     if btype == BINDING_ENROLLMENT:
@@ -703,36 +953,70 @@ def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str,
     if extra:
         problems.append("names inputs that are not lines of this receipt")
     if _get(a, "policy", "digest", "sha256") != _contract_digest(completion) \
-            or _contract_digest(completion) is None:
+            or not isinstance(_contract_digest(completion), str):
         problems.append("another contract")
-    if _get(a, "verifier", "id") != _get(p, "plane", "id"):
-        problems.append("another plane")
+    if not isinstance(plane_id, str) or _get(a, "verifier", "id") != plane_id \
+            or _get(p, "plane", "id") != plane_id:
+        problems.append("not verified by the expected plane")
+    if not isinstance(repository, JudgedRepository) or \
+            _get(a, "resourceUri") != repository.uri:
+        problems.append("resourceUri is not the judged repository's address")
+    problems.extend(_verdict_problems(p, a))
+    if _get(a, NONCE_EXTENSION) != _get(p, "nonce"):
+        problems.append("another nonce")
+    if isinstance(nonce_record, NonceRecord) and \
+            parse_time(_get(a, NONCE_ISSUED_EXTENSION)) != nonce_record.issued_at:
+        problems.append("nonceIssuedOn is not the plane's record")
+    current = _get(a, CURRENT_CONTRACT_EXTENSION)
+    if isinstance(contracts, ContractHistory) and contracts.numbered:
+        plane_current = contracts.current
+        if _get(current, "digest", "sha256") != plane_current.digest \
+                or _get(current, "number") != plane_current.number:
+            problems.append("currentContract is not the plane's current version")
+    session = _get(a, SESSION_EXTENSION)
+    if session is not None and _get(p, "enforcement") is not None \
+            and _get(session, "id") != _get(p, "enforcement", "session"):
+        problems.append("names another work session")
+    if isinstance(session_record, SessionRecord) and session is not None and (
+            _get(session, "id") != session_record.session_id
+            or parse_time(_get(session, "startedOn")) != session_record.started_at):
+        problems.append("the session is not the plane's record")
+    if problems:
+        return _refuse(rule, [C.ACCEPTANCE_MISMATCH], "; ".join(problems))
+    if completion_digest is None:
+        return _not_checked(rule, "the completion line's digest was not computed, so the "
+                                  "acceptance was not shown to name it")
+    return _ok(rule)
+
+
+def _verdict_problems(p: Any, a: Any) -> list[str]:
+    problems = []
     verdict = _get(a, "verificationResult")
     levels = _get(a, "verifiedLevels")
     reasons = _get(a, REASON_CODES_EXTENSION)
+    if not isinstance(reasons, list) or not all(
+            _member(r, C.ACCEPTANCE_REASON_CODES) for r in reasons):
+        problems.append("reason codes outside the acceptance vocabulary")
+        reasons = []
+    completion_failed = _get(p, "result") == "FAILED"
+    if completion_failed != (C.COMPLETION_FAILED in reasons):
+        problems.append("COMPLETION_FAILED must be listed exactly when the completion failed")
     if verdict == "PASSED":
         if _get(p, "result") != "PASSED":
             problems.append("PASSED over a completion that did not pass")
-        if levels != [VERIFIED_LEVEL.get(_get(p, "assurance", "level"), "?")]:
+        level = _get(p, "assurance", "level")
+        if not _member(level, VERIFIED_LEVEL) or levels != [VERIFIED_LEVEL[level]]:
             problems.append("verifiedLevels is not the level claimed")
-        if reasons != []:
+        if reasons:
             problems.append("PASSED with reason codes")
     elif verdict == "FAILED":
         if levels != ["FAILED"]:
             problems.append("FAILED without verifiedLevels FAILED")
-        if not isinstance(reasons, list) or not reasons:
+        if not reasons:
             problems.append("FAILED without a reason code")
     else:
         problems.append("verificationResult is neither PASSED nor FAILED")
-    if _get(a, NONCE_EXTENSION) != _get(p, "nonce"):
-        problems.append("another nonce")
-    terms = _current_terms(contracts)
-    if terms is not None and terms.repository_uri is not None \
-            and _get(a, "resourceUri") != terms.repository_uri:
-        problems.append("resourceUri is not the published repository address")
-    if problems:
-        return _refuse(rule, [C.ACCEPTANCE_MISMATCH], "; ".join(problems))
-    return _ok(rule)
+    return problems
 
 
 def r22_acceptance_signature(*, acceptance_envelope: Any = None,
@@ -748,25 +1032,38 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
                    needs=NEEDS_SIGNATURE_VERIFIER)
 
 
-def r23_receipt_history(acceptances: Iterable[Any]) -> RuleResult:
+def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None) -> RuleResult:
     """R23. Several receipts for one tree and repository: all are kept, the newest
-    acceptance decides, and two newest with different results conflict.
+    acceptance decides, and the receipt counts only when that decision is PASSED.
 
-    ``facts`` carries ``decided`` (PASSED or FAILED), ``failuresBefore`` (failed
-    acceptances older than the deciding one) and ``receipts`` (how many).
+    ``acceptance`` is this receipt's line 3; ``others`` are every other acceptance
+    the plane holds for the same tree and repository (offline: the ones the holder
+    has). Two newest with different results conflict; a newest ``FAILED`` is
+    ``TREE_DECIDED_FAILED``. ``facts`` carries ``decided``, ``failuresBefore``
+    (failed acceptances older than the deciding one) and ``receipts``.
     """
     rule = "R23"
+    if acceptance is None:
+        return _not_checked(rule, "no acceptance")
+    tree = _single_tree(acceptance)
+    resource = _get(acceptance, "predicate", "resourceUri")
     entries = []
-    for acc in acceptances:
+    try:
+        candidates = [acceptance] + list(others or ())
+    except TypeError:
+        return _refuse(rule, [C.CONFLICTING_RECEIPTS], "the other acceptances are not a list")
+    for acc in candidates:
         when = parse_time(_get(acc, "predicate", "timeVerified"))
         verdict = _get(acc, "predicate", "verificationResult")
         if when is None or verdict not in ("PASSED", "FAILED"):
             return _refuse(rule, [C.CONFLICTING_RECEIPTS],
                            "an acceptance has no readable time or result, so the receipts "
                            "cannot be ordered")
+        if tree is None or _single_tree(acc) != tree \
+                or _get(acc, "predicate", "resourceUri") != resource:
+            return _refuse(rule, [C.CONFLICTING_RECEIPTS],
+                           "an acceptance for another tree or repository was given")
         entries.append((when, verdict))
-    if not entries:
-        return _not_checked(rule, "no acceptances")
     newest = max(when for when, _ in entries)
     deciding = {verdict for when, verdict in entries if when == newest}
     if len(deciding) > 1:
@@ -774,49 +1071,75 @@ def r23_receipt_history(acceptances: Iterable[Any]) -> RuleResult:
                        "two newest acceptances with the same time disagree")
     decided = deciding.pop()
     failures = sum(1 for when, verdict in entries if when < newest and verdict == "FAILED")
-    detail = (f"passed after {failures} failures" if decided == "PASSED" and failures
-              else decided.lower())
-    return _ok(rule, detail, {"decided": decided, "failuresBefore": failures,
-                              "receipts": len(entries)})
+    facts = {"decided": decided, "failuresBefore": failures, "receipts": len(entries)}
+    if decided != "PASSED":
+        return RuleResult(rule, REFUSED, (C.TREE_DECIDED_FAILED,),
+                          "the newest acceptance for this tree is FAILED", None, facts)
+    detail = f"passed after {failures} failures" if failures else "passed"
+    return _ok(rule, detail, facts)
 
 
 def r24_legacy_receipt(*, is_legacy: bool, newly_shipped: bool,
-                       grace_ends: datetime | None = None, now: datetime) -> RuleResult:
+                       grace_ends: datetime | None = None, now: datetime | None) -> RuleResult:
     """R24. An unsigned receipt in the old format counts only during the changeover grace.
 
     A newly shipped old-format receipt is always refused. A stored one counts
     until ``grace_ends`` (the changeover sets it; no grace means none counts).
     """
     rule = "R24"
-    if not is_legacy:
-        return _ok(rule)
-    if newly_shipped:
+    if is_legacy is False:
+        return _ok(rule, "a signed receipt, not the old format")
+    if newly_shipped is not False:
         return _refuse(rule, [C.LEGACY_UNSIGNED], "new receipts must be signed")
-    if grace_ends is None or now >= grace_ends:
+    if not isinstance(grace_ends, datetime) or not isinstance(now, datetime) \
+            or now >= grace_ends:
         return _refuse(rule, [C.LEGACY_UNSIGNED],
                        "legacy unsigned receipt outside the changeover grace")
     return _ok(rule, "legacy, unsigned: counts until the grace ends")
 
 
-def r25_check_outputs(completion: Any, *, outputs: Mapping[str, bytes]) -> RuleResult:
-    """R25. Each supplied check output matches the ``outputDigest`` of its check."""
+def r25_check_outputs(completion: Any, *, outputs: Mapping[str, bytes] | None) -> RuleResult:
+    """R25. Every kept check output is supplied and matches its ``outputDigest``.
+
+    A check that kept an output (has an ``outputDigest``) whose output was not
+    supplied leaves the rule not checked; a supplied output that does not match,
+    or that is for a check that kept none, is refused. When no check kept an
+    output there is nothing that could be compared: the rule holds and says so.
+    """
     rule = "R25"
     checks = _get(completion, "predicate", "checks")
-    bad = []
+    if not isinstance(checks, list):
+        return _refuse(rule, [C.EVIDENCE_DIGEST_MISMATCH], "checks is not an array")
+    if outputs is None:
+        outputs = {}
+    if not isinstance(outputs, Mapping):
+        return _refuse(rule, [C.EVIDENCE_DIGEST_MISMATCH], "the outputs are not readable")
+    kept = {}
+    for check in checks:
+        want = _get(check, "outputDigest", "sha256")
+        if want is not None:
+            kept[_safe(_get(check, "id"))] = (_get(check, "id"), want)
+    bad, missing = [], []
     for check_id, data in outputs.items():
-        matching = [c for c in checks if _get(c, "id") == check_id] \
-            if isinstance(checks, list) else []
+        matching = [c for c in checks if _get(c, "id") == check_id]
         want = _get(matching[0], "outputDigest", "sha256") if len(matching) == 1 else None
         if not isinstance(data, (bytes, bytearray)) or not isinstance(want, str) \
-                or hashlib.sha256(data).hexdigest() != want:
+                or hashlib.sha256(bytes(data)).hexdigest() != want:
             bad.append(_safe(check_id))
+    for label, (check_id, _) in kept.items():
+        if not isinstance(check_id, str) or check_id not in outputs:
+            missing.append(label)
     if bad:
         return _refuse(rule, [C.EVIDENCE_DIGEST_MISMATCH],
                        "output does not match its digest: " + ", ".join(bad))
-    return _ok(rule)
+    if missing:
+        return _not_checked(rule, "kept output not supplied: " + ", ".join(missing))
+    if not kept:
+        return _ok(rule, "no check kept an output: nothing could be compared")
+    return _ok(rule, f"{len(kept)} kept outputs match")
 
 
-# ── the rule table ──────────────────────────────────────────────────────────
+# -- the rule table ------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Rule:
@@ -827,7 +1150,8 @@ class Rule:
 
 
 RULES: tuple[Rule, ...] = (
-    Rule("R1", (C.ENVELOPE_INVALID,), r1_envelope),
+    Rule("R0", (C.STATEMENT_INVALID,), r0_statements),
+    Rule("R1", (C.ENVELOPE_INVALID,), r1_receipt),
     Rule("R2", (C.SIGNATURE_INVALID,), r2_signatures, True),
     Rule("R3", (C.KEY_REVOKED, C.KEY_EXPIRED), r3_key_status, True),
     Rule("R4", (C.PREDICATE_UNKNOWN,), r4_predicate_types),
@@ -839,8 +1163,8 @@ RULES: tuple[Rule, ...] = (
     Rule("R10", (C.POLICY_NOT_PUBLISHED, C.CONTRACT_UNKNOWN), r10_contract_published),
     Rule("R11", (C.CONTRACT_TIGHTENED, C.CONTRACT_UNVERIFIABLE), r11_contract_not_tightened),
     Rule("R12", (C.CONTRACT_UNVERIFIABLE,), r12_contract_verifiable),
-    Rule("R13", (C.RESULTS_DO_NOT_COVER_REQUEST, C.CHECK_DEFINITION_MISMATCH),
-         r13_results_cover_contract),
+    Rule("R13", (C.RESULTS_DO_NOT_COVER_REQUEST, C.CHECK_DEFINITION_MISMATCH,
+                 C.CHECK_NOT_IN_CONTRACT, C.NO_CHECK_RESULTS), r13_results_cover_contract),
     Rule("R14", (C.CHECK_SOURCE_UNTRUSTED,), r14_check_sources),
     Rule("R15", (C.NO_CHECK_RESULTS, C.RESULTS_CONTRADICT_STATUS,
                  C.REASON_CODES_INCONSISTENT), r15_result_consistency),
@@ -853,31 +1177,49 @@ RULES: tuple[Rule, ...] = (
          r21_enforcement),
     Rule("R22", (C.ACCEPTANCE_MISSING, C.ACCEPTANCE_MISMATCH), r22_acceptance),
     Rule("R22.signature", (C.SIGNATURE_INVALID,), r22_acceptance_signature, True),
-    Rule("R23", (C.CONFLICTING_RECEIPTS,), r23_receipt_history),
+    Rule("R23", (C.CONFLICTING_RECEIPTS, C.TREE_DECIDED_FAILED), r23_receipt_history),
     Rule("R24", (C.LEGACY_UNSIGNED,), r24_legacy_receipt),
     Rule("R25", (C.EVIDENCE_DIGEST_MISMATCH,), r25_check_outputs),
 )
 
+#: The rule ids a verdict needs, one result each. Fixed here, apart from
+#: :data:`RULES`, so that a verdict over a shortened table cannot be accepted.
+RULE_IDS = frozenset({
+    "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12",
+    "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22",
+    "R22.signature", "R23", "R24", "R25",
+})
 
-# ── helpers ─────────────────────────────────────────────────────────────────
 
-_TIME = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z")
+# -- helpers -------------------------------------------------------------------
+
+_TIME = re.compile(
+    r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:[.]([0-9]{1,6}))?Z")
 
 
 def parse_time(value: Any) -> datetime | None:
-    """An RFC 3339 time in UTC with a ``Z`` suffix, or None. Offsets are refused so
-    that two readers can never disagree about the instant."""
+    """An RFC 3339 time in UTC with a ``Z`` suffix, or None.
+
+    ASCII digits only; at most six fraction digits (microseconds; more is refused,
+    never truncated); no leap second (``:60`` is refused); no offsets, so that two
+    readers can never disagree about the instant.
+    """
     if not isinstance(value, str):
         return None
     match = _TIME.fullmatch(value)
     if not match:
         return None
+    year, month, day, hour, minute, second = (int(g) for g in match.groups()[:6])
+    fraction = match.group(7) or ""
     try:
-        base = datetime.strptime(match.group(1), "%Y-%m-%dT%H:%M:%S")
+        return datetime(year, month, day, hour, minute, second,
+                        int(fraction.ljust(6, "0")) if fraction else 0, tzinfo=timezone.utc)
     except ValueError:
         return None
-    micros = int((match.group(2) or "0")[:6].ljust(6, "0"))
-    return base.replace(microsecond=micros, tzinfo=timezone.utc)
+
+
+def _aware(value: datetime) -> bool:
+    return value.tzinfo is not None and value.utcoffset() is not None
 
 
 def _get(node: Any, *path: Any) -> Any:
@@ -893,15 +1235,24 @@ def _get(node: Any, *path: Any) -> Any:
     return node
 
 
+def _member(value: Any, collection: Any) -> bool:
+    """``value in collection`` for a string value; False for anything else, so an
+    unhashable value never reaches a set or dict lookup."""
+    return isinstance(value, str) and value in collection
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _single_tree(statement: Any) -> str | None:
-    """The one ``gitTree`` a statement is about, or None if it is not exactly that."""
+    """The one ``gitTree`` a statement is about, or None if it is not exactly that.
+
+    Other algorithms in the digest set are ignored, as in-toto requires."""
     subject = _get(statement, "subject")
     if not isinstance(subject, list) or len(subject) != 1:
         return None
-    digest = _get(subject, 0, "digest")
-    if not isinstance(digest, Mapping) or set(digest) != {"gitTree"}:
-        return None
-    tree = digest["gitTree"]
+    tree = _get(subject, 0, "digest", "gitTree")
     if not isinstance(tree, str) or len(tree) not in (40, 64) or not _HEX.fullmatch(tree):
         return None
     return tree
@@ -911,8 +1262,8 @@ def _contract_digest(completion: Any) -> Any:
     return _get(completion, "predicate", "contract", "digest", "sha256")
 
 
-def _current_terms(contracts: ContractHistory | None):
-    current = contracts.current if contracts else None
+def _current_terms(contracts: Any):
+    current = contracts.current if isinstance(contracts, ContractHistory) else None
     return current.terms if current else None
 
 
@@ -928,27 +1279,6 @@ def _named_inputs(inputs: Any) -> dict[str, Any] | None:
     return named
 
 
-_B64 = re.compile(r"[A-Za-z0-9+/]*={0,2}|[A-Za-z0-9_-]*={0,2}")
-
-
-def _b64(value: Any) -> bytes | None:
-    """Decode DSSE base64 (standard or URL-safe; the protocol allows either).
-
-    Returns None, never raises, for anything that is not non-empty base64.
-    """
-    if not isinstance(value, str) or not value or not _B64.fullmatch(value):
-        return None
-    padded = value + "=" * (-len(value) % 4)
-    try:
-        if "-" in value or "_" in value:
-            data = base64.urlsafe_b64decode(padded)
-        else:
-            data = base64.b64decode(padded, validate=True)
-    except (binascii.Error, ValueError):
-        return None
-    return data or None
-
-
 def _b64_std(value: Any) -> bytes | None:
     """Strict standard base64, as the gate-key predicate's ``publicKey`` uses."""
     if not isinstance(value, str):
@@ -961,8 +1291,11 @@ def _b64_std(value: Any) -> bytes | None:
 
 def _safe(value: Any) -> str:
     """Render a statement-supplied value for a detail line: never a raw control
-    character, never unbounded."""
+    character, never unbounded, never a walk of a nested structure."""
+    if isinstance(value, (list, dict)):
+        return f"<{type(value).__name__}>"
     text = value if isinstance(value, str) else repr(value)
+    text = text[:200]
     if not (text.isprintable() and text.isascii()):
         text = json.dumps(text)
     return text if len(text) <= 80 else text[:77] + "..."

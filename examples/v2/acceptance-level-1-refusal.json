@@ -1,0 +1,62 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "digest": {
+        "gitTree": "5c30a8704c24ff843918d5405d7c3bf0c1d0818e"
+      }
+    }
+  ],
+  "predicateType": "https://slsa.dev/verification_summary/v1",
+  "predicate": {
+    "verifier": {
+      "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+      "version": {
+        "example-plane": "3.1.0"
+      }
+    },
+    "timeVerified": "2026-12-03T15:41:39Z",
+    "resourceUri": "https://github.com/acme/payments",
+    "policy": {
+      "uri": "https://plane.example/contracts/acme/payments/v7",
+      "digest": {
+        "sha256": "ef05afe734191b7e8a600ccfd6eefe78edb742086c4dd9f6e0d185b768a7c6f3"
+      }
+    },
+    "inputAttestations": [
+      {
+        "name": "enrollment",
+        "digest": {
+          "sha256": "18cdfad981b4560e4952519b6b5d8b565ef780141f00022f163cc6b68d3952d8"
+        },
+        "uri": "https://plane.example/receipts/5c30a8704c24ff843918d5405d7c3bf0c1d0818e/enrollment"
+      },
+      {
+        "name": "completion",
+        "digest": {
+          "sha256": "1a13134425ca4a05606381521ce1f59780e67f082b9ceeb6bfe040b9fe1ef2ec"
+        },
+        "uri": "https://plane.example/receipts/5c30a8704c24ff843918d5405d7c3bf0c1d0818e/completion"
+      }
+    ],
+    "verificationResult": "FAILED",
+    "verifiedLevels": [
+      "FAILED"
+    ],
+    "https://zerotrustintelligence.io/ztip/reasonCodes": [
+      "COMPLETION_FAILED"
+    ],
+    "https://zerotrustintelligence.io/ztip/nonce": "XQOXU3Cfr_sTuRHvI0YI4FJL2xL3UCr0oi0_LYEKqpI",
+    "https://zerotrustintelligence.io/ztip/nonceIssuedOn": "2026-12-03T15:38:30Z",
+    "https://zerotrustintelligence.io/ztip/currentContract": {
+      "number": 7,
+      "digest": {
+        "sha256": "ef05afe734191b7e8a600ccfd6eefe78edb742086c4dd9f6e0d185b768a7c6f3"
+      }
+    },
+    "https://zerotrustintelligence.io/ztip/session": {
+      "id": "sess-ws07-0194",
+      "startedOn": "2026-12-03T15:20:09Z"
+    }
+  }
+}

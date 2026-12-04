@@ -5,29 +5,63 @@ Schema: [`schemas/v2/contract-terms-v1.schema.json`](../../schemas/v2/contract-t
 Code: `ContractTerms` in [`ztip/v2/model.py`](../../ztip/v2/model.py).
 
 A repository's contract says what a completion must show before a change may merge. A plane
-publishes it in versions; a completion names the version it ran under by the SHA-256 of the
-exact bytes the plane serves (`contract.digest`). These are the members the acceptance
-rules read. An offline verifier needs the text of the named version, and of the current
-version when they differ (R12).
+publishes it in versions, numbered 1, 2, ...; a completion names the version it ran under by
+the SHA-256 of the exact bytes the plane serves (`contract.digest`). These are the members
+the acceptance rules read.
+
+**The bytes.** The contract is a UTF-8 JSON document exactly as the plane serves it, read
+with the strict JSON reader (no duplicate member names). Its digest is the SHA-256 of those
+bytes; nothing is re-canonicalized. It is not part of the signed receipt. An offline
+verifier is given the contract file as an input and compares its digest with the one the
+completion names; the holder carries the file beside the receipt or fetches it from the
+plane at the acceptance's `policy.uri` ([receipt file](receipt-file.md#the-contract-text)).
+An offline verifier needs the text of the named version, and of the current version (the
+one the acceptance's `currentContract` names) when they differ (R11, R12).
 
 | Member | Required | Default | Meaning |
 |---|---|---|---|
 | `repository` | yes | | The repository this contract governs. |
 | `repository.name` | yes | | Repository name, restricted characters ([identifiers](identifiers.md)). |
-| `repository.uri` | no | | The repository address the operator set when publishing. The acceptance summary's `resourceUri` must equal it, and at level 2 so must the certificate's repository address (R7, R22). |
+| `repository.uri` | yes | | The repository address the operator set when publishing. It must be the address of the repository being judged; the acceptance summary's `resourceUri` must equal it, and at level 2 so must the certificate's repository address (R7, R22). |
 | `repository.id` | no | | The hosting platform's fixed numeric repository id. Required for level 2: the certificate's repository id must equal it (R7). |
 | `requiredLevel` | no | `level-1` | The lowest level that lets a change merge: `early-warning`, `level-1` or `level-2` (R9). An early-warning receipt lets a change merge only when the contract says `early-warning` here, in so many words. Every screen and merge message that shows such a receipt says "Early warning: not proof". |
 | `checks` | yes | | The checks a completion must answer, each exactly once (R13). |
 | `checks[].id` | yes | | Check id, restricted characters. |
 | `checks[].definition` | yes | | `{"sha256": ...}` of the exact bytes of the check's definition. |
-| `forbiddenPaths` | no | none | Path patterns the change may not touch. Adding one tightens the contract (R11). |
-| `allowedPaths` | no | no allow-list | When present, the only path patterns the change may touch. Removing or rewording one, or introducing the list, tightens the contract (R11). |
+| `forbiddenPaths` | no | none | Path patterns (below) the change may not touch. Adding one tightens the contract (R11). |
+| `allowedPaths` | no | no allow-list | When present, the only path patterns (below) the change may touch. Removing or rewording one, or introducing the list, tightens the contract (R11). |
 | `requireEnforcement` | no | `false` | When true, the completion must carry continuous runtime-enforcement evidence (R21). Switching it on tightens the contract (R11). |
 | `minIssuerProfile` | no | 1 | The lowest `issuer.profile` accepted (R20). |
 | `nonceLifetimeMinutes` | no | 60 | How long a nonce stays valid, up to 1440 (24 hours) for long check runs (R18). |
 
 Any other member is allowed in the document, but a current version that carries one counts
 as tightening every older version: a rule that does not know what a member means cannot tell
-whether it loosens or tightens, so it fails closed.
+whether it loosens or tightens, so it fails closed. This holds at every level the rules
+read: the top level, the `repository` block, each check, and each check's `definition`.
+Changing the repository's name, address or id also counts as tightening.
+
+Integers (`minIssuerProfile`, `nonceLifetimeMinutes`) are JSON numbers written without a
+fraction: `1.0` is refused.
+
+## Path patterns
+
+`forbiddenPaths` and `allowedPaths` hold path patterns, matched against a changed file's
+path relative to the repository root, with `/` between segments:
+
+- A pattern is one or more segments joined by `/`: no leading `/`, no empty segment, no
+  segment made of dots only (`.`, `..`), no leading `-`. A segment uses ASCII letters,
+  digits, `.`, `_`, `-`, `*` and `?` only (the `pathPattern` rule of
+  [identifiers](identifiers.md)).
+- `*` matches any run of characters within one segment (never `/`); `?` matches exactly
+  one character other than `/`; a segment that is exactly `**` matches zero or more whole
+  segments. Every other character matches itself, case-sensitively. There are no character
+  classes, braces or negations.
+- A path is allowed when there is no allow-list or it matches at least one allowed
+  pattern, and it matches no forbidden pattern.
+
+No acceptance rule proves that a change honoured these lists: the completion does not
+list the paths a change touched, so a verifier cannot check them from a receipt. The lists
+are enforced, if at all, by the gate at run time and by the hosting platform's own branch
+rules. In the acceptance rules they matter only when the contract changes (R11).
 
 Example: [`examples/v2/contracts/contract-terms-v7.json`](../../examples/v2/contracts/contract-terms-v7.json).

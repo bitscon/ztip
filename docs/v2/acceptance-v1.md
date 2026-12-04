@@ -28,22 +28,30 @@ The same single `gitTree` subject as the completion.
 | Field | Required | ZTIP value |
 |---|---|---|
 | `verifier` | yes | The plane that accepted. |
-| `verifier.id` | yes | The plane id, `urn:uuid:...`: the completion's `plane.id`. |
-| `verifier.version` | yes | Map of component to version, for example `{"zti-core": "2.0.0"}`. |
-| `timeVerified` | yes | When the plane accepted. RFC 3339, UTC. The newest acceptance for a tree decides (R23). |
-| `resourceUri` | yes | The repository address the operator set when publishing the contract. Never the gate's word. |
+| `verifier.id` | yes | The plane id, `urn:uuid:...`: the completion's `plane.id`, and the plane the verifier trusts (R22). |
+| `verifier.version` | yes | Map of component to version label, for example `{"example-plane": "3.1.0"}`. |
+| `timeVerified` | yes | When the plane accepted, on the plane's clock. RFC 3339, UTC. The newest acceptance for a tree decides (R23); the key's enrollment is judged at this time (R3); the completion's `issuedOn` may not be later, beyond the skew (R19). |
+| `resourceUri` | yes | The repository address the operator set when publishing the contract, which is the address of the repository being judged (R22). Never the gate's word. |
 | `policy` | yes | The contract version the completion names. |
 | `policy.uri` | yes | Where the plane serves that contract version. |
 | `policy.digest` | yes | `{"sha256": ...}`: the completion's `contract.digest` (R22). |
 | `inputAttestations` | yes | The lines this summary is about, each by the SHA-256 of its exact envelope bytes. |
 | `inputAttestations[].name` | yes | `enrollment` (line 1, present at early warning and level 1) or `completion` (line 2, always). |
-| `inputAttestations[].digest` | yes | `{"sha256": ...}` of that line's exact envelope bytes. |
+| `inputAttestations[].digest` | yes | `{"sha256": ...}` of that line's exact bytes, without the LF ([receipt file](receipt-file.md#lines)). |
+| `inputAttestations[].uri` | no | Where the plane serves that statement, as SLSA recommends. Informational: the digest decides. |
 | `verificationResult` | yes | `PASSED` only if every acceptance rule held and the completion said `PASSED`; otherwise `FAILED`. |
 | `verifiedLevels` | yes | Exactly one value: `ZTIP_COMPLETION_EARLY_WARNING`, `ZTIP_COMPLETION_LEVEL_1` or `ZTIP_COMPLETION_LEVEL_2` (the completion's level) when `PASSED`; `FAILED` when refused. |
-| `https://zerotrustintelligence.io/ztip/reasonCodes` | yes | The acceptance reason codes of every rule that refused. Empty exactly when `PASSED`. |
+| `https://zerotrustintelligence.io/ztip/reasonCodes` | yes | The acceptance reason codes of every rule that refused, from the acceptance vocabulary only. Empty exactly when `PASSED`. `COMPLETION_FAILED` is listed exactly when the completion said `FAILED` (R22). |
 | `https://zerotrustintelligence.io/ztip/nonce` | yes | The completion's nonce. Lets an offline verifier check the nonce without the plane's records (R18). |
+| `https://zerotrustintelligence.io/ztip/nonceIssuedOn` | yes | When the plane issued that nonce, on its own clock. Offline, the completion's `issuedOn` must not be earlier, beyond the skew (R19), and `timeVerified` must be within the nonce's lifetime after it (R18). |
+| `https://zerotrustintelligence.io/ztip/currentContract` | yes | The contract version current at `timeVerified`. |
+| `https://zerotrustintelligence.io/ztip/currentContract.number` | yes, in the block | The plane's sequence number for that version (1, 2, ...). |
+| `https://zerotrustintelligence.io/ztip/currentContract.digest` | yes, in the block | `{"sha256": ...}` of its exact bytes. Offline, this says which version is current (R9, R11, R12, R20). |
+| `https://zerotrustintelligence.io/ztip/session` | when the completion has an enforcement block | The work session the plane minted. |
+| `https://zerotrustintelligence.io/ztip/session.id` | yes, in the block | The session id; equal to the completion's `enforcement.session`. |
+| `https://zerotrustintelligence.io/ztip/session.startedOn` | yes, in the block | When the plane minted the session, on its clock. Offline, the enforcement block must cover from here (R21). |
 
-The two extension fields are named by URI, as the SLSA verification summary allows. Unknown
+The extension fields are named by URI, as the SLSA verification summary allows. Unknown
 fields are ignored.
 
 Wherever a screen shows a `ZTIP_COMPLETION_EARLY_WARNING` summary, it says
@@ -52,4 +60,7 @@ Wherever a screen shows a `ZTIP_COMPLETION_EARLY_WARNING` summary, it says
 ## Worked example
 
 [`examples/v2/acceptance-level-1-pass.json`](../../examples/v2/acceptance-level-1-pass.json),
-the plane's summary for the level-1 pass example. Its digests are illustrative.
+the plane's summary for the level-1 pass example, and
+[`examples/v2/acceptance-level-1-refusal.json`](../../examples/v2/acceptance-level-1-refusal.json),
+its `FAILED` summary for the refusal. Their digests are computed: each is line 3 of a worked
+receipt file ([receipt file](receipt-file.md#worked-examples)).

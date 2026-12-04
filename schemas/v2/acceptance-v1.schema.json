@@ -17,7 +17,9 @@
         "ACCEPTANCE_MISMATCH",
         "ACCEPTANCE_MISSING",
         "CHECK_DEFINITION_MISMATCH",
+        "CHECK_NOT_IN_CONTRACT",
         "CHECK_SOURCE_UNTRUSTED",
+        "COMPLETION_FAILED",
         "CONFLICTING_RECEIPTS",
         "CONTRACT_TIGHTENED",
         "CONTRACT_UNKNOWN",
@@ -45,9 +47,11 @@
         "RESULTS_CONTRADICT_STATUS",
         "RESULTS_DO_NOT_COVER_REQUEST",
         "SIGNATURE_INVALID",
+        "STATEMENT_INVALID",
         "SUBJECT_INVALID",
         "SUBJECT_MISMATCH",
-        "TIME_INVALID"
+        "TIME_INVALID",
+        "TREE_DECIDED_FAILED"
       ]
     },
     "namedInput": {
@@ -55,7 +59,8 @@
       "required": ["name", "digest"],
       "properties": {
         "name": {"enum": ["enrollment", "completion"]},
-        "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+        "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"},
+        "uri": {"$ref": "common.schema.json#/$defs/httpsUri"}
       }
     },
     "summary": {
@@ -64,7 +69,9 @@
         "verifier", "timeVerified", "resourceUri", "policy", "inputAttestations",
         "verificationResult", "verifiedLevels",
         "https://zerotrustintelligence.io/ztip/reasonCodes",
-        "https://zerotrustintelligence.io/ztip/nonce"
+        "https://zerotrustintelligence.io/ztip/nonce",
+        "https://zerotrustintelligence.io/ztip/nonceIssuedOn",
+        "https://zerotrustintelligence.io/ztip/currentContract"
       ],
       "properties": {
         "verifier": {
@@ -113,6 +120,25 @@
         },
         "https://zerotrustintelligence.io/ztip/nonce": {
           "$ref": "common.schema.json#/$defs/nonce"
+        },
+        "https://zerotrustintelligence.io/ztip/nonceIssuedOn": {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        "https://zerotrustintelligence.io/ztip/currentContract": {
+          "type": "object",
+          "required": ["number", "digest"],
+          "properties": {
+            "number": {"type": "integer", "minimum": 1},
+            "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+          }
+        },
+        "https://zerotrustintelligence.io/ztip/session": {
+          "type": "object",
+          "required": ["id", "startedOn"],
+          "properties": {
+            "id": {"$ref": "identifiers.schema.json#/$defs/namePart"},
+            "startedOn": {"$ref": "common.schema.json#/$defs/timestamp"}
+          }
         }
       }
     }
