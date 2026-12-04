@@ -1,0 +1,64 @@
+"""The mutant suite (``scripts/v2-mutants.py``): the conformance runner must FAIL on
+every named breakage of the reference, on the vectors named as that breakage's proof.
+Mutants run one at a time, each on a temporary copy of the package; nothing here
+touches the package itself. Every run is bounded by the runner's own timeouts."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("v2_mutants", ROOT / "scripts" / "v2-mutants.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+M = _load()
+
+
+@pytest.fixture(scope="module")
+def scratch(tmp_path_factory):
+    given = os.environ.get("ZTIP_MUTANT_SCRATCH")
+    return Path(given) if given else tmp_path_factory.mktemp("mutants")
+
+
+def test_the_runner_fails_on_every_mutant_and_passes_the_unbroken_copy(scratch):
+    assert M.check(scratch) == []
+
+
+def test_every_named_proof_is_a_normative_vector_and_every_mutant_has_one():
+    known = {v["id"] for v in M.conformance.select(M.VECTORS)}
+    assert set(M.proofs()) <= known
+    assert all(m.killed_by for m in M.MUTANTS)
+    assert len({m.name for m in M.MUTANTS}) == len(M.MUTANTS)
+
+
+def test_a_mutant_whose_text_is_gone_is_an_error_not_a_silent_pass():
+    gone = M.Mutant("gone", "nothing", "ztip/v2/jsonio.py",
+                    "this text is not in the file\n", "x\n", ())
+    with pytest.raises(M.BadMutant):
+        M.mutate((M.PACKAGE / "v2" / "jsonio.py").read_text(encoding="utf-8"), gone)
+
+
+def test_a_breakage_the_vectors_cannot_see_is_reported_as_a_survivor(scratch):
+    harmless = M.Mutant("harmless", "changes the wording of a message only", "ztip/v2/jsonio.py",
+                        'raise JSONFormatError(f"nested deeper than {MAX_DEPTH} levels")',
+                        'raise JSONFormatError(f"nested deeper than {MAX_DEPTH} levels.")',
+                        ("settled-depth-at-limit-sha1",))
+    problems = M.check(scratch, (harmless,))
+    assert len(problems) == 1 and "harmless survives" in problems[0]
+
+
+@pytest.mark.xfail(strict=True, reason="a named breakage has no vector that shows it yet")
+def test_no_named_breakage_is_open():
+    assert M.OPEN == ()

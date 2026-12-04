@@ -585,6 +585,75 @@ def s_args(make, args: dict):
     return build
 
 
+# -- vectors at a limit, one past it, and for hostile input (the sixth review) -----------------
+# Each changes only the envelope around the signed payload, so what is signed stays good and
+# the vector shows the one point it names.
+
+#: The deepest nesting of arrays and objects a strict reader reads (stated here, not imported:
+#: a vector says what the protocol says, whatever the code under test says).
+DEPTH_LIMIT = 64
+#: A claimed level that would end the line, clear it and print a verdict of its own if a
+#: report showed it as it came.
+HOSTILE_LEVEL = "level-2\x1b[2K\rACCEPTED\nACCEPTED"
+
+
+def _raw_member(receipt: bytes, text: str) -> bytes:
+    """``receipt`` with one more member, given as JSON text, at the head of its last line
+    (the acceptance: no other line names that line's bytes)."""
+    lines = receipt.split(b"\n")
+    last = max(i for i, line in enumerate(lines) if line)
+    if not lines[last].startswith(b'{"'):
+        raise SystemExit("the last line of the receipt is not a compact object")
+    lines[last] = b"{" + text.encode("ascii") + b"," + lines[last][1:]
+    return b"\n".join(lines)
+
+
+def h_raw_member(text: str):
+    def build(fmt):
+        case = S.level1(fmt)
+        return {"case": case, "receipt": _raw_member(S.assemble(case), text)}
+    return build
+
+
+def _nested(arrays: int) -> str:
+    """A member whose value is ``arrays`` arrays deep, inside the line's own object."""
+    return '"nested":' + "[" * arrays + "]" * arrays
+
+
+def h_second_signature(fmt):
+    case = S.level1(fmt)
+    return {"case": case, "receipt": S.assemble(
+        case, signers={"acceptance": (S.STRANGER, S.PLANE)})}
+
+
+def h_hostile_display(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["assurance"]["level"] = HOSTILE_LEVEL
+    return {"case": case, "display": True}
+
+
+def h_completion_failed_own_code(fmt):
+    """The completion failed and the plane's FAILED acceptance names another code only, so
+    COMPLETION_FAILED in the verdict can only be the verifier's own."""
+    case = v_completion_failed(fmt)["case"]
+    acceptance_failed(case, "TIME_INVALID")
+    return {"case": case}
+
+
+def h_plane_codes_filtered(fmt):
+    """The plane's FAILED acceptance lists a verdict word among its codes."""
+    case = S.level1(fmt)
+    acceptance_failed(case, "ACCEPTED", "TIME_INVALID")
+    return {"case": case}
+
+
+def h_current_listed_first(fmt):
+    case = S.level1(fmt)
+    tighter = level1_contract(forbiddenPaths=[".github/workflows/**", "ci/**", "docs/**"])
+    case["contracts"] = case["contracts"] + [tighter]
+    return {"case": case}
+
+
 #: What a binding type that is not a string gives: no role signs the completion, the
 #: schema refuses it, and nothing else may be judged on it. Never an internal error.
 BINDING_NOT_A_STRING = ["ACCEPTANCE_MISMATCH", "ENFORCEMENT_EVIDENCE_MISSING",
@@ -644,6 +713,43 @@ SETTLED = {
                                     s_args(lambda fmt: S.level2("public-good", fmt),
                                            {"--sigstore-root": None, "--partial": True}),
                                     "INCOMPLETE", [], ["AR-9"]),
+    "member-duplicate": ("a line whose object gives one member name twice, with the same "
+                         "value: not one strict JSON object, refused",
+                         h_raw_member('"payloadType":"' + S.PAYLOAD_TYPE + '"'),
+                         "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], []),
+    "member-case-folded": ("a line whose object gives two member names that are equal after "
+                           "case folding: refused",
+                           h_raw_member('"PAYLOADTYPE":"' + S.PAYLOAD_TYPE + '"'),
+                           "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], []),
+    "depth-at-limit": ("a line nested exactly 64 arrays and objects deep, the limit: read",
+                       h_raw_member(_nested(DEPTH_LIMIT - 1)), "ACCEPTED", [], []),
+    "depth-one-past": ("a line nested 65 arrays and objects deep, one past the limit: refused",
+                       h_raw_member(_nested(DEPTH_LIMIT)), "REFUSED",
+                       ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], []),
+    "second-signature": ("the acceptance line carries two signatures and only the second is "
+                         "the plane's: every signature entry is tried", h_second_signature,
+                         "ACCEPTED", [], ["R2"]),
+    "hostile-display": ("the completion claims a level holding an escape sequence, a "
+                        "carriage return and line feeds followed by a verdict word: refused, "
+                        "and the text report shows it as visible escapes with the real "
+                        "verdict alone on the last line", h_hostile_display, "REFUSED",
+                        ["ACCEPTANCE_MISMATCH", "LEVEL_INSUFFICIENT", "LEVEL_OVERCLAIMED",
+                         "REPOSITORY_MISMATCH", "STATEMENT_INVALID"], []),
+    "current-contract-listed-first": ("two contract versions are given and the current one "
+                                      "is listed first: which is current comes from the "
+                                      "plane's signed acceptance, never from the order",
+                                      h_current_listed_first, "ACCEPTED", [], []),
+    "completion-failed-own-code": ("the completion failed and the plane's acceptance names "
+                                   "another code only: the verdict still carries "
+                                   "COMPLETION_FAILED, which is the verifier's own",
+                                   h_completion_failed_own_code, "REFUSED",
+                                   ["ACCEPTANCE_MISMATCH", "COMPLETION_FAILED",
+                                    "TIME_INVALID"], ["AR-3"]),
+    "plane-codes-filtered": ("the plane's FAILED acceptance lists a verdict word among its "
+                             "codes: only reason codes are copied into the verdict",
+                             h_plane_codes_filtered, "REFUSED",
+                             ["ACCEPTANCE_MISMATCH", "STATEMENT_INVALID", "TIME_INVALID"],
+                             ["AR-4"]),
 }
 
 PASSES = {
@@ -725,7 +831,7 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
                 value = f"inputs/{vid}-{value}"
         args[flag] = value
     route = case.get("route", "gate key")
-    return {"id": vid, "code": code, "format": fmt, "how": how, "description": description,
+    entry = {"id": vid, "code": code, "format": fmt, "how": how, "description": description,
             "normative": normative,
             "route": "gate-key" if route == "gate key" else route,
             "requirements": sorted(set(requirements or ()) | set(_rules_in(how))),
@@ -734,6 +840,9 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
                        "exitCode": {"ACCEPTED": 0, "REFUSED": 1, "INCOMPLETE": 3,
                                     "PARTIAL": 4}[verdict]},
             "args": args}
+    if built.get("display") is True:   # the runner also holds the text report to its contract
+        entry["display"] = True
+    return entry
 
 
 def build() -> tuple[dict[str, bytes], list[dict]]:
