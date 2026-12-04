@@ -69,3 +69,111 @@ def test_index_tool_still_writes_and_checks(monkeypatch, tmp_path):
     assert target.read_bytes() == b"{}\n"
     assert _exit_status(tool, ["--check"]) == 0
     assert calls == ["build", "build", "build"]
+
+
+# ------------------------------------------- the offline wrapper and the workflow
+
+import os  # noqa: E402
+import re  # noqa: E402
+import subprocess  # noqa: E402
+
+WRAPPER = SCRIPTS / "ci-offline.sh"
+WORKFLOW = REPO_ROOT / ".github" / "workflows" / "validate.yml"
+LOCK = REPO_ROOT / "requirements-lock.txt"
+#: A datagram "connection" sends nothing: it only sets the peer. 192.0.2.1 is a
+#: documentation address (RFC 5737), so even an unblocked run reaches nothing.
+CONNECT = ("import socket, sys\n"
+           "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+           "s.connect((sys.argv[1], int(sys.argv[2])))\n")
+BLOCKED = "ci-offline: the network is blocked"
+
+
+def _offline(*command, env=None):
+    return subprocess.run([str(WRAPPER), *command], capture_output=True, text=True,
+                          timeout=60, cwd=REPO_ROOT, env=env)
+
+
+def test_no_script_or_workflow_asks_for_privilege():
+    words = ["su" + "do", "do" + "as", "pk" + "exec", "un" + "share"]
+    seen = 0
+    for folder in (SCRIPTS, REPO_ROOT / ".github"):
+        for path in sorted(folder.rglob("*")):
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            seen += 1
+            text = path.read_text("utf-8", errors="replace")
+            for word in words:
+                assert not re.search(rf"\b{word}\b", text), (path.name, word)
+    assert seen > 5
+
+
+def test_offline_wrapper_blocks_the_network_inside_the_process():
+    refused = _offline(sys.executable, "-c", CONNECT, "192.0.2.1", "9")
+    assert refused.returncode != 0 and BLOCKED in refused.stderr, refused.stderr[-300:]
+    lookup = _offline(sys.executable, "-c",
+                      "import socket; socket.getaddrinfo('example.invalid', 443)")
+    assert lookup.returncode != 0 and BLOCKED in lookup.stderr, lookup.stderr[-300:]
+
+
+def test_offline_wrapper_leaves_the_loopback_for_in_test_servers():
+    local = _offline(sys.executable, "-c", CONNECT, "127.0.0.1", "9")
+    assert local.returncode == 0, local.stderr[-300:]
+
+
+def test_offline_wrapper_holds_in_a_python_child_of_the_command():
+    child = ("import subprocess, sys\n"
+             "sys.exit(subprocess.call([sys.executable, '-c', sys.argv[1], '192.0.2.1', '9']))\n")
+    refused = _offline(sys.executable, "-c", child, CONNECT)
+    assert refused.returncode != 0 and BLOCKED in refused.stderr, refused.stderr[-300:]
+
+
+def test_offline_wrapper_runs_nothing_when_the_block_is_not_in_force(tmp_path):
+    # A stand-in interpreter that does not load the block (-S: no site module), so
+    # the wrapper's proof fails.
+    fake = tmp_path / "python3"
+    fake.write_text(f"#!/bin/sh\nexec '{sys.executable}' -S \"$@\"\n", "utf-8")
+    fake.chmod(0o755)
+    env = dict(os.environ, PATH=f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+    marker = tmp_path / "ran"
+    done = _offline("/bin/sh", "-c", f"echo ran > '{marker}'", env=env)
+    assert done.returncode == 1 and not marker.exists(), done.stderr[-300:]
+    assert "not running" in done.stderr
+    usage = _offline()
+    assert usage.returncode == 2
+
+
+def _lock_entries():
+    entries = {}
+    logical = LOCK.read_text("utf-8").replace("\\\n", " ")
+    for line in logical.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        requirement, *options = line.split()
+        name, pin, version = requirement.partition("==")
+        assert pin and version, line
+        hashes = [option for option in options if option.startswith("--hash=")]
+        assert hashes and len(hashes) == len(options), line
+        for value in hashes:
+            assert re.fullmatch(r"--hash=sha256:[0-9a-f]{64}", value), line
+        assert name not in entries, name
+        entries[name.lower().replace("_", "-")] = version
+    return entries
+
+
+def test_workflow_installs_only_pinned_dependencies_with_hashes():
+    entries = _lock_entries()
+    for line in (REPO_ROOT / "requirements-dev.txt").read_text("utf-8").splitlines():
+        name = re.match(r"[A-Za-z0-9_.-]+", line)
+        if name:
+            assert name.group(0).lower() in entries, name.group(0)
+    for build_requirement in ("setuptools", "wheel"):
+        assert build_requirement in entries
+    installs = [line.strip() for line in WORKFLOW.read_text("utf-8").splitlines()
+                if re.search(r"\bpip\b.*\binstall\b", line) and not line.lstrip().startswith("#")]
+    assert len(installs) == 2, installs
+    locked, package = installs
+    assert "--require-hashes" in locked and "--no-deps" in locked
+    assert "-r requirements-lock.txt" in locked and "--upgrade" not in locked
+    assert package.endswith(" .") and "--no-index" in package and "--no-deps" in package
+    assert "--no-build-isolation" in package
