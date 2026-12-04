@@ -43,6 +43,7 @@
         "POLICY_NOT_PUBLISHED",
         "PREDICATE_UNKNOWN",
         "REASON_CODES_INCONSISTENT",
+        "RECEIPT_TOO_LARGE",
         "REPOSITORY_MISMATCH",
         "RESULTS_CONTRADICT_STATUS",
         "RESULTS_DO_NOT_COVER_REQUEST",
@@ -115,6 +116,7 @@
         },
         "https://zerotrustintelligence.io/ztip/reasonCodes": {
           "type": "array",
+          "maxItems": 64,
           "uniqueItems": true,
           "items": {"$ref": "#/$defs/acceptanceReasonCode"}
         },

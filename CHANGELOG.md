@@ -5,6 +5,15 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Size limits.** Every count and length a verifier reads is bounded (`ztip/v2/limits.py`):
+  a receipt over 2 MiB, 16 lines or 512 KiB in a line is refused before parsing with the
+  new code `RECEIPT_TOO_LARGE`; every schema array has a `maxItems` and every string a
+  `maxLength`; uniqueness is checked in linear time.
+- **Hardening.** Session records must name the judged repository and the expected plane;
+  R19 needs the verifier's clock; repository ids are compared at every level; numbers
+  that do not round-trip to a finite value and member names equal after case folding are
+  refused; the depth limit is exact; lines of other media types are ignored; a contract
+  version is built only from its bytes; the verdict prints the covered work window.
 - **One verdict.** `ztip.v2.verdict.evaluate` runs every rule against one input bundle
   and is the only way to call a receipt accepted: every rule held exactly once, the
   completion and the acceptance both `PASSED`, and the newest acceptance for the tree

@@ -43,6 +43,7 @@ def inputs(data=None, **kwargs):
     kwargs.setdefault("plane_id", PLANE)
     kwargs.setdefault("contracts", contracts())
     kwargs.setdefault("tree", TREE)
+    kwargs.setdefault("now", datetime(2026, 12, 3, 15, 5, 0, tzinfo=timezone.utc))
     if data is None:
         data = (EXAMPLES / "receipt-level-1-pass.intoto.jsonl").read_bytes()
     return Inputs(receipt=data, **kwargs)
@@ -74,7 +75,7 @@ def test_the_worked_pass_is_accepted_once_signatures_hold(signatures_verified):
     result = evaluate(inputs())
     assert result.outcome == ACCEPTED, [(r.rule, r.status, r.detail) for r in result.results
                                         if r.status != rules.OK]
-    assert result.summary() == "accepted"
+    assert result.summary().startswith("accepted; enforcement covered ")
 
 
 def test_the_worked_refusal_is_refused(signatures_verified):
@@ -165,7 +166,7 @@ def test_a_rule_not_checked_makes_the_verdict_incomplete(signatures_verified):
     assert result.outcome == INCOMPLETE
     assert result.not_checked == ("R6",)
     assert not result.accepted
-    assert result.summary() == "not accepted: not checked R6"
+    assert result.summary().startswith("not accepted: not checked R6; ")
 
 
 def test_an_offline_partial_verdict_is_named_partial_never_accepted(signatures_verified):

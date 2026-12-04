@@ -9,11 +9,22 @@ envelope per line.
   digest ``repository.binding.digest`` and ``inputAttestations`` use.
 * Each line, and each envelope's decoded payload, is read with the strict JSON
   reader (``ztip.v2.jsonio``): duplicate member names are refused.
+* Size caps (``ztip.v2.limits``) come first, before any JSON is parsed: the file
+  is at most ``MAX_RECEIPT_BYTES``, holds at most ``MAX_LINES`` lines, and no
+  line is longer than ``MAX_LINE_BYTES``. A line over the cap is never parsed.
+  Rule R1 refuses an oversized receipt with ``RECEIPT_TOO_LARGE``.
 * Lines are found by predicate type, never by position. A line whose statement
   has a predicate type ZTIP does not know is ignored (it must still be a valid
   envelope with a JSON statement). Two lines with the same known predicate type
   are refused: a receipt carries one enrollment, one completion and one
   acceptance at most, and a verifier must never choose between two.
+* A line whose envelope has a payload type other than in-toto's is ignored, as
+  the in-toto bundle rule says of lines a consumer does not recognise: its
+  payload is never read, so it can never count as an enrollment, a completion
+  or an acceptance. A payload type that is in-toto's in another spelling (other
+  case, surrounding space, a parameter) is refused instead: a reader that
+  compares media types loosely would count that line, and two readers must
+  never see different statements in one file.
 
 Nothing here verifies a signature. :func:`parse` never raises on the content of
 the file; every problem is recorded for rules R0 and R1 to report.
@@ -24,12 +35,19 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from typing import Any
 
 from . import jsonio
-from .statements import ACCEPTANCE_PREDICATE, COMPLETION_PREDICATE, GATE_KEY_PREDICATE
+from .limits import MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES
+from .statements import (
+    ACCEPTANCE_PREDICATE,
+    COMPLETION_PREDICATE,
+    GATE_KEY_PREDICATE,
+    PAYLOAD_TYPE,
+)
 
 #: The line kinds a ZTIP receipt can carry, by predicate type.
 KIND_OF = {
@@ -45,8 +63,10 @@ class Line:
 
     ``raw`` is the exact line without its LF and ``digest`` its SHA-256. ``kind``
     is ``enrollment``, ``completion``, ``acceptance`` or ``None`` (a predicate
-    type ZTIP does not know, or no statement could be read). ``envelope_problems``
-    are for R1, ``statement_problems`` for R0.
+    type ZTIP does not know, or no statement could be read). ``foreign`` is true
+    for an envelope whose payload type is not in-toto's: it is ignored, and its
+    payload is not read. ``envelope_problems`` are for R1, ``statement_problems``
+    for R0.
     """
 
     number: int
@@ -57,13 +77,19 @@ class Line:
     kind: str | None
     envelope_problems: tuple[str, ...]
     statement_problems: tuple[str, ...]
+    foreign: bool = False
 
 
 @dataclass(frozen=True)
 class Receipt:
+    """A read receipt file. ``size_problems`` are the caps it broke (R1,
+    ``RECEIPT_TOO_LARGE``), ``framing_problems`` its line framing (R1),
+    ``kind_problems`` its known line kinds (R0)."""
+
     lines: tuple[Line, ...]
     framing_problems: tuple[str, ...]
     kind_problems: tuple[str, ...]
+    size_problems: tuple[str, ...] = ()
 
     def line(self, kind: str) -> Line | None:
         """The one line of ``kind``, or None when there is none or more than one."""
@@ -92,6 +118,13 @@ def parse(data: Any) -> Receipt:
     framing = []
     if not data:
         return Receipt((), ("the receipt file is empty",), ("no completion line",))
+    if len(data) > MAX_RECEIPT_BYTES:
+        return Receipt((), (), ("no completion line",), (
+            f"the file is {len(data)} bytes, over the cap of {MAX_RECEIPT_BYTES} bytes",))
+    count = data.count(b"\n") + (0 if data.endswith(b"\n") else 1)
+    if count > MAX_LINES:
+        return Receipt((), (), ("no completion line",), (
+            f"the file has {count} lines, over the cap of {MAX_LINES}",))
     if b"\r" in data:
         framing.append("a CR byte is in the file: lines end with a single LF")
     if not data.endswith(b"\n"):
@@ -100,9 +133,14 @@ def parse(data: Any) -> Receipt:
     else:
         body = data[:-1]
     lines = []
+    sizes = []
     for number, raw in enumerate(body.split(b"\n"), start=1):
         if not raw:
             framing.append(f"line {number} is empty")
+            continue
+        if len(raw) > MAX_LINE_BYTES:
+            sizes.append(f"line {number} is {len(raw)} bytes, over the cap of "
+                         f"{MAX_LINE_BYTES} bytes; it was not read")
             continue
         lines.append(_read_line(number, raw))
     kinds: dict[str, int] = {}
@@ -113,7 +151,7 @@ def parse(data: Any) -> Receipt:
                      for kind, count in sorted(kinds.items()) if count > 1]
     if "completion" not in kinds:
         kind_problems.append("no completion line")
-    return Receipt(tuple(lines), tuple(framing), tuple(kind_problems))
+    return Receipt(tuple(lines), tuple(framing), tuple(kind_problems), tuple(sizes))
 
 
 def _read_line(number: int, raw: bytes) -> Line:
@@ -126,6 +164,16 @@ def _read_line(number: int, raw: bytes) -> Line:
     if not isinstance(envelope, dict):
         return Line(number, raw, digest, envelope, None, None,
                     (f"line {number} is not a JSON object",), ())
+    payload_type = envelope.get("payloadType")
+    if not isinstance(payload_type, str):
+        return Line(number, raw, digest, envelope, None, None,
+                    (f"line {number} has no payloadType string: not a DSSE envelope",), ())
+    if payload_type != PAYLOAD_TYPE:
+        if is_variant_of_in_toto(payload_type):
+            return Line(number, raw, digest, envelope, None, None, (
+                f"line {number}: payloadType {json.dumps(payload_type[:80])} is the in-toto "
+                f"type spelled another way; only {PAYLOAD_TYPE} exactly is read",), ())
+        return Line(number, raw, digest, envelope, None, None, (), (), foreign=True)
     payload = decode_base64(envelope.get("payload"))
     if payload is None:
         return Line(number, raw, digest, envelope, None, None, (), (
@@ -140,6 +188,13 @@ def _read_line(number: int, raw: bytes) -> Line:
         return Line(number, raw, digest, envelope, statement, None, (), (
             f"line {number}: the payload is not a statement with a predicate type",))
     return Line(number, raw, digest, envelope, statement, KIND_OF.get(predicate_type), (), ())
+
+
+def is_variant_of_in_toto(payload_type: str) -> bool:
+    """True for a payload type that is not exactly in-toto's but that a reader
+    comparing media types loosely (case, spaces, parameters) would take for it."""
+    return (payload_type != PAYLOAD_TYPE
+            and payload_type.split(";", 1)[0].strip().lower() == PAYLOAD_TYPE)
 
 
 _B64 = re.compile(r"[A-Za-z0-9+/]*={0,2}|[A-Za-z0-9_-]*={0,2}")

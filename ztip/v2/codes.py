@@ -11,11 +11,13 @@ Two separate vocabularies:
 ``ENFORCEMENT_NOT_CONTINUOUS`` is in both: the gate may report it about itself,
 and the verifier reaches it independently under rule R21.
 
-Four acceptance codes came after the design's list: ``STATEMENT_INVALID`` (rule
+Five acceptance codes came after the design's list: ``STATEMENT_INVALID`` (rule
 R0, a statement or contract text that does not match its schema),
 ``CHECK_NOT_IN_CONTRACT`` (R13, a result for a check the named contract does not
-have), ``COMPLETION_FAILED`` (the completion itself says ``FAILED``) and
-``TREE_DECIDED_FAILED`` (R23, the newest acceptance for the tree is ``FAILED``).
+have), ``COMPLETION_FAILED`` (the completion itself says ``FAILED``),
+``TREE_DECIDED_FAILED`` (R23, the newest acceptance for the tree is ``FAILED``)
+and ``RECEIPT_TOO_LARGE`` (R1, a receipt over a size cap of ``ztip.v2.limits``,
+refused before it is parsed).
 """
 
 ISSUER_REASON_CODES = frozenset({
@@ -30,6 +32,7 @@ ISSUER_REASON_CODES = frozenset({
 
 STATEMENT_INVALID = "STATEMENT_INVALID"
 ENVELOPE_INVALID = "ENVELOPE_INVALID"
+RECEIPT_TOO_LARGE = "RECEIPT_TOO_LARGE"
 SIGNATURE_INVALID = "SIGNATURE_INVALID"
 KEY_REVOKED = "KEY_REVOKED"
 KEY_EXPIRED = "KEY_EXPIRED"
@@ -70,6 +73,7 @@ EVIDENCE_DIGEST_MISMATCH = "EVIDENCE_DIGEST_MISMATCH"
 ACCEPTANCE_REASON_CODES = frozenset({
     STATEMENT_INVALID,
     ENVELOPE_INVALID,
+    RECEIPT_TOO_LARGE,
     SIGNATURE_INVALID,
     KEY_REVOKED,
     KEY_EXPIRED,

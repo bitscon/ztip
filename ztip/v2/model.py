@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping, NamedTuple
 
 from . import jsonio, schema
+from .limits import MAX_CONTRACT_BYTES
 from .statements import (
     DEFAULT_NONCE_LIFETIME_MINUTES,
     DEFAULT_REQUIRED_LEVEL,
@@ -155,45 +156,97 @@ class ContractTerms:
         return found
 
 
-@dataclass(frozen=True)
 class ContractVersion:
     """One published contract version.
 
     ``digest`` is the SHA-256 of its exact bytes as the plane serves them.
-    ``terms`` is ``None`` when the text is not in hand, or when it is in hand but
-    does not match the contract-terms schema (``problems`` then says why; rule R0
-    refuses it). ``number`` is the plane's sequence number for the version
-    (1, 2, ...), known online; ``None`` when the holder supplied the file.
+    ``terms`` is ``None`` when the text does not match the contract-terms schema
+    (``problems`` then says why; rule R0 refuses it). ``number`` is the plane's
+    sequence number for the version (1, 2, ...), known online; ``None`` when the
+    holder supplied the file.
+
+    The only public way to build one is :meth:`from_bytes`, which computes the
+    digest and reads the terms from the same bytes, so a digest can never be
+    paired with terms it does not name. Instances are read-only. A version whose
+    text the verifier does not have is simply not supplied.
     """
+
+    __slots__ = ("version", "digest", "terms", "number", "problems", "document")
 
     version: str
     digest: str
     terms: ContractTerms | None
-    number: int | None = None
-    problems: tuple[str, ...] = ()
-    document: Any = field(default=None, compare=False, repr=False)
+    number: int | None
+    problems: tuple[str, ...]
+    document: Any
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        raise TypeError("a ContractVersion is built only from the exact bytes its digest "
+                        "names: use ContractVersion.from_bytes")
 
     @classmethod
     def from_bytes(cls, data: bytes, *, number: int | None = None,
                    version: str = "") -> "ContractVersion":
         """A contract version from its exact served bytes: the digest is computed
         here, the text read with the strict JSON reader and checked against the
-        contract-terms schema. Never raises on the content of ``data``."""
+        contract-terms schema. A text over ``MAX_CONTRACT_BYTES`` is refused
+        unread. Never raises on the content of ``data``."""
         if not isinstance(data, (bytes, bytearray)):
             raise TypeError("contract text must be the exact bytes the plane serves")
-        digest = hashlib.sha256(bytes(data)).hexdigest()
+        data = bytes(data)
+        digest = hashlib.sha256(data).hexdigest()
+        if len(data) > MAX_CONTRACT_BYTES:
+            return cls._make(version, digest, None, number, (
+                f"contract text is {len(data)} bytes, over the cap of {MAX_CONTRACT_BYTES} "
+                "bytes; it was not read",), None)
         try:
-            doc = jsonio.loads(bytes(data))
+            doc = jsonio.loads(data)
         except jsonio.JSONFormatError as exc:
-            return cls(version, digest, None, number, (f"contract text: {exc}",))
+            return cls._make(version, digest, None, number, (f"contract text: {exc}",), None)
         problems = tuple(schema.validate("contract", doc))
         if problems:
-            return cls(version, digest, None, number, problems, doc)
+            return cls._make(version, digest, None, number, problems, doc)
         try:
             terms = ContractTerms.from_document(doc)
         except ValueError as exc:
-            return cls(version, digest, None, number, (str(exc),), doc)
-        return cls(version, digest, terms, number, (), doc)
+            return cls._make(version, digest, None, number, (str(exc),), doc)
+        return cls._make(version, digest, terms, number, (), doc)
+
+    @classmethod
+    def _make(cls, version: str, digest: str, terms: ContractTerms | None,
+              number: int | None, problems: tuple[str, ...], document: Any
+              ) -> "ContractVersion":
+        self = object.__new__(cls)
+        for name, value in zip(cls.__slots__, (version, digest, terms, number, problems,
+                                               document)):
+            object.__setattr__(self, name, value)
+        return self
+
+    @classmethod
+    def _without_text(cls, digest: str, *, number: int | None = None,
+                      version: str = "") -> "ContractVersion":
+        """For tests only: a version known by digest whose text is not in hand. It
+        carries no terms, so no digest is ever paired with unrelated terms."""
+        return cls._make(version, digest, None, number, (), None)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("a ContractVersion is read-only")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("a ContractVersion is read-only")
+
+    def _key(self) -> tuple:
+        return (self.version, self.digest, self.terms, self.number, self.problems)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, ContractVersion) and self._key() == other._key()
+
+    def __hash__(self) -> int:
+        return hash((self.version, self.digest, self.number))
+
+    def __repr__(self) -> str:
+        return (f"ContractVersion(version={self.version!r}, digest={self.digest!r}, "
+                f"number={self.number!r}, terms={'present' if self.terms else None})")
 
 
 @dataclass(frozen=True)
@@ -260,6 +313,8 @@ class SessionRecord(NamedTuple):
     on its own clock; the completion's ``enforcement.session`` names it, and the
     acceptance repeats the id and start (``.../ztip/session``) for offline
     verifiers. Work done before ``started_at`` is outside every receipt.
+    ``plane_id`` and ``repository`` (the repository name) must be the expected
+    plane and the repository being judged, or rule R21 refuses the record.
     """
 
     session_id: str

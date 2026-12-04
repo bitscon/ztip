@@ -95,7 +95,11 @@ Times are RFC 3339 in UTC with a `Z` suffix and ASCII digits; at most six fracti
 **The work window and its limit.** When the contract requires runtime enforcement, the
 receipt covers the agent's work session from the moment the plane minted it to the end of
 the check run. Work done before the session started is not covered by any receipt: the
-plane cannot speak for a time before it knew of the session.
+plane cannot speak for a time before it knew of the session. Nothing sets a shortest
+session: a session opened a second before the checks ran is accepted. The verdict therefore
+prints the covered window, from the plane-recorded session start to `finishedOn`, so a
+reader sees how long enforcement was shown to be in place; a short window proves little
+about how the change was made.
 
 ## Issuer reason codes
 

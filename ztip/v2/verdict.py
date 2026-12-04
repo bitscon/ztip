@@ -21,13 +21,18 @@ accepted.
 
 The three rules that need a signature verifier (R2, R3, R22.signature) refuse
 until that verifier exists, so today no receipt is ``ACCEPTED``.
+
+Every verdict carries the covered work window (``window``): from the session
+start the plane recorded to the end of the check run, the time runtime
+enforcement was shown to be in place. A session opened a second before the
+checks ran is accepted, and the window says so: a short window proves little.
 """
 
 from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Mapping
 
 from . import codes as C
@@ -76,7 +81,8 @@ class Inputs:
     ``other_acceptances``
         Every other acceptance for the same tree and repository (R23).
     ``now``
-        The verifier's clock, used only to refuse a ``timeVerified`` in the future.
+        The verifier's clock, used to refuse a ``timeVerified`` in the future.
+        Without it R19 is not checked, so the verdict cannot be ``ACCEPTED``.
     ``revocations``, ``trusted_keys``
         For the signature rules.
     """
@@ -98,10 +104,16 @@ class Inputs:
 
 @dataclass(frozen=True)
 class Verdict:
+    """The outcome, every rule's result, the reason codes, the rules not checked
+    and ``window``: the plane-recorded session start and the end of the check run
+    when the contract requires runtime enforcement and R21 held, else ``None``."""
+
     outcome: str
     results: tuple[R.RuleResult, ...]
     codes: tuple[str, ...]
     not_checked: tuple[str, ...]
+    window: tuple[datetime, datetime] | None = None
+    enforcement_required: bool | None = None
 
     @property
     def accepted(self) -> bool:
@@ -109,11 +121,38 @@ class Verdict:
 
     def summary(self) -> str:
         if self.outcome == ACCEPTED:
-            return "accepted"
-        if self.outcome == REFUSED:
-            return "refused: " + ", ".join(self.codes)
-        label = "partial" if self.outcome == PARTIAL else "not accepted"
-        return f"{label}: not checked " + ", ".join(self.not_checked)
+            text = "accepted"
+        elif self.outcome == REFUSED:
+            text = "refused: " + ", ".join(self.codes)
+        else:
+            label = "partial" if self.outcome == PARTIAL else "not accepted"
+            text = f"{label}: not checked " + ", ".join(self.not_checked)
+        if self.window is not None:
+            start, end = self.window
+            text += (f"; enforcement covered {_utc(start)} to {_utc(end)} "
+                     f"({_duration(end - start)})")
+        elif self.enforcement_required is False:
+            text += "; no runtime enforcement: the contract does not require it"
+        return text
+
+
+def _utc(when: datetime) -> str:
+    text = when.strftime("%Y-%m-%dT%H:%M:%S")
+    if when.microsecond:
+        text += f".{when.microsecond:06d}".rstrip("0")
+    return text + "Z"
+
+
+def _duration(span: timedelta) -> str:
+    seconds = int(span.total_seconds())
+    if seconds < 0:
+        return "negative"
+    days, rest = divmod(seconds, 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes, seconds = divmod(rest, 60)
+    parts = [f"{days} d" if days else "", f"{hours} h" if hours else "",
+             f"{minutes} min" if minutes else "", f"{seconds} s"]
+    return " ".join(p for p in parts if p)
 
 
 @dataclass(frozen=True)
@@ -197,7 +236,9 @@ _APPLY = {
     "R20": lambda c: R.r20_issuer_profile(c.completion, contracts=c.contracts),
     "R21": lambda c: R.r21_enforcement(c.completion, contracts=c.contracts,
                                        session_record=c.inputs.session_record,
-                                       acceptance=c.acceptance),
+                                       acceptance=c.acceptance,
+                                       repository=c.inputs.repository,
+                                       plane_id=c.inputs.plane_id),
     "R22": lambda c: R.r22_acceptance(
         c.completion, c.acceptance, completion_digest=c.completion_digest,
         repository=c.inputs.repository, plane_id=c.inputs.plane_id,
@@ -253,4 +294,10 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
     else:
         outcome = REFUSED
         codes = [C.ACCEPTANCE_MISMATCH]
-    return Verdict(outcome, results, tuple(codes), not_checked)
+    r21 = by_id["R21"]
+    window = None
+    required = None
+    if r21.status == R.OK and isinstance(r21.facts, Mapping) and "window" in r21.facts:
+        window = r21.facts["window"]
+        required = window is not None
+    return Verdict(outcome, results, tuple(codes), not_checked, window, required)

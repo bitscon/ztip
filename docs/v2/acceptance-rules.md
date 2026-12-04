@@ -24,6 +24,13 @@ when all of these hold:
 - the acceptance's `verificationResult` is `PASSED`;
 - R23 decided `PASSED`: the newest acceptance for the tree passed.
 
+Every verdict also carries the **covered window**: from the session start the plane
+recorded to the end of the check run (`finishedOn`), printed with its length, when the
+contract requires runtime enforcement and R21 held. It is how long enforcement was shown
+to be in place. A session opened one second before the checks is accepted (see the stated
+limits below), and the window makes that visible instead of silent: a short window proves
+little.
+
 Otherwise the verdict is **refused**, with every reason code that applies. When the
 completion itself says `FAILED`, the verdict carries `COMPLETION_FAILED`, which is also
 the code the plane writes into a `FAILED` acceptance for a failed completion. When the
@@ -46,7 +53,8 @@ show consistency, not authenticity.
 |---|---|
 | The receipt file's exact bytes | Line digests are computed by the verifier, never taken from anyone ([receipt file](receipt-file.md)). |
 | The repository being judged: name, address, and numeric id at level 2 | The verifier says which repository it is asking about. The completion, the enrollment's repository list (or the certificate at level 2), every contract text in hand and the acceptance's `resourceUri` must all name it (R7, R22). |
-| The expected plane id | The verifier's trust anchor names it. The enrollment's `plane.id`, the completion's `plane.id` (the nonce's issuer) and the acceptance's `verifier.id` must all equal it (R7, R18, R22). |
+| The expected plane id | The verifier's trust anchor names it. The enrollment's `plane.id`, the completion's `plane.id` (the nonce's issuer), the acceptance's `verifier.id` and the plane's session record must all equal it (R7, R18, R21, R22). |
+| The verifier's own clock | Without it a `timeVerified` in the future cannot be ruled out, so R19 is not checked and the verdict cannot be accepted. |
 
 Optional inputs: the tree computed from the repository (R6); the contract texts, each as
 the exact bytes the plane serves (R0, R9 to R13, R17, R18, R20, R21); the plane's nonce
@@ -78,13 +86,13 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | Rule | Testable statement | Reason codes | Inputs | Offline |
 |---|---|---|---|---|
 | R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt has one completion line and at most one line of each known kind | `STATEMENT_INVALID` | the receipt; the contract texts | same |
-| R1 | The file is lines ending in a single LF, no CR, no empty line; each line is a DSSE envelope with payload type `application/vnd.in-toto+json`, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`; no duplicate member names | `ENVELOPE_INVALID` | the receipt | same |
+| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; each line is a DSSE envelope with payload type `application/vnd.in-toto+json`, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`; no duplicate member names; a line whose payload type is another media type is ignored, and one that spells the in-toto type another way is refused | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |
 | R2 | For each line, at least one signature verifies under a trusted key for that line's role; other signatures on the line are ignored; the `keyid` only narrows the search | `SIGNATURE_INVALID` | every envelope; trusted keys by role | needs the signature verifier |
 | R3 | At the plane's `timeVerified`, the signing key's enrollment was valid (`validFrom` <= time <= `validUntil`, issued no later) and the key was not revoked | `KEY_REVOKED`, `KEY_EXPIRED` | the enrollment; `timeVerified`; a plane-signed revocation list | the validity window is decided (`KEY_EXPIRED`); the rest needs the signature verifier |
 | R4 | Statement type and predicate type are the known v1 values, line by line | `PREDICATE_UNKNOWN` | the statements | same |
 | R5 | Exactly one subject; its `gitTree` is 40 hex for `objectFormat` `sha1` and 64 for `sha256`, and the two must agree (neither wins); other digest algorithms are ignored; the acceptance names a tree of the same format; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | `SUBJECT_INVALID` | the statements | same |
 | R6 | The subject equals the tree being judged, computed by the verifier | `SUBJECT_MISMATCH` | the completion; the tree in hand | not checked without the tree |
-| R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address; at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2, the certificate's repository address and numeric id are the judged repository's and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier |
+| R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address, and wherever a contract text carries a numeric repository id it equals the judged repository's, at every level (a level-2 contract must carry one); at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2, the certificate's repository address and numeric id are the judged repository's and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier |
 | R8 | The level claimed is not above the key's ceiling; a ceiling of `level-1` holds only with a `PASSED` posture; an enrolled key never reaches `level-2` | `LEVEL_OVERCLAIMED` | the completion; the enrollment | same |
 | R9 | The level is at least what the current contract requires for a merge; a contract that does not say requires `level-1`; `early-warning` is enough only when the contract says so itself | `LEVEL_INSUFFICIENT` | the completion; the current contract text | current = the acceptance's `currentContract`; not checked without its text |
 | R10 | The repository has a published contract, and the completion's contract digest names one of its versions | `POLICY_NOT_PUBLISHED`, `CONTRACT_UNKNOWN` | the completion; the contract versions | the supplied contract files |
@@ -96,9 +104,9 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R16 | Level 1 and level 2 need `cleanCopy` true | `NOT_CLEAN_COPY` | the completion | same |
 | R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second half binds implementations) |
 | R18 | The nonce was issued by the expected plane for this repository and tree, used once, within its lifetime (60 minutes unless the contract raises it, never above 24 hours); reuse and expiry are both reported when both are true | `NONCE_UNKNOWN`, `NONCE_REUSED`, `NONCE_EXPIRED` | the completion and its line digest; the plane's nonce record and time | the nonce equals the acceptance's; the plane's `timeVerified` is within the named contract's lifetime after its `nonceIssuedOn`; not checked without the named contract text |
-| R19 | `startedOn` <= `finishedOn` <= `issuedOn`; the plane's nonce issue time <= `issuedOn` <= the plane's `timeVerified`, with five minutes of skew; a `timeVerified` ahead of the verifier's own clock by more than the skew is refused | `TIME_INVALID` | the completion; the plane's nonce issue time and `timeVerified`; optionally the verifier's clock | `nonceIssuedOn` and `timeVerified` from the acceptance |
+| R19 | `startedOn` <= `finishedOn` <= `issuedOn`; the plane's nonce issue time <= `issuedOn` <= the plane's `timeVerified`, with five minutes of skew; a `timeVerified` ahead of the verifier's own clock by more than the skew is refused; without the verifier's clock the rule is not checked, never ok | `TIME_INVALID` | the completion; the plane's nonce issue time and `timeVerified`; the verifier's clock | `nonceIssuedOn` and `timeVerified` from the acceptance |
 | R20 | `issuer.profile` is at least the current contract's minimum | `ISSUER_PROFILE_TOO_OLD` | the completion; the current contract text | as R9 |
-| R21 | If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record | the session id and start from the acceptance; refused if the plane named none |
+| R21 | If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap; the plane's session record must be the expected plane's and for the judged repository | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record; the repository being judged; the expected plane | the session id and start from the acceptance; refused if the plane named none |
 | R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |
 | R22.signature | The acceptance line is signed by the plane acceptance key | `SIGNATURE_INVALID` | line 3's envelope; the plane's public key | needs the signature verifier |
 | R23 | All receipts for one tree and repository are kept; the newest acceptance decides and the answer says "passed after N failures"; a newest `FAILED` is refused; two newest with the same time and different results conflict | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED` | this receipt's acceptance; every other acceptance for the tree | the acceptances the holder has |
@@ -127,6 +135,11 @@ Without either, R9, R11, R12 and R20 are not checked, and the verdict cannot be 
 - **Work before the session.** The work window is the session the plane minted. Work an
   agent did before that session started is outside every receipt: R21 covers the session
   from its plane-recorded start to the end of the check run, and nothing earlier.
+- **A short window.** No rule sets a shortest session: a session opened one second before
+  the checks ran is accepted, because the rules cannot tell a quick fix from work done
+  elsewhere and brought in. The verdict prints the covered window and its length so a
+  reader sees it; a short window proves little, and a policy that needs more must ask for
+  it outside these rules.
 - **Paths.** No rule proves that a change touched only the allowed paths or none of the
   forbidden ones: the completion does not list changed paths. The path lists matter to the
   acceptance rules only when the contract changes (R11). See

@@ -26,6 +26,8 @@ from functools import lru_cache
 from importlib import resources
 from typing import Any, Iterator
 
+from . import jsonio
+
 #: The schema for each document kind.
 SCHEMA_FILES = {
     "completion": "completion-v1.schema.json",
@@ -38,14 +40,16 @@ SUPPORTED_KEYWORDS = frozenset({
     "$schema", "$id", "$comment", "title", "description", "$defs", "$ref",
     "type", "const", "enum",
     "required", "properties", "additionalProperties", "propertyNames", "minProperties",
+    "maxProperties",
     "items", "minItems", "maxItems", "uniqueItems", "contains",
     "pattern", "minLength", "maxLength", "format",
     "minimum", "maximum",
     "anyOf", "not", "if", "then",
 })
 
-#: Nesting deeper than this is refused before any keyword is applied.
-MAX_DEPTH = 64
+#: Nesting deeper than this many arrays and objects is refused before any
+#: keyword is applied: the same exact limit as the strict JSON reader.
+MAX_DEPTH = jsonio.MAX_DEPTH
 
 _DATE_TIME = re.compile(
     r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:[.][0-9]+)?Z")
@@ -95,19 +99,9 @@ def validate(kind: str, document: Any) -> list[str]:
     """
     docs = _documents()
     root_id = SCHEMA_FILES[kind]
-    if _depth_exceeds(document, 0):
+    if jsonio.deeper_than(document, MAX_DEPTH):
         return [f"$: nested deeper than {MAX_DEPTH} levels"]
     return list(_errors(docs[root_id], document, "$", root_id, docs))
-
-
-def _depth_exceeds(value: Any, depth: int) -> bool:
-    if depth > MAX_DEPTH:
-        return True
-    if isinstance(value, list):
-        return any(_depth_exceeds(v, depth + 1) for v in value)
-    if isinstance(value, dict):
-        return any(_depth_exceeds(v, depth + 1) for v in value.values())
-    return False
 
 
 def _resolve(ref: str, base: str, docs: dict) -> tuple[Any, str]:
@@ -152,6 +146,37 @@ def json_equal(a: Any, b: Any) -> bool:
     return a == b
 
 
+def _canonical(value: Any) -> Any:
+    """A hashable key that is equal for two values exactly when :func:`json_equal`
+    says they are: ``1`` and ``1.0`` share a key, ``true`` and ``1`` do not, and
+    member order does not matter."""
+    if isinstance(value, bool):
+        return ("b", value)
+    if isinstance(value, (int, float)):
+        return ("n", value)
+    if isinstance(value, str):
+        return ("s", value)
+    if value is None:
+        return ("z",)
+    if isinstance(value, list):
+        return ("l", tuple(_canonical(item) for item in value))
+    if isinstance(value, dict):
+        return ("d", frozenset((key, _canonical(item)) for key, item in value.items()))
+    return ("?", id(value))
+
+
+def all_unique(items: list) -> bool:
+    """True when no two items are equal as JSON. Linear in the size of ``items``:
+    each item is reduced once to a hashable key, never compared pairwise."""
+    seen = set()
+    for item in items:
+        key = _canonical(item)
+        if key in seen:
+            return False
+        seen.add(key)
+    return True
+
+
 def _date_time_ok(value: str) -> bool:
     match = _DATE_TIME.fullmatch(value)
     if not match:
@@ -180,13 +205,15 @@ def _errors(schema: Any, value: Any, path: str, base: str, docs: dict) -> Iterat
     if "enum" in schema and not any(json_equal(option, value) for option in schema["enum"]):
         yield f"{path}: not one of the allowed values"
     if isinstance(value, str):
+        too_long = "maxLength" in schema and len(value) > schema["maxLength"]
         if "minLength" in schema and len(value) < schema["minLength"]:
             yield f"{path}: too short"
-        if "maxLength" in schema and len(value) > schema["maxLength"]:
+        if too_long:
+            # Refused on its length; a pattern is never run over an overlong string.
             yield f"{path}: too long"
-        if "pattern" in schema and re.search(schema["pattern"], value) is None:
+        elif "pattern" in schema and re.search(schema["pattern"], value) is None:
             yield f"{path}: does not match its pattern"
-        if schema.get("format") == "date-time" and not _date_time_ok(value):
+        if not too_long and schema.get("format") == "date-time" and not _date_time_ok(value):
             yield f"{path}: not a date-time"
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if "minimum" in schema and value < schema["minimum"]:
@@ -199,6 +226,8 @@ def _errors(schema: Any, value: Any, path: str, base: str, docs: dict) -> Iterat
                 yield f"{path}: missing {name}"
         if "minProperties" in schema and len(value) < schema["minProperties"]:
             yield f"{path}: too few members"
+        if "maxProperties" in schema and len(value) > schema["maxProperties"]:
+            yield f"{path}: too many members"
         properties = schema.get("properties", {})
         for name, item in value.items():
             where = f"{path}.{json.dumps(name)}"
@@ -214,11 +243,8 @@ def _errors(schema: Any, value: Any, path: str, base: str, docs: dict) -> Iterat
             yield f"{path}: too few items"
         if "maxItems" in schema and len(value) > schema["maxItems"]:
             yield f"{path}: too many items"
-        if schema.get("uniqueItems"):
-            for i, item in enumerate(value):
-                if any(json_equal(item, other) for other in value[:i]):
-                    yield f"{path}: items are not unique"
-                    break
+        if schema.get("uniqueItems") and not all_unique(value):
+            yield f"{path}: items are not unique"
         if "items" in schema:
             for i, item in enumerate(value):
                 yield from _errors(schema["items"], item, f"{path}[{i}]", base, docs)

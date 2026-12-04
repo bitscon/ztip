@@ -34,6 +34,7 @@
         "result": {"$ref": "common.schema.json#/$defs/verdict"},
         "reasonCodes": {
           "type": "array",
+          "maxItems": 7,
           "uniqueItems": true,
           "items": {"$ref": "#/$defs/issuerReasonCode"}
         },
@@ -87,6 +88,7 @@
         },
         "checks": {
           "type": "array",
+          "maxItems": 256,
           "items": {"$ref": "#/$defs/check"}
         },
         "nonce": {"$ref": "common.schema.json#/$defs/nonce"},

@@ -23,13 +23,13 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `repository` | yes | | The repository this contract governs. |
 | `repository.name` | yes | | Repository name, restricted characters ([identifiers](identifiers.md)). |
 | `repository.uri` | yes | | The repository address the operator set when publishing. It must be the address of the repository being judged; the acceptance summary's `resourceUri` must equal it, and at level 2 so must the certificate's repository address (R7, R22). |
-| `repository.id` | no | | The hosting platform's fixed numeric repository id. Required for level 2: the certificate's repository id must equal it (R7). |
+| `repository.id` | no | | The hosting platform's fixed numeric repository id, as a string of 1 to 20 digits. Whenever it is present, at any level, the repository being judged must have the same id (R7). Required for level 2: the certificate's repository id must equal it (R7). |
 | `requiredLevel` | no | `level-1` | The lowest level that lets a change merge: `early-warning`, `level-1` or `level-2` (R9). An early-warning receipt lets a change merge only when the contract says `early-warning` here, in so many words. Every screen and merge message that shows such a receipt says "Early warning: not proof". |
-| `checks` | yes | | The checks a completion must answer, each exactly once (R13). |
+| `checks` | yes | | The checks a completion must answer, each exactly once (R13). At most 256 (`MAX_CHECKS`). |
 | `checks[].id` | yes | | Check id, restricted characters. |
 | `checks[].definition` | yes | | `{"sha256": ...}` of the exact bytes of the check's definition. |
-| `forbiddenPaths` | no | none | Path patterns (below) the change may not touch. Adding one tightens the contract (R11). |
-| `allowedPaths` | no | no allow-list | When present, the only path patterns (below) the change may touch. Removing or rewording one, or introducing the list, tightens the contract (R11). |
+| `forbiddenPaths` | no | none | Path patterns (below) the change may not touch, at most 256. Adding one tightens the contract (R11). |
+| `allowedPaths` | no | no allow-list | When present, the only path patterns (below) the change may touch, at most 256. Removing or rewording one, or introducing the list, tightens the contract (R11). |
 | `requireEnforcement` | no | `false` | When true, the completion must carry continuous runtime-enforcement evidence (R21). Switching it on tightens the contract (R11). |
 | `minIssuerProfile` | no | 1 | The lowest `issuer.profile` accepted (R20). |
 | `nonceLifetimeMinutes` | no | 60 | How long a nonce stays valid, up to 1440 (24 hours) for long check runs (R18). |
@@ -42,6 +42,24 @@ Changing the repository's name, address or id also counts as tightening.
 
 Integers (`minIssuerProfile`, `nonceLifetimeMinutes`) are JSON numbers written without a
 fraction: `1.0` is refused.
+
+A contract text is at most 1 MiB (`MAX_CONTRACT_BYTES`); a longer one is refused unread
+(R0). The largest contract the schema allows is under 600 KiB.
+
+## Which statements carry a repository id
+
+The hosting platform's numeric repository id survives renames, so where it is known it is
+compared, at every level.
+
+| Where | Early warning and level 1 | Level 2 |
+|---|---|---|
+| Contract terms `repository.id` | optional; when present the judged repository's id must equal it (R7) | required (R7) |
+| Gate-key enrollment | carries none: it lists repository names only | not used (no enrollment line) |
+| Completion | carries none: it names the repository by name | carries none itself; the signing certificate carries it and must equal the judged id (R7) |
+| Acceptance | carries none: `resourceUri` is the address | the same |
+
+A verifier that judges a repository whose contract carries an id must be given that id; a
+judged repository given without an id does not match a contract that has one.
 
 ## Path patterns
 

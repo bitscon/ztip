@@ -8,9 +8,16 @@ reader sees:
 * duplicate member names in any object (RFC 8259 leaves their meaning to the
   parser; one reads the first value, another the last);
 * bytes that are not UTF-8, and a byte order mark;
+* two member names in one object that are equal after case folding
+  (``"result"`` and ``"Result"``): a reader that compares names without case
+  would see a duplicate;
 * ``NaN``, ``Infinity`` and ``-Infinity``, which are not JSON;
+* a number that does not round-trip to a finite value: ``1e400`` (which Python
+  and JavaScript read as infinity), a non-zero number that underflows to zero
+  (``1e-400``), and an integer outside +-(2**53 - 1), which a reader that holds
+  numbers as IEEE 754 doubles cannot hold exactly (RFC 7493, I-JSON);
 * strings holding a lone surrogate, which is not a Unicode character;
-* nesting deeper than :data:`MAX_DEPTH`.
+* nesting deeper than :data:`MAX_DEPTH` arrays and objects.
 
 Numbers keep their written form: ``1`` is an ``int`` and ``1.0`` a ``float``,
 so a rule that needs an integer can refuse ``1.0``.
@@ -19,11 +26,17 @@ so a rule that needs an integer can refuse ``1.0``.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
-#: Deepest nesting of arrays and objects accepted. ZTIP statements nest about six
-#: levels; the limit only keeps a hostile document from exhausting the stack.
+#: Deepest nesting accepted, counted in arrays and objects: ``[]`` is 1, ``[[1]]``
+#: is 2, and a document of exactly ``MAX_DEPTH`` nested arrays or objects is
+#: read while one more is refused. ZTIP statements nest about six levels; the
+#: limit only keeps a hostile document from exhausting the stack.
 MAX_DEPTH = 64
+
+#: The largest integer magnitude every JSON reader holds exactly (2**53 - 1).
+MAX_EXACT_INTEGER = 2 ** 53 - 1
 
 
 class JSONFormatError(ValueError):
@@ -32,11 +45,32 @@ class JSONFormatError(ValueError):
 
 def _pairs(pairs: list) -> dict:
     seen: dict = {}
+    folded: set = set()
     for key, value in pairs:
         if key in seen:
             raise JSONFormatError(f"duplicate member name {json.dumps(key)}")
+        if key.casefold() in folded:
+            raise JSONFormatError(f"member name {json.dumps(key)} is equal after case "
+                                  "folding to another in the same object")
         seen[key] = value
+        folded.add(key.casefold())
     return seen
+
+
+def _float(text: str) -> float:
+    value = float(text)
+    mantissa = text.lower().partition("e")[0]
+    if not math.isfinite(value) or (value == 0.0 and mantissa.strip("-+0.") != ""):
+        raise JSONFormatError(f"the number {text[:40]} does not round-trip to a finite value")
+    return value
+
+
+def _int(text: str) -> int:
+    value = int(text)
+    if abs(value) > MAX_EXACT_INTEGER:
+        raise JSONFormatError(f"the number {text[:40]} does not round-trip: it is outside "
+                              "+-(2**53 - 1), which not every reader holds exactly")
+    return value
 
 
 def _constant(name: str) -> Any:
@@ -59,7 +93,8 @@ def loads(data: bytes | str) -> Any:
     if text.startswith("\ufeff"):
         raise JSONFormatError("a byte order mark is not allowed")
     try:
-        value = json.loads(text, object_pairs_hook=_pairs, parse_constant=_constant)
+        value = json.loads(text, object_pairs_hook=_pairs, parse_constant=_constant,
+                           parse_float=_float, parse_int=_int)
     except JSONFormatError:
         raise
     except RecursionError as exc:
@@ -71,17 +106,51 @@ def loads(data: bytes | str) -> Any:
 
 
 def _check(value: Any, depth: int) -> None:
-    if depth > MAX_DEPTH:
-        raise JSONFormatError(f"nested deeper than {MAX_DEPTH} levels")
+    """``depth`` counts the arrays and objects around ``value``."""
     if isinstance(value, str):
         _check_text(value)
-    elif isinstance(value, list):
+        return
+    if not isinstance(value, (list, dict)):
+        return
+    depth += 1
+    if depth > MAX_DEPTH:
+        raise JSONFormatError(f"nested deeper than {MAX_DEPTH} levels")
+    if isinstance(value, list):
         for item in value:
-            _check(item, depth + 1)
-    elif isinstance(value, dict):
+            _check(item, depth)
+    else:
         for key, item in value.items():
             _check_text(key)
-            _check(item, depth + 1)
+            _check(item, depth)
+
+
+def nesting(value: Any) -> int:
+    """How many arrays and objects deep ``value`` is (a scalar is 0, ``[]`` 1)."""
+    deepest = 0
+    stack = [(value, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, (list, dict)):
+            depth += 1
+            deepest = max(deepest, depth)
+            stack.extend((child, depth) for child in (
+                node.values() if isinstance(node, dict) else node))
+    return deepest
+
+
+def deeper_than(value: Any, limit: int = MAX_DEPTH) -> bool:
+    """True when ``value`` nests more than ``limit`` arrays and objects. Stops at
+    the first container past the limit, so a hostile value is never walked."""
+    stack = [(value, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, (list, dict)):
+            depth += 1
+            if depth > limit:
+                return True
+            stack.extend((child, depth) for child in (
+                node.values() if isinstance(node, dict) else node))
+    return False
 
 
 def _check_text(text: str) -> None:

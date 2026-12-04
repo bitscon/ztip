@@ -663,7 +663,7 @@ def test_r12_an_older_contract_with_its_text_is_verifiable(completion):
 
 
 def test_r12_an_older_contract_without_its_text_fails_closed(completion):
-    contracts = history(ContractVersion("v6", CONTRACT_V7, None, number=6),
+    contracts = history(ContractVersion._without_text(CONTRACT_V7, number=6, version="v6"),
                         version(terms_doc() | {"x": 1}, number=7))
     refused_with(rules.r12_contract_verifiable(completion, contracts=contracts),
                  "CONTRACT_UNVERIFIABLE")
@@ -672,8 +672,8 @@ def test_r12_an_older_contract_without_its_text_fails_closed(completion):
 
 
 def test_r12_without_the_current_text_fails_closed(completion):
-    contracts = history(version(None, number=6), ContractVersion("v7", "7" * 64, None,
-                                                                 number=7))
+    contracts = history(version(None, number=6), ContractVersion._without_text(
+        "7" * 64, number=7, version="v7"))
     refused_with(rules.r12_contract_verifiable(completion, contracts=contracts),
                  "CONTRACT_UNVERIFIABLE")
 
@@ -734,7 +734,7 @@ def test_r13_same_id_different_definition(completion, contracts):
 
 def test_r13_without_the_named_contract_text_nothing_is_claimed(completion):
     result = rules.r13_results_cover_contract(
-        completion, contracts=history(ContractVersion("v7", CONTRACT_V7, None)))
+        completion, contracts=history(ContractVersion._without_text(CONTRACT_V7, version="v7")))
     assert result.status == NOT_CHECKED
 
 
@@ -942,6 +942,7 @@ def test_r18_offline_without_the_named_contract_the_lifetime_is_not_checked(comp
 def r19(completion, **kwargs):
     kwargs.setdefault("nonce_issued_at", NONCE_ISSUED)
     kwargs.setdefault("time_verified", TIME_VERIFIED)
+    kwargs.setdefault("now", NOW)
     return rules.r19_times(completion, **kwargs)
 
 
@@ -1026,6 +1027,8 @@ def test_r20_a_profile_that_is_not_a_json_integer_is_refused(completion, contrac
 
 def r21(completion, **kwargs):
     kwargs.setdefault("contracts", history(v7()))
+    kwargs.setdefault("repository", REPO)
+    kwargs.setdefault("plane_id", PLANE)
     return rules.r21_enforcement(completion, **kwargs)
 
 
@@ -1330,6 +1333,7 @@ DESIGN_ACCEPTANCE_CODES = {
     "ACCEPTANCE_MISSING", "ACCEPTANCE_MISMATCH", "CONFLICTING_RECEIPTS", "LEGACY_UNSIGNED",
     "EVIDENCE_DIGEST_MISMATCH",
     "STATEMENT_INVALID", "CHECK_NOT_IN_CONTRACT", "COMPLETION_FAILED", "TREE_DECIDED_FAILED",
+    "RECEIPT_TOO_LARGE",
 }
 
 #: The issuer codes the design keeps from today's gate, plus the new one.

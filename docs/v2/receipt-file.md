@@ -25,6 +25,15 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
 - **Unknown lines are ignored.** A line whose statement has another predicate type is
   ignored, so that later profiles can add lines. It must still be a valid envelope whose
   payload is one strict JSON statement with a `predicateType` string (R0, R1).
+- **Lines of other media types are ignored.** A line whose envelope `payloadType` is not
+  `application/vnd.in-toto+json` is ignored, as the in-toto bundle rule says of lines a
+  consumer does not recognise: its payload is never read, so it can never count as an
+  enrollment, a completion or an acceptance, and a statement placed inside it cannot stand
+  in for, or sit beside, the receipt's own. The line must still be one strict JSON object
+  with a `payloadType` string. A `payloadType` that is the in-toto type spelled another way
+  (other letter case, surrounding space, a parameter such as `; charset=utf-8`) is refused
+  (`ENVELOPE_INVALID`, R1): a reader comparing media types loosely would read that line,
+  and two readers must never find different statements in the same file.
 - **Two lines of one known type are refused** (`STATEMENT_INVALID`, R0). A receipt holds
   at most one enrollment, exactly one completion and at most one acceptance; a verifier
   never chooses between two.
@@ -33,11 +42,49 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
 
 A verifier MUST refuse an envelope or a statement that declares the same member name
 twice in any object: RFC 8259 leaves the meaning of a duplicate to each parser, so one
-reader would see `"result": "FAILED"` and another `"PASSED"` in the same bytes. The
-package's reader refuses duplicates, a byte order mark, bytes that are not UTF-8, `NaN`
-and `Infinity`, strings holding a lone surrogate, and nesting deeper than 64 levels. A
-duplicate in an envelope is `ENVELOPE_INVALID` (R1); in a statement payload,
-`STATEMENT_INVALID` (R0).
+reader would see `"result": "FAILED"` and another `"PASSED"` in the same bytes. For the
+same reason a verifier MUST refuse:
+
+- two member names in one object that are equal after case folding (`"result"` and
+  `"Result"`, `"k"` and the Kelvin sign): a reader that matches names without regard to
+  case would see a duplicate;
+- a number that does not round-trip to a finite value: `1e400`, which common parsers
+  read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an
+  integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754
+  doubles cannot hold exactly (the I-JSON rule of RFC 7493);
+- nesting deeper than 64 arrays and objects: a document of exactly 64 nested arrays or
+  objects is read, one more is refused (`[]` counts as one level).
+
+The package's reader refuses all of these, and also a byte order mark, bytes that are not
+UTF-8, `NaN` and `Infinity`, and strings holding a lone surrogate. Such a fault in an
+envelope is `ENVELOPE_INVALID` (R1); in a statement payload, `STATEMENT_INVALID` (R0).
+
+## Size limits
+
+Everything a verifier reads before it checks a signature is chosen by whoever handed it
+the file, so every count and length is bounded. The byte and line caps are applied before
+any JSON is parsed: an oversized receipt is refused with `RECEIPT_TOO_LARGE` (R1) and a
+line over the cap is never read. A contract text over its cap is refused unread (R0). The
+item caps are `maxItems` in the schemas, every string in the schemas has a `maxLength`,
+and uniqueness is checked in linear time. The values are in
+[`ztip/v2/limits.py`](../../ztip/v2/limits.py); a test holds the schemas to them.
+
+| Limit | Value | Why this value |
+|---|---|---|
+| `MAX_RECEIPT_BYTES` | 2 097 152 | 2 MiB: the three lines at their largest and room for lines of other kinds |
+| `MAX_LINE_BYTES` | 524 288 | 512 KiB per line, without its LF: the largest completion the schemas allow (256 checks, every string at its longest) is about 256 KiB as a line |
+| `MAX_LINES` | 16 | three ZTIP lines and room for lines of other kinds |
+| `MAX_SIGNATURES` | 16 | signature entries on one envelope; each costs a verification |
+| `MAX_CONTRACT_BYTES` | 1 048 576 | 1 MiB; the largest contract the schema allows is under 600 KiB |
+| `MAX_CHECKS` | 256 | checks in a contract and results in a completion: GitHub Actions runs at most 256 jobs from one matrix, and level 2 runs one job per check |
+| `MAX_PATH_PATTERNS` | 256 | each of `forbiddenPaths` and `allowedPaths`; real contracts list a few |
+| `MAX_REPOSITORIES` | 256 | repositories one gate key is enrolled for; a gate serves one developer machine |
+| `MAX_ISSUER_CODES` | 7 | reason codes in a completion: the issuer vocabulary has seven, each listed once |
+| `MAX_ACCEPTANCE_CODES` | 64 | reason codes in an acceptance: each once, with room above the vocabulary |
+
+Also bounded: a software-version map holds at most 16 entries and a digest set at most 8
+algorithms, each value at most 128 characters (SHA-512 in hex). Lengths of identifiers are
+in [identifiers](identifiers.md); times are at most 27 characters.
 
 ## Signatures
 

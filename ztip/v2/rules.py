@@ -46,6 +46,7 @@ from typing import Any, Callable, Iterable, Mapping
 from . import codes as C
 from . import schema
 from .identifiers import IDENTIFIER_FIELDS, gate_id_of, is_valid, is_valid_issuer_id
+from .limits import MAX_SIGNATURES
 from .model import (
     CertificateIdentity,
     ContractHistory,
@@ -159,51 +160,69 @@ def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
 def r1_envelope(envelope: Any) -> RuleResult:
     """R1, one line. A DSSE envelope with payload type ``application/vnd.in-toto+json``.
 
-    Shape only: a non-empty base64 payload and at least one signature entry with
-    a non-empty base64 ``sig``. Whether a signature verifies is R2.
+    Shape only: a non-empty base64 payload and between one and ``MAX_SIGNATURES``
+    signature entries, each with a non-empty base64 ``sig``. Whether a signature
+    verifies is R2. More signature entries than the cap is ``RECEIPT_TOO_LARGE``.
     """
     rule = "R1"
     problem = _envelope_problem(envelope)
     if problem:
-        return _refuse(rule, [C.ENVELOPE_INVALID], problem)
+        return _refuse(rule, [problem[0]], problem[1])
     return _ok(rule)
 
 
 def r1_receipt(receipt: Receipt) -> RuleResult:
-    """R1. The file is lines ending in a single LF, and every line is an envelope."""
+    """R1. The file is within the size caps and is lines ending in a single LF,
+    and every line is an envelope.
+
+    A receipt over a cap of ``ztip.v2.limits`` (file bytes, line count, line
+    bytes, signatures on a line) is ``RECEIPT_TOO_LARGE``; the reader refused it
+    before parsing. A line whose payload type is not in-toto's is ignored here as
+    everywhere: only its JSON object form was required.
+    """
     rule = "R1"
     if not isinstance(receipt, Receipt):
         return _refuse(rule, [C.ENVELOPE_INVALID], "no receipt file")
-    problems = list(receipt.framing_problems)
+    found = [C.RECEIPT_TOO_LARGE] if receipt.size_problems else []
+    problems = list(receipt.size_problems) + list(receipt.framing_problems)
+    if receipt.framing_problems:
+        found.append(C.ENVELOPE_INVALID)
     for line in receipt.lines:
-        problems.extend(line.envelope_problems)
-        if not line.envelope_problems:
+        if line.envelope_problems:
+            found.append(C.ENVELOPE_INVALID)
+            problems.extend(line.envelope_problems)
+        elif not line.foreign:
             problem = _envelope_problem(line.envelope)
             if problem:
-                problems.append(f"line {line.number}: {problem}")
+                found.append(problem[0])
+                problems.append(f"line {line.number}: {problem[1]}")
     if not receipt.lines and not problems:
+        found.append(C.ENVELOPE_INVALID)
         problems.append("no lines")
     if problems:
-        return _refuse(rule, [C.ENVELOPE_INVALID], "; ".join(problems[:5]))
+        return _refuse(rule, found, "; ".join(problems[:5]))
     return _ok(rule)
 
 
-def _envelope_problem(envelope: Any) -> str | None:
+def _envelope_problem(envelope: Any) -> tuple[str, str] | None:
     if not isinstance(envelope, Mapping):
-        return "the line is not a JSON object"
+        return C.ENVELOPE_INVALID, "the line is not a JSON object"
     if envelope.get("payloadType") != PAYLOAD_TYPE:
-        return (f"payloadType is {_safe(envelope.get('payloadType'))}, "
-                f"not {PAYLOAD_TYPE}")
+        return C.ENVELOPE_INVALID, (f"payloadType is {_safe(envelope.get('payloadType'))}, "
+                                    f"not {PAYLOAD_TYPE}")
     if decode_base64(envelope.get("payload")) is None:
-        return "payload is not non-empty base64"
+        return C.ENVELOPE_INVALID, "payload is not non-empty base64"
     signatures = envelope.get("signatures")
     if not isinstance(signatures, list) or not signatures:
-        return "no signatures"
+        return C.ENVELOPE_INVALID, "no signatures"
+    if len(signatures) > MAX_SIGNATURES:
+        return C.RECEIPT_TOO_LARGE, (f"{len(signatures)} signature entries, over the cap "
+                                     f"of {MAX_SIGNATURES}")
     for sig in signatures:
         if not isinstance(sig, Mapping) or decode_base64(sig.get("sig")) is None:
-            return "a signature entry has no non-empty base64 sig"
+            return C.ENVELOPE_INVALID, "a signature entry has no non-empty base64 sig"
         if "keyid" in sig and not isinstance(sig["keyid"], str):
-            return "a keyid is not a string"
+            return C.ENVELOPE_INVALID, "a keyid is not a string"
     return None
 
 
@@ -346,7 +365,10 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
 
     ``repository`` (the repository being judged) is a required input. The
     completion's repository and every contract text in hand must name it, with
-    its address. Early warning and level 1: ``repository.binding`` names line 1
+    its address, and wherever a contract text carries a numeric repository id it
+    must equal the judged repository's, at every level (a judged repository
+    given without an id does not match a contract that has one). At level 2 the
+    contract must carry the id. Early warning and level 1: ``repository.binding`` names line 1
     by digest, line 1 lists the repository, was enrolled by the expected plane
     (``plane_id``), and the issuer is the enrolled gate. Level 2: the
     certificate's repository address and numeric id are the judged repository's,
@@ -371,8 +393,10 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
             continue
         if terms.repository_name != repository.name or terms.repository_uri != repository.uri:
             problems.append(f"contract {_safe(version.digest)[:12]} is for another repository")
-        elif level == LEVEL_2 and terms.repository_id != repository.id:
-            problems.append("the contract's repository id is not the judged repository's")
+        elif terms.repository_id is not None and terms.repository_id != repository.id:
+            problems.append("the contract's repository id is not the judged repository's id")
+        elif level == LEVEL_2 and terms.repository_id is None:
+            problems.append("a level-2 contract must carry the repository id")
     btype = _get(binding, "type")
     if btype == BINDING_ENROLLMENT:
         if level not in (EARLY_WARNING, LEVEL_1):
@@ -559,8 +583,9 @@ def r13_results_cover_contract(completion: Any, *,
     if not named.terms.checks and _get(completion, "predicate", "result") == "PASSED":
         found_codes.append(C.NO_CHECK_RESULTS)
         problems.append("PASSED under a contract with no checks")
+    by_id = _checks_by_id(checks)
     for check_id, digest in named.terms.checks:
-        matching = [c for c in checks if _get(c, "id") == check_id]
+        matching = by_id.get(check_id, [])
         if len(matching) != 1:
             found_codes.append(C.RESULTS_DO_NOT_COVER_REQUEST)
             problems.append(f"{check_id}: {len(matching)} results")
@@ -570,7 +595,8 @@ def r13_results_cover_contract(completion: Any, *,
     extra = [_safe(_get(c, "id")) for c in checks if not _member(_get(c, "id"), required_ids)]
     if extra:
         found_codes.append(C.CHECK_NOT_IN_CONTRACT)
-        problems.append("results for checks the contract does not have: " + ", ".join(extra))
+        problems.append("results for checks the contract does not have: "
+                        + ", ".join(extra[:10]) + (", ..." if len(extra) > 10 else ""))
     if found_codes:
         return _refuse(rule, found_codes, "; ".join(problems))
     return _ok(rule)
@@ -792,8 +818,10 @@ def r19_times(completion: Any, *, nonce_issued_at: datetime | None,
     five minutes of clock skew, so a time the gate wrote is never taken on its
     own word. ``nonce_issued_at`` and ``time_verified`` are the plane's clock: its
     nonce record and its own time online, ``nonceIssuedOn`` and ``timeVerified``
-    from its signed acceptance offline. With ``now`` (the verifier's clock), a
-    ``timeVerified`` more than five minutes ahead of it is refused too.
+    from its signed acceptance offline. ``now`` is the verifier's own clock: a
+    ``timeVerified`` more than five minutes ahead of it is refused. Without
+    ``now`` (or with a time that is not timezone-aware) that cannot be ruled out,
+    so the rule is not checked: it never holds on less than all three clocks.
     """
     rule = "R19"
     p = _get(completion, "predicate")
@@ -817,6 +845,9 @@ def r19_times(completion: Any, *, nonce_issued_at: datetime | None,
     if not known:
         return _not_checked(rule, "without the plane's nonce issue time and verification "
                                   "time the completion's times were only checked for order")
+    if not (isinstance(now, datetime) and _aware(now)):
+        return _not_checked(rule, "the verifier's clock was not given, so a verification "
+                                  "time in the future was not ruled out")
     return _ok(rule)
 
 
@@ -837,7 +868,8 @@ def r20_issuer_profile(completion: Any, *, contracts: ContractHistory | None) ->
 
 def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
                     session_record: SessionRecord | None = None,
-                    acceptance: Any = None) -> RuleResult:
+                    acceptance: Any = None, repository: JudgedRepository | None = None,
+                    plane_id: str | None = None) -> RuleResult:
     """R21. If the named contract requires runtime enforcement, the issuer's own
     enforcement block covers the agent's whole work session, from the start the
     plane recorded to the end of the check run, with no gap.
@@ -846,9 +878,16 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
     offline the plane's ``.../ztip/session`` in its acceptance. The block must
     name that session, start at or before the plane-recorded start and at or
     before ``startedOn``, end at or after ``finishedOn``, and report no gap.
-    Work done before the session started is not covered by any receipt. The block
-    sits inside the issuer-signed statement, so once R2 holds it was written by
-    the issuing gate; a helper beside the gate cannot add it.
+    Online, the session record must be the expected plane's (``plane_id``) and
+    for the repository being judged (``repository``), or it is refused. Work done
+    before the session started is not covered by any receipt. The block sits
+    inside the issuer-signed statement, so once R2 holds it was written by the
+    issuing gate; a helper beside the gate cannot add it.
+
+    ``facts`` carries ``window``: the plane-recorded session start and the end
+    of the check run (``finishedOn``), the time enforcement was shown to be in
+    place, or ``None`` when the contract does not require enforcement. The
+    verdict prints it: a short window proves little.
     """
     rule = "R21"
     named = contracts.find(_contract_digest(completion)) \
@@ -856,7 +895,8 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
     if named is None or named.terms is None:
         return _not_checked(rule, "the named contract's text is not in hand")
     if not named.terms.require_enforcement:
-        return _ok(rule, "the named contract does not require runtime enforcement")
+        return _ok(rule, "the named contract does not require runtime enforcement",
+                   {"window": None})
     p = _get(completion, "predicate")
     block = _get(p, "enforcement")
     if not isinstance(block, Mapping) or not isinstance(_get(block, "evidenceDigest", "sha256"),
@@ -867,6 +907,12 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
         if not isinstance(session_record, SessionRecord):
             return _refuse(rule, [C.ENFORCEMENT_EVIDENCE_MISSING],
                            "the session record is not readable")
+        if not isinstance(repository, JudgedRepository) or not isinstance(plane_id, str) \
+                or session_record.repository != repository.name \
+                or session_record.plane_id != plane_id:
+            return _refuse(rule, [C.ENFORCEMENT_EVIDENCE_MISSING],
+                           "the plane's session record is not for the judged repository "
+                           "and the expected plane")
         session_id, session_start = session_record.session_id, session_record.started_at
     elif acceptance is not None:
         session = _get(acceptance, "predicate", SESSION_EXTENSION)
@@ -897,7 +943,8 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
         return _refuse(rule, [C.ENFORCEMENT_NOT_CONTINUOUS],
                        "enforcement evidence does not cover the session from its start to the "
                        "end of the check run without a gap")
-    return _ok(rule)
+    return _ok(rule, "enforcement covered the session to the end of the check run",
+               {"window": (session_start, finished)})
 
 
 # -- R22 to R25: acceptance, history, legacy, evidence -------------------------
@@ -1120,8 +1167,9 @@ def r25_check_outputs(completion: Any, *, outputs: Mapping[str, bytes] | None) -
         if want is not None:
             kept[_safe(_get(check, "id"))] = (_get(check, "id"), want)
     bad, missing = [], []
+    by_id = _checks_by_id(checks)
     for check_id, data in outputs.items():
-        matching = [c for c in checks if _get(c, "id") == check_id]
+        matching = by_id.get(check_id, []) if isinstance(check_id, str) else []
         want = _get(matching[0], "outputDigest", "sha256") if len(matching) == 1 else None
         if not isinstance(data, (bytes, bytearray)) or not isinstance(want, str) \
                 or hashlib.sha256(bytes(data)).hexdigest() != want:
@@ -1151,7 +1199,7 @@ class Rule:
 
 RULES: tuple[Rule, ...] = (
     Rule("R0", (C.STATEMENT_INVALID,), r0_statements),
-    Rule("R1", (C.ENVELOPE_INVALID,), r1_receipt),
+    Rule("R1", (C.ENVELOPE_INVALID, C.RECEIPT_TOO_LARGE), r1_receipt),
     Rule("R2", (C.SIGNATURE_INVALID,), r2_signatures, True),
     Rule("R3", (C.KEY_REVOKED, C.KEY_EXPIRED), r3_key_status, True),
     Rule("R4", (C.PREDICATE_UNKNOWN,), r4_predicate_types),
@@ -1256,6 +1304,17 @@ def _single_tree(statement: Any) -> str | None:
     if not isinstance(tree, str) or len(tree) not in (40, 64) or not _HEX.fullmatch(tree):
         return None
     return tree
+
+
+def _checks_by_id(checks: list) -> dict[str, list]:
+    """The check results grouped by id, built once, so that matching contract
+    checks against results stays linear however many results a statement has."""
+    grouped: dict[str, list] = {}
+    for check in checks:
+        check_id = _get(check, "id")
+        if isinstance(check_id, str):
+            grouped.setdefault(check_id, []).append(check)
+    return grouped
 
 
 def _contract_digest(completion: Any) -> Any:
