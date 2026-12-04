@@ -10,8 +10,10 @@ the receipt and the ``ztip verify-receipt`` flags the manifest gives (every path
 absolute) and ``--json``, and compares the verdict, the reason codes in their
 order and the exit code with what the manifest expects. For a vector marked
 ``display`` it also runs the implementation without ``--json`` and holds its
-text report to the display contract. Plane and issuer modes drive the other two
-roles (``ztip.v2.roles``). The template is split like a shell command line and
+text report to the display contract. Plane and issuer modes are named for the
+other two roles; their harness (``ztip.v2.roles``) is not part of this package
+yet, and until it is the runner refuses those modes as bad input. The template
+is split like a shell command line and
 never run by a shell; the word ``{args}`` in it marks where the arguments go,
 and without it they go at the end. The contracts an implementation offers to be
 testable are in ``docs/v2/conformance.md``.
@@ -28,6 +30,7 @@ differed; 2 bad input; 5 internal error.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import selectors
@@ -459,6 +462,9 @@ def main(argv: list[str]) -> int:
                           timeout=args.timeout, total=args.total_timeout)
             what = "normative vectors"
         else:
+            if importlib.util.find_spec(f"{__package__}.roles") is None:
+                raise BadInput(f"--mode {args.mode}: this package has no harness for "
+                               "that role; only verifier mode can be run")
             from . import roles
             routes = ["gate-key"]
             results = roles.run_mode(args.mode, template, folder, only=args.only,

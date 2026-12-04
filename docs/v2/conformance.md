@@ -65,10 +65,11 @@ verifier, and every named test has to exist in the suite.
 
 `ztip conformance` runs an implementation under test over every normative vector of
 [`vectors/v2/`](../../vectors/v2/) with the inputs the manifest gives, and compares the
-verdict, the sorted reason codes and the exit code with what the manifest expects:
+verdict, the reason codes in their order and the exit code with what the manifest expects:
 
     ztip conformance --implementation "my-verifier verify" [--vectors vectors/v2] \
-        [--route ROUTE ...] [--jobs N] [--timeout SECONDS] [--json]
+        [--route ROUTE ...] [--only VECTOR ...] [--jobs N] [--timeout SECONDS] \
+        [--total-timeout SECONDS] [--json]
 
 It prints one line per vector (expected, got, `pass` or `DIFF`) and a summary, and exits 0
 only when every vector it ran passed and it ran at least one; 1 when any differs; 2 for bad
@@ -90,10 +91,50 @@ standard output holding `verdict`, one of `ACCEPTED`, `REFUSED`, `INCOMPLETE` an
 MUST exit with the code its verdict maps to: 0 for `ACCEPTED`, 1 for `REFUSED`, 3 for
 `INCOMPLETE` and 4 for `PARTIAL`. [CF-3]
 
-Other members of the JSON object are not compared, and the order of `codes` is not either:
-the runner sorts them. The vectors need no network, and the runner gives each one a fresh
-process, the vectors folder as its working folder, no standard input, and at most the
-timeout (60 seconds by default).
+Other members of the JSON object are not compared. The order of `codes` is compared: the
+runner holds the array as printed against the manifest's, which lists each code once in the
+sorted order [verifier](verifier.md) gives a verdict's codes, and it reports a difference in
+order alone as `codes order`.
+
+The runner reads standard output with the reference's own strict JSON reader. Output that
+is not one JSON object, that holds a member name twice or a number that is not finite, that
+has text after the object, or that nests deeper than the reader allows, is a vector that
+differs. It does not end the run.
+
+For a vector the manifest marks `display` (its receipt holds text chosen to mislead a
+reader of the report) the runner starts the implementation a second time without `--json`
+and holds the text report to the display contract: every byte is printable ASCII or a line
+feed; the report ends with a line feed; its last line is the verdict word alone; no earlier
+line begins with a verdict word; and the exit code is the one the verdict maps to.
+
+### Bounds
+
+The vectors need no network. The runner gives each run a fresh process in a session of its
+own, the vectors folder as its working folder and no standard input, and it bounds every
+run:
+
+- it reads standard output and standard error as they come and keeps no more than 4194304
+  bytes of standard output and 1048576 bytes of standard error; a run that writes more fails
+  its vector at that point;
+- a run that has not ended within the timeout (`--timeout`, 60 seconds by default, 3600
+  seconds at the longest) fails its vector;
+- when a run passes a cap or its timeout, and as soon as it has exited, the runner kills the
+  whole session, so that nothing the implementation started outlives the vector;
+- the whole runner run ends within `--total-timeout` (3600 seconds by default, 86400 seconds
+  at the longest): a vector whose turn comes later is reported as not run, and the runner
+  exits 1;
+- `--jobs` runs up to 16 vectors at once.
+
+A process that leaves the session it was started in, by starting a session of its own, is
+outside what the runner can kill. The runner does not confine an implementation under test:
+whoever runs one they do not trust confines it by other means.
+
+### Roles other than the verifier
+
+`--mode` names the role under test. `verifier` is the default and the one mode that can be
+run. `plane` and `issuer` are named, and the runner refuses them as bad input (exit 2):
+this package has no harness for those roles yet. A runner pass shows nothing about an
+issuer or a plane.
 
 A route is the way a receipt's completion was signed: `gate-key` (early warning and level
 1), `plane-witnessed`, `public-good` and `github`. An implementation that does not implement
@@ -103,4 +144,5 @@ a route passes `--route` for each route it does; the summary names the routes ru
 The runner was run against the reference verifier as the first implementation (every
 normative vector passes), and against a copy of the reference with one rule broken (the
 vectors of that rule differ, and the runner exits 1):
-`tests/test_v2_conformance.py`.
+`tests/test_v2_conformance.py`. Its bounds, the strict reading and the display contract are
+shown with stand-in implementations in `tests/test_v2_runner_bounds.py`.

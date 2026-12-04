@@ -10,6 +10,7 @@ and every test here has a hard timeout.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shlex
@@ -333,3 +334,18 @@ def test_the_text_report_is_asked_only_for_a_vector_marked_display(tmp_path, cap
     folder, template, _ = _case(tmp_path, _reporting(b"\x1b[2J"), display=False)
     code, results = _run(capsys, folder, template)
     assert code == 0 and results[0]["result"] == "pass"
+
+
+# --- M5: a role the runner has no harness for ----------------------------------------
+
+@pytest.mark.skipif(importlib.util.find_spec("ztip.v2.roles") is not None,
+                    reason="the harness for the other roles is present")
+@pytest.mark.parametrize("mode", ["plane", "issuer"])
+def test_a_role_without_a_harness_is_refused_as_bad_input(tmp_path, capsys, mode):
+    folder, template, _ = _case(tmp_path, _answering(REPORT))
+    capsys.readouterr()
+    code = conformance.main(["--implementation", template, "--vectors", str(folder),
+                             "--mode", mode])
+    said = capsys.readouterr()
+    assert code == 2, "a role that cannot be run is bad input, never an internal error"
+    assert said.out == "" and mode in said.err and "no harness" in said.err
