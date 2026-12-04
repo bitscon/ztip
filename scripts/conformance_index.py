@@ -217,14 +217,25 @@ def _codes_in(text: str, vocabulary: set) -> list[str]:
 
 def extract(docs: Path = DOCS, vocabulary: set | None = None):
     """Every normative statement in ``docs`` and every problem with how they are
-    marked: (statements, problems)."""
+    marked: (statements, problems). Every file under ``docs`` is read, whatever its
+    extension or folder, except the index itself."""
     vocabulary = vocabulary or set()
     statements: list[Statement] = []
     problems: list[Problem] = []
-    for path in sorted(docs.glob("*.md")):
-        name = path.name
+    for path in sorted(p for p in docs.rglob("*") if p.is_file()):
+        # Every file under the documents is read, whatever its extension or folder.
+        # Only the index itself is left out: it is this tool's own data.
+        name = path.relative_to(docs).as_posix()
+        if name == INDEX.name:
+            continue
         prefix = PREFIXES.get(name)
-        for section, kind, text, line in units(path):
+        try:
+            found = list(units(path))
+        except UnicodeDecodeError:
+            problems.append(Problem(f"docs/v2/{name}", "is not UTF-8 text: the scan cannot "
+                                                       "read it for normative statements"))
+            continue
+        for section, kind, text, line in found:
             where = f"docs/v2/{name}:{line}"
             visible = _visible(text)
             for match in LOWER.finditer(visible):

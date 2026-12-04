@@ -234,3 +234,26 @@ def test_the_refusal_check_is_part_of_the_index_check(monkeypatch):
                         lambda *a, **k: [CI.Problem("ztip/v2/rules.py", "planted refusal")])
     index, problems = CI.build()
     assert any("planted refusal" in str(problem) for problem in problems)
+
+
+# ------------------------------- the scan reads every file under the documents
+
+def test_the_scan_reads_every_file_under_the_documents_whatever_its_name(tmp_path):
+    docs = tmp_path / "docs-v2"
+    shutil.copytree(REPO_ROOT / "docs" / "v2", docs)
+    statements, problems = CI.extract(docs)
+    assert [str(problem) for problem in problems] == []
+    (docs / "extra.txt").write_text("A verifier MUST refuse a planted thing.\n", "utf-8")
+    (docs / "deeper").mkdir()
+    (docs / "deeper" / "more.md").write_text(
+        "# More\n\nA plane MUST NOT do the planted thing.\n", "utf-8")
+    (docs / "deeper" / "notes").write_text("An issuer SHALL do a third thing.\n", "utf-8")
+    (docs / "picture.bin").write_bytes(b"\xff\xfe\x00\x80")
+    again, problems = CI.extract(docs)
+    text = [str(problem) for problem in problems]
+    for name in ("docs/v2/extra.txt", "docs/v2/deeper/more.md", "docs/v2/deeper/notes",
+                 "docs/v2/picture.bin"):
+        assert any(name in problem for problem in text), (name, text)
+    # the index itself is the tool's own data, not a document
+    assert not any("conformance-index.json" in problem for problem in text), text
+    assert [s.id for s in again] == [s.id for s in statements]
