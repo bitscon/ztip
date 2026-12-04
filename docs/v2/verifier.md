@@ -4,9 +4,12 @@ Status: ZTIP 2.0 development draft. Code: [`ztip/v2/command.py`](../../ztip/v2/c
 (the command), [`ztip/v2/verify.py`](../../ztip/v2/verify.py) (the report),
 [`ztip/v2/signatures.py`](../../ztip/v2/signatures.py) (Ed25519 over DSSE),
 [`ztip/v2/certificates.py`](../../ztip/v2/certificates.py) (level 2 certificate routes),
-[`ztip/v2/revocations.py`](../../ztip/v2/revocations.py) (the revocation list). Tests:
+[`ztip/v2/revocations.py`](../../ztip/v2/revocations.py) (the revocation list),
+[`ztip/v2/display.py`](../../ztip/v2/display.py) (the one output function),
+[`ztip/v2/keys.py`](../../ztip/v2/keys.py) (keys a verifier refuses). Tests:
 [`tests/test_v2_verify_receipt.py`](../../tests/test_v2_verify_receipt.py),
-[`tests/test_v2_signatures.py`](../../tests/test_v2_signatures.py). Test vectors, one signed
+[`tests/test_v2_signatures.py`](../../tests/test_v2_signatures.py),
+[`tests/test_v2_review4.py`](../../tests/test_v2_review4.py). Test vectors, one signed
 receipt for every passing level and route and every reason code with the exact flags that
 judge it: [`vectors/v2/`](../../vectors/v2/).
 
@@ -30,32 +33,85 @@ Install it from the public package index pinned by hash, never from the party be
 | `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. It must not be the acceptance key. |
 | `--sigstore-root FILE` | on the `public-good` route | Sigstore's public-good trusted root (`trusted_root.json`), fetched on an online machine and carried in. |
 | `--revocations FILE` | no | The plane's signed revocation list ([revocations](revocations-v1.md)). Without it, revocation is not checked and the verdict is at best `PARTIAL`. |
+| `--revocation-max-age DAYS` | no | The oldest revocation list that counts, in whole days at the verifier's clock (0 to 36500; default 7). An older list gives "revocation not checked: list is N days old" and `PARTIAL`. |
 | `--check-output ID=FILE` | no, repeatable | A kept check output to compare with its digest (R25). |
-| `--other-receipt FILE` | no, repeatable | Other receipts for the same tree and repository (R23). Each one's acceptance line must be signed by the plane's acceptance key, or the command stops. |
+| `--other-receipt FILE` | no, repeatable | Other receipts for the same tree and repository (R23). Each one counts only when its acceptance line is signed by the plane's acceptance key; one that is not, or that is over the receipt size cap, refuses the verdict (`SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`). |
 | `--now TIME` | no | The verifier's clock, RFC 3339 UTC. Default: this machine's clock. |
 | `--partial` | no | Ask for an offline partial verdict: what was not given is listed and the verdict is `PARTIAL`, never `ACCEPTED`. |
-| `--json` | no | Print the report as JSON. |
+| `--json` | no | Print the report as JSON. Every exit prints one JSON object then: the report, or `{"verdict": "BAD_INPUT", ...}` (exit 2) or `{"verdict": "INTERNAL_ERROR", ...}` (exit 5). |
+| `--debug` | no | On an internal error, print the traceback to standard error. |
+| `-h`, `--help`, `--version` | no | Print the help or the version and exit 2: there is no verdict, and 0 means `ACCEPTED` only. |
+
+Every flag is spelled out: no abbreviation is accepted (`--part` is not `--partial`), a
+single-valued flag given twice is bad input (even with the same value: a second
+`--plane-key` never replaces the first), and an unknown flag or a second receipt is bad
+input. Only `--contract`, `--check-output` and `--other-receipt` repeat.
+
+Every path must name a regular file once symbolic links are followed. It is opened without
+blocking and read only up to its cap plus one byte: a FIFO, a socket, a directory, a device,
+a dangling or looping link is bad input, and nothing waits for a writer.
+
+### Bad input or REFUSED
+
+Bad input (exit 2) is anything wrong with what the auditor supplies about themselves: the
+flags, the paths, and the anchor files (the plane's and the witness's key files, the
+Sigstore trusted root), including an anchor file over its cap or holding a small-order key.
+REFUSED (exit 1) is anything about the receipt, the contract, the revocation list, the check
+outputs or the other receipts, their sizes included: an over-cap receipt or other receipt is
+`RECEIPT_TOO_LARGE`, an over-cap contract is refused by R0, an over-cap revocation list by
+R3, an over-cap check output by R25, and another receipt without a plane-signed acceptance
+line by R23 (`SIGNATURE_INVALID`). An over-cap key file is bad input; an over-cap receipt is
+refused. The vector `settled-other-receipt-unsigned` shows the line.
 
 ## Output
 
-One line per rule (`ok`, `REFUSED [codes]`, `not checked`) with its detail; the level and
-the signing route; which key or certificate signed each line; the covered enforcement
-window ("enforcement covered ... to ... (33 min 38 s)", or that the contract does not require
-it); the verdict line; and NOT CHECKED: every rule that was not checked, with why, then what
-no receipt shows at that level and route. `--json` gives the same as one object: `verdict`,
-`exitCode`, `level`, `route`, `plane`, `timeVerified`, `tree`, `enforcement`, `window`,
-`codes`, `signers`, `rules`, `notChecked`, `limits`. Every value taken from a statement is
-printed as one escaped line, so a receipt can never print a line that looks like a verdict.
+**Take the verdict from the exit code, or from `verdict` in the `--json` output,
+never by searching the text.** The text is for people. Its last line is the verdict, alone.
+
+In order: the receipt file name; the level (`early-warning`, `level-1` or `level-2`, and
+anything else as `unknown "<value>"`); the signing route; on a certificate route whose
+certificate was not verified, `certificate  claims read, certificate NOT verified`; the
+plane; which key or certificate signed each line; one line per rule (`ok`,
+`REFUSED [codes]`, `not checked`, or on such a route `claims read, certificate NOT
+verified` for R7 and R26 to R30, never `ok`); the covered enforcement window ("enforcement
+covered ... to ... (33 min 38 s)", or that the contract does not require it); the
+revocation list's age ("list issued ..., N days old (...) at the verifier's clock (maximum
+7 days)", or that no list was given); NOT CHECKED: every rule that was not checked, with
+why, then what no receipt shows at that level and route; a summary line; and last, alone on
+its line, the verdict: exactly `ACCEPTED`, `REFUSED`, `INCOMPLETE` or `PARTIAL`. No other line
+begins with one of those words.
+
+Nothing a receipt, a contract, a revocation list, a certificate or a file name controls
+reaches the terminal unescaped, on standard output or standard error. One output function
+(`ztip/v2/display.py`) prints every such value as printable ASCII: a backslash as `\\`, LF,
+CR and TAB as `\n`, `\r`, `\t`, every other control character, ESC, DEL, C1 control and
+every non-ASCII character (invisible, direction-changing, combining or look-alike) as
+`\xNN`, `\uNNNN` or `\UNNNNNNNN`; a value longer than 240 characters (a rule's detail: 400)
+is cut and ends `...[cut: N more characters]`.
+
+`--json` gives the same as one object: `verdict`, `exitCode`, `level` (one of the three
+values or `unknown`, with `levelClaimed` then), `route`, `certificate` (`verified`,
+`claims-read-not-verified`, or null off the certificate routes), `plane`, `timeVerified`,
+`tree`, `enforcement`, `window`, `revocationList` (`issuedOn`, `ageSeconds`, `ageDays`,
+`maxAgeDays`, or null), `codes`, `signers`, `rules` (each `result` is `ok`, `refused`,
+`not_checked` or `claims-read-not-verified`), `notChecked`, `limits`. JSON escapes every
+string, and the output is ASCII.
+
+`codes` is sorted, and so is each rule's list. A `FAILED` acceptance's own reason codes are
+copied into the verdict's ([acceptance rules](acceptance-rules.md#the-verdict)).
 
 ## Exit codes
+
+Exit code 0 means `ACCEPTED` and nothing else, ever.
 
 | Exit | Verdict | Means |
 |---|---|---|
 | 0 | `ACCEPTED` | every rule held and nothing was left unchecked |
 | 1 | `REFUSED` | a rule refused, or the issuer or the plane said `FAILED` |
-| 2 | bad input | a file could not be read, a key file is not the key its id names, a flag is malformed |
+| 2 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 2 |
 | 3 | `INCOMPLETE` | something that must be checked was not: an input was not given, or a route this verifier cannot check yet |
-| 4 | `PARTIAL` | only the revocation list was left out, or anything else when `--partial` was given |
+| 4 | `PARTIAL` | only the revocation list was left out or too old, or anything else when `--partial` was given |
+| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given |
 
 ## Signatures and roles
 
@@ -76,6 +132,14 @@ never read. Which key may sign which line:
 
 A valid signature by another role is refused (`SIGNATURE_INVALID`).
 
+A small-order or non-canonical Ed25519 public key ([`ztip/v2/keys.py`](../../ztip/v2/keys.py):
+the eight small-order encodings and every non-canonical one) is refused wherever a key is
+loaded or named: as a trust-anchor file it is bad input; as the gate key a plane-signed
+enrollment names it is `KEY_INVALID` (R2), and the key is never used; a revocation list that
+names one by its id is refused `KEY_INVALID` (R3). With such a key enrolled, the signature
+made of the identity point and 32 zero bytes verifies for any message, and the Ed25519
+library accepts the key, so the verifier MUST refuse it and an issuer MUST NOT enroll one.
+
 ## What each route checks, and what it does not
 
 | Route | Checked | Not checked, and why |
@@ -83,7 +147,54 @@ A valid signature by another role is refused (`SIGNATURE_INVALID`).
 | Gate key (early warning, level 1) | Every signature under the plane's acceptance key and the enrolled gate key; the enrollment's window and the gate key's revocation at `timeVerified`; every other rule | Whether the plane is honest (it is a trust root by construction below level 2); at early warning, that anyone but the developer's account signed |
 | `plane-witnessed` | The witness key's signatures on the completion and the witness line, the plane's on the acceptance; the witness key's revocation; the witnessed claims by R7 and R26 to R31 | The build's identity independently of the plane: the plane checked the build's token, and the receipt carries the plane's word for it |
 | `public-good` | Certificate chain, signed certificate timestamp, log entry (inclusion proof, checkpoint and promise) and signature, by the Sigstore library (`ztip[sigstore]`); then ZTIP's own payload type, statement, subject and certificate rules on the same certificate | Revocations in the trust root since the snapshot the verifier was given. Without the library or the trust root the signature is not checked and the verdict is `INCOMPLETE` |
-| `github` | The certificate's claims are read and judged by the rules; nothing about the bundle is verified | The certificate chain and the signed timestamp: GitHub's own instance writes timestamp-only bundles, which the Python Sigstore library cannot verify, and this package does not verify certificates or timestamps itself. The verdict is `INCOMPLETE` ("not checked: needs the timestamp-capable helper") until that helper exists |
+| `github` | The certificate's claims are read and judged by the rules, and printed as "claims read, certificate NOT verified", never as `ok` or "signed"; nothing about the bundle is verified | The certificate chain and the signed timestamp: GitHub's own instance writes timestamp-only bundles, which the Python Sigstore library cannot verify, and this package does not verify certificates or timestamps itself. The verdict is `INCOMPLETE` ("not checked: needs the timestamp-capable helper") until that helper exists |
 
 On every route the verdict also never shows whether the checks test anything useful,
 failed receipts never submitted to the plane, or merges that bypassed the plane's check.
+
+## The certificate's claims
+
+On the `github` and `public-good` routes the leaf certificate in the completion's Sigstore
+bundle carries the signing identity. The verifier reads it with the `cryptography` package;
+any exception the library raises on it (a duplicate extension, a general-name type it does
+not support such as `x400Address` or `ediPartyName`, malformed DER, anything) means "no
+readable certificate", which R7 and R26 to R30 refuse with their codes, never a crash.
+
+| Claim | Where in the certificate | Rule |
+|---|---|---|
+| Identity (the signing workflow) | the subject alternative name: exactly one general name, and it is a URI; two URIs, a URI beside another name type, or no URI is no identity | R7, R26 |
+| `issuer` (the token issuer) | extension `1.3.6.1.4.1.57264.1.8` | R26 |
+| `buildSignerUri` | `1.3.6.1.4.1.57264.1.9` | R26 |
+| `buildSignerDigest` | `1.3.6.1.4.1.57264.1.10` | R26 |
+| `runnerEnvironment` | `1.3.6.1.4.1.57264.1.11` | R27 |
+| `sourceRepositoryUri` | `1.3.6.1.4.1.57264.1.12` | R7 |
+| `sourceRepositoryDigest` (the commit) | `1.3.6.1.4.1.57264.1.13` | R29 |
+| `sourceRepositoryRef` | `1.3.6.1.4.1.57264.1.14` | R29 |
+| `sourceRepositoryIdentifier` | `1.3.6.1.4.1.57264.1.15` | R7 |
+| `sourceRepositoryOwnerIdentifier` | `1.3.6.1.4.1.57264.1.17` | R7 |
+| `buildTrigger` | `1.3.6.1.4.1.57264.1.20` | R28 |
+| `runInvocationUri` | `1.3.6.1.4.1.57264.1.21` | R29 |
+
+String decoding: each of these extensions' value is one DER UTF8String (tag `0x0C`, the
+length in its shortest form, nothing after it), decoded as strict UTF-8; anything else is
+treated as an absent claim, which the rules refuse. The older Fulcio extensions
+`.1.1` to `.1.6`, which hold raw bytes, are not read. Each extension appears at most once
+(the library refuses a duplicate).
+
+The Sigstore library's verification policy pins the issuer only (`OIDCIssuerV2` with GitHub
+Actions' token issuer). Everything else about the identity (the signing workflow and its
+commit, the repository, its owner, the runner, the trigger, the run, the route) is checked
+by ZTIP's own rules on the same certificate the library verified, and the payload the
+library verified must be byte for byte the one the rules read.
+
+## Known limits
+
+- The public-good vectors have so far been verified by one Sigstore library only (the
+  Python `sigstore` package, `>=4.6,<5`), and only against the in-process stand-in's trusted
+  root (`scripts/v2_mock_sigstore.py`). A second implementation, and a real public-good
+  root, have not been run against them.
+- The GitHub-route vectors are structure only and non-normative: their signed timestamp is a
+  placeholder ([vectors](../../vectors/v2/README.md)).
+- An older or newer major version of the optional Sigstore library is reported by its
+  version ("the Sigstore library 3.6.1 is installed; this verifier needs sigstore>=4.6,<5"),
+  and the public-good route is then not checked (`INCOMPLETE`).

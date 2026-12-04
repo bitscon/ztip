@@ -222,6 +222,17 @@ def v_key_expired(fmt):
     return {"case": case}
 
 
+def v_key_invalid(fmt):
+    case = S.level1(fmt)
+    identity = bytes([1]) + bytes(31)   # the small-order identity point's encoding
+    key = case["enrollment"]["predicate"]["key"]
+    key["publicKey"] = base64.b64encode(identity).decode()
+    key["keyId"] = "SHA256:" + hashlib.sha256(identity).hexdigest()
+    case["enrollment"]["subject"][0]["digest"]["sha256"] = hashlib.sha256(identity).hexdigest()
+    return {"case": case,
+            "receipt": S.assemble(case, signers={"completion": (S.SMALL_ORDER_SIGNER,)})}
+
+
 def v_key_revoked(fmt):
     case = S.level1(fmt)
     revoked = S.revocation_list(revoked=((S.GATE, "2026-12-02T00:00:00Z", "compromised"),))
@@ -431,6 +442,9 @@ REFUSALS = {
     "ISSUER_PROFILE_TOO_OLD": ("R20", "the contract's minimum issuer profile is above the "
                                "issuer's", v_issuer_profile_too_old),
     "KEY_EXPIRED": ("R3", "the gate key's enrollment had expired at timeVerified", v_key_expired),
+    "KEY_INVALID": ("R2", "the plane enrolled the small-order identity point as the gate key, "
+                    "and the completion carries the trivial signature it accepts",
+                    v_key_invalid),
     "KEY_REVOKED": ("R3", "the revocation list revokes the gate key before timeVerified",
                     v_key_revoked),
     "LEGACY_UNSIGNED": ("plane", "reported by the plane: an unsigned old-format receipt is "
@@ -503,12 +517,82 @@ WITH_SCHEMA = {
                           v_predicate_unknown_offline),
 }
 
+# -- vectors for the settled ambiguities and the fourth review's rulings -------------------
+
+def s_base64(encoding: str):
+    def build(fmt):
+        case = S.level1(fmt)
+        return {"case": case, "receipt": S.assemble(case, encoding=encoding)}
+    return build
+
+
+def s_unsigned_other_receipt(fmt):
+    case = S.level1(fmt)
+    other = S.assemble(other_case(case, "2026-12-03T15:04:50Z"),
+                       signers={"acceptance": (S.STRANGER,)})
+    return {"case": case, "files": {"other": other}, "args": {"--other-receipt": "other"}}
+
+
+def other_case(case: dict, when: str) -> dict:
+    other = copy.deepcopy(case)
+    other["acceptance"]["predicate"]["timeVerified"] = when
+    return other
+
+
+def s_failed_codes_sorted(fmt):
+    case = S.level1(fmt)
+    acceptance_failed(case, "TIME_INVALID", "NONCE_REUSED")
+    return {"case": case}
+
+
+def s_two_uris(fmt):
+    case = S.level2("public-good", fmt)
+    case["certificate"]["identity"] = [case["certificate"]["identity"],
+                                       "https://example.org/another-identity"]
+    return {"case": case}
+
+
+def s_revocations_future(fmt):
+    case = S.level1(fmt)
+    return {"case": case, "files": {"revocations": S.revocation_list(
+        issued_on="2026-12-03T19:05:01Z")}, "args": {"--revocations": "revocations"}}
+
+
+def s_revocations_stale(fmt):
+    case = S.level1(fmt)
+    return {"case": case, "args": {"--now": "2026-12-11T18:00:01Z"}}
+
+
+#: Each settles one point the documents now state: (what it shows, builder, verdict, codes).
+SETTLED = {
+    "base64-url-safe": ("DSSE base64: every envelope in padded URL-safe base64, which DSSE "
+                        "v1.0.2 says a verifier MUST accept", s_base64("url-safe"),
+                        "ACCEPTED", []),
+    "base64-unpadded": ("DSSE base64: every envelope in the standard alphabet without padding, "
+                        "which RFC 4648 does not allow DSSE to omit", s_base64("unpadded"),
+                        "REFUSED", ["ENVELOPE_INVALID", "SIGNATURE_INVALID"]),
+    "other-receipt-unsigned": ("bad input against REFUSED: another receipt whose acceptance "
+                               "is not signed by the plane refuses, it is not bad input",
+                               s_unsigned_other_receipt, "REFUSED", ["SIGNATURE_INVALID"]),
+    "failed-codes-sorted": ("a FAILED acceptance's codes are copied into the verdict, sorted",
+                            s_failed_codes_sorted, "REFUSED", ["NONCE_REUSED", "TIME_INVALID"]),
+    "certificate-two-uris": ("public-good: the certificate's alternative name holds two URIs, "
+                             "not exactly one", s_two_uris, "REFUSED",
+                             ["REPOSITORY_MISMATCH", "SIGNER_NOT_ALLOWED"]),
+    "revocations-future": ("the revocation list is dated a second past the verifier's clock "
+                           "plus the five-minute skew", s_revocations_future, "REFUSED",
+                           ["TIME_INVALID"]),
+    "revocations-stale": ("the revocation list is more than 7 days old at the verifier's clock",
+                          s_revocations_stale, "PARTIAL", []),
+}
+
 PASSES = {
     "early-warning": "early warning, gate key in the developer's account",
     "level-1": "level 1, separate-account gate key",
     "plane-witnessed": "level 2, plane-witnessed route",
     "public-good": "level 2, public-good route (needs the optional Sigstore library)",
-    "github": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper",
+    "github": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper; "
+              "structure only, non-normative (its signed timestamp is a placeholder)",
 }
 
 
@@ -538,7 +622,7 @@ def base_args(case: dict, files: dict) -> dict:
 
 
 def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt,
-           files: dict) -> dict:
+           files: dict, normative: bool = True) -> dict:
     case = built["case"]
     receipt = built.get("receipt", S.assemble(case))
     files[f"receipts/{vid}.intoto.jsonl"] = receipt
@@ -554,7 +638,7 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
                 value = f"inputs/{vid}-{value}"
         args[flag] = value
     return {"id": vid, "code": code, "format": fmt, "how": how, "description": description,
-            "receipt": f"receipts/{vid}.intoto.jsonl",
+            "normative": normative, "receipt": f"receipts/{vid}.intoto.jsonl",
             "expect": {"verdict": verdict, "codes": codes,
                        "exitCode": {"ACCEPTED": 0, "REFUSED": 1, "INCOMPLETE": 3,
                                     "PARTIAL": 4}[verdict]},
@@ -570,7 +654,8 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
             vid = f"{'incomplete' if name == 'github' else 'pass'}-{name}-{fmt}"
             vectors.append(vector(vid, {"case": S.passing(name, fmt)}, code=None,
                                   verdict=verdict, codes=[], how="all rules",
-                                  description=description, fmt=fmt, files=files))
+                                  description=description, fmt=fmt, files=files,
+                                  normative=name != "github"))
     for code, (how, description, builder) in sorted(REFUSALS.items()):
         for fmt in S.FORMATS:
             vid = f"refuse-{code.lower().replace('_', '-')}-{fmt}"
@@ -581,9 +666,14 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
         for fmt in S.FORMATS:
             vid = f"offline-{code.lower().replace('_', '-')}-{fmt}"
             vectors.append(vector(vid, builder(fmt), code=code, verdict="REFUSED",
-                                  codes=["STATEMENT_INVALID", code], how=how,
+                                  codes=sorted(["STATEMENT_INVALID", code]), how=how,
                                   description=description, fmt=fmt, files=files))
             vectors[-1]["alsoGives"] = "STATEMENT_INVALID"
+    for name, (description, builder, verdict, codes) in SETTLED.items():
+        for fmt in S.FORMATS:
+            vectors.append(vector(f"settled-{name}-{fmt}", builder(fmt), code=None,
+                                  verdict=verdict, codes=codes, how="settled",
+                                  description=description, fmt=fmt, files=files))
     files["manifest.json"] = (json.dumps({
         "note": ("TEST ONLY. Every key that signed these files is published; never trust any "
                  "of them. Paths are relative to this folder; args are the ztip "
@@ -613,9 +703,18 @@ def readme(vectors: list[dict]) -> str:
         "Certificate-route vectors come from an in-process stand-in for a Sigstore instance",
         "(`scripts/v2_mock_sigstore.py`), never from a public service: the public-good vectors",
         "verify only against `trust/public-good-trusted-root.json` here, and need the optional",
-        "Sigstore library (`ztip[sigstore]`). The GitHub-route vectors carry a test-only",
-        "placeholder where a signed timestamp would be: this verifier does not check that",
-        "route, so their verdict is INCOMPLETE.",
+        "Sigstore library (`ztip[sigstore]`).",
+        "",
+        "The GitHub-route vectors (`incomplete-github-*`) are structure only and non-normative",
+        "(`\"normative\": false` in the manifest). They carry a test-only placeholder where a",
+        "signed RFC 3161 timestamp would be, so a verifier that checks timestamps refuses them,",
+        "and this verifier, which does not check that route, gives INCOMPLETE. They show the",
+        "bundle's shape and the claims the rules read, nothing more: the in-process stand-in",
+        "has no timestamp authority, and no timestamp-capable verifier was available offline",
+        "to prove one it issued. Regenerate them with a real signed timestamp under the",
+        "stand-in's own root when the timestamp-capable helper exists.",
+        "",
+        "Every list of codes is sorted: that is the order the verifier prints them in.",
         "",
         "## Passing receipts",
         "",
@@ -661,6 +760,25 @@ def readme(vectors: list[dict]) -> str:
         pair = also[code]
         lines.append(f"| `{code}` | {pair['sha1']['how']} | `{pair['sha1']['id']}` | "
                      f"`{pair['sha256']['id']}` | {pair['sha1']['description']} |")
+    lines += [
+        "",
+        "## Settled ambiguities and rulings",
+        "",
+        "Each shows one point the documents now state, for both tree sizes.",
+        "",
+        "| SHA-1 vector | SHA-256 vector | Verdict | Codes | What it shows |",
+        "|---|---|---|---|---|",
+    ]
+    settled: dict[str, dict] = {}
+    for v in vectors:
+        if v["how"] == "settled":
+            settled.setdefault(v["id"].rsplit("-", 1)[0], {})[v["format"]] = v
+    for name in sorted(settled):
+        pair = settled[name]
+        codes = ", ".join(f"`{c}`" for c in pair["sha1"]["expect"]["codes"]) or "none"
+        lines.append(f"| `{pair['sha1']['id']}` | `{pair['sha256']['id']}` | "
+                     f"{pair['sha1']['expect']['verdict']} | {codes} | "
+                     f"{pair['sha1']['description']} |")
     return "\n".join(lines) + "\n"
 
 

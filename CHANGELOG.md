@@ -5,16 +5,30 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Fourth review (verifier).** Nothing a receipt, contract, list, certificate or file
+  name controls reaches the terminal unescaped (one output function; the verdict is the
+  last line, alone); a hostile certificate is a coded refusal, and any unexpected error is
+  the fixed internal-error result (exit 5, JSON under `--json`, traceback only with
+  `--debug`); exit 0 means ACCEPTED and nothing else (help and version exit 2, no
+  abbreviations, no repeated single-valued flags); input paths must be regular files,
+  read without blocking; small-order and non-canonical Ed25519 keys refused
+  (`KEY_INVALID`); the revocation list has a freshness bound (`--revocation-max-age`,
+  default 7 days) and its age is always printed; an unverified certificate's claims are
+  never printed as "ok"; DSSE base64 exactly as DSSE v1.0.2 says (padded, canonical,
+  standard or URL-safe); another receipt that cannot count refuses instead of being bad
+  input; reason codes sorted.
 - **Test vectors.** `vectors/v2/`, written by `scripts/build-v2-vectors.py` (`--check`):
   a signed passing receipt for early warning, level 1 and the plane-witnessed and
-  public-good routes, the GitHub route as INCOMPLETE, and one receipt for each of the 45
-  reason codes, each for SHA-1 and SHA-256 trees, with the exact `ztip verify-receipt` flags
+  public-good routes, the GitHub route as INCOMPLETE (structure only, non-normative), one
+  receipt for each of the 46 reason codes, and vectors for each settled ambiguity, each
+  for SHA-1 and SHA-256 trees, with the exact `ztip verify-receipt` flags
   and the verdict, codes and exit code each must give. Published test keys only;
   certificate routes from an in-process stand-in, never a public service.
 - **Offline verifier.** `ztip verify-receipt` judges a signed receipt offline under
   explicit trust anchors (the plane's acceptance key pinned by its id, the plane id, the
   judged repository, the contracts, the revocation list) and prints the verdict, level,
-  route, covered window, every rule and everything not checked, or JSON; exit codes 0 to 4.
+  route, covered window, every rule and everything not checked, or JSON; exit codes 0 to 4
+  (0 to 5 since the fourth review).
   The signature rules R2, R3 and R22.signature are real: Ed25519 over DSSE with the
   `cryptography` package (the one runtime dependency), roles per line, multi-signature
   envelopes; a plane-signed revocation list (`.../ztip/revocations/v1`); the level-2

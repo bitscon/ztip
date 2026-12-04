@@ -31,6 +31,7 @@
         "IDENTIFIER_INVALID",
         "ISSUER_PROFILE_TOO_OLD",
         "KEY_EXPIRED",
+        "KEY_INVALID",
         "KEY_REVOKED",
         "LEGACY_UNSIGNED",
         "LEVEL_INSUFFICIENT",

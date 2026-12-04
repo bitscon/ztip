@@ -20,7 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 from _v2_signed import S, judge, problems  # noqa: E402
-from ztip.v2 import revocations, rules, signatures  # noqa: E402
+from ztip.v2 import certificates, revocations, rules, signatures  # noqa: E402
 from ztip.v2.model import TrustAnchors  # noqa: E402
 from ztip.v2.receipt import parse  # noqa: E402
 from ztip.v2.verdict import ACCEPTED, INCOMPLETE, PARTIAL, REFUSED  # noqa: E402
@@ -307,6 +307,11 @@ def test_public_good_without_a_trust_root_is_incomplete():
 
 def test_public_good_without_the_sigstore_library_is_incomplete(monkeypatch):
     import builtins
+    # Import the real modules first: a refused import must not leave a
+    # half-initialised module behind for other tests in the same worker.
+    for name in ("sigstore.models", "sigstore.verify", "sigstore.verify.policy",
+                 "sigstore_models.trustroot"):
+        pytest.importorskip(name)
     real_import = builtins.__import__
 
     def no_sigstore(name, *args, **kwargs):
@@ -319,7 +324,12 @@ def test_public_good_without_the_sigstore_library_is_incomplete(monkeypatch):
     assert verdict.outcome == INCOMPLETE
     r2 = next(r for r in verdict.results if r.rule == "R2")
     assert r2.needs == rules.NEEDS_SIGSTORE_LIBRARY
-    assert "ztip[sigstore]" in r2.detail
+    # Installed but not importable: the version found and the one needed are named.
+    assert "cannot be used" in r2.detail and ">=4.6,<5" in r2.detail
+    monkeypatch.setattr(certificates, "_installed_sigstore", lambda: None)
+    verdict = judge(S.level2("public-good"), partial=True)
+    r2 = next(r for r in verdict.results if r.rule == "R2")
+    assert verdict.outcome == INCOMPLETE and "ztip[sigstore]" in r2.detail
 
 
 def test_a_certificate_route_completion_must_travel_as_a_bundle():

@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping, NamedTuple
 
 from . import jsonio, schema
+from .keys import UNSAFE_KEY_REASON, is_unsafe_key
 from .limits import MAX_CONTRACT_BYTES
 from .statements import (
     DEFAULT_NONCE_LIFETIME_MINUTES,
@@ -371,7 +372,8 @@ class TrustAnchors:
     its id (``SHA256:<hex>``), written down outside the plane at install; the
     command checks a key file against that id before it builds this.
 
-    The roles are kept apart: the witness key is never the acceptance key.
+    The roles are kept apart: the witness key is never the acceptance key. A
+    small-order or non-canonical key is refused (:mod:`ztip.v2.keys`).
     """
 
     plane_key: bytes
@@ -382,6 +384,8 @@ class TrustAnchors:
         for name, key in (("plane_key", self.plane_key), ("witness_key", self.witness_key)):
             if key is not None and not (isinstance(key, bytes) and len(key) == 32):
                 raise ValueError(f"{name} must be the raw 32 bytes of an Ed25519 public key")
+            if is_unsafe_key(key):
+                raise ValueError(f"{name} is {UNSAFE_KEY_REASON}: refused")
         if self.plane_key is None:
             raise ValueError("the plane's acceptance key is required")
         if self.witness_key is not None and self.witness_key == self.plane_key:

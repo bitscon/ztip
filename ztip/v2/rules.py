@@ -52,7 +52,7 @@ from . import codes as C
 from . import revocations as revocation_list
 from . import schema
 from .identifiers import IDENTIFIER_FIELDS, gate_id_of, is_valid, is_valid_issuer_id
-from .limits import MAX_SIGNATURES
+from .limits import MAX_OUTPUT_BYTES, MAX_SIGNATURES
 from .model import (
     CertificateIdentity,
     ContractHistory,
@@ -125,7 +125,7 @@ def _ok(rule: str, detail: str = "", facts: Mapping[str, Any] | None = None) -> 
 
 def _refuse(rule: str, codes: Iterable[str], detail: str,
             needs: str | None = None) -> RuleResult:
-    ordered = tuple(dict.fromkeys(codes))
+    ordered = tuple(sorted(set(codes)))
     return RuleResult(rule, REFUSED, ordered, detail, needs)
 
 
@@ -302,9 +302,21 @@ def role_keys(receipt: Any, anchors: Any) -> dict[str, bytes | None]:
                                                              {"plane": anchors.plane_key}):
         raw = _b64_std(_get(line.statement, "predicate", "key", "publicKey"))
         if raw is not None and len(raw) == signatures.PUBLIC_KEY_BYTES \
-                and raw not in (anchors.plane_key, anchors.witness_key):
+                and raw not in (anchors.plane_key, anchors.witness_key) \
+                and not signatures.is_unsafe_key(raw):
             keys["gate"] = raw
     return keys
+
+
+def _unsafe_gate_key(receipt: Any, anchors: Any) -> bool:
+    """True when the plane-signed enrollment names a small-order or non-canonical
+    gate key (``ztip.v2.keys``): refused ``KEY_INVALID``, never used."""
+    line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
+    if line is None or not isinstance(anchors, TrustAnchors) or "plane" not in \
+            signatures.signed_by(line.envelope, {"plane": anchors.plane_key}):
+        return False
+    return signatures.is_unsafe_key(_b64_std(_get(line.statement, "predicate", "key",
+                                                  "publicKey")))
 
 
 def _signed_line(envelope: Any, role: str, keys: Mapping[str, Any], kind: str) -> str | None:
@@ -335,6 +347,9 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
     signature by the wrong role is refused. The ``keyid`` is never read: every
     signature is tried against the role's key. Lines ZTIP ignores are not
     verified. Without the plane's acceptance key nothing can verify: refused.
+    A plane-signed enrollment that names a small-order or non-canonical gate key
+    is refused ``KEY_INVALID`` and the key is never used: with one, a trivial
+    signature would verify for any message.
 
     ``facts`` carries ``signers``: for each line kind, the key or route that
     signed it. A certificate route whose bundle could not be verified (the
@@ -351,6 +366,7 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
     completion = receipt.statement("completion")
     btype = _get(completion, "predicate", "repository", "binding", "type")
     problems: list[str] = []
+    codes: set[str] = set()
     signers: dict[str, str] = {}
     unchecked = None
     for line in receipt.lines:
@@ -360,43 +376,61 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
         role = ROLE_OF_COMPLETION.get(btype) if kind == "completion" else ROLE_OF_LINE.get(kind)
         if role is None:
             problems.append(f"{kind}: no signing role for binding {_safe(btype)}")
+            codes.add(C.SIGNATURE_INVALID)
             continue
         if role == "certificate":
             if line.bundle is None:
                 problems.append("completion: a certificate-route completion travels as a "
                                 "Sigstore bundle with its certificate")
+                codes.add(C.SIGNATURE_INVALID)
             elif not isinstance(bundle_check, certificates.BundleCheck):
                 problems.append("completion: the certificate was not verified")
+                codes.add(C.SIGNATURE_INVALID)
             elif bundle_check.status == "verified":
                 signers[kind] = f"certificate ({_safe(_get(completion, 'predicate', 'issuer', 'signingRoute'))})"
             elif bundle_check.status == "not_checked":
                 unchecked = bundle_check
             else:
                 problems.append("completion: " + bundle_check.detail)
+                codes.add(C.SIGNATURE_INVALID)
             continue
         if role == "gate" and keys.get("gate") is None:
+            if _unsafe_gate_key(receipt, anchors):
+                codes.add(C.KEY_INVALID)
+                problems.append("completion: the enrollment names a small-order or "
+                                "non-canonical gate key, which is never used")
+                continue
             problems.append("completion: no gate key, because the enrollment line is missing, "
                             "not signed by the plane's acceptance key, or names one of the "
                             "plane's own keys")
+            codes.add(C.SIGNATURE_INVALID)
             continue
         why = _signed_line(line.envelope, role, keys, kind)
         if why:
             problems.append(why)
+            codes.add(C.SIGNATURE_INVALID)
         else:
             signers[kind] = f"{role} key {signatures.key_id(keys[role])}"
     if problems:
-        return RuleResult(rule, REFUSED, (C.SIGNATURE_INVALID,), "; ".join(problems[:4]), None,
-                          {"signers": signers})
+        return RuleResult(rule, REFUSED, tuple(sorted(codes or {C.SIGNATURE_INVALID})),
+                          "; ".join(problems[:4]), None, {"signers": signers})
     if unchecked is not None:
         return RuleResult(rule, NOT_CHECKED, (), unchecked.detail, unchecked.needs,
                           {"signers": signers})
     return _ok(rule, "every line is signed by its role's key", {"signers": signers})
 
 
+#: The oldest revocation list a verifier counts by default, measured against its
+#: own clock (``--revocation-max-age`` changes it). An older list gives "revocation
+#: not checked" and the verdict is at best PARTIAL.
+DEFAULT_REVOCATION_MAX_AGE = timedelta(days=7)
+
+
 def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = None,
                   revocations: Any = None, completion: Any = None,
-                  anchors: TrustAnchors | None = None, plane_id: str | None = None
-                  ) -> RuleResult:
+                  anchors: TrustAnchors | None = None, plane_id: str | None = None,
+                  now: datetime | None = None,
+                  max_age: timedelta = DEFAULT_REVOCATION_MAX_AGE) -> RuleResult:
     """R3. At the plane's ``timeVerified``, the key that signed the completion was
     enrolled and valid, and was not revoked.
 
@@ -411,12 +445,24 @@ def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = No
 
     ``revocations`` is the plane's signed revocation list, the exact bytes of its
     file (:mod:`ztip.v2.revocations`), verified here under the plane's acceptance
-    key from ``anchors``. A key revoked at or before ``timeVerified`` is
-    ``KEY_REVOKED``. Without a list, or with one issued before ``timeVerified``,
-    revocation was not checked (``needs`` is ``revocation-list``): the verdict
-    is then at best PARTIAL, never ACCEPTED. A list that cannot be used (not
-    signed by the plane, another plane, malformed) is refused: the key's status
-    is unknown.
+    key from ``anchors``. In this order:
+
+    * a list that cannot be used (not signed by the plane, another plane,
+      malformed) is refused ``KEY_REVOKED`` (the key's status is unknown); one
+      that names a small-order or non-canonical key is refused ``KEY_INVALID``;
+    * a list dated later than the verifier's clock ``now`` plus the skew is
+      refused ``TIME_INVALID``;
+    * a key revoked at or before ``timeVerified`` is ``KEY_REVOKED``, whatever the
+      list's age: a revocation, once signed, stays true;
+    * otherwise revocation is not checked (``needs`` is ``revocation-list``, the
+      verdict at best PARTIAL, never ACCEPTED) when there is no list, no clock,
+      a list issued before ``timeVerified`` (it cannot speak for that moment), or
+      a list older than ``max_age`` at the verifier's clock ("revocation not
+      checked: list is N days old"). A later list is better evidence than an
+      earlier one: it can name a compromise discovered after the acceptance.
+
+    ``facts`` carries ``revocationList``, the list's issue time, whenever a list
+    was read, so the report can always print its age.
     """
     rule = "R3"
     btype = _get(completion, "predicate", "repository", "binding", "type") \
@@ -449,26 +495,45 @@ def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = No
     if not isinstance(anchors, TrustAnchors):
         return _not_checked(rule, "no trust anchors were given, so the revocation list could not "
                                   "be verified")
-    listed, why = revocation_list.read(revocations, plane_key=anchors.plane_key,
-                                       plane_id=plane_id)
+    listed, why, code = revocation_list.read_coded(revocations, plane_key=anchors.plane_key,
+                                                   plane_id=plane_id)
     if listed is None:
-        return _refuse(rule, [C.KEY_REVOKED], f"the revocation list given cannot be used ({why}), "
-                                              "so the key's status is unknown")
+        return _refuse(rule, [code], f"the revocation list given cannot be used ({why}), "
+                                     "so the key's status is unknown")
+    facts = {"revocationList": listed.issued_on}
+    issued_on = _iso(listed.issued_on)
+    if not (isinstance(now, datetime) and _aware(now)):
+        return RuleResult(rule, NOT_CHECKED, (), "revocation not checked: no verifier clock to "
+                                                 "judge the list's age",
+                          NEEDS_REVOCATION_LIST, facts)
+    if not isinstance(max_age, timedelta):
+        return RuleResult(rule, NOT_CHECKED, (), "revocation not checked: no maximum age for "
+                                                 "the list was given",
+                          NEEDS_REVOCATION_LIST, facts)
+    if listed.issued_on > now + _SKEW:
+        return RuleResult(rule, REFUSED, (C.TIME_INVALID,),
+                          f"the revocation list is dated {issued_on}, later than the verifier's "
+                          f"clock ({_iso(now)}) plus five minutes", None, facts)
+    revoked = [label for label, kid in keys if listed.revoked_at(kid, time_verified)]
+    if revoked:
+        return RuleResult(rule, REFUSED, (C.KEY_REVOKED,),
+                          ", ".join(revoked) + " was revoked at or before the plane's "
+                                               "timeVerified", None, facts)
     if listed.issued_on < time_verified:
         return RuleResult(rule, NOT_CHECKED, (),
                           f"revocation not checked: the revocation list was issued "
-                          f"{_iso(listed.issued_on)}, before the plane accepted the receipt "
-                          f"({_iso(time_verified)})", NEEDS_REVOCATION_LIST)
-    revoked = [label for label, kid in keys if listed.revoked_at(kid, time_verified)]
-    if revoked:
-        return _refuse(rule, [C.KEY_REVOKED], ", ".join(revoked) + " was revoked at or before "
-                                                                   "the plane's timeVerified")
+                          f"{issued_on}, before the plane accepted the receipt "
+                          f"({_iso(time_verified)})", NEEDS_REVOCATION_LIST, facts)
+    age = now - listed.issued_on
+    if age > max_age:
+        return RuleResult(rule, NOT_CHECKED, (),
+                          f"revocation not checked: list is {age.days} days old at the "
+                          f"verifier's clock, older than the maximum of {max_age.days} days "
+                          f"(issued {issued_on})", NEEDS_REVOCATION_LIST, facts)
     if not keys:
-        return _ok(rule, "a short-lived certificate signed the completion: no plane-enrolled "
-                         f"key to revoke (revocation list issued {_iso(listed.issued_on)} read)",
-                   {"revocationList": listed.issued_on})
-    return _ok(rule, f"not revoked in the list issued {_iso(listed.issued_on)}",
-               {"revocationList": listed.issued_on})
+        return _ok(rule, "a certificate route: no plane-enrolled key to revoke (revocation "
+                         f"list issued {issued_on} read)", facts)
+    return _ok(rule, f"not revoked in the list issued {issued_on}", facts)
 
 
 def _iso(when: datetime) -> str:
@@ -1331,7 +1396,8 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
                + signatures.key_id(anchors.plane_key))
 
 
-def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None) -> RuleResult:
+def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
+                        refused_others: Iterable[tuple[str, str]] = ()) -> RuleResult:
     """R23. Several receipts for one tree and repository: all are kept, the newest
     acceptance decides, and the receipt counts only when that decision is PASSED.
 
@@ -1344,8 +1410,22 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None)
     decision, refuses with the plane's own reason codes. ``facts`` carries
     ``decided``, ``failuresBefore`` (failed acceptances older than the deciding
     one) and ``receipts``.
+
+    ``refused_others`` are other receipts the verifier was handed that cannot
+    count, each as ``(code, why)``: one over the receipt size cap
+    (``RECEIPT_TOO_LARGE``), or one without an acceptance line signed by the
+    plane's acceptance key (``SIGNATURE_INVALID``). They refuse: what the auditor
+    was given about the tree's history cannot be weighed, and that is about the
+    receipts, not about the auditor's own inputs.
     """
     rule = "R23"
+    try:
+        refused = [(code, why) for code, why in refused_others]
+    except (TypeError, ValueError):
+        return _refuse(rule, [C.CONFLICTING_RECEIPTS], "the other receipts are not readable")
+    if refused:
+        return _refuse(rule, [code for code, _ in refused],
+                       "; ".join(why for _, why in refused[:4]))
     if acceptance is None:
         return _not_checked(rule, "no acceptance")
     tree = _single_tree(acceptance)
@@ -1434,7 +1514,9 @@ def r25_check_outputs(completion: Any, *, outputs: Mapping[str, bytes] | None) -
     for check_id, data in outputs.items():
         matching = by_id.get(check_id, []) if isinstance(check_id, str) else []
         want = _get(matching[0], "outputDigest", "sha256") if len(matching) == 1 else None
-        if not isinstance(data, (bytes, bytearray)) or not isinstance(want, str) \
+        if isinstance(data, (bytes, bytearray)) and len(data) > MAX_OUTPUT_BYTES:
+            bad.append(f"{_safe(check_id)} (over the cap of {MAX_OUTPUT_BYTES} bytes)")
+        elif not isinstance(data, (bytes, bytearray)) or not isinstance(want, str) \
                 or hashlib.sha256(bytes(data)).hexdigest() != want:
             bad.append(_safe(check_id))
     for label, (check_id, _) in kept.items():
@@ -1685,7 +1767,7 @@ def r30_signing_route(completion: Any, *, certificate: CertificateIdentity | Non
         return _refuse(rule, [C.SIGNING_ROUTE_NOT_ALLOWED], "; ".join(problems))
     if terms is None:
         return _not_checked(rule, "the named contract's text is not in hand")
-    return _ok(rule, f"signed on route {route}")
+    return _ok(rule, f"route {route} named, and allowed by the contract")
 
 
 def r31_witness(completion: Any, *, witness: Any = None,
@@ -1748,8 +1830,9 @@ class Rule:
 RULES: tuple[Rule, ...] = (
     Rule("R0", (C.STATEMENT_INVALID,), r0_statements),
     Rule("R1", (C.ENVELOPE_INVALID, C.RECEIPT_TOO_LARGE), r1_receipt),
-    Rule("R2", (C.SIGNATURE_INVALID,), r2_signatures, True),
-    Rule("R3", (C.KEY_REVOKED, C.KEY_EXPIRED), r3_key_status, True),
+    Rule("R2", (C.SIGNATURE_INVALID, C.KEY_INVALID), r2_signatures, True),
+    Rule("R3", (C.KEY_REVOKED, C.KEY_EXPIRED, C.KEY_INVALID, C.TIME_INVALID), r3_key_status,
+         True),
     Rule("R4", (C.PREDICATE_UNKNOWN,), r4_predicate_types),
     Rule("R5", (C.SUBJECT_INVALID,), r5_subjects),
     Rule("R6", (C.SUBJECT_MISMATCH,), r6_subject_is_tree),
@@ -1773,7 +1856,8 @@ RULES: tuple[Rule, ...] = (
          r21_enforcement),
     Rule("R22", (C.ACCEPTANCE_MISSING, C.ACCEPTANCE_MISMATCH), r22_acceptance),
     Rule("R22.signature", (C.SIGNATURE_INVALID,), r22_acceptance_signature, True),
-    Rule("R23", (C.CONFLICTING_RECEIPTS, C.TREE_DECIDED_FAILED), r23_receipt_history),
+    Rule("R23", (C.CONFLICTING_RECEIPTS, C.TREE_DECIDED_FAILED, C.SIGNATURE_INVALID,
+                 C.RECEIPT_TOO_LARGE), r23_receipt_history),
     Rule("R24", (C.LEGACY_UNSIGNED,), r24_legacy_receipt),
     Rule("R25", (C.EVIDENCE_DIGEST_MISMATCH,), r25_check_outputs),
     Rule("R26", (C.SIGNER_NOT_ALLOWED,), r26_signer),

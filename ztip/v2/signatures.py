@@ -7,7 +7,9 @@ plane's acceptance and level-2 witness keys' everywhere. Verification uses the
 ``cryptography`` package (OpenSSL's Ed25519), the package's one runtime
 dependency for signatures; nothing here signs.
 
-A public key is the raw 32 bytes RFC 8032 defines. A key's id is
+A public key is the raw 32 bytes RFC 8032 defines. A small-order or
+non-canonical key (:mod:`ztip.v2.keys`) is never loaded and never verifies
+anything: with one, a trivial signature would verify for any message. A key's id is
 ``SHA256:<hex of the SHA-256 of those bytes>``, the form the gate-key enrollment
 and the witness statement use. A ``keyid`` in an envelope is never used to pick
 or skip a key (DSSE says it must not be used for security decisions): every
@@ -30,6 +32,14 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from .keys import (
+    NON_CANONICAL_ENCODINGS,
+    SMALL_ORDER_ENCODINGS,
+    UNSAFE_KEY_IDS,
+    UNSAFE_KEY_REASON,
+    UNSAFE_KEYS,
+    is_unsafe_key,
+)
 from .limits import MAX_KEY_FILE_BYTES, MAX_SIGNATURES
 from .receipt import decode_base64
 
@@ -66,7 +76,8 @@ def load_public_key(data: bytes) -> bytes:
     Two forms are read: a PEM ``PUBLIC KEY`` block (SubjectPublicKeyInfo, as
     ``openssl pkey -pubout`` writes it) holding an Ed25519 key, or one line of
     standard base64 of the raw 32 bytes (the form the enrollment's
-    ``key.publicKey`` uses). Raises :class:`KeyFormatError` for anything else.
+    ``key.publicKey`` uses). Raises :class:`KeyFormatError` for anything else,
+    and for a small-order or non-canonical key.
     """
     if not isinstance(data, (bytes, bytearray)):
         raise KeyFormatError("a key file is bytes")
@@ -77,17 +88,20 @@ def load_public_key(data: bytes) -> bytes:
     if text.startswith(b"-----BEGIN PUBLIC KEY-----"):
         try:
             key = serialization.load_pem_public_key(text)
-        except (ValueError, TypeError) as exc:
-            raise KeyFormatError("not a PEM public key") from exc
+        except Exception as exc:   # any library error (an unsupported algorithm too)
+            raise KeyFormatError("not a PEM public key of a supported type") from exc
         if not isinstance(key, Ed25519PublicKey):
             raise KeyFormatError("the PEM public key is not an Ed25519 key")
-        return key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    try:
-        raw = base64.b64decode(text, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise KeyFormatError("neither a PEM public key nor base64 of 32 bytes") from exc
-    if len(raw) != PUBLIC_KEY_BYTES:
-        raise KeyFormatError(f"base64 of {len(raw)} bytes, not {PUBLIC_KEY_BYTES}")
+        raw = key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    else:
+        try:
+            raw = base64.b64decode(text, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise KeyFormatError("neither a PEM public key nor base64 of 32 bytes") from exc
+        if len(raw) != PUBLIC_KEY_BYTES:
+            raise KeyFormatError(f"base64 of {len(raw)} bytes, not {PUBLIC_KEY_BYTES}")
+    if is_unsafe_key(raw):
+        raise KeyFormatError(f"{UNSAFE_KEY_REASON}: refused")
     return raw
 
 
@@ -97,6 +111,8 @@ def verify(raw_key: Any, signature: Any, message: bytes) -> bool:
     signatures of the wrong length or type."""
     if not (isinstance(raw_key, bytes) and len(raw_key) == PUBLIC_KEY_BYTES
             and isinstance(signature, bytes) and len(signature) == SIGNATURE_BYTES):
+        return False
+    if is_unsafe_key(raw_key):
         return False
     try:
         Ed25519PublicKey.from_public_bytes(raw_key).verify(signature, message)
@@ -148,3 +164,9 @@ def distinct(keys: Iterable[Any]) -> bool:
     """True when no two of the given raw keys are the same key."""
     seen = [k for k in keys if k is not None]
     return len(seen) == len(set(seen))
+
+
+__all__ = ["pae", "key_id", "is_key_id", "load_public_key", "verify", "envelope_message",
+           "signatures_of", "signed_by", "distinct", "KeyFormatError", "is_unsafe_key",
+           "SMALL_ORDER_ENCODINGS", "NON_CANONICAL_ENCODINGS", "UNSAFE_KEYS", "UNSAFE_KEY_IDS",
+           "UNSAFE_KEY_REASON", "PUBLIC_KEY_BYTES", "SIGNATURE_BYTES"]

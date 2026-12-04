@@ -168,16 +168,18 @@ def test_a_missing_required_flag_exits_2(level1):
     argv = level1.args()
     i = argv.index("--plane-id")
     del argv[i:i + 2]
-    with pytest.raises(SystemExit) as exc, redirect_stderr(io.StringIO()):
-        cli.main(argv)
-    assert exc.value.code == 2
+    code, out, err = run(argv)
+    assert code == 2 and out == "" and "--plane-id" in err
 
 
-def test_an_other_receipt_not_signed_by_the_plane_exits_2(tmp_path, level1):
+def test_an_other_receipt_not_signed_by_the_plane_is_refused(tmp_path, level1):
+    """Fourth review: the other receipts are about the tree's history, not about
+    the auditor's own inputs, so one that cannot count refuses (exit 1)."""
     case = S.level1()
     other = level1.write("other.jsonl", S.assemble(case, signers={"acceptance": (S.GATE,)}))
-    code, _, err = run(level1.args(**{"--other-receipt": other}))
-    assert code == 2 and "other receipt" in err
+    code, out, err = run(level1.args(**{"--other-receipt": other}))
+    assert code == 1 and err == "" and "other receipt 1" in out
+    assert re.search(r"^R23 +REFUSED \[SIGNATURE_INVALID\]", out, re.M)
 
 
 def test_incomplete_exits_3(tmp_path):
@@ -206,7 +208,8 @@ def test_the_exit_codes_are_documented():
     for verdict, code in verify.EXIT_CODES.items():
         assert re.search(rf"\| {code} \| `?{verdict}`? \|", text), verdict
     assert re.search(r"\| 2 \| bad input \|", text)
-    assert command.__doc__.count("ACCEPTED") == 1
+    assert re.search(r"\| 5 \| internal error \|", text)
+    assert command.__doc__.count("ACCEPTED") == 2   # "0 means ACCEPTED", and the table
 
 
 # -- what the report says ---------------------------------------------------------------------
@@ -234,7 +237,8 @@ def test_the_plain_report_says_the_same_in_words(level1):
     assert re.search(r"^R13 +ok", out, re.M)
     assert "window       enforcement covered 2026-12-03T14:31:02Z to 2026-12-03T15:04:40Z " \
            "(33 min 38 s)" in out
-    assert re.search(r"^ACCEPTED +level-1, accepted by plane urn:uuid:", out, re.M)
+    assert re.search(r"^summary +level-1, accepted by plane urn:uuid:", out, re.M)
+    assert out.endswith("\nACCEPTED\n")
     assert "NOT CHECKED  whether the checks test anything useful" in out
 
 
@@ -254,12 +258,13 @@ def test_the_level_and_route_are_printed(tmp_path, name, route, label):
         assert "the build's identity independently of the plane" in out
 
 
-def test_a_refusal_lists_its_codes_on_the_verdict_line(tmp_path):
+def test_a_refusal_lists_its_codes_before_the_verdict_line(tmp_path):
     case = S.level1()
     case["completion"]["predicate"]["assurance"]["cleanCopy"] = False
     files = Files(tmp_path, case)
     code, out, _ = run(files.args())
-    assert code == 1 and re.search(r"^REFUSED +level-1: NOT_CLEAN_COPY$", out, re.M)
+    assert code == 1 and re.search(r"^summary +refused: NOT_CLEAN_COPY$", out, re.M)
+    assert out.endswith("\nREFUSED\n")
 
 
 def test_no_enforcement_required_is_said(tmp_path):

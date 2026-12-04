@@ -27,9 +27,9 @@ Ed25519 acceptance public key of the plane that issued the list.
 |---|---|---|
 | `plane` | yes | The plane that issued the list: an object with its `id`. |
 | `plane.id` | yes | The plane that issued the list; it must be the plane the verifier trusts. |
-| `issuedOn` | yes | When the plane issued the list, on its own clock. A list issued before an acceptance's `timeVerified` cannot speak for that moment: R3 is then not checked. |
+| `issuedOn` | yes | When the plane issued the list, on its own clock. A list issued before an acceptance's `timeVerified` cannot speak for that moment: R3 is then not checked. A list dated later than the verifier's clock plus five minutes is refused (`TIME_INVALID`), and one older than the maximum age at the verifier's clock is not counted (below). |
 | `revoked` | yes | Every key the plane has revoked, each once, at most 4096. |
-| `revoked[].keyId` | yes | `SHA256:<hex>` of the revoked key's raw public key, as the enrollment and the witness statement name keys. |
+| `revoked[].keyId` | yes | `SHA256:<hex>` of the revoked key's raw public key, as the enrollment and the witness statement name keys. Never the id of a small-order or non-canonical key ([gate key](gate-key-v1.md#keys-that-must-never-be-enrolled)): a list that names one is refused `KEY_INVALID`. |
 | `revoked[].revokedOn` | yes | From when the key no longer counts, no later than `issuedOn`. A plane that learns a key was compromised earlier writes the time of the compromise, so that receipts accepted after it stop counting. |
 | `revoked[].reason` | yes | `compromised`, `retired`, `superseded` or `other`. Informational: every reason revokes. |
 
@@ -39,8 +39,31 @@ The file is at most 1 MiB and exactly one LF-terminated line; the line is one st
 object; the envelope's `payloadType` is exactly `application/vnd.in-toto+json`; at least one
 signature verifies under the plane's acceptance key (the trust anchor, never a key the list
 names); the statement matches the schema; its subject is that key; its `plane.id` is the
-expected plane; no key is listed twice; no `revokedOn` is after `issuedOn`. A list that fails
-any of these is refused (`KEY_REVOKED`: the key's status is unknown), never ignored.
+expected plane; no key is listed twice; no `revokedOn` is after `issuedOn`; no key it names is
+a small-order or non-canonical key. A list that fails any of these is refused (`KEY_REVOKED`:
+the key's status is unknown; `KEY_INVALID` for a refused key), never ignored.
+
+## How fresh the list must be
+
+A later list is better evidence than an earlier one: a plane can learn of a compromise only
+after it happened, and when it does it revokes the key from the time of the compromise, which
+may be before an acceptance it already signed. A list issued one second after an acceptance
+says only that nothing was known against the key one second later; a list issued today can
+name a compromise discovered after the acceptance. So the verifier measures the list against
+its own clock, not only against the acceptance:
+
+- a list dated later than the verifier's clock plus the five-minute skew is refused
+  (`TIME_INVALID`): no honest plane issues a list from the future;
+- a list older than the maximum age, measured against the verifier's clock, is not counted:
+  "revocation not checked: list is N days old", and the verdict is at best `PARTIAL`. The
+  maximum is 7 days unless the auditor sets another with `--revocation-max-age DAYS`;
+- a key the list revokes at or before `timeVerified` is `KEY_REVOKED` whatever the list's age:
+  a revocation, once signed, stays true.
+
+The report always prints the list's issue time and its age at the verifier's clock
+(`revocationList` in the JSON). A plane serves a fresh list at least daily, so that an auditor
+with the default maximum always has one. Vectors: `settled-revocations-future-*` (refused) and
+`settled-revocations-stale-*` (`PARTIAL`).
 
 Without a list the verifier says "revocation not checked" and the verdict is `PARTIAL`, never
 `ACCEPTED`. On a certificate route no plane-enrolled key signed the completion, but the list

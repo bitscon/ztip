@@ -30,7 +30,9 @@ envelope per line.
   "Carriers a verifier recognises"): a DSSE envelope with any payload type, the
   in-toto type in another spelling or the predicate-specific in-toto type
   included; a Sigstore bundle of any media type; a bare statement; a payload in
-  URL-safe or unpadded base64, or with white space in it; a predicate type in
+  unpadded or non-canonical base64, or with white space in it (padded canonical
+  base64 in either the standard or the URL-safe alphabet is the exact carrier,
+  as DSSE v1.0.2 says); a predicate type in
   another letter case. A statement whose predicate type is a known ZTIP kind
   counts toward "two of one kind" (R0), and a statement found in anything but
   the one exact carrier is refused (R1). Only a line that cannot be decoded into
@@ -236,7 +238,8 @@ def _read_line(number: int, raw: bytes) -> Line:
                     "in any other is refused, never ignored")
             elif not first.strict_base64:
                 envelope_problems.append(
-                    f"line {number}: the payload is not plain standard or URL-safe base64")
+                    f"line {number}: the payload is not padded, canonical standard or URL-safe "
+                    "base64 (DSSE v1.0.2, RFC 4648)")
             elif not first.strict_json:
                 statement_problems.append(
                     f"line {number}: the payload is not one strict JSON statement: "
@@ -374,18 +377,26 @@ _B64 = re.compile(r"[A-Za-z0-9+/]*={0,2}|[A-Za-z0-9_-]*={0,2}")
 
 
 def decode_base64(value: Any) -> bytes | None:
-    """Decode DSSE base64: standard or URL-safe, as the DSSE protocol allows.
+    """Decode DSSE base64 exactly as DSSE v1.0.2 says.
 
-    Returns None, never raises, for anything that is not non-empty base64.
+    DSSE: "Either standard or URL-safe base64 encodings are allowed. Signers may
+    use either, and verifiers MUST accept either." Its Base64 is RFC 4648, whose
+    section 3.2 requires padding unless the referring specification says
+    otherwise, and DSSE does not. So a value is accepted when it is in one
+    alphabet (standard ``+/`` or URL-safe ``-_``, never both), padded with ``=``
+    to a multiple of four characters, and canonical: exactly what encoding its
+    bytes in that alphabet gives (pad bits zero, RFC 4648 section 3.5). No white
+    space. Returns None, never raises, for anything else and for an empty value.
     """
-    if not isinstance(value, str) or not value or not _B64.fullmatch(value):
+    if not isinstance(value, str) or not value or len(value) % 4 or not _B64.fullmatch(value):
         return None
-    padded = value + "=" * (-len(value) % 4)
+    url_safe = "-" in value or "_" in value
     try:
-        if "-" in value or "_" in value:
-            data = base64.urlsafe_b64decode(padded)
-        else:
-            data = base64.b64decode(padded, validate=True)
+        data = base64.urlsafe_b64decode(value) if url_safe \
+            else base64.b64decode(value, validate=True)
     except (binascii.Error, ValueError):
+        return None
+    again = base64.urlsafe_b64encode(data) if url_safe else base64.b64encode(data)
+    if again.decode("ascii") != value:
         return None
     return data or None

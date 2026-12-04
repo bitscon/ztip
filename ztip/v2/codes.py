@@ -19,6 +19,10 @@ have), ``COMPLETION_FAILED`` (the completion itself says ``FAILED``),
 and ``RECEIPT_TOO_LARGE`` (R1, a receipt over a size cap of ``ztip.v2.limits``,
 refused before it is parsed).
 
+``KEY_INVALID`` came with the fourth review (R2, R3): an enrolled gate key, or a
+key a revocation list names, that is a small-order or non-canonical Ed25519 key
+(``ztip.v2.keys``), which an issuer must never enroll.
+
 Level 2 adds six, for the signing identity of a completion the build server
 issued: ``SIGNER_NOT_ALLOWED`` (R26), ``RUNNER_NOT_HOSTED`` (R27),
 ``TRIGGER_NOT_ALLOWED`` (R28), ``RUN_MISMATCH`` (R29), ``SIGNING_ROUTE_NOT_ALLOWED``
@@ -41,6 +45,7 @@ RECEIPT_TOO_LARGE = "RECEIPT_TOO_LARGE"
 SIGNATURE_INVALID = "SIGNATURE_INVALID"
 KEY_REVOKED = "KEY_REVOKED"
 KEY_EXPIRED = "KEY_EXPIRED"
+KEY_INVALID = "KEY_INVALID"
 PREDICATE_UNKNOWN = "PREDICATE_UNKNOWN"
 SUBJECT_INVALID = "SUBJECT_INVALID"
 SUBJECT_MISMATCH = "SUBJECT_MISMATCH"
@@ -88,6 +93,7 @@ ACCEPTANCE_REASON_CODES = frozenset({
     SIGNATURE_INVALID,
     KEY_REVOKED,
     KEY_EXPIRED,
+    KEY_INVALID,
     PREDICATE_UNKNOWN,
     SUBJECT_INVALID,
     SUBJECT_MISMATCH,

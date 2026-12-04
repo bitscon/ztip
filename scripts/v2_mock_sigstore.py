@@ -233,7 +233,9 @@ class MockInstance:
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
                 self.ca_key.public_key()), critical=False)
             .add_extension(x509.SubjectAlternativeName(
-                [x509.UniformResourceIdentifier(identity)]), critical=True))
+                [x509.UniformResourceIdentifier(name) for name in
+                 (identity if isinstance(identity, (list, tuple)) else [identity])]),
+                critical=True))
         for name, number in CLAIM_OIDS:
             if claims.get(name) is not None:
                 builder = builder.add_extension(x509.UnrecognizedExtension(

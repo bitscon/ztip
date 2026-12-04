@@ -52,6 +52,29 @@ EXIT_VERIFIED = 0
 EXIT_FINDINGS = 1
 EXIT_UNREADABLE = 2
 
+VERIFY_RECEIPT = "verify-receipt"
+#: ``ztip verify-receipt``'s bad-input and internal-error codes (``ztip.v2.command``),
+#: here too for when the verifier cannot be loaded at all.
+EXIT_RECEIPT_BAD_INPUT = 2
+EXIT_RECEIPT_INTERNAL_ERROR = 5
+
+
+def _verifier_unavailable(argv: list[str]) -> int:
+    """The fixed internal-error result of ``ztip verify-receipt`` when its modules
+    cannot be imported (a missing or broken dependency)."""
+    if "--debug" in argv:
+        import traceback
+        traceback.print_exc(file=sys.stderr)
+    print("ERROR  internal error: the verifier could not be loaded and gave no verdict"
+          + ("" if "--debug" in argv else " (run again with --debug to see why)"),
+          file=sys.stderr)
+    if "--json" in argv:
+        print(json.dumps({"verdict": "INTERNAL_ERROR", "exitCode": EXIT_RECEIPT_INTERNAL_ERROR,
+                          "error": "internal error"}, indent=2))
+    else:
+        print("INTERNAL ERROR")
+    return EXIT_RECEIPT_INTERNAL_ERROR
+
 SCOPE_NOTE = (
     "    scope: integrity and the envelope contract only — field values were not validated "
     "against the schemas (scripts/validate-examples.py does that), a ZTIP hash is "
@@ -239,6 +262,23 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="backslashreplace")
         except (AttributeError, ValueError):  # pragma: no cover - exotic streams
             pass
+
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # ztip verify-receipt has its own parser and its own exit codes, where 0 means
+    # ACCEPTED and nothing else: help, version and every argument error exit 2.
+    if argv[:1] == [VERIFY_RECEIPT]:
+        try:
+            from .v2 import command as receipt_command
+        except Exception:   # the verifier cannot even load: the fixed internal error
+            return _verifier_unavailable(argv)
+        return receipt_command.main(argv[1:])
+    if VERIFY_RECEIPT in argv and all(
+            a.startswith("-") for a in argv[:argv.index(VERIFY_RECEIPT)]):
+        # Options of ``ztip`` itself before verify-receipt (``ztip -h verify-receipt``)
+        # would print the top-level help and exit 0 without a verdict.
+        print("ERROR  options go after verify-receipt: ztip verify-receipt --help",
+              file=sys.stderr)
+        return EXIT_RECEIPT_BAD_INPUT
 
     args = build_parser().parse_args(argv)
     try:

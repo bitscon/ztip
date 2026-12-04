@@ -1347,8 +1347,9 @@ def test_rule_functions_do_not_modify_their_inputs(completion, enrollment, accep
 
 #: Every reason code the signed-receipt design names for the acceptance rules,
 #: copied from its rule table, plus the four this package added after it
-#: (STATEMENT_INVALID, CHECK_NOT_IN_CONTRACT, COMPLETION_FAILED, TREE_DECIDED_FAILED).
-DESIGN_ACCEPTANCE_CODES = {
+#: (STATEMENT_INVALID, CHECK_NOT_IN_CONTRACT, COMPLETION_FAILED, TREE_DECIDED_FAILED),
+#: and KEY_INVALID, which the fourth review added (small-order and non-canonical keys).
+DESIGN_ACCEPTANCE_CODES = {"KEY_INVALID",
     "ENVELOPE_INVALID", "SIGNATURE_INVALID", "KEY_REVOKED", "KEY_EXPIRED",
     "PREDICATE_UNKNOWN", "SUBJECT_INVALID", "SUBJECT_MISMATCH", "REPOSITORY_MISMATCH",
     "LEVEL_OVERCLAIMED", "LEVEL_INSUFFICIENT", "POLICY_NOT_PUBLISHED", "CONTRACT_UNKNOWN",

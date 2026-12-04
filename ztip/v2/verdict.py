@@ -38,13 +38,14 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
-from . import certificates
+from . import certificates, signatures
 from . import codes as C
 from . import rules as R
+from .limits import MAX_RECEIPT_BYTES
 from .model import (
     CertificateIdentity,
     ContractHistory,
@@ -105,7 +106,14 @@ class Inputs:
     ``outputs``
         Check outputs in hand, by check id.
     ``other_acceptances``
-        Every other acceptance for the same tree and repository (R23).
+        Every other acceptance for the same tree and repository (R23), already
+        verified by the caller (the plane, online).
+    ``other_receipts``
+        Other receipt files for the same tree and repository, exact bytes (R23,
+        offline). Each counts only when its acceptance line verifies under the
+        plane's acceptance key; one that does not, or that is over the receipt
+        size cap, refuses the verdict (``SIGNATURE_INVALID``,
+        ``RECEIPT_TOO_LARGE``).
     ``now``
         The verifier's clock, used to refuse a ``timeVerified`` in the future.
         Without it R19 is not checked, so the verdict cannot be ``ACCEPTED``.
@@ -117,6 +125,9 @@ class Inputs:
         The exact bytes of the plane's signed revocation list file (R3).
         Without it revocation is not checked and the verdict is at best
         ``PARTIAL``.
+    ``revocation_max_age``
+        The oldest revocation list that counts, measured against ``now``
+        (default 7 days): an older one leaves revocation not checked.
     """
 
     receipt: bytes
@@ -133,6 +144,8 @@ class Inputs:
     now: datetime | None = None
     revocations: bytes | None = None
     anchors: TrustAnchors | None = None
+    other_receipts: tuple[bytes, ...] = ()
+    revocation_max_age: timedelta = R.DEFAULT_REVOCATION_MAX_AGE
 
 
 @dataclass(frozen=True)
@@ -205,6 +218,8 @@ class _Context:
     time_verified: datetime | None
     nonce_issued_at: datetime | None
     bundle_check: Any = None
+    other_acceptances: tuple[Any, ...] = ()
+    refused_others: tuple[tuple[str, str], ...] = ()
 
 
 def _context(inputs: Inputs) -> _Context:
@@ -243,6 +258,7 @@ def _context(inputs: Inputs) -> _Context:
             payload_type=line.envelope.get("payloadType")
             if isinstance(line.envelope, Mapping) else None,
             payload=payload)
+    others, refused_others = _other_receipts(inputs)
     return _Context(
         inputs=inputs,
         receipt=receipt,
@@ -261,7 +277,36 @@ def _context(inputs: Inputs) -> _Context:
         nonce_issued_at=(record.issued_at if record is not None else R.parse_time(
             R._get(acceptance, "predicate", NONCE_ISSUED_EXTENSION))),
         bundle_check=bundle_check,
+        other_acceptances=others,
+        refused_others=refused_others,
     )
+
+
+def _other_receipts(inputs: Inputs) -> tuple[tuple[Any, ...], tuple[tuple[str, str], ...]]:
+    """The acceptances of the other receipts that count, and why the others refuse."""
+    try:
+        given = tuple(inputs.other_acceptances or ())
+        files = tuple(inputs.other_receipts or ())
+    except TypeError:
+        return (), ((C.CONFLICTING_RECEIPTS, "the other receipts are not a list"),)
+    found, refused = list(given), []
+    plane_key = inputs.anchors.plane_key if isinstance(inputs.anchors, TrustAnchors) else None
+    for number, data in enumerate(files, start=1):
+        if not isinstance(data, (bytes, bytearray)):
+            refused.append((C.SIGNATURE_INVALID, f"other receipt {number} is not a file's bytes"))
+            continue
+        if len(data) > MAX_RECEIPT_BYTES:
+            refused.append((C.RECEIPT_TOO_LARGE, f"other receipt {number} is over the cap of "
+                                                 f"{MAX_RECEIPT_BYTES} bytes"))
+            continue
+        line = parse(bytes(data)).line("acceptance")
+        if line is None or plane_key is None or "plane" not in signatures.signed_by(
+                line.envelope, {"plane": plane_key}):
+            refused.append((C.SIGNATURE_INVALID, f"other receipt {number} has no acceptance "
+                                                 "line signed by the plane's acceptance key"))
+            continue
+        found.append(line.statement)
+    return tuple(found), tuple(refused)
 
 
 #: How each rule reads the input bundle. A test holds these keys to RULE_IDS.
@@ -273,7 +318,8 @@ _APPLY = {
     "R3": lambda c: R.r3_key_status(enrollment=c.enrollment, time_verified=c.time_verified,
                                     revocations=c.inputs.revocations,
                                     completion=c.completion, anchors=c.inputs.anchors,
-                                    plane_id=c.inputs.plane_id),
+                                    plane_id=c.inputs.plane_id, now=c.inputs.now,
+                                    max_age=c.inputs.revocation_max_age),
     "R4": lambda c: R.r4_predicate_types(c.completion, enrollment=c.enrollment,
                                          acceptance=c.acceptance, witness=c.witness),
     "R5": lambda c: R.r5_subjects(c.completion, enrollment=c.enrollment,
@@ -317,7 +363,8 @@ _APPLY = {
         acceptance_envelope=(c.receipt.line("acceptance").envelope
                              if c.receipt.line("acceptance") else None),
         anchors=c.inputs.anchors, receipt=c.receipt),
-    "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.inputs.other_acceptances),
+    "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.other_acceptances,
+                                           refused_others=c.refused_others),
     "R24": lambda c: R.r24_legacy_receipt(is_legacy=False, newly_shipped=False, now=None),
     "R25": lambda c: R.r25_check_outputs(c.completion, outputs=c.inputs.outputs),
     "R26": lambda c: R.r26_signer(c.completion, certificate=c.certificate,
@@ -343,7 +390,9 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
     if not isinstance(inputs, Inputs):
         raise TypeError("evaluate() takes an Inputs bundle")
     ctx = _context(inputs)
-    results = tuple(_APPLY[rule.id](ctx) for rule in R.RULES)
+    # Every rule's codes, and the verdict's, are in sorted order.
+    results = tuple(replace(r, codes=tuple(sorted(set(r.codes))))
+                    for r in (_APPLY[rule.id](ctx) for rule in R.RULES))
     counts = Counter(result.rule for result in results)
     if set(counts) != R.RULE_IDS or any(n != 1 for n in counts.values()) \
             or {rule.id for rule in R.RULES} != R.RULE_IDS:
@@ -358,7 +407,7 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
     if R._get(ctx.acceptance, "predicate", "verificationResult") == "FAILED" \
             and isinstance(acceptance_codes, list):
         codes.extend(c for c in acceptance_codes if R._member(c, C.ACCEPTANCE_REASON_CODES))
-    codes = list(dict.fromkeys(codes))
+    codes = sorted(set(codes))
     not_checked = tuple(r.rule for r in results if r.status == R.NOT_CHECKED)
     by_id = {r.rule: r for r in results}
     passed = (

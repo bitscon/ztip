@@ -50,9 +50,19 @@ PLANE_ID = "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
 REPO_NAME = "example-org/example-repo"
 REPO_URI = "https://github.com/example-org/example-repo"
 REPO_ID = "100001"
-LEVEL1_NOW = "2026-12-03T15:05:00Z"
+# The verifier's clock in every vector. The shared revocation list is issued after
+# every acceptance it vouches for and an hour before this clock: fresh, and not
+# dated in the verifier's future.
+LEVEL1_NOW = "2026-12-03T19:00:00Z"
 LEVEL2_NOW = "2026-12-03T19:00:00Z"
+REVOCATIONS_ISSUED_ON = "2026-12-03T18:00:00Z"
 ROUTES = ("plane-witnessed", "public-good", "github")
+
+#: TEST ONLY: a "signer" that writes the trivial signature a small-order key
+#: accepts (the identity point's encoding and 32 zero bytes), for the vectors
+#: that show such a key is refused (KEY_INVALID) before any signature is tried.
+SMALL_ORDER_SIGNER = b"test only: small-order trivial signature"
+_IDENTITY = bytes([1]) + bytes(31)
 FORMATS = ("sha1", "sha256")
 
 
@@ -67,6 +77,8 @@ def public_pem(secret: bytes) -> bytes:
 
 
 def key_id(secret: bytes) -> str:
+    if secret == SMALL_ORDER_SIGNER:
+        return "SHA256:" + hashlib.sha256(_IDENTITY).hexdigest()
     return "SHA256:" + hashlib.sha256(public(secret)).hexdigest()
 
 
@@ -76,7 +88,19 @@ def pae(payload_type: str, payload: bytes) -> bytes:
 
 
 def sign(secret: bytes, message: bytes) -> bytes:
+    if secret == SMALL_ORDER_SIGNER:
+        return _IDENTITY + bytes(32)
     return Ed25519PrivateKey.from_private_bytes(secret).sign(message)
+
+
+def b64(data: bytes, encoding: str = "standard") -> str:
+    """Base64 in one of the forms the vectors exercise: ``standard`` and
+    ``url-safe`` (padded, what DSSE v1.0.2 allows) and ``unpadded`` (the standard
+    alphabet without padding, which a verifier refuses)."""
+    if encoding == "url-safe":
+        return base64.urlsafe_b64encode(data).decode("ascii")
+    text = base64.b64encode(data).decode("ascii")
+    return text.rstrip("=") if encoding == "unpadded" else text
 
 
 def sha256(data: bytes) -> str:
@@ -92,13 +116,15 @@ def compact(doc) -> bytes:
     return json.dumps(doc, separators=(",", ":")).encode("ascii")
 
 
-def envelope(payload: bytes, *secrets: bytes, payload_type: str = PAYLOAD_TYPE) -> dict:
-    """A DSSE envelope with one signature per secret, in order."""
+def envelope(payload: bytes, *secrets: bytes, payload_type: str = PAYLOAD_TYPE,
+             encoding: str = "standard") -> dict:
+    """A DSSE envelope with one signature per secret, in order, its base64 in
+    ``encoding`` (see :func:`b64`)."""
     return {
         "payloadType": payload_type,
-        "payload": base64.b64encode(payload).decode("ascii"),
+        "payload": b64(payload, encoding),
         "signatures": [{"keyid": key_id(s),
-                        "sig": base64.b64encode(sign(s, pae(payload_type, payload))).decode()}
+                        "sig": b64(sign(s, pae(payload_type, payload)), encoding)}
                        for s in secrets],
     }
 
@@ -236,10 +262,11 @@ _SERIALS = {"public-good": 7_000_001, "github": 8_000_001}
 
 
 def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
-             extra_lines: tuple = ()) -> bytes:
+             extra_lines: tuple = (), encoding: str = "standard") -> bytes:
     """The receipt file for ``case``: every digest linked (unless ``link`` is
     false), every line signed by its role's key, or by the keys ``signers`` names
-    for a line kind (``completion`` may also be ``"certificate"``)."""
+    for a line kind (``completion`` may also be ``"certificate"``), each
+    envelope's base64 in ``encoding`` (see :func:`b64`)."""
     signers = signers or {}
     lines: dict[str, bytes] = {}
     completion = copy.deepcopy(case["completion"])
@@ -248,7 +275,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
         binding = {}
     if case["enrollment"] is not None:
         lines["enrollment"] = compact(envelope(render(case["enrollment"]),
-                                               *signers.get("enrollment", (PLANE,))))
+                                               *signers.get("enrollment", (PLANE,)),
+                                               encoding=encoding))
         if link and binding.get("type") == "plane-enrollment":
             binding["digest"] = {"sha256": sha256(lines["enrollment"])}
     payload = render(completion)
@@ -257,7 +285,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
         lines["completion"] = compact(certificate_bundle(case, payload))
     else:
         default = (GATE,) if btype == "plane-enrollment" else (WITNESS,)
-        lines["completion"] = compact(envelope(payload, *signers.get("completion", default)))
+        lines["completion"] = compact(envelope(payload, *signers.get("completion", default),
+                                               encoding=encoding))
     if case["witness"] is not None:
         witness = copy.deepcopy(case["witness"])
         if link:
@@ -266,7 +295,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
             if isinstance(token, dict):
                 token["audience"] = "sha256:" + sha256(payload)
         lines["witness"] = compact(envelope(render(witness),
-                                            *signers.get("witness", (WITNESS,))))
+                                            *signers.get("witness", (WITNESS,)),
+                                            encoding=encoding))
     acceptance = copy.deepcopy(case["acceptance"])
     if link:
         attestations = _member(acceptance, "predicate", "inputAttestations")
@@ -275,7 +305,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
                     and isinstance(item.get("digest"), dict):
                 item["digest"]["sha256"] = sha256(lines[item["name"]])
     lines["acceptance"] = compact(envelope(render(acceptance),
-                                           *signers.get("acceptance", (PLANE,))))
+                                           *signers.get("acceptance", (PLANE,)),
+                                           encoding=encoding))
     order = [k for k in ("enrollment", "completion", "witness", "acceptance") if k in lines]
     return b"".join(lines[k] + b"\n" for k in order) + b"".join(
         line + b"\n" for line in extra_lines)
@@ -306,7 +337,7 @@ def trusted_root(route: str = "public-good") -> bytes:
     return (json.dumps(MockInstance(route).trusted_root(), indent=2) + "\n").encode()
 
 
-def revocation_list(*, issued_on: str = "2026-12-04T00:00:00Z", revoked: tuple = (),
+def revocation_list(*, issued_on: str = REVOCATIONS_ISSUED_ON, revoked: tuple = (),
                     plane_id: str = PLANE_ID, signer: bytes = PLANE,
                     subject_key: bytes = PLANE) -> bytes:
     """A revocation list file: one envelope line signed by ``signer``.

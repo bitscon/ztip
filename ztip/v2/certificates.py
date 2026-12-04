@@ -21,7 +21,8 @@ Route by route:
 
 ``public-good``
     Verified by the Sigstore library against the trusted root the verifier was
-    given (``--sigstore-root``). Without the library, or without a root, the
+    given (``--sigstore-root``). Without the library (or with a version outside
+    ``SIGSTORE_REQUIREMENT``, named in the report), or without a root, the
     signature is not checked and the verdict is ``INCOMPLETE``.
 ``github``
     GitHub's own instance writes timestamp-only bundles (a signed RFC 3161
@@ -99,15 +100,18 @@ def certificate_der(bundle: Any) -> bytes | None:
 
 
 def _utf8string(value: bytes) -> str | None:
-    """A DER UTF8String's text, or None."""
+    """The text of a DER UTF8String (tag 0x0C, the definite length in its
+    shortest form, nothing after it), or None."""
     if len(value) < 2 or value[0] != 0x0C:
         return None
     length, offset = value[1], 2
     if length & 0x80:
         size = length & 0x7F
-        if size == 0 or size > 4 or len(value) < 2 + size:
+        if size == 0 or size > 4 or len(value) < 2 + size or value[2] == 0:
             return None
         length, offset = int.from_bytes(value[2:2 + size], "big"), 2 + size
+        if length < 0x80:
+            return None   # DER: a length under 128 has the short form
     if len(value) != offset + length:
         return None
     try:
@@ -119,22 +123,30 @@ def _utf8string(value: bytes) -> str | None:
 def claims_of(bundle: Any, route: Any) -> CertificateIdentity | None:
     """The claims of the certificate a bundle carries, unverified, with ``route``
     the route whose trust root the verifier uses for it. None when there is no
-    readable certificate. Never raises on the bundle's content."""
+    readable certificate. Never raises: any exception from the certificate
+    library on a hostile certificate (a duplicate extension, a general name type
+    it does not support, malformed DER, anything) means "no readable
+    certificate", which the level-2 rules refuse with their codes."""
+    try:
+        return _claims_of(bundle, route)
+    except Exception:   # the library's errors on hostile input are many; each refuses
+        return None
+
+
+def _claims_of(bundle: Any, route: Any) -> CertificateIdentity | None:
     der = certificate_der(bundle)
     if der is None:
         return None
-    try:
-        certificate = x509.load_der_x509_certificate(der)
-        extensions = list(certificate.extensions)
-    except (ValueError, TypeError):
-        return None
+    certificate = x509.load_der_x509_certificate(der)
     claims: dict[str, str] = {}
     signer = None
-    for extension in extensions:
+    for extension in list(certificate.extensions):
         oid = extension.oid.dotted_string
         if isinstance(extension.value, x509.SubjectAlternativeName):
-            uris = extension.value.get_values_for_type(x509.UniformResourceIdentifier)
-            signer = uris[0] if len(uris) == 1 else None
+            # Exactly one name, and it is a URI: anything else is no identity.
+            names = list(extension.value)
+            only = names[0] if len(names) == 1 else None
+            signer = only.value if isinstance(only, x509.UniformResourceIdentifier) else None
         elif oid.startswith(_FULCIO) and oid[len(_FULCIO):] in _EXTENSIONS \
                 and isinstance(extension.value, x509.UnrecognizedExtension):
             text = _utf8string(extension.value.value)
@@ -142,6 +154,36 @@ def claims_of(bundle: Any, route: Any) -> CertificateIdentity | None:
                 claims[_EXTENSIONS[oid[len(_FULCIO):]]] = text
     return CertificateIdentity.from_claims(claims, issuer=claims.get("issuer"),
                                            signer=signer, route=route)
+
+
+#: The versions of the optional Sigstore library this verifier works with.
+SIGSTORE_REQUIREMENT = ">=4.6,<5"
+_SIGSTORE_RANGE = ((4, 6), (5, 0))
+
+
+def _installed_sigstore() -> str | None:
+    """The installed version of the ``sigstore`` distribution, or None."""
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+        try:
+            return version("sigstore")
+        except PackageNotFoundError:
+            return None
+    except Exception:   # a broken installation reads as not installed
+        return None
+
+
+def _supported(installed: str) -> bool:
+    numbers = []
+    for part in installed.split(".")[:2]:
+        digits = "".join(ch for ch in part if ch in "0123456789")
+        if not digits or not part.startswith(digits):
+            return False
+        numbers.append(int(digits))
+    if len(numbers) != 2:
+        return False
+    low, high = _SIGSTORE_RANGE
+    return low <= tuple(numbers) < high
 
 
 def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
@@ -163,14 +205,25 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
     if trusted_root is None:
         return BundleCheck("not_checked", "not checked: no Sigstore trusted root was given "
                                           "for the public-good route", NEEDS_TRUST_ROOT)
+    installed = _installed_sigstore()
+    if installed is None:
+        return BundleCheck("not_checked", "not checked: the optional Sigstore library is not "
+                                          f"installed; this verifier needs sigstore"
+                                          f"{SIGSTORE_REQUIREMENT} (pip install 'ztip[sigstore]')",
+                           NEEDS_SIGSTORE_LIBRARY)
+    if not _supported(installed):
+        return BundleCheck("not_checked", f"not checked: the Sigstore library {installed} is "
+                                          f"installed; this verifier needs sigstore"
+                                          f"{SIGSTORE_REQUIREMENT}", NEEDS_SIGSTORE_LIBRARY)
     try:
         from sigstore.models import Bundle, TrustedRoot
         from sigstore.verify import Verifier
         from sigstore.verify.policy import OIDCIssuerV2
         from sigstore_models.trustroot import v1 as trustroot_v1
-    except ImportError:
-        return BundleCheck("not_checked", "not checked: the optional Sigstore library is not "
-                                          "installed (pip install 'ztip[sigstore]')",
+    except Exception as exc:   # installed but unusable: say what was found
+        return BundleCheck("not_checked", f"not checked: the Sigstore library {installed} is "
+                                          f"installed but cannot be used ({_short(exc)}); "
+                                          f"this verifier needs sigstore{SIGSTORE_REQUIREMENT}",
                            NEEDS_SIGSTORE_LIBRARY)
     try:
         root = TrustedRoot(trustroot_v1.TrustedRoot.from_json(trusted_root))

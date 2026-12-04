@@ -3,10 +3,17 @@
 :func:`verify_receipt` takes everything as bytes and values (no paths, no
 network, no clock of its own) and returns a :class:`Report`: the one verdict
 from :func:`ztip.v2.verdict.evaluate`, with the level, the signing route, who
-signed each line, the covered enforcement window, every rule's result, and
-everything that was not checked, in plain words. :func:`as_text` and
-:func:`as_json` render it. The command (``ztip.cli``) reads the files, pins the
-trust anchors and maps the verdict to an exit code.
+signed each line, the covered enforcement window, the revocation list's age,
+every rule's result, and everything that was not checked, in plain words.
+:func:`as_text` and :func:`as_json` render it. The command
+(``ztip.v2.command``) reads the files, pins the trust anchors and maps the
+verdict to an exit code.
+
+Every value printed by :func:`as_text` that a receipt, a contract, a revocation
+list, a certificate or a file name controls goes through the one output
+function, :func:`ztip.v2.display.show`. The verdict is the last line, alone, one
+of the four words. A reader takes the verdict from the exit code or the JSON,
+never by searching the text.
 
 The verifier must never be obtained from the party being audited: install it
 from the public package index, pinned by hash (README, "Verifying a receipt").
@@ -14,12 +21,12 @@ from the public package index, pinned by hash (README, "Verifying a receipt").
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Mapping, Sequence
 
 from . import rules as R
+from .display import show
 from .model import ContractHistory, ContractVersion, JudgedRepository, TrustAnchors
 from .receipt import parse
 from .signatures import key_id, signed_by
@@ -28,15 +35,27 @@ from .statements import (
     BINDING_ENROLLMENT,
     BINDING_WITNESSED,
     EARLY_WARNING,
+    LEVEL_1,
     LEVEL_2,
-    ROUTE_GITHUB,
 )
 from .verdict import ACCEPTED, INCOMPLETE, PARTIAL, REFUSED, Inputs, Verdict, evaluate
 
-#: Exit codes of ``ztip verify-receipt``. 2 is a bad input (a file that cannot be
-#: read, a key that is not the one its fingerprint names, a malformed flag).
+#: Exit codes of ``ztip verify-receipt``. 0 means ACCEPTED and nothing else. 2 is
+#: bad input: something the auditor supplied about themselves (a flag, a path, an
+#: anchor file), and also help and version. 5 is an internal error: no verdict.
 EXIT_CODES = {ACCEPTED: 0, REFUSED: 1, INCOMPLETE: 3, PARTIAL: 4}
 EXIT_BAD_INPUT = 2
+EXIT_INTERNAL_ERROR = 5
+
+#: The level values the protocol defines; anything else is printed as unknown.
+KNOWN_LEVELS = (EARLY_WARNING, LEVEL_1, LEVEL_2)
+
+#: Rules that judge the claims of the signing certificate. On a certificate route
+#: whose bundle was not verified they are "claims read, certificate NOT
+#: verified", never "ok".
+CLAIM_RULES = ("R7", "R26", "R27", "R28", "R29", "R30")
+UNVERIFIED_CLAIMS = "claims read, certificate NOT verified"
+UNVERIFIED_CLAIMS_JSON = "claims-read-not-verified"
 
 #: What a receipt never shows, whatever the rules found: printed with every verdict.
 ALWAYS_NOT_CHECKED = (
@@ -45,13 +64,22 @@ ALWAYS_NOT_CHECKED = (
     "merges that bypassed the plane's check (the plane's branch audit shows those)",
 )
 
+#: The longest rule detail printed whole.
+_DETAIL = 400
+
 
 @dataclass(frozen=True)
 class Report:
-    """One verification: the verdict and what a reader needs to understand it."""
+    """One verification: the verdict and what a reader needs to understand it.
+
+    ``level`` is the level the completion claims, whatever its value; the
+    renderers print anything but the three known values as unknown.
+    ``claims_unverified`` is true on a certificate route whose bundle was not
+    verified. ``revocation`` is the revocation list's issue time and age at the
+    verifier's clock, when a list was read."""
 
     verdict: Verdict
-    level: str | None
+    level: Any
     route: str | None
     plane_id: str
     plane_key_id: str
@@ -60,6 +88,9 @@ class Report:
     signers: Mapping[str, str]
     not_checked: tuple[tuple[str, str], ...]
     limits: tuple[str, ...]
+    claims_unverified: bool = False
+    revocation: Mapping[str, Any] | None = None
+    revocation_given: bool = False
 
     @property
     def outcome(self) -> str:
@@ -74,17 +105,24 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
                    anchors: TrustAnchors, contracts: Sequence[bytes] = (),
                    tree: str | None = None, commit: str | None = None,
                    revocations: bytes | None = None,
+                   revocation_max_age: timedelta = R.DEFAULT_REVOCATION_MAX_AGE,
                    outputs: Mapping[str, bytes] | None = None,
+                   other_receipts: Sequence[bytes] = (),
                    other_acceptances: Sequence[Any] = (), now: datetime,
                    partial: bool = False) -> Report:
     """Judge ``receipt`` offline. ``contracts`` are contract files' exact bytes;
-    which one is current comes from the plane's signed acceptance. Never raises
-    on the content of the receipt, the contracts or the revocation list."""
+    which one is current comes from the plane's signed acceptance.
+    ``other_receipts`` are other receipt files for the same tree (rule R23): each
+    counts only if its acceptance line verifies under the plane's acceptance key,
+    and one that does not refuses the verdict. Never raises on the content of the
+    receipt, the contracts, the revocation list or the other receipts."""
     history = ContractHistory(tuple(ContractVersion.from_bytes(c) for c in contracts))
     verdict = evaluate(Inputs(receipt=receipt, repository=repository, plane_id=plane_id,
                               contracts=history, tree=tree, commit=commit,
                               outputs=outputs, other_acceptances=tuple(other_acceptances),
-                              now=now, revocations=revocations, anchors=anchors),
+                              other_receipts=tuple(other_receipts), now=now,
+                              revocations=revocations, revocation_max_age=revocation_max_age,
+                              anchors=anchors),
                        partial=partial)
     parsed = parse(receipt)
     completion = parsed.statement("completion")
@@ -106,13 +144,23 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
     if btype == BINDING_WITNESSED:
         limits.append("the build's identity independently of the plane: on the "
                       "plane-witnessed route the plane checked the build's token")
+    claims_unverified = btype == BINDING_CERTIFICATE and "completion" not in signers
     if btype == BINDING_CERTIFICATE:
         limits.append("revocations in the signing instance's trust root since the snapshot "
                       "the verifier was given")
+        if claims_unverified:
+            limits.append("the signing certificate: its claims were read and judged, but the "
+                          "certificate, its chain and its timestamp were NOT verified")
     time_verified = R._get(acceptance, "predicate", "timeVerified")
+    issued = (by_id["R3"].facts or {}).get("revocationList")
+    revocation = None
+    if isinstance(issued, datetime):
+        age = now - issued
+        revocation = {"issuedOn": _iso(issued), "ageSeconds": int(age.total_seconds()),
+                      "ageDays": age.days, "maxAgeDays": revocation_max_age.days}
     return Report(
         verdict=verdict,
-        level=level if isinstance(level, str) else None,
+        level=level,
         route=route,
         plane_id=plane_id,
         plane_key_id=key_id(anchors.plane_key),
@@ -121,6 +169,9 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
         signers=signers,
         not_checked=not_checked,
         limits=tuple(limits),
+        claims_unverified=claims_unverified,
+        revocation=revocation,
+        revocation_given=revocations is not None,
     )
 
 
@@ -137,7 +188,8 @@ def _route(completion: Any) -> str | None:
 def acceptances_of(receipts: Sequence[bytes], anchors: TrustAnchors) -> tuple[list[Any], str]:
     """The acceptance statements of other receipts for the same tree (rule R23),
     each only if its acceptance line verifies under the plane's acceptance key.
-    Returns ``(acceptances, "")`` or ``([], why)`` for the first one that does not."""
+    Returns ``(acceptances, "")`` or ``([], why)`` for the first one that does not.
+    The verdict does the same itself for ``Inputs.other_receipts``."""
     found = []
     for number, data in enumerate(receipts, start=1):
         line = parse(data).line("acceptance")
@@ -149,9 +201,15 @@ def acceptances_of(receipts: Sequence[bytes], anchors: TrustAnchors) -> tuple[li
     return found, ""
 
 
+def _level_known(report: Report) -> bool:
+    return isinstance(report.level, str) and report.level in KNOWN_LEVELS
+
+
 def _level_label(report: Report) -> str:
     if report.level is None:
-        return "unknown"
+        return "unknown (none given)"
+    if not _level_known(report):
+        return f'unknown "{show(report.level)}"'
     if report.level == LEVEL_2:
         if report.route == "plane-witnessed":
             return "level-2 (plane-witnessed: identity checked by the plane)"
@@ -186,46 +244,72 @@ def _enforcement(report: Report) -> str:
     return "not established"
 
 
+def _status(report: Report, result: R.RuleResult) -> tuple[str, str]:
+    """A rule's result for the text and for the JSON."""
+    if result.status == R.OK and report.claims_unverified and result.rule in CLAIM_RULES:
+        return UNVERIFIED_CLAIMS, UNVERIFIED_CLAIMS_JSON
+    return ({R.OK: "ok", R.REFUSED: "REFUSED", R.NOT_CHECKED: "not checked"}[result.status],
+            result.status)
+
+
+def _signers(report: Report) -> dict:
+    return {kind: signer for kind, signer in report.signers.items()}
+
+
 def as_json(report: Report) -> dict:
     """The report as a JSON-ready object (``--json``)."""
     verdict = report.verdict
-    return {
+    known = _level_known(report)
+    document = {
         "verdict": verdict.outcome,
         "exitCode": report.exit_code,
-        "level": report.level,
+        "level": report.level if known else "unknown",
         "route": report.route,
+        "certificate": (None if report.route not in ("github", "public-good")
+                        else UNVERIFIED_CLAIMS_JSON if report.claims_unverified
+                        else "verified"),
         "plane": {"id": report.plane_id, "acceptanceKey": report.plane_key_id},
         "timeVerified": report.time_verified,
         "tree": report.tree,
         "enforcement": _enforcement(report),
         "window": _window(report),
+        "revocationList": dict(report.revocation) if report.revocation else None,
         "codes": list(verdict.codes),
-        "signers": dict(report.signers),
-        "rules": [{"id": r.rule, "result": r.status, "codes": list(r.codes),
+        "signers": _signers(report),
+        "rules": [{"id": r.rule, "result": _status(report, r)[1], "codes": list(r.codes),
                    "detail": r.detail} for r in verdict.results],
         "notChecked": [{"rule": rule, "detail": detail} for rule, detail in report.not_checked],
         "limits": list(report.limits),
     }
+    if not known and report.level is not None:
+        document["levelClaimed"] = show(report.level)
+    return document
 
 
 def as_text(report: Report, *, receipt_name: str = "") -> str:
-    """The report in plain words, one line per rule, then the verdict and
-    everything not checked."""
+    """The report in plain words: what was judged, one line per rule, the window,
+    the revocation list's age, everything not checked, a summary, and last, alone
+    on its line, the verdict (``ACCEPTED``, ``REFUSED``, ``INCOMPLETE`` or
+    ``PARTIAL``). Every value is printed through :func:`ztip.v2.display.show`."""
     verdict = report.verdict
     out = []
     if receipt_name:
-        out.append(f"receipt      {_safe(receipt_name)}")
+        out.append(f"receipt      {show(receipt_name)}")
     out.append(f"level        {_level_label(report)}")
-    out.append(f"route        {report.route or 'unknown'}")
-    out.append(f"plane        {_safe(report.plane_id)}, acceptance key {report.plane_key_id}")
+    out.append(f"route        {show(report.route or 'unknown')}")
+    if report.claims_unverified:
+        out.append(f"certificate  {UNVERIFIED_CLAIMS}")
+    out.append(f"plane        {show(report.plane_id)}, acceptance key "
+               f"{show(report.plane_key_id)}")
     for kind in ("enrollment", "completion", "witness", "acceptance"):
         if kind in report.signers:
-            out.append(f"signed       {kind}: {report.signers[kind]}")
+            out.append(f"signed       {kind}: {show(report.signers[kind])}")
     for result in verdict.results:
-        status = {"ok": "ok", "refused": "REFUSED", "not_checked": "not checked"}[result.status]
-        codes = f" [{', '.join(result.codes)}]" if result.codes else ""
-        detail = f"  {_clean(result.detail)}" if result.detail else ""
-        out.append(f"{result.rule:<14}{status}{codes}{detail}")
+        status = _status(report, result)[0]
+        codes = f" [{', '.join(show(c) for c in result.codes)}]" if result.codes else ""
+        detail = f"  {show(result.detail, _DETAIL)}" if result.detail \
+            and status != UNVERIFIED_CLAIMS else ""
+        out.append(f"{show(result.rule):<14}{status}{codes}{detail}")
     window = _window(report)
     if window is not None:
         start, end = verdict.window
@@ -233,23 +317,44 @@ def as_text(report: Report, *, receipt_name: str = "") -> str:
                    f"({_duration(end - start)})")
     else:
         out.append(f"window       runtime enforcement {_enforcement(report)}")
-    line = f"{verdict.outcome:<13}{_level_label(report)}"
-    if verdict.outcome == ACCEPTED:
-        line += f", accepted by plane {_safe(report.plane_id)}"
-        if report.time_verified:
-            line += f" at {report.time_verified}"
-    elif verdict.codes:
-        line += ": " + ", ".join(verdict.codes)
-    out.append(line)
-    items = [f"{rule}: {_clean(detail)}" for rule, detail in report.not_checked]
-    if report.route == ROUTE_GITHUB and not any(
-            "timestamp-capable helper" in item for item in items):
-        items.append("the GitHub instance's certificate chain and signed timestamp: needs the "
-                     "timestamp-capable helper")
+    out.append("revocations  " + _revocation_line(report))
+    items = [f"{show(rule)}: {show(detail, _DETAIL)}" for rule, detail in report.not_checked]
     items.extend(report.limits)
     for i, item in enumerate(items):
         out.append(("NOT CHECKED  " if i == 0 else "             ") + item)
+    if verdict.outcome == ACCEPTED:
+        summary = f"{_level_label(report)}, accepted by plane {show(report.plane_id)}"
+        if report.time_verified:
+            summary += f" at {show(report.time_verified)}"
+    elif verdict.outcome == REFUSED:
+        summary = "refused: " + ", ".join(show(c) for c in verdict.codes)
+    else:
+        label = "partial" if verdict.outcome == PARTIAL else "not accepted"
+        summary = f"{label}: not checked " + ", ".join(show(r) for r in verdict.not_checked)
+    out.append(f"summary      {summary}")
+    out.append(_verdict_word(verdict.outcome))
     return "\n".join(out) + "\n"
+
+
+def _verdict_word(outcome: str) -> str:
+    """The last line: exactly one of the four verdict words."""
+    if outcome not in EXIT_CODES:
+        raise ValueError("not a verdict")
+    return outcome
+
+
+def _revocation_line(report: Report) -> str:
+    if report.revocation is not None:
+        r = report.revocation
+        span = timedelta(seconds=max(r["ageSeconds"], 0))
+        age = (f"{r['ageDays']} days old ({_duration(span)})" if r["ageSeconds"] >= 0
+               else f"dated {_duration(-timedelta(seconds=r['ageSeconds']))} after the "
+                    "verifier's clock")
+        return (f"list issued {r['issuedOn']}, {age} at the verifier's clock "
+                f"(maximum {r['maxAgeDays']} days)")
+    if not report.revocation_given:
+        return "no list was given: revocation not checked"
+    return "the list given could not be used (see R3)"
 
 
 def _duration(span) -> str:
@@ -260,20 +365,10 @@ def _duration(span) -> str:
     hours, rest = divmod(rest, 3600)
     minutes, seconds = divmod(rest, 60)
     parts = [f"{days} d" if days else "", f"{hours} h" if hours else "",
-             f"{minutes} min" if minutes else "", f"{seconds} s"]
+             f"{minutes} min" if minutes else "", f"{seconds} s" if seconds or not
+             (days or hours or minutes) else ""]
     return " ".join(p for p in parts if p)
 
 
-def _clean(text: str) -> str:
-    """A detail line as one printable ASCII line: anything else is escaped, so a
-    value from a statement can never print a line that looks like a verdict."""
-    return text if text.isprintable() and text.isascii() else json.dumps(text)[1:-1]
-
-
-def _safe(value: Any) -> str:
-    text = value if isinstance(value, str) else repr(value)
-    return text if text.isprintable() and text.isascii() else json.dumps(text)
-
-
 __all__ = ["Report", "verify_receipt", "acceptances_of", "as_json", "as_text", "EXIT_CODES",
-           "EXIT_BAD_INPUT", "PARTIAL", "INCOMPLETE"]
+           "EXIT_BAD_INPUT", "EXIT_INTERNAL_ERROR", "PARTIAL", "INCOMPLETE"]

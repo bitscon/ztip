@@ -32,7 +32,7 @@ beside `sha256` are ignored.
 | `gate.id` | yes | The gate id, restricted characters ([identifiers](identifiers.md)). The completion's `issuer.id` must be `zti-gate:` followed by this id (R7). |
 | `key` | yes | The public key. |
 | `key.algorithm` | yes | `ed25519`. |
-| `key.publicKey` | yes | The raw 32-byte public key, standard base64 with padding. |
+| `key.publicKey` | yes | The raw 32-byte public key, standard base64 with padding. Never a small-order or non-canonical encoding (below). |
 | `key.keyId` | yes | `SHA256:<hex>`, the subject digest, the same form as the evidence-pack fingerprint. A `keyid` in a DSSE envelope only narrows the search for a key; it never decides. |
 | `repositories` | yes | The repository names this key may issue completions for, restricted characters. The completion's `repository.name` must be one of them (R7). |
 | `ceiling` | yes | `early-warning` or `level-1`: the highest level a completion signed by this key may claim (R8). An enrolled key never reaches `level-2`. |
@@ -47,6 +47,21 @@ beside `sha256` are ignored.
 | `issuedOn` | yes | When the plane signed this enrollment; no later than `timeVerified` (R3). |
 
 Times are RFC 3339, UTC, `Z` suffix. Unknown fields are ignored.
+
+## Keys that must never be enrolled
+
+A plane MUST NOT enroll a small-order or non-canonical Ed25519 public key, and a verifier
+MUST refuse one wherever a key is loaded or named. With a small-order key enrolled (the
+identity point's encoding, for one), the signature made of the identity's encoding and 32
+zero bytes verifies for any message under RFC 8032's check, and common Ed25519 libraries
+accept such a key; a non-canonical encoding (a y coordinate at or above 2^255 - 19, or
+x = 0 with the sign bit set) names a point that has another encoding, so two key ids would
+stand for one key. The refused encodings are a fixed table, not curve arithmetic:
+[`ztip/v2/keys.py`](../../ztip/v2/keys.py) lists the eight small-order encodings (with its
+sources) and enumerates every non-canonical one. A plane-signed enrollment that names one
+is refused `KEY_INVALID` (R2) and the key is never used; a revocation list that names one by
+its id is refused `KEY_INVALID` (R3); as a verifier's own trust-anchor file it is bad input.
+The vectors `refuse-key-invalid-*` enroll the identity point.
 
 ## Worked example
 

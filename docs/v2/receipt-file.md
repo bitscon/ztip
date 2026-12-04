@@ -59,7 +59,7 @@ The exact forms ZTIP writes, and the only ones it accepts:
 
 | Carrier | Accepted for |
 |---|---|
-| A DSSE envelope whose `payloadType` is exactly `application/vnd.in-toto+json`, with a payload in plain standard (or URL-safe) base64 holding one strict JSON statement | every line |
+| A DSSE envelope whose `payloadType` is exactly `application/vnd.in-toto+json`, with a payload in base64 as DSSE allows it (below) holding one strict JSON statement | every line |
 | A Sigstore bundle of media type exactly `application/vnd.dev.sigstore.bundle.v0.3+json` whose `dsseEnvelope` is such an envelope | a completion bound by `oidc-certificate` only |
 
 Everything else below is recognised, read and counted, and refused when it holds an in-toto
@@ -72,12 +72,30 @@ type in another letter case, or with white space around it, counts as the kind i
 | A DSSE envelope with the predicate-specific in-toto type `application/vnd.in-toto.<predicate>+json` | in-toto's envelope specification allows it beside `application/vnd.in-toto+json` |
 | A DSSE envelope with the in-toto type in another letter case, with white space around it, or with a parameter (`; charset=utf-8`) | media types are compared case-insensitively, and many readers trim or drop parameters |
 | A DSSE envelope with any other `payloadType` (`application/json`, `text/plain`, ...) whose payload decodes to a statement | in-toto tells consumers to rely on `predicateType`, not on the media type |
-| A payload in URL-safe base64, without padding, or with white space or line breaks in it | DSSE allows either alphabet, and lenient decoders skip white space and missing padding |
+| A payload in base64 without its padding, with non-zero pad bits, mixing the two alphabets, or with white space or line breaks in it | lenient decoders skip white space and missing padding and ignore pad bits |
 | A payload that is JSON a lenient reader takes (a byte order mark, duplicate member names) | most JSON readers accept both |
 | A Sigstore bundle of an older or other spelling: `application/vnd.dev.sigstore.bundle+json;version=0.1`, `application/vnd.dev.sigstore.bundle+json;version=0.2`, `application/vnd.dev.sigstore.bundle+json;version=0.3`, the v0.3 type in another letter case, with spaces, or any other media type, whenever it has a `dsseEnvelope` | Sigstore's bundle format requires clients to accept the three older spellings, and a reader that looks for `dsseEnvelope` reads any of them |
 | A bare statement: a line that is itself an in-toto statement, not an envelope | a reader that looks for `predicateType` reads it |
 | A line with more than one of the above (envelope members beside a `dsseEnvelope`, or beside statement members) | each part is read: the line is refused, and every statement in it counts |
 | A line that is not strict JSON (duplicate member names, a lone surrogate) but that a lenient JSON reader reads | the line is refused (R1), and a statement a lenient reader would find in it still counts |
+
+## Base64
+
+DSSE v1.0.2 says: "Either standard or URL-safe base64 encodings are allowed. Signers may use
+either, and verifiers MUST accept either." Its Base64 is RFC 4648, whose section 3.2 requires
+the `=` padding unless the referring specification says otherwise, and DSSE does not. So a
+`payload` or `sig` value, and a certificate's `rawBytes` in a bundle, is accepted when it is:
+
+- in one alphabet, standard (`A-Z a-z 0-9 + /`) or URL-safe (`A-Z a-z 0-9 - _`), never both;
+- padded with `=` to a multiple of four characters;
+- canonical: exactly what encoding its bytes in that alphabet gives, so the pad bits are zero
+  (RFC 4648 section 3.5), and there is no white space.
+
+Every other form is refused (R1, `ENVELOPE_INVALID`; a `sig` in such a form verifies nothing,
+so R2 refuses it too), and a statement found in one still counts. Vectors:
+`settled-base64-url-safe-*` (every envelope in URL-safe base64: accepted) and
+`settled-base64-unpadded-*` (every envelope without padding: refused); every other vector is
+the standard alphabet, padded.
 
 ## Strict JSON
 

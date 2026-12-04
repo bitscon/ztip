@@ -12,7 +12,7 @@
     "plane": {
       "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
     },
-    "issuedOn": "2026-12-04T00:00:00Z",
+    "issuedOn": "2026-12-03T18:00:00Z",
     "revoked": [
       {
         "keyId": "SHA256:91384c411e5af29648f17f922b402655b11ecaec1b33fc45796241963f95f202",

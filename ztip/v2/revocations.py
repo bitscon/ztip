@@ -10,8 +10,11 @@ plane's ``timeVerified`` is ``KEY_REVOKED``.
 :func:`read` checks everything about the list before any entry is believed: the
 size cap, the framing, the strict JSON, the exact envelope, the plane
 acceptance key's signature, the schema, that its subject is that key and that it
-comes from the expected plane, and that no key is listed twice. It never raises
-on the file's content.
+comes from the expected plane, that no key is listed twice, and that no key it
+names is a small-order or non-canonical key (``ztip.v2.keys``: such a key must
+never have been enrolled, and a list naming one is refused ``KEY_INVALID``). It
+never raises on the file's content. How fresh the list must be is rule R3's
+question: it depends on the verifier's clock.
 """
 
 from __future__ import annotations
@@ -21,7 +24,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Mapping
 
+from . import codes as C
 from . import jsonio, schema
+from .keys import UNSAFE_KEY_REASON, is_unsafe_key_id
 from .limits import MAX_REVOCATION_BYTES
 from .receipt import decode_base64
 from .signatures import signed_by
@@ -45,6 +50,24 @@ class RevocationList:
 
 def read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList | None, str]:
     """The verified list in ``data``, or ``(None, why)``."""
+    listed, why, _ = read_coded(data, plane_key=plane_key, plane_id=plane_id)
+    return listed, why
+
+
+def read_coded(data: Any, *, plane_key: Any, plane_id: Any
+               ) -> tuple[RevocationList | None, str, str | None]:
+    """The verified list in ``data``, or ``(None, why, code)``: ``KEY_INVALID`` for a
+    list that names a small-order or non-canonical key, ``KEY_REVOKED`` (the
+    key's status is unknown) for every other list that cannot be used."""
+    listed, why = _read(data, plane_key=plane_key, plane_id=plane_id)
+    if listed is not None:
+        return listed, "", None
+    code = C.KEY_INVALID if why.startswith("the revocation list names " + UNSAFE_KEY_REASON) \
+        else C.KEY_REVOKED
+    return None, why, code
+
+
+def _read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList | None, str]:
     from .rules import parse_time  # one time reader for the whole package
 
     if not isinstance(data, (bytes, bytearray)):
@@ -91,6 +114,9 @@ def read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList | 
             return None, "a time in the revocation list is not RFC 3339 UTC"
         if entry["keyId"] in revoked:
             return None, "the revocation list names a key twice"
+        if is_unsafe_key_id(entry["keyId"]):
+            return None, (f"the revocation list names {UNSAFE_KEY_REASON}, which no plane may "
+                          "have enrolled")
         if when > issued_on:
             return None, "the revocation list revokes a key from after its own issue time"
         revoked[entry["keyId"]] = when

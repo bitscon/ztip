@@ -15,9 +15,18 @@ exists for a SHA-1 (40 hex) and a SHA-256 (64 hex) repository.
 Certificate-route vectors come from an in-process stand-in for a Sigstore instance
 (`scripts/v2_mock_sigstore.py`), never from a public service: the public-good vectors
 verify only against `trust/public-good-trusted-root.json` here, and need the optional
-Sigstore library (`ztip[sigstore]`). The GitHub-route vectors carry a test-only
-placeholder where a signed timestamp would be: this verifier does not check that
-route, so their verdict is INCOMPLETE.
+Sigstore library (`ztip[sigstore]`).
+
+The GitHub-route vectors (`incomplete-github-*`) are structure only and non-normative
+(`"normative": false` in the manifest). They carry a test-only placeholder where a
+signed RFC 3161 timestamp would be, so a verifier that checks timestamps refuses them,
+and this verifier, which does not check that route, gives INCOMPLETE. They show the
+bundle's shape and the claims the rules read, nothing more: the in-process stand-in
+has no timestamp authority, and no timestamp-capable verifier was available offline
+to prove one it issued. Regenerate them with a real signed timestamp under the
+stand-in's own root when the timestamp-capable helper exists.
+
+Every list of codes is sorted: that is the order the verifier prints them in.
 
 ## Passing receipts
 
@@ -31,8 +40,22 @@ route, so their verdict is INCOMPLETE.
 | `pass-plane-witnessed-sha256` | level 2, plane-witnessed route | ACCEPTED |
 | `pass-public-good-sha1` | level 2, public-good route (needs the optional Sigstore library) | ACCEPTED |
 | `pass-public-good-sha256` | level 2, public-good route (needs the optional Sigstore library) | ACCEPTED |
-| `incomplete-github-sha1` | level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper | INCOMPLETE |
-| `incomplete-github-sha256` | level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper | INCOMPLETE |
+| `incomplete-github-sha1` | level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper; structure only, non-normative (its signed timestamp is a placeholder) | INCOMPLETE |
+| `incomplete-github-sha256` | level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper; structure only, non-normative (its signed timestamp is a placeholder) | INCOMPLETE |
+| `settled-base64-url-safe-sha1` | DSSE base64: every envelope in padded URL-safe base64, which DSSE v1.0.2 says a verifier MUST accept | ACCEPTED |
+| `settled-base64-url-safe-sha256` | DSSE base64: every envelope in padded URL-safe base64, which DSSE v1.0.2 says a verifier MUST accept | ACCEPTED |
+| `settled-base64-unpadded-sha1` | DSSE base64: every envelope in the standard alphabet without padding, which RFC 4648 does not allow DSSE to omit | REFUSED |
+| `settled-base64-unpadded-sha256` | DSSE base64: every envelope in the standard alphabet without padding, which RFC 4648 does not allow DSSE to omit | REFUSED |
+| `settled-other-receipt-unsigned-sha1` | bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input | REFUSED |
+| `settled-other-receipt-unsigned-sha256` | bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input | REFUSED |
+| `settled-failed-codes-sorted-sha1` | a FAILED acceptance's codes are copied into the verdict, sorted | REFUSED |
+| `settled-failed-codes-sorted-sha256` | a FAILED acceptance's codes are copied into the verdict, sorted | REFUSED |
+| `settled-certificate-two-uris-sha1` | public-good: the certificate's alternative name holds two URIs, not exactly one | REFUSED |
+| `settled-certificate-two-uris-sha256` | public-good: the certificate's alternative name holds two URIs, not exactly one | REFUSED |
+| `settled-revocations-future-sha1` | the revocation list is dated a second past the verifier's clock plus the five-minute skew | REFUSED |
+| `settled-revocations-future-sha256` | the revocation list is dated a second past the verifier's clock plus the five-minute skew | REFUSED |
+| `settled-revocations-stale-sha1` | the revocation list is more than 7 days old at the verifier's clock | PARTIAL |
+| `settled-revocations-stale-sha256` | the revocation list is more than 7 days old at the verifier's clock | PARTIAL |
 
 ## One receipt for every reason code
 
@@ -60,6 +83,7 @@ with a FAILED acceptance carrying that code, and the verifier reports it.
 | `IDENTIFIER_INVALID` | plane | `refuse-identifier-invalid-sha1` | `refuse-identifier-invalid-sha256` | reported by the plane: offline, an identifier outside the rule also fails its schema pattern (STATEMENT_INVALID; see below) |
 | `ISSUER_PROFILE_TOO_OLD` | R20 | `refuse-issuer-profile-too-old-sha1` | `refuse-issuer-profile-too-old-sha256` | the contract's minimum issuer profile is above the issuer's |
 | `KEY_EXPIRED` | R3 | `refuse-key-expired-sha1` | `refuse-key-expired-sha256` | the gate key's enrollment had expired at timeVerified |
+| `KEY_INVALID` | R2 | `refuse-key-invalid-sha1` | `refuse-key-invalid-sha256` | the plane enrolled the small-order identity point as the gate key, and the completion carries the trivial signature it accepts |
 | `KEY_REVOKED` | R3 | `refuse-key-revoked-sha1` | `refuse-key-revoked-sha256` | the revocation list revokes the gate key before timeVerified |
 | `LEGACY_UNSIGNED` | plane | `refuse-legacy-unsigned-sha1` | `refuse-legacy-unsigned-sha256` | reported by the plane: an unsigned old-format receipt is judged by the plane, and its FAILED acceptance carries the code |
 | `LEVEL_INSUFFICIENT` | R9 | `refuse-level-insufficient-sha1` | `refuse-level-insufficient-sha256` | an early-warning completion under a contract that needs level-1 |
@@ -99,3 +123,17 @@ its schema as well, so the offline vector gives both codes.
 | `CHECK_SOURCE_UNTRUSTED` | R0, R14 | `offline-check-source-untrusted-sha1` | `offline-check-source-untrusted-sha256` | a check definition comes from the tree under test |
 | `IDENTIFIER_INVALID` | R0, R17 | `offline-identifier-invalid-sha1` | `offline-identifier-invalid-sha256` | an input attestation's address holds characters outside the identifier rule |
 | `PREDICATE_UNKNOWN` | R0, R4 | `offline-predicate-unknown-sha1` | `offline-predicate-unknown-sha256` | the completion is an in-toto Statement v0.1 |
+
+## Settled ambiguities and rulings
+
+Each shows one point the documents now state, for both tree sizes.
+
+| SHA-1 vector | SHA-256 vector | Verdict | Codes | What it shows |
+|---|---|---|---|---|
+| `settled-base64-unpadded-sha1` | `settled-base64-unpadded-sha256` | REFUSED | `ENVELOPE_INVALID`, `SIGNATURE_INVALID` | DSSE base64: every envelope in the standard alphabet without padding, which RFC 4648 does not allow DSSE to omit |
+| `settled-base64-url-safe-sha1` | `settled-base64-url-safe-sha256` | ACCEPTED | none | DSSE base64: every envelope in padded URL-safe base64, which DSSE v1.0.2 says a verifier MUST accept |
+| `settled-certificate-two-uris-sha1` | `settled-certificate-two-uris-sha256` | REFUSED | `REPOSITORY_MISMATCH`, `SIGNER_NOT_ALLOWED` | public-good: the certificate's alternative name holds two URIs, not exactly one |
+| `settled-failed-codes-sorted-sha1` | `settled-failed-codes-sorted-sha256` | REFUSED | `NONCE_REUSED`, `TIME_INVALID` | a FAILED acceptance's codes are copied into the verdict, sorted |
+| `settled-other-receipt-unsigned-sha1` | `settled-other-receipt-unsigned-sha256` | REFUSED | `SIGNATURE_INVALID` | bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input |
+| `settled-revocations-future-sha1` | `settled-revocations-future-sha256` | REFUSED | `TIME_INVALID` | the revocation list is dated a second past the verifier's clock plus the five-minute skew |
+| `settled-revocations-stale-sha1` | `settled-revocations-stale-sha256` | PARTIAL | none | the revocation list is more than 7 days old at the verifier's clock |

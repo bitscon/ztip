@@ -611,7 +611,7 @@ def revocations_example() -> dict:
         "predicateType": ZTIP + "revocations/v1",
         "predicate": {
             "plane": {"id": PLANE_ID},
-            "issuedOn": "2026-12-04T00:00:00Z",
+            "issuedOn": "2026-12-03T18:00:00Z",
             "revoked": [{"keyId": key_id(public_key(EPHEMERAL_SECRET)),
                          "revokedOn": "2026-11-30T12:00:00Z", "reason": "retired"}],
         },
