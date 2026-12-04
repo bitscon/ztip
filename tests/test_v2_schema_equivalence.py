@@ -26,10 +26,13 @@ from ztip.v2 import identifiers, schema  # noqa: E402
 
 EXAMPLES = REPO_ROOT / "examples" / "v2"
 BASES = {
-    "completion": ["completion-level-1-pass.json", "completion-level-1-refusal.json"],
+    "completion": ["completion-level-1-pass.json", "completion-level-1-refusal.json",
+                   "completion-level-2-github.json", "completion-level-2-plane-witnessed.json"],
     "enrollment": ["gate-key-level-1.json"],
-    "acceptance": ["acceptance-level-1-pass.json", "acceptance-level-1-refusal.json"],
-    "contract": ["contracts/contract-terms-v7.json"],
+    "acceptance": ["acceptance-level-1-pass.json", "acceptance-level-1-refusal.json",
+                   "acceptance-level-2-plane-witnessed.json"],
+    "contract": ["contracts/contract-terms-v7.json", "contracts/contract-terms-level-2.json"],
+    "witness": ["witness-level-2-plane-witnessed.json"],
 }
 
 SCALARS = [None, True, False, 0, 1, -1, 1.0, 2.5, 2 ** 64, "", "x", [], ["x"], {}, {"x": 1}]

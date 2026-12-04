@@ -22,6 +22,12 @@ MAX_CHECKS = 256
 #: list a few directories; 256 leaves room for generated lists.
 MAX_PATH_PATTERNS = 256
 
+#: Level 2: signing workflows a contract allows, and approved commits of each.
+#: An operator approves each release of the signing workflow; 64 commits is
+#: years of releases, and older ones should be removed as they are retired.
+MAX_SIGNERS = 8
+MAX_SIGNER_DIGESTS = 64
+
 #: Repositories one gate key is enrolled for. A gate serves one developer
 #: machine; a developer working across more repositories enrolls again.
 MAX_REPOSITORIES = 256

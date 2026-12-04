@@ -18,6 +18,7 @@ generated from it by `scripts/generate-identifier-schema.py`; a test fails if th
 | Version label: `contract.version`, software and plane versions | ASCII letters, digits, `.` `_` `-` `+` `~`; the first character a letter or digit | 1 to 64 | `label` |
 | HTTPS URI: a level-2 issuer id, `resourceUri`, `policy.uri`, `inputAttestations[].uri`, a contract's `repository.uri` | `https://`, a host of letters, digits, `.` and `-`, an optional port, then path, query and fragment of letters, digits, `-` `.` `_` `~` `!` `*` `+` `,` `=` `:` `@` `/` `?` and `%XX` escapes | 1 to 2048 | `httpsUri` |
 | Contract path pattern | see [contract terms](contract-terms-v1.md#path-patterns) | 1 to 1024 | `pathPattern` |
+| Git ref: a level-2 completion's `source.ref`, a witness's `sourceRepositoryRef` | `refs/` then segments of ASCII letters, digits, `.` `_` `-` joined by `/`; no segment empty, made of dots only or starting with `-` (a branch with other characters cannot reach level 2) | 1 to 255 | `gitRef` |
 
 No other character: no space, quote, backslash, `$`, `(`, `)`, `;`, `&`, `'`, backtick,
 control character, invisible or right-to-left character, nothing outside ASCII, in any
@@ -33,10 +34,11 @@ schemas to list the same fields.
 
 | Statement | Fields |
 |---|---|
-| Completion | `repository.name`; `issuer.id` (`gateIssuerId` or `httpsUri`); `issuer.software` names (`namePart`) and versions (`label`); `contract.version` (`label`); `checks[].id`; `enforcement.session` |
+| Completion | `repository.name`; `issuer.id` (`gateIssuerId` or `httpsUri`); `issuer.software` names (`namePart`) and versions (`label`); `contract.version` (`label`); `checks[].id`; `enforcement.session`; `source.ref` (`gitRef`) |
 | Enrollment | `gate.id`; `repositories[]` |
 | Acceptance | `verifier.version` names and versions; `resourceUri`; `policy.uri`; `inputAttestations[].uri`; `https://zerotrustintelligence.io/ztip/session.id` |
-| Contract terms | `repository.name`; `repository.uri`; `checks[].id`; `forbiddenPaths[]`; `allowedPaths[]` |
+| Contract terms | `repository.name`; `repository.uri`; `checks[].id`; `forbiddenPaths[]`; `allowedPaths[]`; `level2.signers[].uri` |
+| Witness | `token.issuer`; `claims.buildSignerUri`, `claims.sourceRepositoryUri`, `claims.runInvocationUri` (`httpsUri`); `claims.runnerEnvironment` (`namePart`); `claims.sourceRepositoryRef` (`gitRef`); `claims.buildTrigger` (`eventKind`) |
 
 ## One definition for the protocol and the product
 

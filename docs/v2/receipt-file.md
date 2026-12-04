@@ -21,7 +21,20 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
 - **Lines are found by predicate type, never by position.** Line 1, 2 and 3 in this
   document are names, not places: the enrollment is the line whose statement has predicate
   type `https://zerotrustintelligence.io/ztip/gate-key/v1`, the completion
-  `.../ztip/completion/v1`, the acceptance `https://slsa.dev/verification_summary/v1`.
+  `.../ztip/completion/v1`, the acceptance `https://slsa.dev/verification_summary/v1`, and
+  at level 2 on the `plane-witnessed` route the witness `.../ztip/witness/v1`
+  ([witness](witness-v1.md)), signed by the plane's level-2 witness key.
+- **Level 2 on a certificate route.** On the `github` and `public-good` routes the
+  completion line is a Sigstore bundle, media type
+  `application/vnd.dev.sigstore.bundle.v0.3+json`, whose `dsseEnvelope` member is the
+  completion's DSSE envelope and whose `verificationMaterial` carries the short-lived
+  certificate and its log entry or signed timestamp. A verifier reads the envelope inside
+  as it reads any other line; the line digest is still the SHA-256 of the whole line. The
+  in-toto bundle format says each line SHOULD be an envelope; ZTIP departs from that here
+  because the certificate must travel with the signature and the Sigstore bundle is the
+  form Sigstore clients write and verify. A plain in-toto reader ignores such a line, as it
+  must ignore lines it does not recognise. A bundle of another media type, or one without
+  a `dsseEnvelope`, is ignored.
 - **Unknown lines are ignored.** A line whose statement has another predicate type is
   ignored, so that later profiles can add lines. It must still be a valid envelope whose
   payload is one strict JSON statement with a `predicateType` string (R0, R1).
@@ -35,8 +48,8 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
   (`ENVELOPE_INVALID`, R1): a reader comparing media types loosely would read that line,
   and two readers must never find different statements in the same file.
 - **Two lines of one known type are refused** (`STATEMENT_INVALID`, R0). A receipt holds
-  at most one enrollment, exactly one completion and at most one acceptance; a verifier
-  never chooses between two.
+  at most one enrollment, exactly one completion, at most one witness and at most one
+  acceptance; a verifier never chooses between two.
 
 ## Strict JSON
 
@@ -81,6 +94,8 @@ and uniqueness is checked in linear time. The values are in
 | `MAX_REPOSITORIES` | 256 | repositories one gate key is enrolled for; a gate serves one developer machine |
 | `MAX_ISSUER_CODES` | 7 | reason codes in a completion: the issuer vocabulary has seven, each listed once |
 | `MAX_ACCEPTANCE_CODES` | 64 | reason codes in an acceptance: each once, with room above the vocabulary |
+| `MAX_SIGNERS` | 8 | level 2: signing workflows one contract allows |
+| `MAX_SIGNER_DIGESTS` | 64 | level 2: approved commits of one signing workflow; years of releases, and retired ones should be removed |
 
 Also bounded: a software-version map holds at most 16 entries and a digest set at most 8
 algorithms, each value at most 128 characters (SHA-512 in hex). Lengths of identifiers are
@@ -130,6 +145,33 @@ Neither changes what a ZTIP verifier does; a ZTIP verifier built on those tools 
 the subject itself rather than rely on their validation. ZTIP keeps `gitTree` because it is
 the specification's own name for the object a receipt is about.
 
+**Known limits for implementers at level 2.** A private test of the common Sigstore
+libraries (signing a `gitTree` statement keylessly against a local test instance, then
+verifying it) found three things an implementer must handle, because the library will not:
+
+- **Some client libraries publish by default when no service address is given.** A signing
+  call that names no certificate authority or log address signs with the public-good
+  instance and uploads an entry to its public log, and a GitHub attestation call also
+  uploads the result to the repository's attestation store unless told not to. For a
+  private repository that publishes its name, branch names and commit ids forever. A
+  level-2 signer names every service address explicitly, turns uploads off, and uses the
+  public-good addresses only when the contract's route is `public-good`. A signer that
+  reads its sign-in token from the environment should be given the token explicitly: one
+  library takes the first token source it finds, and another variable set by mistake would
+  put another identity in the certificate (the identity rules then refuse it).
+- **Some verifiers do not check the subject or the payload type.** One widely used
+  verifier checks the signature, the certificate and its identity policy, then returns the
+  payload type and payload unread, so a validly signed statement about another tree, or a
+  payload that is not an in-toto statement, passes it. A ZTIP verifier checks the payload
+  type, the statement type, exactly one subject equal to the expected `gitTree`, and the
+  predicate type itself, whatever the library returned.
+- **One cannot verify a bundle that has a signed timestamp and no log entry.** GitHub's own
+  signing instance keeps no transparency log; its bundles carry a signed timestamp instead.
+  A verifier library that requires exactly one log entry refuses every such bundle, so the
+  `github` route needs a library that accepts a signed timestamp from a trusted timestamp
+  authority in place of a log entry (one widely used library was shown to; another was
+  not).
+
 ## Worked examples
 
 - [`examples/v2/receipt-level-1-pass.intoto.jsonl`](../../examples/v2/receipt-level-1-pass.intoto.jsonl):
@@ -138,13 +180,26 @@ the specification's own name for the object a receipt is about.
   the lint check failed; the gate signed the failure and the plane filed it with a `FAILED`
   summary carrying `COMPLETION_FAILED`.
 
+Level 2, one pass per signing route and one refusal:
+`examples/v2/receipt-level-2-github.intoto.jsonl`, `...-public-good...`,
+`...-plane-witnessed...` and `...-refusal...` (a `public-good` completion under a contract
+that names no route, so the plane refused it with `SIGNING_ROUTE_NOT_ALLOWED`). On the
+certificate routes the completion line is a Sigstore bundle whose certificate is a test-only
+placeholder, since examples have no certificate authority: what a signature verifier would
+read from the certificate is in `examples/v2/certificates/`, the explicit input the
+level-2 rules take. The level-2 contracts are `examples/v2/contracts/contract-terms-level-2.json`
+and `contract-terms-level-2-public-good.json`.
+
 Every digest in them is computed, not illustrative: each line's payload is, byte for byte,
 the statement file of the same name in `examples/v2/`; the binding and
 `inputAttestations` digests are the line digests; the contract digest is the SHA-256 of
 `examples/v2/contracts/contract-terms-v7.json`; and the check definitions, the kept lint
 output, the enforcement evidence and the posture report are the small files in
-`examples/v2/material/`. Only the git trees and nonces are made up. The signatures are
-real Ed25519 signatures made with the two published test-vector keys of RFC 8032
-section 7.1 (TEST 1 as the gate key, TEST 2 as the plane's acceptance key): test-only
-values, never to be enrolled or trusted anywhere. `scripts/build-v2-examples.py` writes all
+`examples/v2/material/`; at level 2 the witness's subject and token audience are the
+SHA-256 of the completion's payload. Only the git trees, commits, run ids, signing-workflow
+commit and nonces are made up. The signatures are real Ed25519 signatures made with the
+published test-vector keys of RFC 8032 section 7.1 (TEST 1 as the gate key, TEST 2 as the
+plane's acceptance key, TEST 3 as the plane's level-2 witness key, TEST 1024 standing in for
+a certificate's short-lived key): test-only values, never to be enrolled or trusted
+anywhere. `scripts/build-v2-examples.py` writes all
 of these files and a test fails if any of them differs from what it writes.

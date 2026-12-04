@@ -200,10 +200,10 @@ def test_without_the_planes_current_version_currency_is_not_checked(signatures_v
 def test_a_completion_for_one_repository_is_not_accepted_under_anothers_contract(
         signatures_verified):
     enrollment, completion, acceptance = statements()
-    enrollment["predicate"]["repositories"] = ["acme/payments", "acme/ledger"]
-    ledger = JudgedRepository("acme/ledger", "https://github.com/acme/ledger")
+    enrollment["predicate"]["repositories"] = ["example-org/example-repo", "example-org/other-repo"]
+    ledger = JudgedRepository("example-org/other-repo", "https://github.com/example-org/other-repo")
     doc = load("contracts/contract-terms-v7.json")
-    doc["repository"] = {"name": "acme/ledger", "uri": "https://github.com/acme/ledger"}
+    doc["repository"] = {"name": "example-org/other-repo", "uri": "https://github.com/example-org/other-repo"}
     history = contracts(doc)
     completion["predicate"]["contract"]["digest"]["sha256"] = history.versions[0].digest
     acceptance["predicate"]["policy"]["digest"]["sha256"] = history.versions[0].digest
@@ -310,10 +310,10 @@ def test_two_lines_of_one_kind_are_refused(signatures_verified):
 
 def test_online_with_the_planes_records(signatures_verified):
     _, completion, _ = statements()
-    record = NonceRecord(completion["predicate"]["nonce"], PLANE, "acme/payments", TREE,
+    record = NonceRecord(completion["predicate"]["nonce"], PLANE, "example-org/example-repo", TREE,
                          datetime(2026, 12, 3, 15, 1, 0, tzinfo=timezone.utc),
                          timedelta(minutes=60))
-    session = SessionRecord("sess-ws07-0193", PLANE, "acme/payments",
+    session = SessionRecord("sess-0193", PLANE, "example-org/example-repo",
                             datetime(2026, 12, 3, 14, 31, 2, tzinfo=timezone.utc))
     history = contracts(numbers=[7])
     result = evaluate(inputs(contracts=history, nonce_record=record, session_record=session))

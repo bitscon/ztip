@@ -17,7 +17,7 @@ the agent whose work is being checked:
 |---|---|
 | `early-warning` | the gate key, held in the developer's own account (so readable by the agent: not proof) |
 | `level-1` | the gate key, held by a gate service under a separate account the agent cannot read |
-| `level-2` | a short-lived platform identity issued to a build workflow (Sigstore keyless) |
+| `level-2` | a short-lived platform identity issued to a build workflow (Sigstore keyless, on the `github` or `public-good` route), or the plane's level-2 witness key after the plane checked the build's sign-in token itself (the `plane-witnessed` route) |
 
 The statement travels base64-encoded inside a DSSE envelope with payload type
 `application/vnd.in-toto+json`. Verifiers sign and hash exact bytes; nothing is
@@ -52,10 +52,11 @@ must read the subject itself. Details: [receipt file](receipt-file.md#known-limi
 | `issuer.id` | yes | `zti-gate:<gate id>` for a key-signed issuer (early warning, level 1), or the workflow identity URI (level 2), which must be the identity the signing certificate was issued to (R7). |
 | `issuer.profile` | yes | Integer version of the ZTIP issuer rules this issuer implements, starting at 1. A contract can set a minimum (R20). |
 | `issuer.software` | yes | Map of component name to version label, for example `{"example-gate": "1.4.2"}`. Informational; names and labels use the restricted characters. |
+| `issuer.signingRoute` | at `level-2` | Who stamped the build server's signature: `github` (GitHub's own signing instance), `plane-witnessed` (the plane's level-2 witness key) or `public-good` (the public Sigstore instance). It must be a route the contract allows and the one whose trust root verified the identity (R30). |
 | `repository` | yes | The repository the work belongs to. |
 | `repository.name` | yes | Restricted characters ([identifiers](identifiers.md)). Copied from the binding, never typed by the issuer. |
 | `repository.binding` | yes | Where the name came from. |
-| `repository.binding.type` | yes | `plane-enrollment` (the name is one the gate-key enrollment lists) or `oidc-certificate` (the name comes from the platform certificate). |
+| `repository.binding.type` | yes | `plane-enrollment` (the name is one the gate-key enrollment lists), `oidc-certificate` (level 2: the name comes from the platform certificate) or `plane-witnessed` (level 2: the name comes from the build's sign-in token, which the plane checked and recorded in the [witness statement](witness-v1.md)). |
 | `repository.binding.digest` | with `plane-enrollment` | `{"sha256": ...}` of the exact envelope bytes of line 1, the enrollment this gate signed under. |
 | `objectFormat` | yes | `sha1` or `sha256`: the repository's git object format. |
 | `contract` | yes | The contract version the checks were run under. |
@@ -81,6 +82,10 @@ must read the subject itself. Details: [receipt file](receipt-file.md#known-limi
 | `enforcement.coveredTo` | yes, in the block | End of that window. Must be at or after `finishedOn`, so the session is covered to the end of the check run. |
 | `enforcement.gaps` | yes, in the block | How many gaps in liveness were seen, a JSON integer. Must be 0. |
 | `enforcement.evidenceDigest` | yes, in the block | `{"sha256": ...}` of the liveness evidence. |
+| `source` | at `level-2` | The commit the build server checked out and the run that signed. Absent below level 2. |
+| `source.commit` | at `level-2` | The commit id of the event that started the run, which the certificate names (Source Repository Digest); the subject is its tree (R29). |
+| `source.ref` | at `level-2` | The git ref of that event, for example `refs/pull/7/merge`; it must be the certificate's Source Repository Ref (R29). |
+| `source.run` | at `level-2` | The run: `{"id": "<digits>", "attempt": <integer>}`, the platform's run id and attempt. It must be the run the certificate names and the run the plane bound the nonce to; a partial re-run is refused (R29). |
 | `executorClaim` | yes | What the agent said about its own work: `succeeded`, `failed` or `none`. Recorded, never evidence. |
 | `startedOn` | yes | When the first check started. RFC 3339, UTC, `Z` suffix. |
 | `finishedOn` | yes | When the last check finished. |
@@ -100,6 +105,19 @@ session: a session opened a second before the checks ran is accepted. The verdic
 prints the covered window, from the plane-recorded session start to `finishedOn`, so a
 reader sees how long enforcement was shown to be in place; a short window proves little
 about how the change was made.
+
+## Level 2: completions the build server issues
+
+A level-2 completion is issued by a trusted reusable workflow on GitHub's hosted runners,
+never by the agent or a developer's machine. It names its signing route in
+`issuer.signingRoute`, so every receipt names its route, and carries `source`: the commit
+and ref the run was for, and the run's id and attempt. Its `repository.binding.type` is
+`oidc-certificate` on the `github` and `public-good` routes and `plane-witnessed` on the
+`plane-witnessed` route; there is no enrollment line. `assurance.cleanCopy` is true (each
+check ran on a fresh runner holding exactly the tree). The rules that judge the signing
+identity are R7 and R26 to R31 ([acceptance rules](acceptance-rules.md)); which routes a
+repository allows is its contract's `level2.signingRoute`
+([contract terms](contract-terms-v1.md#level-2)).
 
 ## Issuer reason codes
 
@@ -124,6 +142,11 @@ The acceptance codes a verifier writes are in [acceptance-rules.md](acceptance-r
 - [`examples/v2/completion-level-1-refusal.json`](../../examples/v2/completion-level-1-refusal.json):
   the lint check failed; the gate signs the failure and the plane files it with a `FAILED`
   summary.
+- `examples/v2/completion-level-2-github.json`, `-public-good.json` and
+  `-plane-witnessed.json`: one level-2 pass per signing route.
+- `examples/v2/completion-level-2-refusal.json`: a level-2 completion signed on the
+  `public-good` route under a contract that does not allow it; the plane refused it
+  (`SIGNING_ROUTE_NOT_ALLOWED`).
 
 Every digest in them is computed from bytes in `examples/v2/`, and each is the payload of
 a line in a worked receipt file ([receipt file](receipt-file.md#worked-examples)). Only

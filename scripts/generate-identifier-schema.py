@@ -30,7 +30,7 @@ def render() -> str:
         "description": (
             "The restricted character set for identifiers in ZTIP statements: "
             "repository names, gate ids, check ids, session ids, agent names, "
-            "event kinds, version labels, https URIs and contract path patterns. "
+            "event kinds, version labels, https URIs, contract path patterns and git refs. "
             "Generated from ztip/v2/identifiers.py by "
             "scripts/generate-identifier-schema.py; do not edit by hand."),
         "$comment": (

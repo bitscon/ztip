@@ -66,6 +66,26 @@
     "level": {
       "enum": ["early-warning", "level-1", "level-2"]
     },
+    "signingRoute": {
+      "description": "Level 2: who stamped the build server's signature. github: GitHub's own signing instance. plane-witnessed: the plane's level-2 witness key, after the plane checked the build's sign-in token. public-good: the public Sigstore instance, only when the contract says so.",
+      "enum": ["github", "plane-witnessed", "public-good"]
+    },
+    "numericId": {
+      "description": "A hosting platform's fixed numeric id (repository, owner, run), as decimal digits.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[0-9]{1,20}(?![\\s\\S])"
+    },
+    "run": {
+      "description": "Level 2: the build run, by the platform's run id and its attempt number.",
+      "type": "object",
+      "required": ["id", "attempt"],
+      "properties": {
+        "id": {"$ref": "#/$defs/numericId"},
+        "attempt": {"type": "integer", "minimum": 1, "maximum": 10000}
+      }
+    },
     "verdict": {
       "enum": ["PASSED", "FAILED"]
     },

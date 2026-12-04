@@ -1,4 +1,4 @@
-"""ZTIP 2.0 acceptance rules R0 to R25 as pure functions.
+"""ZTIP 2.0 acceptance rules R0 to R31 as pure functions.
 
 Each rule reads parsed statements (``dict`` values, as JSON decodes them) and
 explicit inputs, and returns a :class:`RuleResult`. No rule reads a clock, a
@@ -20,6 +20,9 @@ Three outcomes:
 The rules here are building blocks. Only :func:`ztip.v2.verdict.evaluate`, which
 runs every rule in :data:`RULES` against one input bundle, says whether a receipt
 is accepted; there is no other public way to turn results into "accepted".
+
+Rules R26 to R31 judge a level-2 completion's signing identity (the certificate
+claims, or the plane's witness record) and hold trivially at the lower levels.
 
 Rules that need a signature verifier (R2, R3 and the signature half of R22) are
 declared here with their inputs and refuse until that verifier exists, with
@@ -59,14 +62,19 @@ from .statements import (
     ACCEPTANCE_PREDICATE,
     BINDING_CERTIFICATE,
     BINDING_ENROLLMENT,
+    BINDING_OF_ROUTE,
+    BINDING_WITNESSED,
     CLOCK_SKEW_SECONDS,
     COMPLETION_PREDICATE,
     CURRENT_CONTRACT_EXTENSION,
     DEFAULT_REQUIRED_LEVEL,
     EARLY_WARNING,
     GATE_KEY_PREDICATE,
+    GITHUB_TOKEN_ISSUER,
+    HOSTED_RUNNER,
     INPUT_COMPLETION,
     INPUT_ENROLLMENT,
+    INPUT_WITNESS,
     LEVEL_1,
     LEVEL_2,
     LEVEL_RANK,
@@ -75,10 +83,12 @@ from .statements import (
     NONCE_ISSUED_EXTENSION,
     PAYLOAD_TYPE,
     REASON_CODES_EXTENSION,
+    RUN_EXTENSION,
     SESSION_EXTENSION,
     STATEMENT_TYPE,
     TRUSTED_CHECK_SOURCES,
     VERIFIED_LEVEL,
+    WITNESS_PREDICATE,
 )
 
 OK = "ok"
@@ -122,7 +132,7 @@ def _not_checked(rule: str, detail: str) -> RuleResult:
 # -- R0: structure -------------------------------------------------------------
 
 def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
-                  enrollment: Any = None, acceptance: Any = None,
+                  enrollment: Any = None, acceptance: Any = None, witness: Any = None,
                   contracts: ContractHistory | None = None) -> RuleResult:
     """R0. Every statement and every contract text in hand matches its JSON Schema.
 
@@ -141,10 +151,11 @@ def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
         completion = receipt.statement("completion")
         enrollment = receipt.statement("enrollment")
         acceptance = receipt.statement("acceptance")
+        witness = receipt.statement("witness")
     elif completion is None:
         problems.append("no completion")
     for kind, statement in (("completion", completion), ("enrollment", enrollment),
-                            ("acceptance", acceptance)):
+                            ("acceptance", acceptance), ("witness", witness)):
         if statement is not None:
             problems.extend(f"{kind} {p}" for p in schema.validate(kind, statement))
     for version in (contracts.versions if isinstance(contracts, ContractHistory) else ()):
@@ -232,8 +243,13 @@ def r2_signatures(*, envelopes: Any = None, trusted_keys: Any = None) -> RuleRes
     signature is invalid (R1).
 
     Inputs: every envelope of the receipt, and the trusted public keys by role
-    (the plane's acceptance key, the enrolled gate key from line 1; or the
-    Sigstore trust root and expected signer at level 2). The ``keyid`` only
+    (the plane's acceptance key, the enrolled gate key from line 1). At level 2:
+    on the ``github`` and ``public-good`` routes, the completion line is a
+    Sigstore bundle whose certificate must chain to that route's trust root and
+    carry a log entry or signed timestamp the root vouches for, and the
+    certificate's claims become the ``CertificateIdentity`` rules R7 and R26 to
+    R30 compare; on the ``plane-witnessed`` route, the completion and witness
+    lines must be signed by the plane's level-2 witness key. The ``keyid`` only
     narrows the search, never decides. Needs the signature verifier.
     """
     return _refuse("R2", [C.SIGNATURE_INVALID],
@@ -273,14 +289,15 @@ def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = No
 # -- R4 to R8: what the statements are about, and who may say it ---------------
 
 def r4_predicate_types(completion: Any, *, enrollment: Any = None,
-                       acceptance: Any = None) -> RuleResult:
+                       acceptance: Any = None, witness: Any = None) -> RuleResult:
     """R4. Statement type and predicate type are the known v1 values, line by line."""
     rule = "R4"
     wrong = []
     for label, statement, expected, required in (
             ("completion", completion, COMPLETION_PREDICATE, True),
             ("enrollment", enrollment, GATE_KEY_PREDICATE, False),
-            ("acceptance", acceptance, ACCEPTANCE_PREDICATE, False)):
+            ("acceptance", acceptance, ACCEPTANCE_PREDICATE, False),
+            ("witness", witness, WITNESS_PREDICATE, False)):
         if statement is None and not required:
             continue
         if (not isinstance(statement, Mapping)
@@ -368,12 +385,14 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
     its address, and wherever a contract text carries a numeric repository id it
     must equal the judged repository's, at every level (a judged repository
     given without an id does not match a contract that has one). At level 2 the
-    contract must carry the id. Early warning and level 1: ``repository.binding`` names line 1
+    contract must carry the id and the owner id. Early warning and level 1: ``repository.binding`` names line 1
     by digest, line 1 lists the repository, was enrolled by the expected plane
-    (``plane_id``), and the issuer is the enrolled gate. Level 2: the
-    certificate's repository address and numeric id are the judged repository's,
-    and the issuer id is the identity the certificate was issued to.
-    ``enrollment_digest`` is the SHA-256 of line 1's exact bytes.
+    (``plane_id``), and the issuer is the enrolled gate. Level 2 (binding
+    ``oidc-certificate`` or ``plane-witnessed``): the certificate's repository
+    address and numeric id are the judged repository's, its owner id is the
+    contract's, and the issuer id is the identity the certificate was issued to.
+    On the plane-witnessed route the identity is the one the witness statement
+    records. ``enrollment_digest`` is the SHA-256 of line 1's exact bytes.
     """
     rule = "R7"
     if not isinstance(repository, JudgedRepository) or not isinstance(repository.name, str) \
@@ -395,8 +414,9 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
             problems.append(f"contract {_safe(version.digest)[:12]} is for another repository")
         elif terms.repository_id is not None and terms.repository_id != repository.id:
             problems.append("the contract's repository id is not the judged repository's id")
-        elif level == LEVEL_2 and terms.repository_id is None:
-            problems.append("a level-2 contract must carry the repository id")
+        elif level == LEVEL_2 and (terms.repository_id is None
+                                   or terms.repository_owner_id is None):
+            problems.append("a level-2 contract must carry the repository id and owner id")
     btype = _get(binding, "type")
     if btype == BINDING_ENROLLMENT:
         if level not in (EARLY_WARNING, LEVEL_1):
@@ -415,9 +435,9 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
             if not isinstance(plane_id, str) or \
                     _get(enrollment, "predicate", "plane", "id") != plane_id:
                 problems.append("the enrollment comes from another plane")
-    elif btype == BINDING_CERTIFICATE:
+    elif btype in (BINDING_CERTIFICATE, BINDING_WITNESSED):
         if level != LEVEL_2:
-            problems.append("a certificate binding is for level-2 only")
+            problems.append(f"a {btype} binding is for level-2 only")
         if certificate is None:
             if problems:
                 return _refuse(rule, [C.REPOSITORY_MISMATCH], "; ".join(problems))
@@ -434,6 +454,11 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
             if not isinstance(certificate.signer, str) or \
                     _get(p, "issuer", "id") != certificate.signer:
                 problems.append("the issuer id is not the certificate's identity")
+            for version in versions:
+                if version.terms is not None and version.terms.repository_owner_id is not None \
+                        and certificate.repository_owner_id != version.terms.repository_owner_id:
+                    problems.append("certificate owner id is not the contract's")
+                    break
     else:
         problems.append(f"unknown binding type {_safe(btype)}")
     if problems:
@@ -453,8 +478,8 @@ def r8_level_ceiling(completion: Any, *, enrollment: Any = None) -> RuleResult:
     if not _member(level, LEVEL_RANK):
         return _refuse(rule, [C.LEVEL_OVERCLAIMED], f"unknown level {_safe(level)}")
     btype = _get(completion, "predicate", "repository", "binding", "type")
-    if btype == BINDING_CERTIFICATE:
-        return _ok(rule)
+    if btype in (BINDING_CERTIFICATE, BINDING_WITNESSED):
+        return _ok(rule, "a platform identity, not an enrolled key: R7 and R26 to R31 judge it")
     if not isinstance(enrollment, Mapping):
         return _refuse(rule, [C.LEVEL_OVERCLAIMED], "no enrollment, so no ceiling")
     ceiling = EARLY_WARNING
@@ -670,7 +695,8 @@ def r16_clean_copy(completion: Any) -> RuleResult:
 
 
 def r17_identifiers(completion: Any, *, enrollment: Any = None, acceptance: Any = None,
-                    contracts: ContractHistory | None = None) -> RuleResult:
+                    contracts: ContractHistory | None = None,
+                    witness: Any = None) -> RuleResult:
     """R17. Every identifier uses the restricted character set (``ztip.v2.identifiers``).
 
     Every field listed in ``IDENTIFIER_FIELDS``, in every statement and every
@@ -681,7 +707,7 @@ def r17_identifiers(completion: Any, *, enrollment: Any = None, acceptance: Any 
     """
     rule = "R17"
     documents = {"completion": [completion], "enrollment": [enrollment],
-                 "acceptance": [acceptance],
+                 "acceptance": [acceptance], "witness": [witness],
                  "contract": [v.document for v in (contracts.versions if isinstance(
                      contracts, ContractHistory) else ()) if v.document is not None]}
     bad = []
@@ -954,18 +980,21 @@ def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str |
                    enrollment_digest: str | None = None,
                    contracts: ContractHistory | None = None,
                    nonce_record: NonceRecord | None = None,
-                   session_record: SessionRecord | None = None) -> RuleResult:
+                   session_record: SessionRecord | None = None,
+                   witness_digest: str | None = None) -> RuleResult:
     """R22. The acceptance line agrees with the completion, the receipt and the
     inputs.
 
-    It names the same subject, names lines 1 and 2 by digest (and no other), its
+    It names the same subject, names lines 1 and 2 by digest (and no other; on
+    the plane-witnessed route the completion and the witness line), its
     policy digest is the completion's contract digest, its verifier is the
     expected plane, its ``resourceUri`` is the judged repository's address, its
     result, level and reason codes agree with the completion (``COMPLETION_FAILED``
     exactly when the completion failed; only acceptance codes), and its nonce,
     nonce issue time, current contract and session agree with the completion and
-    with the plane's records when they are given. The digests are SHA-256 of the
-    exact line bytes. Whether the plane key signed it is the signature half.
+    with the plane's records when they are given. At level 2 its run (``.../ztip/
+    run``) is the completion's run. The digests are SHA-256 of the exact line
+    bytes. Whether the plane key signed it is the signature half.
     """
     rule = "R22"
     if acceptance is None:
@@ -995,6 +1024,10 @@ def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str |
                 or _get(p, "repository", "binding", "digest", "sha256") != enrollment_digest):
             problems.append("does not name this enrollment")
         extra = set(named) - {INPUT_COMPLETION, INPUT_ENROLLMENT}
+    elif btype == BINDING_WITNESSED:
+        if witness_digest is None or named.get(INPUT_WITNESS) != witness_digest:
+            problems.append("does not name this witness line")
+        extra = set(named) - {INPUT_COMPLETION, INPUT_WITNESS}
     else:
         extra = set(named) - {INPUT_COMPLETION}
     if extra:
@@ -1020,6 +1053,11 @@ def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str |
         if _get(current, "digest", "sha256") != plane_current.digest \
                 or _get(current, "number") != plane_current.number:
             problems.append("currentContract is not the plane's current version")
+    if _get(p, "assurance", "level") == LEVEL_2:
+        run, accepted_run = _get(p, "source", "run"), _get(a, RUN_EXTENSION)
+        if not isinstance(run, Mapping) or not isinstance(accepted_run, Mapping) or \
+                _run_key(run) is None or _run_key(run) != _run_key(accepted_run):
+            problems.append("the acceptance does not name the completion's run")
     session = _get(a, SESSION_EXTENSION)
     if session is not None and _get(p, "enforcement") is not None \
             and _get(session, "id") != _get(p, "enforcement", "session"):
@@ -1187,6 +1225,279 @@ def r25_check_outputs(completion: Any, *, outputs: Mapping[str, bytes] | None) -
     return _ok(rule, f"{len(kept)} kept outputs match")
 
 
+# -- R26 to R31: the level-2 signing identity ------------------------------------
+
+def _level_2(completion: Any) -> bool:
+    return _get(completion, "predicate", "assurance", "level") == LEVEL_2
+
+
+def _no_certificate(rule: str, code: str) -> RuleResult:
+    return _refuse(rule, [code], "the signing identity's claims come from the signature "
+                                 "verifier, which does not exist yet; until it does a level-2 "
+                                 "completion is refused", needs=NEEDS_SIGNATURE_VERIFIER)
+
+
+def _named_terms(completion: Any, contracts: Any):
+    named = contracts.find(_contract_digest(completion)) \
+        if isinstance(contracts, ContractHistory) else None
+    return named.terms if named is not None else None
+
+
+def r26_signer(completion: Any, *, certificate: CertificateIdentity | None = None,
+               contracts: ContractHistory | None = None) -> RuleResult:
+    """R26. A level-2 completion was signed by a signing workflow, at a workflow
+    commit, that the named contract allows.
+
+    The token issuer (.1.8) is GitHub Actions'; the identity the certificate was
+    issued to is its Build Signer URI (.1.9), and that URI with its Build Signer
+    Digest (.1.10) is a pair the contract's ``level2.signers`` lists; the
+    completion's ``issuer.id`` is that identity. A contract with no level-2 terms
+    allows no signer. Holds trivially below level 2.
+    """
+    rule = "R26"
+    if not _level_2(completion):
+        return _ok(rule, "not a level-2 completion: no signing identity to judge")
+    if not isinstance(certificate, CertificateIdentity):
+        return _no_certificate(rule, C.SIGNER_NOT_ALLOWED)
+    problems = []
+    if certificate.issuer != GITHUB_TOKEN_ISSUER:
+        problems.append(f"token issuer {_safe(certificate.issuer)} is not GitHub Actions'")
+    if not isinstance(certificate.signer, str) or certificate.signer != certificate.build_signer_uri:
+        problems.append("the certificate's identity is not its build signer")
+    if _get(completion, "predicate", "issuer", "id") != certificate.signer:
+        problems.append("the completion's issuer id is not the certificate's identity")
+    terms = _named_terms(completion, contracts)
+    if terms is not None:
+        if terms.level2 is None:
+            problems.append("the named contract allows no level-2 signer")
+        elif not terms.level2.allows_signer(certificate.build_signer_uri,
+                                            certificate.signer_digest):
+            problems.append(f"signing workflow {_safe(certificate.build_signer_uri)} at "
+                            f"{_safe(certificate.signer_digest)} is not one the contract allows")
+    if problems:
+        return _refuse(rule, [C.SIGNER_NOT_ALLOWED], "; ".join(problems))
+    if terms is None:
+        return _not_checked(rule, "the named contract's text is not in hand, so the allowed "
+                                  "signers are unknown")
+    return _ok(rule)
+
+
+def r27_runner(completion: Any, *, certificate: CertificateIdentity | None = None,
+               contracts: ContractHistory | None = None) -> RuleResult:
+    """R27. A level-2 completion was signed on GitHub's hosted runners: the Runner
+    Environment (.1.11) is ``github-hosted``. Self-hosted runners are refused:
+    whoever runs the machine controls the result. Holds trivially below level 2.
+    """
+    rule = "R27"
+    if not _level_2(completion):
+        return _ok(rule, "not a level-2 completion: no runner to judge")
+    if not isinstance(certificate, CertificateIdentity):
+        return _no_certificate(rule, C.RUNNER_NOT_HOSTED)
+    terms = _named_terms(completion, contracts)
+    wanted = terms.level2.runner_environment if terms is not None and terms.level2 \
+        else HOSTED_RUNNER
+    if certificate.runner_environment != HOSTED_RUNNER or wanted != HOSTED_RUNNER:
+        return _refuse(rule, [C.RUNNER_NOT_HOSTED],
+                       f"runner environment {_safe(certificate.runner_environment)}, not "
+                       f"{HOSTED_RUNNER}")
+    return _ok(rule)
+
+
+def r28_trigger(completion: Any, *, certificate: CertificateIdentity | None = None,
+                contracts: ContractHistory | None = None) -> RuleResult:
+    """R28. The event that started the level-2 run (Build Trigger, .1.20) is one the
+    named contract allows: its ``level2.triggers``, or ``pull_request``,
+    ``merge_group``, ``push`` and ``workflow_dispatch`` when it lists none.
+    ``pull_request_target`` and ``workflow_run`` are never allowed. Holds
+    trivially below level 2.
+    """
+    rule = "R28"
+    if not _level_2(completion):
+        return _ok(rule, "not a level-2 completion: no trigger to judge")
+    if not isinstance(certificate, CertificateIdentity):
+        return _no_certificate(rule, C.TRIGGER_NOT_ALLOWED)
+    terms = _named_terms(completion, contracts)
+    if terms is None:
+        return _not_checked(rule, "the named contract's text is not in hand")
+    allowed = terms.level2.triggers if terms.level2 is not None else frozenset()
+    if not _member(certificate.trigger, allowed):
+        return _refuse(rule, [C.TRIGGER_NOT_ALLOWED],
+                       f"trigger {_safe(certificate.trigger)} is not one the contract allows")
+    return _ok(rule)
+
+
+_RUN_URI = re.compile(r"/actions/runs/([0-9]{1,20})/attempts/([0-9]{1,5})")
+
+
+def _run_key(run: Any) -> tuple[str, int] | None:
+    run_id, attempt = _get(run, "id"), _get(run, "attempt")
+    if isinstance(run_id, str) and _is_int(attempt):
+        return run_id, attempt
+    return None
+
+
+def _run_of_uri(uri: Any, repository_uri: Any) -> tuple[str, int] | None:
+    """Run id and attempt from a Run Invocation URI, which must be under the
+    certificate's own repository address."""
+    if not isinstance(uri, str) or not isinstance(repository_uri, str) \
+            or not uri.startswith(repository_uri + "/"):
+        return None
+    match = _RUN_URI.fullmatch(uri[len(repository_uri):])
+    return (match.group(1), int(match.group(2))) if match else None
+
+
+def r29_run(completion: Any, *, certificate: CertificateIdentity | None = None,
+            acceptance: Any = None, nonce_record: NonceRecord | None = None,
+            commit: str | None = None) -> RuleResult:
+    """R29. The level-2 run and source agree everywhere.
+
+    The completion's ``source.run`` id and attempt are the certificate's Run
+    Invocation URI's (.1.21, a run of the certificate's own repository), and the
+    run the plane bound the nonce to: its nonce record online, the acceptance's
+    ``.../ztip/run`` offline. A partial re-run keeps the first attempt's nonce and
+    is refused. ``source.ref`` is the certificate's Source Repository Ref (.1.14):
+    ``RUN_MISMATCH``. ``source.commit`` is its Source Repository Digest (.1.13),
+    and the commit the verifier resolved the tree in hand from (``commit``) is that
+    commit: ``SUBJECT_MISMATCH``. Without ``commit``, or with neither nonce record
+    nor acceptance, the rule is not checked. Holds trivially below level 2.
+    """
+    rule = "R29"
+    if not _level_2(completion):
+        return _ok(rule, "not a level-2 completion: no build run to judge")
+    if not isinstance(certificate, CertificateIdentity):
+        return _no_certificate(rule, C.RUN_MISMATCH)
+    p = _get(completion, "predicate")
+    run = _run_key(_get(p, "source", "run"))
+    found, problems, unchecked = [], [], []
+    if run is None or _run_of_uri(certificate.run_invocation_uri,
+                                  certificate.repository_uri) != run:
+        found.append(C.RUN_MISMATCH)
+        problems.append("the completion's run is not the certificate's run")
+    if _get(p, "source", "ref") != certificate.source_ref or certificate.source_ref is None:
+        found.append(C.RUN_MISMATCH)
+        problems.append("the completion's ref is not the certificate's")
+    if nonce_record is not None:
+        bound = (nonce_record.run_id, nonce_record.run_attempt) \
+            if isinstance(nonce_record, NonceRecord) else None
+        if bound != run:
+            found.append(C.RUN_MISMATCH)
+            problems.append("the plane bound the nonce to another run or attempt")
+    elif acceptance is not None:
+        if _run_key(_get(acceptance, "predicate", RUN_EXTENSION)) != run:
+            found.append(C.RUN_MISMATCH)
+            problems.append("the acceptance names another run, or none")
+    else:
+        unchecked.append("the run the nonce was bound to")
+    source = _get(p, "source", "commit")
+    if source != certificate.source_digest or certificate.source_digest is None:
+        found.append(C.SUBJECT_MISMATCH)
+        problems.append("the completion's commit is not the certificate's")
+    if commit is None:
+        unchecked.append("the commit the tree in hand was resolved from")
+    elif commit != certificate.source_digest:
+        found.append(C.SUBJECT_MISMATCH)
+        problems.append("the tree in hand is not the tree of the certificate's commit")
+    if found:
+        return _refuse(rule, found, "; ".join(problems))
+    if unchecked:
+        return _not_checked(rule, "not given: " + ", ".join(unchecked))
+    return _ok(rule)
+
+
+def r30_signing_route(completion: Any, *, certificate: CertificateIdentity | None = None,
+                      contracts: ContractHistory | None = None) -> RuleResult:
+    """R30. The level-2 completion names its signing route, the route agrees with
+    its binding and with the trust root that verified the identity, and the named
+    contract allows it.
+
+    Routes: ``github`` and ``public-good`` sign with a certificate
+    (``oidc-certificate`` binding); ``plane-witnessed`` with the plane's witness
+    key (``plane-witnessed`` binding). A contract that names a route allows only
+    that one; a contract that names none allows ``github`` and
+    ``plane-witnessed``. ``public-good`` publishes the repository's name, branch
+    names and commit ids in a public log forever, so it is allowed only when the
+    contract says so in words. Holds trivially below level 2.
+    """
+    rule = "R30"
+    if not _level_2(completion):
+        return _ok(rule, "not a level-2 completion: no signing route to judge")
+    route = _get(completion, "predicate", "issuer", "signingRoute")
+    btype = _get(completion, "predicate", "repository", "binding", "type")
+    if not _member(route, BINDING_OF_ROUTE):
+        return _refuse(rule, [C.SIGNING_ROUTE_NOT_ALLOWED],
+                       f"the completion names no known signing route ({_safe(route)})")
+    problems = []
+    if BINDING_OF_ROUTE[route] != btype:
+        problems.append(f"route {route} does not sign with a {_safe(btype)} binding")
+    if not isinstance(certificate, CertificateIdentity):
+        if problems:
+            return _refuse(rule, [C.SIGNING_ROUTE_NOT_ALLOWED], "; ".join(problems))
+        return _no_certificate(rule, C.SIGNING_ROUTE_NOT_ALLOWED)
+    if certificate.route != route:
+        problems.append(f"the identity was verified on route {_safe(certificate.route)}, "
+                        f"not {route}")
+    terms = _named_terms(completion, contracts)
+    if terms is not None:
+        if terms.level2 is None:
+            problems.append("the named contract allows no level-2 route")
+        elif route not in terms.level2.allowed_routes:
+            problems.append(f"the contract does not allow route {route}"
+                            + (": public-good only when the contract says so"
+                               if route == "public-good" else ""))
+    if problems:
+        return _refuse(rule, [C.SIGNING_ROUTE_NOT_ALLOWED], "; ".join(problems))
+    if terms is None:
+        return _not_checked(rule, "the named contract's text is not in hand")
+    return _ok(rule, f"signed on route {route}")
+
+
+def r31_witness(completion: Any, *, witness: Any = None,
+                completion_payload_digest: str | None = None, plane_id: str | None = None,
+                acceptance: Any = None) -> RuleResult:
+    """R31. On the plane-witnessed route, the witness line records that the expected
+    plane checked a GitHub Actions token issued for exactly this completion.
+
+    Its subject and the token's audience (``sha256:<hex>``) are the SHA-256 of the
+    completion statement's exact payload bytes; the token issuer is GitHub
+    Actions'; the witness is the expected plane; the plane witnessed it while the
+    token was valid, after the completion was issued and no later than its
+    acceptance (five minutes of skew). The witness key's signature is R2's. Holds
+    trivially unless the completion is level 2 with a plane-witnessed binding.
+    """
+    rule = "R31"
+    if not _level_2(completion) or \
+            _get(completion, "predicate", "repository", "binding", "type") != BINDING_WITNESSED:
+        return _ok(rule, "not a plane-witnessed level-2 completion: no witness line to judge")
+    if not isinstance(witness, Mapping) or witness.get("predicateType") != WITNESS_PREDICATE:
+        return _refuse(rule, [C.WITNESS_MISMATCH], "no witness line")
+    w = _get(witness, "predicate")
+    problems = []
+    if not isinstance(completion_payload_digest, str):
+        problems.append("the completion's payload digest was not computed")
+    if _get(witness, "subject", 0, "digest", "sha256") != completion_payload_digest \
+            or _get(witness, "subject", 1) is not None:
+        problems.append("the witness is about another completion")
+    if _get(w, "token", "audience") != f"sha256:{completion_payload_digest}":
+        problems.append("the token was issued for another statement")
+    if _get(w, "token", "issuer") != GITHUB_TOKEN_ISSUER:
+        problems.append("the token was not issued by GitHub Actions")
+    if not isinstance(plane_id, str) or _get(w, "witness", "id") != plane_id:
+        problems.append("the witness is not the expected plane")
+    witnessed = parse_time(_get(w, "witnessedOn"))
+    issued_at, expires_at = (parse_time(_get(w, "token", k)) for k in ("issuedAt", "expiresAt"))
+    issued_on = parse_time(_get(completion, "predicate", "issuedOn"))
+    verified = parse_time(_get(acceptance, "predicate", "timeVerified"))
+    if None in (witnessed, issued_at, expires_at) or not issued_at <= witnessed <= expires_at:
+        problems.append("the plane did not witness the token while it was valid")
+    elif issued_on is not None and witnessed < issued_on - _SKEW:
+        problems.append("witnessed before the completion was issued")
+    if witnessed is not None and verified is not None and witnessed > verified + _SKEW:
+        problems.append("witnessed after the plane accepted the completion")
+    if problems:
+        return _refuse(rule, [C.WITNESS_MISMATCH], "; ".join(problems))
+    return _ok(rule)
+
+
 # -- the rule table ------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -1228,6 +1539,12 @@ RULES: tuple[Rule, ...] = (
     Rule("R23", (C.CONFLICTING_RECEIPTS, C.TREE_DECIDED_FAILED), r23_receipt_history),
     Rule("R24", (C.LEGACY_UNSIGNED,), r24_legacy_receipt),
     Rule("R25", (C.EVIDENCE_DIGEST_MISMATCH,), r25_check_outputs),
+    Rule("R26", (C.SIGNER_NOT_ALLOWED,), r26_signer),
+    Rule("R27", (C.RUNNER_NOT_HOSTED,), r27_runner),
+    Rule("R28", (C.TRIGGER_NOT_ALLOWED,), r28_trigger),
+    Rule("R29", (C.RUN_MISMATCH, C.SUBJECT_MISMATCH), r29_run),
+    Rule("R30", (C.SIGNING_ROUTE_NOT_ALLOWED,), r30_signing_route),
+    Rule("R31", (C.WITNESS_MISMATCH,), r31_witness),
 )
 
 #: The rule ids a verdict needs, one result each. Fixed here, apart from
@@ -1235,7 +1552,7 @@ RULES: tuple[Rule, ...] = (
 RULE_IDS = frozenset({
     "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12",
     "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22",
-    "R22.signature", "R23", "R24", "R25",
+    "R22.signature", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31",
 })
 
 

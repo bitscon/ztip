@@ -1,0 +1,18 @@
+{
+  "note": "TEST ONLY: the claims a signature verifier would read from this example's certificate after verifying it to the route's trust root; the explicit input of the level-2 rules (CertificateIdentity.from_document).",
+  "route": "public-good",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subjectAlternativeName": "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1",
+  "claims": {
+    "buildSignerUri": "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1",
+    "buildSignerDigest": "3f2a9c0b5d7e1f4a6c8b0d2e4f6a8c0b1d3e5f7a",
+    "runnerEnvironment": "github-hosted",
+    "sourceRepositoryUri": "https://github.com/example-org/example-repo",
+    "sourceRepositoryDigest": "5f2b1d3c0e9a8f7b6c5d4e3f2a1b0c9d8e7f6a5b",
+    "sourceRepositoryRef": "refs/heads/gh-readonly-queue/main/pr-8-5f2b1d3c",
+    "sourceRepositoryIdentifier": "100001",
+    "sourceRepositoryOwnerIdentifier": "200002",
+    "buildTrigger": "merge_group",
+    "runInvocationUri": "https://github.com/example-org/example-repo/actions/runs/300004/attempts/1"
+  }
+}

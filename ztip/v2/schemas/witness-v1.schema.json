@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness-v1.schema.json",
+  "title": "ZTIP witness statement, predicate v1",
+  "description": "An in-toto Statement v1, signed by the plane's level-2 witness key, recording that the plane checked a level-2 build's GitHub sign-in token itself before it signed the completion on the plane-witnessed route: the token's digest, issuer and audience, and the claims it checked. Its subject is the completion statement it witnessed. Shape only; unknown fields are allowed and ignored.",
+  "type": "object",
+  "required": ["_type", "subject", "predicateType", "predicate"],
+  "properties": {
+    "_type": {"const": "https://in-toto.io/Statement/v1"},
+    "subject": {
+      "description": "Exactly one subject: the SHA-256 of the completion statement's exact payload bytes.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["digest"],
+        "properties": {
+          "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+        }
+      }
+    },
+    "predicateType": {"const": "https://zerotrustintelligence.io/ztip/witness/v1"},
+    "predicate": {"$ref": "#/$defs/witness"}
+  },
+  "$defs": {
+    "witness": {
+      "type": "object",
+      "required": ["witness", "token", "claims", "witnessedOn"],
+      "properties": {
+        "witness": {
+          "type": "object",
+          "required": ["id", "keyId"],
+          "properties": {
+            "id": {"$ref": "common.schema.json#/$defs/planeId"},
+            "keyId": {
+              "type": "string",
+              "minLength": 71,
+              "maxLength": 71,
+              "pattern": "^SHA256:[0-9a-f]{64}(?![\\s\\S])"
+            }
+          }
+        },
+        "token": {
+          "type": "object",
+          "required": ["issuer", "audience", "digest", "issuedAt", "expiresAt"],
+          "properties": {
+            "issuer": {"$ref": "common.schema.json#/$defs/httpsUri"},
+            "audience": {
+              "description": "sha256: and the SHA-256 of the completion statement's exact payload bytes.",
+              "type": "string",
+              "minLength": 71,
+              "maxLength": 71,
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+            },
+            "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"},
+            "issuedAt": {"$ref": "common.schema.json#/$defs/timestamp"},
+            "expiresAt": {"$ref": "common.schema.json#/$defs/timestamp"}
+          }
+        },
+        "claims": {"$ref": "#/$defs/claims"},
+        "witnessedOn": {"$ref": "common.schema.json#/$defs/timestamp"}
+      }
+    },
+    "claims": {
+      "description": "The token claims the plane checked, under the names of the matching Fulcio certificate extensions.",
+      "type": "object",
+      "required": [
+        "buildSignerUri", "buildSignerDigest", "runnerEnvironment", "sourceRepositoryUri",
+        "sourceRepositoryDigest", "sourceRepositoryRef", "sourceRepositoryIdentifier",
+        "sourceRepositoryOwnerIdentifier", "buildTrigger", "runInvocationUri"
+      ],
+      "properties": {
+        "buildSignerUri": {"$ref": "common.schema.json#/$defs/httpsUri"},
+        "buildSignerDigest": {"$ref": "common.schema.json#/$defs/gitObjectHex"},
+        "runnerEnvironment": {"$ref": "identifiers.schema.json#/$defs/namePart"},
+        "sourceRepositoryUri": {"$ref": "common.schema.json#/$defs/httpsUri"},
+        "sourceRepositoryDigest": {"$ref": "common.schema.json#/$defs/gitObjectHex"},
+        "sourceRepositoryRef": {"$ref": "identifiers.schema.json#/$defs/gitRef"},
+        "sourceRepositoryIdentifier": {"$ref": "common.schema.json#/$defs/numericId"},
+        "sourceRepositoryOwnerIdentifier": {"$ref": "common.schema.json#/$defs/numericId"},
+        "buildTrigger": {"$ref": "identifiers.schema.json#/$defs/eventKind"},
+        "runInvocationUri": {"$ref": "common.schema.json#/$defs/httpsUri"}
+      }
+    }
+  }
+}

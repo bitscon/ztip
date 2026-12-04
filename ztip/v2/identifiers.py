@@ -35,6 +35,9 @@ HTTPS URI       ``https://`` host, optional port, path, query and          1-204
 Path pattern    a contract path pattern: segments of ASCII letters,        1-1024
                 digits, ``.`` ``_`` ``-`` ``*`` ``?`` joined by ``/``; no
                 segment empty or made of dots only, no leading ``-``
+Git ref         ``refs/`` then segments of ASCII letters, digits, ``.``    1-255
+                ``_`` ``-`` joined by ``/``; no segment empty, made of
+                dots only, or starting with ``-``
 ==============  =========================================================  ======
 
 ``$ ( ) ; & '``, quotes, backslash, backtick, space, controls and anything
@@ -55,6 +58,7 @@ EVENT_KIND_MAX = 64
 LABEL_MAX = 64
 HTTPS_URI_MAX = 2048
 PATH_PATTERN_MAX = 1024
+GIT_REF_MAX = 255
 
 #: The end-of-input anchor used in patterns. JSON Schema validators written in
 #: Python search with ``re``, where ``$`` also matches before a final newline,
@@ -83,6 +87,11 @@ HTTPS_URI = (r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?"
              r"(?:#(?:" + _PCHAR + r"|[/?])*)?")
 _PATH_SEGMENT = (r"(?![.]+(?:/|%s))[A-Za-z0-9._*?][A-Za-z0-9._*?-]{0,254}" % SCHEMA_END)
 PATH_PATTERN = r"%s(?:/%s)*" % (_PATH_SEGMENT, _PATH_SEGMENT)
+#: A git ref as a level-2 certificate names it (``refs/pull/7/merge``,
+#: ``refs/heads/main``). Refs with other characters cannot reach level 2.
+_REF_SEGMENT = (r"(?![.]+(?:/|%s))[A-Za-z0-9._][A-Za-z0-9._-]{0,%d}"
+                % (SCHEMA_END, GIT_REF_MAX - 1))
+GIT_REF = r"refs/%s(?:/%s)*" % (_REF_SEGMENT, _REF_SEGMENT)
 
 #: The prefix of a key-signed issuer id: ``zti-gate:<gate id>``.
 GATE_ISSUER_PREFIX = "zti-gate:"
@@ -125,6 +134,7 @@ KINDS: dict[str, Kind] = {
     "label": Kind("label", LABEL, LABEL_MAX),
     "https_uri": Kind("httpsUri", HTTPS_URI, HTTPS_URI_MAX),
     "path_pattern": Kind("pathPattern", PATH_PATTERN, PATH_PATTERN_MAX),
+    "git_ref": Kind("gitRef", GIT_REF, GIT_REF_MAX),
 }
 
 _COMPILED = {kind.pattern: re.compile(kind.pattern) for kind in KINDS.values()}
@@ -165,6 +175,7 @@ IDENTIFIER_FIELDS: tuple[tuple[str, tuple[str, ...], str, bool], ...] = (
     ("completion", ("predicate", "contract", "version"), "label", True),
     ("completion", ("predicate", "checks", "*", "id"), "check_id", True),
     ("completion", ("predicate", "enforcement", "session"), "session_id", False),
+    ("completion", ("predicate", "source", "ref"), "git_ref", False),
     ("enrollment", ("predicate", "gate", "id"), "gate_id", True),
     ("enrollment", ("predicate", "repositories", "*"), "repository", True),
     ("acceptance", ("predicate", "verifier", "version", "<key>"), "name_part", True),
@@ -179,6 +190,14 @@ IDENTIFIER_FIELDS: tuple[tuple[str, tuple[str, ...], str, bool], ...] = (
     ("contract", ("checks", "*", "id"), "check_id", True),
     ("contract", ("forbiddenPaths", "*"), "path_pattern", False),
     ("contract", ("allowedPaths", "*"), "path_pattern", False),
+    ("contract", ("level2", "signers", "*", "uri"), "https_uri", False),
+    ("witness", ("predicate", "token", "issuer"), "https_uri", True),
+    ("witness", ("predicate", "claims", "buildSignerUri"), "https_uri", True),
+    ("witness", ("predicate", "claims", "runnerEnvironment"), "name_part", True),
+    ("witness", ("predicate", "claims", "sourceRepositoryUri"), "https_uri", True),
+    ("witness", ("predicate", "claims", "sourceRepositoryRef"), "git_ref", True),
+    ("witness", ("predicate", "claims", "buildTrigger"), "event_kind", True),
+    ("witness", ("predicate", "claims", "runInvocationUri"), "https_uri", True),
 )
 
 

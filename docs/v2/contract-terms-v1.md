@@ -24,6 +24,7 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `repository.name` | yes | | Repository name, restricted characters ([identifiers](identifiers.md)). |
 | `repository.uri` | yes | | The repository address the operator set when publishing. It must be the address of the repository being judged; the acceptance summary's `resourceUri` must equal it, and at level 2 so must the certificate's repository address (R7, R22). |
 | `repository.id` | no | | The hosting platform's fixed numeric repository id, as a string of 1 to 20 digits. Whenever it is present, at any level, the repository being judged must have the same id (R7). Required for level 2: the certificate's repository id must equal it (R7). |
+| `repository.ownerId` | no | | The hosting platform's fixed numeric id of the repository's owner (organisation or user), as a string of 1 to 20 digits. Required for level 2: the certificate's Source Repository Owner Identifier must equal it (R7). |
 | `requiredLevel` | no | `level-1` | The lowest level that lets a change merge: `early-warning`, `level-1` or `level-2` (R9). An early-warning receipt lets a change merge only when the contract says `early-warning` here, in so many words. Every screen and merge message that shows such a receipt says "Early warning: not proof". |
 | `checks` | yes | | The checks a completion must answer, each exactly once (R13). At most 256 (`MAX_CHECKS`). |
 | `checks[].id` | yes | | Check id, restricted characters. |
@@ -33,6 +34,13 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `requireEnforcement` | no | `false` | When true, the completion must carry continuous runtime-enforcement evidence (R21). Switching it on tightens the contract (R11). |
 | `minIssuerProfile` | no | 1 | The lowest `issuer.profile` accepted (R20). |
 | `nonceLifetimeMinutes` | no | 60 | How long a nonce stays valid, up to 1440 (24 hours) for long check runs (R18). |
+| `level2` | for level 2 | no level-2 completion is allowed | What a level-2 completion's signing identity must be ([below](#level-2)). |
+| `level2.signers` | yes, in the block | | The signing workflows the operator approved, 1 to 8 (R26). |
+| `level2.signers[].uri` | yes, in the block | | The workflow's identity exactly as the certificate's Build Signer URI gives it: `https://github.com/<workflow repository>/<path>@<ref>`. |
+| `level2.signers[].digests` | yes, in the block | | The commit ids of that workflow the operator approved, 1 to 64 (`MAX_SIGNER_DIGESTS`). The certificate's Build Signer Digest must be one of them. |
+| `level2.triggers` | no | all four | The events a level-2 run may be triggered by: any of `pull_request`, `merge_group`, `push`, `workflow_dispatch` (R28). `pull_request_target` and `workflow_run` can never be listed. |
+| `level2.runnerEnvironment` | no | `github-hosted` | Always `github-hosted`: self-hosted runners cannot reach level 2 (R27). |
+| `level2.signingRoute` | no | `github` or `plane-witnessed` | The one signing route this repository allows (R30); see below. |
 
 Any other member is allowed in the document, but a current version that carries one counts
 as tightening every older version: a rule that does not know what a member means cannot tell
@@ -61,6 +69,34 @@ compared, at every level.
 A verifier that judges a repository whose contract carries an id must be given that id; a
 judged repository given without an id does not match a contract that has one.
 
+## Level 2
+
+A level-2 completion is issued by the build server: a trusted reusable workflow, pinned by
+commit, on GitHub's hosted runners. The contract's `level2` block says which workflow, at
+which commits, triggered by which events, may sign for this repository, and which signing
+route it uses. With no `level2` block, no level-2 completion is accepted for the repository
+(R26). The repository's numeric id and owner id (`repository.id`, `repository.ownerId`)
+are required at level 2: they survive renames, and the certificate must carry the same ones
+(R7).
+
+**Signing routes.** The route is per repository and named in the contract; every receipt
+names its route (`issuer.signingRoute` in the completion):
+
+| Route | Who stamps the signature | What it reveals publicly |
+|---|---|---|
+| `github` | GitHub's own signing instance (a certificate from GitHub's own certificate authority, with a signed timestamp; no public log) | nothing |
+| `plane-witnessed` | the plane's level-2 witness key, after the plane checked the build's GitHub sign-in token itself and recorded it in a [witness statement](witness-v1.md) | nothing; the plane operator is trusted for the identity step, and the verdict says so |
+| `public-good` | the public Sigstore instance (a Fulcio certificate and an entry in its public log) | forever: the organisation and repository names, both numeric ids, the workflow paths, the branch name, the commit id and a run link; nothing can remove a log entry |
+
+When `level2.signingRoute` is absent the default applies: GitHub's own instance where the
+organisation has it, otherwise plane-witnessed. A verifier cannot tell whether GitHub's
+instance was available, so under the default it accepts either of those two and never
+`public-good`. `public-good` is accepted only when the contract says so, in
+`level2.signingRoute`, in words; a contract that names a route accepts only that route.
+Changing the route, removing an approved workflow or workflow commit, removing a trigger or
+removing the `level2` block tightens the contract (R11); adding a workflow commit or a
+trigger loosens it.
+
 ## Path patterns
 
 `forbiddenPaths` and `allowedPaths` hold path patterns, matched against a changed file's
@@ -82,4 +118,6 @@ list the paths a change touched, so a verifier cannot check them from a receipt.
 are enforced, if at all, by the gate at run time and by the hosting platform's own branch
 rules. In the acceptance rules they matter only when the contract changes (R11).
 
-Example: [`examples/v2/contracts/contract-terms-v7.json`](../../examples/v2/contracts/contract-terms-v7.json).
+Examples: [`examples/v2/contracts/contract-terms-v7.json`](../../examples/v2/contracts/contract-terms-v7.json)
+(level 1); `examples/v2/contracts/contract-terms-level-2.json` (level 2, default route) and
+`contract-terms-level-2-public-good.json` (level 2, `public-good` named in words).

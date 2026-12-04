@@ -22,7 +22,7 @@ PLANE = "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
 OTHER_PLANE = "urn:uuid:00000000-0000-4000-8000-000000000000"
 TREE = "1813be90555ebce12f8c98e4d189f43fb0fdd99d"
 REFUSAL_TREE = "5c30a8704c24ff843918d5405d7c3bf0c1d0818e"
-REPO = JudgedRepository("acme/payments", "https://github.com/acme/payments", "123456")
+REPO = JudgedRepository("example-org/example-repo", "https://github.com/example-org/example-repo", "100001")
 CONTRACT_BYTES = (EXAMPLES / "contracts" / "contract-terms-v7.json").read_bytes()
 
 

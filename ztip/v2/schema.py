@@ -34,6 +34,7 @@ SCHEMA_FILES = {
     "enrollment": "gate-key-v1.schema.json",
     "acceptance": "acceptance-v1.schema.json",
     "contract": "contract-terms-v1.schema.json",
+    "witness": "witness-v1.schema.json",
 }
 
 SUPPORTED_KEYWORDS = frozenset({

@@ -16,18 +16,18 @@
       "cleanCopy": true
     },
     "issuer": {
-      "id": "zti-gate:ws07-payments",
+      "id": "zti-gate:gate-01",
       "profile": 1,
       "software": {
         "example-gate": "1.4.2"
       }
     },
     "repository": {
-      "name": "acme/payments",
+      "name": "example-org/example-repo",
       "binding": {
         "type": "plane-enrollment",
         "digest": {
-          "sha256": "18cdfad981b4560e4952519b6b5d8b565ef780141f00022f163cc6b68d3952d8"
+          "sha256": "bbb70e346c1171d3434dfe4762a4bd1ece4b57c9526ce4464932d87acc1e931a"
         }
       }
     },
@@ -35,7 +35,7 @@
     "contract": {
       "version": "v7",
       "digest": {
-        "sha256": "ef05afe734191b7e8a600ccfd6eefe78edb742086c4dd9f6e0d185b768a7c6f3"
+        "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
       }
     },
     "checks": [
@@ -69,7 +69,7 @@
       "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
     },
     "enforcement": {
-      "session": "sess-ws07-0193",
+      "session": "sess-0193",
       "coveredFrom": "2026-12-03T14:31:02Z",
       "coveredTo": "2026-12-03T15:04:41Z",
       "gaps": 0,

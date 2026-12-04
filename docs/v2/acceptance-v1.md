@@ -36,7 +36,7 @@ The same single `gitTree` subject as the completion.
 | `policy.uri` | yes | Where the plane serves that contract version. |
 | `policy.digest` | yes | `{"sha256": ...}`: the completion's `contract.digest` (R22). |
 | `inputAttestations` | yes | The lines this summary is about, each by the SHA-256 of its exact envelope bytes. |
-| `inputAttestations[].name` | yes | `enrollment` (line 1, present at early warning and level 1) or `completion` (line 2, always). |
+| `inputAttestations[].name` | yes | `enrollment` (line 1, present at early warning and level 1), `completion` (line 2, always) or `witness` (the witness line, on the level-2 `plane-witnessed` route). |
 | `inputAttestations[].digest` | yes | `{"sha256": ...}` of that line's exact bytes, without the LF ([receipt file](receipt-file.md#lines)). |
 | `inputAttestations[].uri` | no | Where the plane serves that statement, as SLSA recommends. Informational: the digest decides. |
 | `verificationResult` | yes | `PASSED` only if every acceptance rule held and the completion said `PASSED`; otherwise `FAILED`. |
@@ -47,6 +47,7 @@ The same single `gitTree` subject as the completion.
 | `https://zerotrustintelligence.io/ztip/currentContract` | yes | The contract version current at `timeVerified`. |
 | `https://zerotrustintelligence.io/ztip/currentContract.number` | yes, in the block | The plane's sequence number for that version (1, 2, ...). |
 | `https://zerotrustintelligence.io/ztip/currentContract.digest` | yes, in the block | `{"sha256": ...}` of its exact bytes. Offline, this says which version is current (R9, R11, R12, R20). |
+| `https://zerotrustintelligence.io/ztip/run` | at level 2 | The build run the plane bound the nonce to: `{"id": "<digits>", "attempt": <integer>}`. It must be the completion's `source.run` (R22); offline it stands for the plane's nonce record (R29). |
 | `https://zerotrustintelligence.io/ztip/session` | when the completion has an enforcement block | The work session the plane minted. |
 | `https://zerotrustintelligence.io/ztip/session.id` | yes, in the block | The session id; equal to the completion's `enforcement.session`. |
 | `https://zerotrustintelligence.io/ztip/session.startedOn` | yes, in the block | When the plane minted the session, on its clock. Offline, the enforcement block must cover from here (R21). |
@@ -63,4 +64,6 @@ Wherever a screen shows a `ZTIP_COMPLETION_EARLY_WARNING` summary, it says
 the plane's summary for the level-1 pass example, and
 [`examples/v2/acceptance-level-1-refusal.json`](../../examples/v2/acceptance-level-1-refusal.json),
 its `FAILED` summary for the refusal. Their digests are computed: each is line 3 of a worked
-receipt file ([receipt file](receipt-file.md#worked-examples)).
+receipt file ([receipt file](receipt-file.md#worked-examples)). At level 2:
+`examples/v2/acceptance-level-2-github.json`, `-public-good.json`, `-plane-witnessed.json`
+(passes) and `-refusal.json` (`FAILED` with `SIGNING_ROUTE_NOT_ALLOWED`).

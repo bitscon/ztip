@@ -1209,6 +1209,7 @@ envelope. Signatures cover the exact bytes; nothing is re-canonicalized.
 | 1 | Gate-key enrollment: this public key may issue completions for these repositories, up to this level | the plane's acceptance key | early warning, level 1 | [`docs/v2/gate-key-v1.md`](docs/v2/gate-key-v1.md) |
 | 2 | Completion: these checks ran on this tree under this contract, with this result | the gate key, or a platform identity at level 2 | always | [`docs/v2/completion-v1.md`](docs/v2/completion-v1.md) |
 | 3 | Acceptance: a SLSA verification summary naming lines 1 and 2 by digest | the plane's acceptance key | always | [`docs/v2/acceptance-v1.md`](docs/v2/acceptance-v1.md) |
+| witness | Witness: the plane checked the build's sign-in token for this completion itself | the plane's level-2 witness key | level 2, `plane-witnessed` route only | [`docs/v2/witness-v1.md`](docs/v2/witness-v1.md) |
 
 **Who issues a receipt.** The party that ran the checks signs the completion, never the
 executor whose work is checked. The control plane checks it against the acceptance rules and
@@ -1221,10 +1222,18 @@ evidence.
 |---|---|---|---|
 | Early warning | `early-warning` | a gate key in the developer's own account, which the agent can read | "Early warning: not proof". Catches honest mistakes, not an agent that reads the key. |
 | Level 1 | `level-1` | a gate service under a separate account the agent cannot read; clean copy of the tree | Proof against the agent alone. |
-| Level 2 | `level-2` | a build server's short-lived platform identity | Proof against the agent and a colluding developer. |
+| Level 2 | `level-2` | a build server's short-lived platform identity, or the plane's witness key after it checked the build's token | Proof against the agent and a colluding developer. |
 
 The contract states the level a merge needs (`requiredLevel`, default `level-1`). An
 early-warning receipt lets a change merge only when the contract says `early-warning` itself.
+
+**Level 2 signing routes.** Each repository's contract names the signing workflows it
+allows (by workflow identity and approved commit), its numeric repository and owner ids,
+the allowed triggers, hosted runners only, and the signing route: `github` (GitHub's own
+signing instance), `plane-witnessed` (the plane's witness key) or `public-good` (the public
+Sigstore instance, whose log is public forever, only when the contract says so in words).
+The default is GitHub's own instance where available, otherwise plane-witnessed. Every
+receipt names its route ([contract terms](docs/v2/contract-terms-v1.md)).
 
 **What each completion field means.**
 
@@ -1239,6 +1248,7 @@ early-warning receipt lets a change merge only when the contract says `early-war
 | `checks[]` | One entry per check: id, a digest of the exact definition bytes taken from the contract or the base revision (never the tree under test), result, and optionally a digest of the output. |
 | `nonce`, `plane.id` | A single-use value the plane issued for this repository and tree, and the plane that issued it. |
 | `enforcement` | When the contract requires runtime enforcement: the session and the window the enforcement point covered, with no gap. |
+| `source` | Level 2: the commit and ref the build server ran on, and the run (id and attempt) that signed. |
 | `executorClaim` | What the agent said. Recorded, never evidence. |
 | `startedOn`, `finishedOn`, `issuedOn` | RFC 3339 UTC times, in that order. |
 
@@ -1247,7 +1257,8 @@ The full field tables are in the predicate documents above. The rest of ZTIP 2.0
 | Topic | Document | Schema |
 |---|---|---|
 | The receipt file: lines, line digests, strict JSON, signatures, the contract bytes, known limits with common tools | [`docs/v2/receipt-file.md`](docs/v2/receipt-file.md) | |
-| Acceptance rules R0 to R25, their reason codes, and the one verdict | [`docs/v2/acceptance-rules.md`](docs/v2/acceptance-rules.md) | |
+| Acceptance rules R0 to R31 (R26 to R31 judge the level-2 signing identity), their reason codes, and the one verdict | [`docs/v2/acceptance-rules.md`](docs/v2/acceptance-rules.md) | |
+| The witness statement of the level-2 `plane-witnessed` route | [`docs/v2/witness-v1.md`](docs/v2/witness-v1.md) | `schemas/v2/witness-v1.schema.json` |
 | The one identifier character rule | [`docs/v2/identifiers.md`](docs/v2/identifiers.md) | `schemas/v2/identifiers.schema.json` |
 | Contract terms the rules read | [`docs/v2/contract-terms-v1.md`](docs/v2/contract-terms-v1.md) | `schemas/v2/contract-terms-v1.schema.json` |
 | Statement schemas | | `schemas/v2/completion-v1.schema.json`, `schemas/v2/gate-key-v1.schema.json`, `schemas/v2/acceptance-v1.schema.json` |

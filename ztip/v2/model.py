@@ -19,6 +19,11 @@ from .limits import MAX_CONTRACT_BYTES
 from .statements import (
     DEFAULT_NONCE_LIFETIME_MINUTES,
     DEFAULT_REQUIRED_LEVEL,
+    DEFAULT_SIGNING_ROUTES,
+    HOSTED_RUNNER,
+    LEVEL2_TRIGGERS,
+    ROUTE_WITNESSED,
+    WITNESS_PREDICATE,
 )
 
 #: The contract-terms members the acceptance rules know, at each level of the
@@ -34,8 +39,11 @@ KNOWN_CONTRACT_KEYS = frozenset({
     "requireEnforcement",
     "minIssuerProfile",
     "nonceLifetimeMinutes",
+    "level2",
 })
-KNOWN_REPOSITORY_KEYS = frozenset({"name", "uri", "id"})
+KNOWN_REPOSITORY_KEYS = frozenset({"name", "uri", "id", "ownerId"})
+KNOWN_LEVEL2_KEYS = frozenset({"signers", "triggers", "runnerEnvironment", "signingRoute"})
+KNOWN_SIGNER_KEYS = frozenset({"uri", "digests"})
 KNOWN_CHECK_KEYS = frozenset({"id", "definition"})
 KNOWN_DEFINITION_KEYS = frozenset({"sha256"})
 
@@ -52,6 +60,35 @@ class JudgedRepository(NamedTuple):
     name: str
     uri: str
     id: str | None = None
+
+
+@dataclass(frozen=True)
+class Level2Terms:
+    """What a contract requires of a level-2 completion's signing identity.
+
+    ``signers`` pairs each allowed signing workflow (the certificate's Build Signer
+    URI, ``https://github.com/<workflow repository>/<path>@<ref>``) with the
+    commit ids of that workflow the operator approved. ``triggers`` are the events
+    a run may be triggered by (all four of ``LEVEL2_TRIGGERS`` when the contract
+    does not narrow them). ``runner_environment`` is always ``github-hosted``.
+    ``signing_route`` is the route the contract names, or ``None``: then GitHub's
+    own instance or plane-witnessed, never public-good.
+    """
+
+    signers: tuple[tuple[str, frozenset[str]], ...]
+    triggers: frozenset[str]
+    runner_environment: str
+    signing_route: str | None
+
+    @property
+    def allowed_routes(self) -> frozenset[str]:
+        if self.signing_route is None:
+            return DEFAULT_SIGNING_ROUTES
+        return frozenset({self.signing_route})
+
+    def allows_signer(self, uri: Any, digest: Any) -> bool:
+        return isinstance(uri, str) and isinstance(digest, str) and any(
+            uri == allowed and digest in digests for allowed, digests in self.signers)
 
 
 @dataclass(frozen=True)
@@ -75,6 +112,22 @@ class ContractTerms:
     min_issuer_profile: int
     nonce_lifetime_minutes: int
     unknown_keys: frozenset[str] = field(default_factory=frozenset)
+    repository_owner_id: str | None = None
+    level2: Level2Terms | None = None
+
+    def level2_tightenings(self, older: Level2Terms) -> list[str]:
+        current = self.level2
+        found = []
+        allowed = {(uri, d) for uri, digests in current.signers for d in digests}
+        if any((uri, d) not in allowed for uri, digests in older.signers for d in digests):
+            found.append("an approved signing workflow or workflow commit removed")
+        if older.triggers - current.triggers:
+            found.append("a trigger removed")
+        if current.allowed_routes != older.allowed_routes:
+            found.append("the signing route changed")
+        if current.runner_environment != older.runner_environment:
+            found.append("the runner environment changed")
+        return found
 
     @classmethod
     def from_document(cls, doc: Any) -> "ContractTerms":
@@ -107,6 +160,10 @@ class ContractTerms:
         if not _is_int(profile) or not _is_int(lifetime) or not isinstance(enforce, bool):
             raise ValueError("minIssuerProfile and nonceLifetimeMinutes must be integers, "
                              "requireEnforcement a boolean")
+        level2 = None
+        if "level2" in doc:
+            level2, more = _level2_terms(doc["level2"])
+            unknown |= more
         return cls(
             repository_name=repo["name"],
             repository_uri=_opt_str(repo.get("uri")),
@@ -122,6 +179,8 @@ class ContractTerms:
             min_issuer_profile=profile,
             nonce_lifetime_minutes=lifetime,
             unknown_keys=frozenset(unknown),
+            repository_owner_id=_opt_str(repo.get("ownerId")),
+            level2=level2,
         )
 
     def tightenings(self, older: "ContractTerms") -> list[str]:
@@ -130,10 +189,14 @@ class ContractTerms:
         Tightening: a check that is new or whose definition changed, a forbidden
         path added, an allowed path removed or reworded, an allow-list where
         there was none, the runtime-enforcement rule switched on, the repository's
-        address or id changed, or any member the rule does not know, at the top
-        level, in the repository block, in a check or in a check's definition.
-        Dropping a check or a forbidden path, or adding an allowed path, loosens
-        and is not listed.
+        address, id or owner id changed, or any member the rule does not know, at
+        the top level, in the repository block, in a check or in a check's
+        definition, in the level-2 block or in a signer. At level 2: an approved
+        signing workflow or workflow commit removed, a trigger removed, the
+        signing route changed (any change of the routes allowed), or the level-2
+        block removed. Dropping a check or a forbidden path, adding an allowed
+        path, an approved workflow commit or a trigger, or introducing a level-2
+        block loosens and is not listed.
         """
         found = []
         added = sorted(set(self.checks) - set(older.checks))
@@ -148,9 +211,16 @@ class ContractTerms:
                 found.append("allowed path removed or reworded")
         if self.require_enforcement and not older.require_enforcement:
             found.append("runtime enforcement switched on")
-        if (self.repository_name, self.repository_uri, self.repository_id) != (
-                older.repository_name, older.repository_uri, older.repository_id):
-            found.append("repository name, address or id changed")
+        if (self.repository_name, self.repository_uri, self.repository_id,
+                self.repository_owner_id) != (
+                older.repository_name, older.repository_uri, older.repository_id,
+                older.repository_owner_id):
+            found.append("repository name, address, id or owner id changed")
+        if older.level2 is not None:
+            if self.level2 is None:
+                found.append("level-2 terms removed")
+            else:
+                found.extend(self.level2_tightenings(older.level2))
         if self.unknown_keys:
             found.append("member the rule does not know: " + ", ".join(sorted(self.unknown_keys)))
         return found
@@ -294,7 +364,9 @@ class NonceRecord(NamedTuple):
 
     ``consumed_by`` is the SHA-256 of the completion envelope line that used the
     nonce, or ``None`` while it is unused. ``lifetime`` comes from the contract
-    (60 minutes unless raised) and is capped at a day by the rule.
+    (60 minutes unless raised) and is capped at a day by the rule. At level 2 the
+    plane binds the nonce to one build run too: ``run_id`` and ``run_attempt``
+    (rule R29); a partial re-run keeps the first attempt's nonce and is refused.
     """
 
     nonce: str
@@ -304,6 +376,8 @@ class NonceRecord(NamedTuple):
     issued_at: datetime
     lifetime: timedelta
     consumed_by: str | None = None
+    run_id: str | None = None
+    run_attempt: int | None = None
 
 
 class SessionRecord(NamedTuple):
@@ -323,18 +397,115 @@ class SessionRecord(NamedTuple):
     started_at: datetime
 
 
-class CertificateIdentity(NamedTuple):
-    """Claims from a level-2 signing certificate.
+#: The level-2 claims, by the name a witness statement and a certificate-identity
+#: document use (the Fulcio certificate extension names) and the field they fill.
+CLAIM_FIELDS = (
+    ("buildSignerUri", "build_signer_uri"),
+    ("buildSignerDigest", "signer_digest"),
+    ("runnerEnvironment", "runner_environment"),
+    ("sourceRepositoryUri", "repository_uri"),
+    ("sourceRepositoryDigest", "source_digest"),
+    ("sourceRepositoryRef", "source_ref"),
+    ("sourceRepositoryIdentifier", "repository_id"),
+    ("sourceRepositoryOwnerIdentifier", "repository_owner_id"),
+    ("buildTrigger", "trigger"),
+    ("runInvocationUri", "run_invocation_uri"),
+)
 
-    Read from the certificate by the signature verifier, after it has verified the
-    certificate chain; the rules only compare them. ``signer`` is the identity
-    the certificate was issued to (the workflow identity URI); the completion's
-    ``issuer.id`` must equal it.
+
+class CertificateIdentity(NamedTuple):
+    """The level-2 signing identity: claims a verified certificate carries.
+
+    The signature verifier fills it after it has verified the certificate chain to
+    the trust root of a signing route and the certificate's log entry or signed
+    timestamp; the rules only compare it. On the plane-witnessed route it is read
+    from the witness statement (:meth:`from_witness`), whose signature by the
+    plane's witness key the signature verifier checks. Fulcio extension numbers:
+
+    ``issuer`` (.1.8) the token issuer; ``signer`` the certificate's subject
+    alternative name, the identity the certificate was issued to;
+    ``build_signer_uri`` (.1.9) and ``signer_digest`` (.1.10) the signing workflow
+    and its commit; ``runner_environment`` (.1.11); ``repository_uri`` (.1.12);
+    ``source_digest`` (.1.13) and ``source_ref`` (.1.14) the commit and ref the
+    run was for; ``repository_id`` (.1.15) and ``repository_owner_id`` (.1.17);
+    ``trigger`` (.1.20); ``run_invocation_uri`` (.1.21), with the run id and
+    attempt. ``route`` is the signing route whose trust root verified it
+    (``github``, ``public-good``) or ``plane-witnessed``.
     """
 
     repository_uri: str | None
     repository_id: str | None
     signer: str | None
+    issuer: str | None = None
+    build_signer_uri: str | None = None
+    signer_digest: str | None = None
+    runner_environment: str | None = None
+    repository_owner_id: str | None = None
+    source_digest: str | None = None
+    source_ref: str | None = None
+    trigger: str | None = None
+    run_invocation_uri: str | None = None
+    route: str | None = None
+
+    @classmethod
+    def from_claims(cls, claims: Any, *, issuer: Any, signer: Any,
+                    route: Any) -> "CertificateIdentity | None":
+        """From claims named as in :data:`CLAIM_FIELDS`. ``None`` when the claims are
+        not an object; a claim that is not a string is left out (``None``)."""
+        if not isinstance(claims, Mapping):
+            return None
+        values = {field_name: _opt_str(claims.get(name)) for name, field_name in CLAIM_FIELDS}
+        return cls(issuer=_opt_str(issuer), signer=_opt_str(signer), route=_opt_str(route),
+                   **values)
+
+    @classmethod
+    def from_document(cls, doc: Any) -> "CertificateIdentity | None":
+        """From a certificate-identity document: ``route``, ``issuer``,
+        ``subjectAlternativeName`` and ``claims`` (the form the worked examples
+        use for what a verifier read from a certificate)."""
+        if not isinstance(doc, Mapping):
+            return None
+        return cls.from_claims(doc.get("claims"), issuer=doc.get("issuer"),
+                               signer=doc.get("subjectAlternativeName"),
+                               route=doc.get("route"))
+
+    @classmethod
+    def from_witness(cls, statement: Any) -> "CertificateIdentity | None":
+        """The identity a witness statement records: the claims the plane checked
+        in the build's token, the token's issuer, and the signing workflow as the
+        identity (there is no certificate on that route)."""
+        if not isinstance(statement, Mapping) or \
+                statement.get("predicateType") != WITNESS_PREDICATE:
+            return None
+        predicate = statement.get("predicate")
+        if not isinstance(predicate, Mapping) or not isinstance(predicate.get("claims"),
+                                                                Mapping):
+            return None
+        token = predicate.get("token")
+        issuer = token.get("issuer") if isinstance(token, Mapping) else None
+        claims = predicate["claims"]
+        return cls.from_claims(claims, issuer=issuer, signer=claims.get("buildSignerUri"),
+                               route=ROUTE_WITNESSED)
+
+
+def _level2_terms(value: Any) -> tuple[Level2Terms, set[str]]:
+    if not isinstance(value, Mapping):
+        raise ValueError("level2 must be an object")
+    unknown = {f"level2.{k}" for k in value if k not in KNOWN_LEVEL2_KEYS}
+    signers = []
+    for item in _list(value.get("signers"), "level2.signers"):
+        if not isinstance(item, Mapping) or not isinstance(item.get("uri"), str):
+            raise ValueError("each level-2 signer needs a uri")
+        unknown |= {f"level2.signers[].{k}" for k in item if k not in KNOWN_SIGNER_KEYS}
+        signers.append((item["uri"], frozenset(_strings(item.get("digests"),
+                                                        "level2.signers[].digests"))))
+    triggers = value.get("triggers", list(LEVEL2_TRIGGERS))
+    runner = value.get("runnerEnvironment", HOSTED_RUNNER)
+    route = value.get("signingRoute")
+    if not isinstance(runner, str) or (route is not None and not isinstance(route, str)):
+        raise ValueError("runnerEnvironment and signingRoute must be strings")
+    return Level2Terms(tuple(signers), frozenset(_strings(triggers, "level2.triggers")),
+                       runner, route), unknown
 
 
 def _list(value: Any, name: str) -> list:

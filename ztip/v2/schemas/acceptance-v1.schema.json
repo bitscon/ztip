@@ -47,19 +47,25 @@
         "REPOSITORY_MISMATCH",
         "RESULTS_CONTRADICT_STATUS",
         "RESULTS_DO_NOT_COVER_REQUEST",
+        "RUNNER_NOT_HOSTED",
+        "RUN_MISMATCH",
         "SIGNATURE_INVALID",
+        "SIGNER_NOT_ALLOWED",
+        "SIGNING_ROUTE_NOT_ALLOWED",
         "STATEMENT_INVALID",
         "SUBJECT_INVALID",
         "SUBJECT_MISMATCH",
         "TIME_INVALID",
-        "TREE_DECIDED_FAILED"
+        "TREE_DECIDED_FAILED",
+        "TRIGGER_NOT_ALLOWED",
+        "WITNESS_MISMATCH"
       ]
     },
     "namedInput": {
       "type": "object",
       "required": ["name", "digest"],
       "properties": {
-        "name": {"enum": ["enrollment", "completion"]},
+        "name": {"enum": ["enrollment", "completion", "witness"]},
         "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"},
         "uri": {"$ref": "common.schema.json#/$defs/httpsUri"}
       }
@@ -134,6 +140,7 @@
             "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
           }
         },
+        "https://zerotrustintelligence.io/ztip/run": {"$ref": "common.schema.json#/$defs/run"},
         "https://zerotrustintelligence.io/ztip/session": {
           "type": "object",
           "required": ["id", "startedOn"],

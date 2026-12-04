@@ -1,4 +1,4 @@
-"""ZTIP 2.0 acceptance rules R0 to R25, as pure functions over parsed statements.
+"""ZTIP 2.0 acceptance rules R0 to R31, as pure functions over parsed statements.
 
 One passing and at least one failing case per rule. The rules that need a
 signature verifier are declared, take their inputs, and refuse until that
@@ -43,7 +43,7 @@ ZTIP = "https://zerotrustintelligence.io/ztip/"
 TREE = "1813be90555ebce12f8c98e4d189f43fb0fdd99d"
 PLANE = "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
 OTHER_PLANE = "urn:uuid:00000000-0000-4000-8000-000000000000"
-REPO = JudgedRepository("acme/payments", "https://github.com/acme/payments", "123456")
+REPO = JudgedRepository("example-org/example-repo", "https://github.com/example-org/example-repo", "100001")
 CONTRACT_BYTES = (EXAMPLES / "contracts" / "contract-terms-v7.json").read_bytes()
 CONTRACT_V7 = hashlib.sha256(CONTRACT_BYTES).hexdigest()
 _RECEIPT = parse((EXAMPLES / "receipt-level-1-pass.intoto.jsonl").read_bytes())
@@ -116,7 +116,7 @@ def nonce_record(completion):
     return NonceRecord(
         nonce=completion["predicate"]["nonce"],
         plane_id=PLANE,
-        repository="acme/payments",
+        repository="example-org/example-repo",
         tree=TREE,
         issued_at=NONCE_ISSUED,
         lifetime=timedelta(minutes=60),
@@ -126,7 +126,7 @@ def nonce_record(completion):
 
 @pytest.fixture()
 def session_record():
-    return SessionRecord("sess-ws07-0193", PLANE, "acme/payments", SESSION_START)
+    return SessionRecord("sess-0193", PLANE, "example-org/example-repo", SESSION_START)
 
 
 def refused_with(result, code):
@@ -380,7 +380,7 @@ def test_r7_enrolled_repository_and_gate_pass(completion, enrollment, contracts)
 def test_r7_a_repository_the_binding_does_not_give_is_refused(completion, enrollment, label):
     kwargs = {"enrollment": enrollment, "enrollment_digest": ENROLLMENT_DIGEST}
     if label == "repository not enrolled":
-        enrollment["predicate"]["repositories"] = ["acme/other"]
+        enrollment["predicate"]["repositories"] = ["example-org/other"]
     elif label == "binding digest not this enrollment":
         kwargs["enrollment_digest"] = "0" * 64
     elif label == "gate not enrolled":
@@ -404,10 +404,10 @@ def test_r7_a_gate_enrolled_for_two_repositories_cannot_borrow_the_other_contrac
         completion, enrollment):
     """The gate is enrolled for both; its completion names one; the verifier is
     judging the other, under the other's contract: refused."""
-    enrollment["predicate"]["repositories"] = ["acme/payments", "acme/ledger"]
-    ledger = JudgedRepository("acme/ledger", "https://github.com/acme/ledger")
+    enrollment["predicate"]["repositories"] = ["example-org/example-repo", "example-org/other-repo"]
+    ledger = JudgedRepository("example-org/other-repo", "https://github.com/example-org/other-repo")
     doc = terms_doc()
-    doc["repository"] = {"name": "acme/ledger", "uri": "https://github.com/acme/ledger"}
+    doc["repository"] = {"name": "example-org/other-repo", "uri": "https://github.com/example-org/other-repo"}
     result = r7(completion, repository=ledger, enrollment=enrollment,
                 enrollment_digest=ENROLLMENT_DIGEST, contracts=history(version(doc)))
     refused_with(result, "REPOSITORY_MISMATCH")
@@ -416,12 +416,12 @@ def test_r7_a_gate_enrolled_for_two_repositories_cannot_borrow_the_other_contrac
 
 def test_r7_a_contract_for_another_repository_is_refused(completion, enrollment):
     doc = terms_doc()
-    doc["repository"]["uri"] = "https://github.com/acme/other"
+    doc["repository"]["uri"] = "https://github.com/example-org/other"
     refused_with(r7(completion, enrollment=enrollment, enrollment_digest=ENROLLMENT_DIGEST,
                     contracts=history(version(doc))), "REPOSITORY_MISMATCH")
 
 
-WORKFLOW = "https://github.com/acme/payments/.github/workflows/z.yml@refs/heads/main"
+WORKFLOW = "https://github.com/example-org/example-repo/.github/workflows/z.yml@refs/heads/main"
 
 
 def _level2(completion):
@@ -432,18 +432,32 @@ def _level2(completion):
     return completion
 
 
-def test_r7_level_2_repository_from_the_certificate_passes(completion, contracts):
-    cert = CertificateIdentity("https://github.com/acme/payments", "123456", WORKFLOW)
-    ok(r7(_level2(completion), certificate=cert, contracts=contracts))
+def _with_owner():
+    doc = terms_doc()
+    doc["repository"]["ownerId"] = "200002"
+    return history(version(doc))
+
+
+def test_r7_level_2_repository_from_the_certificate_passes(completion):
+    cert = CertificateIdentity("https://github.com/example-org/example-repo", "100001", WORKFLOW,
+                               repository_owner_id="200002")
+    ok(r7(_level2(completion), certificate=cert, contracts=_with_owner()))
+
+
+def test_r7_level_2_needs_the_owner_id_in_the_contract(completion, contracts):
+    cert = CertificateIdentity("https://github.com/example-org/example-repo", "100001", WORKFLOW,
+                               repository_owner_id="200002")
+    refused_with(r7(_level2(completion), certificate=cert, contracts=contracts),
+                 "REPOSITORY_MISMATCH")
 
 
 @pytest.mark.parametrize("cert", [
-    CertificateIdentity("https://github.com/acme/other", "123456", WORKFLOW),
-    CertificateIdentity("https://github.com/acme/payments", "999", WORKFLOW),
-    CertificateIdentity("https://github.com/acme/payments", None, WORKFLOW),
-    CertificateIdentity("https://github.com/acme/payments", "123456",
-                        "https://github.com/acme/payments/.github/workflows/y.yml@refs/heads/x"),
-    CertificateIdentity("https://github.com/acme/payments", "123456", None),
+    CertificateIdentity("https://github.com/example-org/other", "100001", WORKFLOW),
+    CertificateIdentity("https://github.com/example-org/example-repo", "999", WORKFLOW),
+    CertificateIdentity("https://github.com/example-org/example-repo", None, WORKFLOW),
+    CertificateIdentity("https://github.com/example-org/example-repo", "100001",
+                        "https://github.com/example-org/example-repo/.github/workflows/y.yml@refs/heads/x"),
+    CertificateIdentity("https://github.com/example-org/example-repo", "100001", None),
 ])
 def test_r7_level_2_certificate_for_another_repository_or_signer_is_refused(
         completion, contracts, cert):
@@ -452,13 +466,13 @@ def test_r7_level_2_certificate_for_another_repository_or_signer_is_refused(
 
 
 def test_r7_level_2_issuer_id_is_bound_to_the_certificate_identity(completion, contracts):
-    cert = CertificateIdentity("https://github.com/acme/payments", "123456", WORKFLOW)
+    cert = CertificateIdentity("https://github.com/example-org/example-repo", "100001", WORKFLOW)
     _level2(completion)["predicate"]["issuer"]["id"] = "https://example.org/someone-else"
     refused_with(r7(completion, certificate=cert, contracts=contracts), "REPOSITORY_MISMATCH")
 
 
-def test_r7_level_2_without_certificate_claims_needs_the_verifier(completion, contracts):
-    result = r7(_level2(completion), contracts=contracts)
+def test_r7_level_2_without_certificate_claims_needs_the_verifier(completion):
+    result = r7(_level2(completion), contracts=_with_owner())
     assert result.status == REFUSED
     assert result.needs == rules.NEEDS_SIGNATURE_VERIFIER
 
@@ -829,7 +843,7 @@ def test_r17_the_example_identifiers_pass(completion, enrollment, acceptance, co
 
 
 @pytest.mark.parametrize("label,path,value", [
-    ("repository with a quote", ["repository", "name"], "acme/pay\"ments"),
+    ("repository with a quote", ["repository", "name"], "example-org/pay\"ments"),
     ("gate with $(", ["issuer", "id"], "zti-gate:g$(id)"),
     ("gate with a newline", ["issuer", "id"], "zti-gate:gate\n"),
     ("check with a backtick", ["checks", 0, "id"], "unit`id`"),
@@ -850,7 +864,7 @@ def test_r17_an_identifier_outside_the_rule_is_refused(completion, label, path, 
 
 
 def test_r17_an_enrolled_repository_outside_the_rule_is_refused(completion, enrollment):
-    enrollment["predicate"]["repositories"].append("acme/;rm -rf ~")
+    enrollment["predicate"]["repositories"].append("example-org/;rm -rf ~")
     refused_with(rules.r17_identifiers(completion, enrollment=enrollment), "IDENTIFIER_INVALID")
 
 
@@ -873,7 +887,7 @@ def test_r18_resubmitting_the_same_completion_is_not_reuse(completion, nonce_rec
 
 @pytest.mark.parametrize("field,value", [
     ("nonce", "A" * 43), ("plane_id", OTHER_PLANE),
-    ("repository", "acme/other"), ("tree", "0" * 40),
+    ("repository", "example-org/other"), ("tree", "0" * 40),
 ])
 def test_r18_a_nonce_not_issued_for_this_receipt_is_unknown(completion, nonce_record,
                                                             field, value):
@@ -1157,7 +1171,7 @@ def test_r22_an_acceptance_that_does_not_match(completion, acceptance, contracts
     elif label == "another nonce":
         p[ZTIP + "nonce"] = "B" * 43
     elif label == "another repository address":
-        p["resourceUri"] = "https://github.com/acme/other"
+        p["resourceUri"] = "https://github.com/example-org/other"
     elif label == "no repository address":
         del p["resourceUri"]
     elif label == "not a summary":
@@ -1334,6 +1348,8 @@ DESIGN_ACCEPTANCE_CODES = {
     "EVIDENCE_DIGEST_MISMATCH",
     "STATEMENT_INVALID", "CHECK_NOT_IN_CONTRACT", "COMPLETION_FAILED", "TREE_DECIDED_FAILED",
     "RECEIPT_TOO_LARGE",
+    "SIGNER_NOT_ALLOWED", "RUNNER_NOT_HOSTED", "TRIGGER_NOT_ALLOWED", "RUN_MISMATCH",
+    "SIGNING_ROUTE_NOT_ALLOWED", "WITNESS_MISMATCH",
 }
 
 #: The issuer codes the design keeps from today's gate, plus the new one.
@@ -1393,7 +1409,7 @@ def test_the_schemas_list_exactly_the_codes_in_code():
 def test_there_is_one_rule_per_number_and_the_signature_half_of_r22():
     ids = [rule.id for rule in RULES]
     assert ids == [f"R{n}" for n in range(0, 23)] + ["R22.signature"] + \
-        [f"R{n}" for n in range(23, 26)]
+        [f"R{n}" for n in range(23, 32)]
     assert set(ids) == rules.RULE_IDS
 
 
@@ -1428,10 +1444,19 @@ REFUSED_CHARACTERS = ["$", "(", ")", ";", "&", "'"]
 
 
 def _documents():
-    return {"completion": load("completion-level-1-pass.json"),
+    """The level-1 statements and contract, with the level-2 fields added from the
+    level-2 examples, and the witness statement, so every identifier field exists."""
+    completion = load("completion-level-1-pass.json")
+    completion["predicate"]["source"] = load("completion-level-2-plane-witnessed.json")[
+        "predicate"]["source"]
+    contract = terms_doc()
+    contract["level2"] = json.loads((EXAMPLES / "contracts" / "contract-terms-level-2.json")
+                                    .read_text("utf-8"))["level2"]
+    return {"completion": completion,
             "enrollment": load("gate-key-level-1.json"),
             "acceptance": load("acceptance-level-1-pass.json"),
-            "contract": terms_doc()}
+            "witness": load("witness-level-2-plane-witnessed.json"),
+            "contract": contract}
 
 
 def _poison(doc, path, char):
@@ -1463,10 +1488,12 @@ def test_every_identifier_field_refuses_shell_characters(statement, path, kind, 
     _poison(docs[statement], path, char)
     contracts = history(version(docs["contract"]))
     r17 = rules.r17_identifiers(docs["completion"], enrollment=docs["enrollment"],
-                                acceptance=docs["acceptance"], contracts=contracts)
+                                acceptance=docs["acceptance"], contracts=contracts,
+                                witness=docs["witness"])
     refused_with(r17, "IDENTIFIER_INVALID")
     r0 = rules.r0_statements(completion=docs["completion"], enrollment=docs["enrollment"],
-                             acceptance=docs["acceptance"], contracts=contracts)
+                             acceptance=docs["acceptance"], contracts=contracts,
+                             witness=docs["witness"])
     refused_with(r0, "STATEMENT_INVALID")
 
 
@@ -1507,7 +1534,7 @@ def test_the_identifier_field_table_lists_every_identifier_in_the_schemas():
     schemas = {"common": json.loads((folder / "common.schema.json").read_text("utf-8"))}
     files = {"completion": "completion-v1.schema.json", "enrollment": "gate-key-v1.schema.json",
              "acceptance": "acceptance-v1.schema.json",
-             "contract": "contract-terms-v1.schema.json"}
+             "contract": "contract-terms-v1.schema.json", "witness": "witness-v1.schema.json"}
     for statement, name in files.items():
         in_schema = _identifier_paths(json.loads((folder / name).read_text("utf-8")), schemas)
         in_table = {path for s, path, _, _ in IDENTIFIER_FIELDS if s == statement}

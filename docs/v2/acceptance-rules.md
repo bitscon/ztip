@@ -57,10 +57,13 @@ show consistency, not authenticity.
 | The verifier's own clock | Without it a `timeVerified` in the future cannot be ruled out, so R19 is not checked and the verdict cannot be accepted. |
 
 Optional inputs: the tree computed from the repository (R6); the contract texts, each as
-the exact bytes the plane serves (R0, R9 to R13, R17, R18, R20, R21); the plane's nonce
-and session records and its numbered contract history (online); the level-2 certificate's
-verified claims (R7); kept check outputs (R25); other acceptances for the same tree
-(R23).
+the exact bytes the plane serves (R0, R9 to R13, R17, R18, R20, R21, R26 to R30); the
+plane's nonce and session records and its numbered contract history (online); at level 2,
+the commit the tree was resolved from (R29) and, on the `github` and `public-good` routes,
+the verified certificate's claims (`CertificateIdentity`: R7, R26 to R30; on the
+`plane-witnessed` route they are read from the witness line); kept check outputs (R25);
+other acceptances for the same tree (R23). A level-2 receipt without the certificate's
+claims is refused: rules R26 to R30 refuse until the signature verifier supplies them.
 
 ## Times
 
@@ -92,7 +95,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R4 | Statement type and predicate type are the known v1 values, line by line | `PREDICATE_UNKNOWN` | the statements | same |
 | R5 | Exactly one subject; its `gitTree` is 40 hex for `objectFormat` `sha1` and 64 for `sha256`, and the two must agree (neither wins); other digest algorithms are ignored; the acceptance names a tree of the same format; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | `SUBJECT_INVALID` | the statements | same |
 | R6 | The subject equals the tree being judged, computed by the verifier | `SUBJECT_MISMATCH` | the completion; the tree in hand | not checked without the tree |
-| R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address, and wherever a contract text carries a numeric repository id it equals the judged repository's, at every level (a level-2 contract must carry one); at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2, the certificate's repository address and numeric id are the judged repository's and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier |
+| R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address, and wherever a contract text carries a numeric repository id it equals the judged repository's, at every level (a level-2 contract must carry one); at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2 (binding `oidc-certificate` or `plane-witnessed`), the certificate's repository address and numeric id are the judged repository's, its owner id is the contract's `repository.ownerId` (which a level-2 contract must carry), and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier or the witness line |
 | R8 | The level claimed is not above the key's ceiling; a ceiling of `level-1` holds only with a `PASSED` posture; an enrolled key never reaches `level-2` | `LEVEL_OVERCLAIMED` | the completion; the enrollment | same |
 | R9 | The level is at least what the current contract requires for a merge; a contract that does not say requires `level-1`; `early-warning` is enough only when the contract says so itself | `LEVEL_INSUFFICIENT` | the completion; the current contract text | current = the acceptance's `currentContract`; not checked without its text |
 | R10 | The repository has a published contract, and the completion's contract digest names one of its versions | `POLICY_NOT_PUBLISHED`, `CONTRACT_UNKNOWN` | the completion; the contract versions | the supplied contract files |
@@ -107,11 +110,17 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R19 | `startedOn` <= `finishedOn` <= `issuedOn`; the plane's nonce issue time <= `issuedOn` <= the plane's `timeVerified`, with five minutes of skew; a `timeVerified` ahead of the verifier's own clock by more than the skew is refused; without the verifier's clock the rule is not checked, never ok | `TIME_INVALID` | the completion; the plane's nonce issue time and `timeVerified`; the verifier's clock | `nonceIssuedOn` and `timeVerified` from the acceptance |
 | R20 | `issuer.profile` is at least the current contract's minimum | `ISSUER_PROFILE_TOO_OLD` | the completion; the current contract text | as R9 |
 | R21 | If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap; the plane's session record must be the expected plane's and for the judged repository | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record; the repository being judged; the expected plane | the session id and start from the acceptance; refused if the plane named none |
-| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |
+| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line); at level 2 its `.../ztip/run` is the completion's run; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |
 | R22.signature | The acceptance line is signed by the plane acceptance key | `SIGNATURE_INVALID` | line 3's envelope; the plane's public key | needs the signature verifier |
 | R23 | All receipts for one tree and repository are kept; the newest acceptance decides and the answer says "passed after N failures"; a newest `FAILED` is refused; two newest with the same time and different results conflict | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED` | this receipt's acceptance; every other acceptance for the tree | the acceptances the holder has |
 | R24 | An unsigned receipt in the old format counts only during the changeover grace; a newly shipped one never counts | `LEGACY_UNSIGNED` | whether the receipt is legacy and newly shipped; the end of the grace; the current time | a ZTIP 2.0 receipt file is never legacy |
 | R25 | Every kept check output (a check with `outputDigest`) that is supplied matches; a supplied output for a check that kept none is refused; a kept output not supplied leaves the rule not checked; when no check kept an output the rule holds and says nothing could be compared | `EVIDENCE_DIGEST_MISMATCH` | the completion; the supplied outputs | same |
+| R26 | Level 2: the token issuer (.1.8) is GitHub Actions'; the certificate's identity is its Build Signer URI (.1.9); that URI with its Build Signer Digest (.1.10) is a pair the named contract's `level2.signers` lists; the completion's `issuer.id` is that identity; no `level2` block allows no signer | `SIGNER_NOT_ALLOWED` | the completion; the certificate's claims; the named contract text | same; refused without the claims, not checked without the contract text |
+| R27 | Level 2: the Runner Environment (.1.11) is `github-hosted` | `RUNNER_NOT_HOSTED` | the completion; the certificate's claims | same |
+| R28 | Level 2: the Build Trigger (.1.20) is one the named contract's `level2.triggers` allows (by default `pull_request`, `merge_group`, `push`, `workflow_dispatch`; never `pull_request_target` or `workflow_run`) | `TRIGGER_NOT_ALLOWED` | the completion; the certificate's claims; the named contract text | same |
+| R29 | Level 2: the completion's `source.run` is the run in the Run Invocation URI (.1.21), a run of the certificate's own repository, and the run the plane bound the nonce to; `source.ref` is the Source Repository Ref (.1.14); `source.commit` is the Source Repository Digest (.1.13) and the commit the verifier resolved the tree in hand from | `RUN_MISMATCH`, `SUBJECT_MISMATCH` | the completion; the certificate's claims; the plane's nonce record; the commit the tree was resolved from | the acceptance's `.../ztip/run` stands for the nonce record; not checked without the commit |
+| R30 | Level 2: the completion names its signing route; the route agrees with the binding (`github` and `public-good` with `oidc-certificate`, `plane-witnessed` with `plane-witnessed`) and with the trust root that verified the identity; the named contract allows it (`level2.signingRoute`, or by default `github` or `plane-witnessed`; `public-good` only when the contract says so) | `SIGNING_ROUTE_NOT_ALLOWED` | the completion; the certificate's claims and the route that verified them; the named contract text | same |
+| R31 | Level 2, `plane-witnessed` route: the witness line's subject and the token's audience are the SHA-256 of the completion's exact payload; the token issuer is GitHub Actions'; the witness is the expected plane; it witnessed while the token was valid, after the completion was issued and no later than the acceptance (with skew) | `WITNESS_MISMATCH` | the completion and its payload digest; the witness line; the expected plane; the acceptance | same |
 
 `COMPLETION_FAILED` is not a rule's code: the verdict adds it whenever the completion
 says `FAILED`, and the plane writes it into the acceptance it signs for such a completion.
@@ -121,7 +130,7 @@ says `FAILED`, and the plane writes it into the acceptance it signs for such a c
 | Rules | Version | Why |
 |---|---|---|
 | R9, R20 | the current one | What a merge needs is decided at merge time. |
-| R13, R18, R21 | the one the completion names | What the gate was asked to run, and the nonce lifetime it ran under. A current version that asks for more is caught by R11. |
+| R13, R18, R21, R26, R28, R30 | the one the completion names | What the gate or build server was asked to run, the nonce lifetime it ran under, and the signers, triggers and route it was allowed. A current version that asks for more, or allows less, is caught by R11. |
 | R11, R12 | both | They compare the two. |
 
 Which version is current is never taken from the order a caller lists versions in.
@@ -129,6 +138,20 @@ Online, the plane numbers its versions 1, 2, ... and the highest is current. Off
 current one is the version whose digest the plane named in its signed acceptance
 (`https://zerotrustintelligence.io/ztip/currentContract`), as it stood at `timeVerified`.
 Without either, R9, R11, R12 and R20 are not checked, and the verdict cannot be accepted.
+
+## Level 2: the signing identity
+
+A level-2 completion is signed by a platform identity, not an enrolled key, so there is no
+enrollment line and R8 does not apply its ceiling. Rules R26 to R31 hold trivially below
+level 2 and judge the signing identity at level 2. They are pure rules over an explicit
+input: the `CertificateIdentity` the signature verifier reads from a certificate it has
+verified (on the `github` and `public-good` routes), or the claims the plane recorded in the
+witness line (on the `plane-witnessed` route). Verifying the certificate chain to the
+route's trust root, its log entry or signed timestamp, and the witness key's signature on
+the completion and witness lines is part of R2, a declared stub until the signature
+verifier exists; until then a level-2 receipt is refused, and without the certificate's
+claims R26 to R30 refuse it too. The numeric repository and owner ids are authoritative,
+and the names are checked as well, because names are what people read.
 
 ## Stated limits
 
@@ -148,7 +171,15 @@ Without either, R9, R11, R12 and R20 are not checked, and the verdict cannot be 
 - **Receipts never shown.** R23 orders the acceptances it is given; a failure that was
   never submitted, or that the holder does not have, cannot be seen.
 - **The plane.** At early warning and level 1 the plane is a trust root by construction:
-  the rules show that its statements agree, not that it is honest.
+  the rules show that its statements agree, not that it is honest. At level 2 on the
+  `plane-witnessed` route the plane also vouches for the build's identity.
+- **Level 2 trusts GitHub and the signing instance.** The rules show that a certificate's
+  claims match the contract; they cannot show that GitHub issued an honest token, and a
+  trust root snapshot does not show revocations since it was taken. A merge that bypassed
+  the plane's check is not visible in any receipt.
+- **The default route.** Under a contract that names no route, a verifier accepts both
+  `github` and `plane-witnessed`: it cannot tell whether GitHub's own instance was available
+  to the organisation.
 
 ## What the rules replace
 

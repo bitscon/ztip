@@ -1,8 +1,8 @@
 {
   "repository": {
-    "name": "acme/payments",
-    "uri": "https://github.com/acme/payments",
-    "id": "123456"
+    "name": "example-org/example-repo",
+    "uri": "https://github.com/example-org/example-repo",
+    "id": "100001"
   },
   "requiredLevel": "level-1",
   "checks": [

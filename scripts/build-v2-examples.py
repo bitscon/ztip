@@ -13,11 +13,19 @@ receipt file ``examples/v2/receipt-*.intoto.jsonl``. Line digests are SHA-256 of
 each line's exact bytes, without the LF.
 
 Signatures are real Ed25519 signatures (deterministic, RFC 8032) made with the
-two published test-vector keys of RFC 8032 section 7.1: TEST 1 is the example
-gate key and TEST 2 the example plane acceptance key. Their secret halves are in
-the RFC itself. They are test-only values: never enroll or trust them anywhere.
-The Ed25519 code below is the RFC's reference algorithm, for these examples
-only; it is not part of the ``ztip`` package and is not constant-time.
+published test-vector keys of RFC 8032 section 7.1: TEST 1 is the example gate
+key, TEST 2 the example plane acceptance key, TEST 3 the example plane level-2
+witness key, and TEST 1024 stands in for the short-lived key a level-2
+certificate would certify. Their secret halves are in the RFC itself. They are
+test-only values: never enroll or trust them anywhere. The Ed25519 code below is
+the RFC's reference algorithm, for these examples only; it is not part of the
+``ztip`` package and is not constant-time.
+
+The level-2 examples on a certificate route (``github``, ``public-good``) carry
+their completion as a Sigstore bundle whose certificate is a test-only
+placeholder, not a certificate: no certificate authority exists for examples.
+What a signature verifier would read from the certificate is in
+``examples/v2/certificates/``, the explicit input the level-2 rules take.
 """
 
 from __future__ import annotations
@@ -35,13 +43,17 @@ MATERIAL = EXAMPLES / "material"
 # RFC 8032 section 7.1, TEST 1 and TEST 2 secret keys: published test vectors.
 GATE_SECRET = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
 PLANE_SECRET = bytes.fromhex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")
+# RFC 8032 section 7.1, TEST 3 and TEST 1024 secret keys: published test vectors.
+WITNESS_SECRET = bytes.fromhex("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7")
+EPHEMERAL_SECRET = bytes.fromhex(
+    "f5e5767cf153319517630f226876b86c8160cc583bc013744c6bf255f5cc0ee5")
 
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
 STATEMENT = "https://in-toto.io/Statement/v1"
 ZTIP = "https://zerotrustintelligence.io/ztip/"
 PLANE_ID = "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
 PLANE_URI = "https://plane.example"
-REPO_URI = "https://github.com/acme/payments"
+REPO_URI = "https://github.com/example-org/example-repo"
 
 
 # -- Ed25519, RFC 8032 section 6 (reference algorithm) --------------------------
@@ -162,17 +174,39 @@ def key_id(public: bytes) -> str:
     return "SHA256:" + hashlib.sha256(public).hexdigest()
 
 
-def envelope_line(payload: bytes, secret: bytes) -> bytes:
+def envelope(payload: bytes, secret: bytes, *, with_keyid: bool = True) -> dict:
     public = public_key(secret)
-    envelope = {
+    signature = {"sig": base64.b64encode(sign(secret, pae(PAYLOAD_TYPE, payload))).decode("ascii")}
+    if with_keyid:
+        signature = {"keyid": key_id(public), **signature}
+    return {
         "payloadType": PAYLOAD_TYPE,
         "payload": base64.b64encode(payload).decode("ascii"),
-        "signatures": [{
-            "keyid": key_id(public),
-            "sig": base64.b64encode(sign(secret, pae(PAYLOAD_TYPE, payload))).decode("ascii"),
-        }],
+        "signatures": [signature],
     }
-    return json.dumps(envelope, separators=(",", ":")).encode("ascii")
+
+
+def envelope_line(payload: bytes, secret: bytes) -> bytes:
+    return json.dumps(envelope(payload, secret), separators=(",", ":")).encode("ascii")
+
+
+SIGSTORE_BUNDLE = "application/vnd.dev.sigstore.bundle.v0.3+json"
+
+
+def bundle_line(payload: bytes, case_name: str) -> bytes:
+    """A Sigstore bundle line holding the completion's envelope. The certificate is a
+    test-only placeholder: the examples have no certificate authority."""
+    placeholder = ("TEST ONLY: not a certificate. What a verifier would read from the "
+                   f"certificate is in examples/v2/certificates/certificate-level-2-{case_name}"
+                   ".json.").encode("ascii")
+    bundle = {
+        "mediaType": SIGSTORE_BUNDLE,
+        "verificationMaterial": {
+            "certificate": {"rawBytes": base64.b64encode(placeholder).decode("ascii")},
+        },
+        "dsseEnvelope": envelope(payload, EPHEMERAL_SECRET, with_keyid=False),
+    }
+    return json.dumps(bundle, separators=(",", ":")).encode("ascii")
 
 
 def sha256(data: bytes) -> str:
@@ -188,7 +222,7 @@ def render(doc: dict) -> bytes:
 MATERIAL_FILES = {
     "unit-tests.check.json": b'{"run": ["python", "-m", "pytest", "-q"]}\n',
     "lint.check.json": b'{"run": ["python", "-m", "pyflakes", "src", "tests"]}\n',
-    "lint-output-refusal.txt": b"src/payments/ledger.py:12:1: 'os' imported but unused\n",
+    "lint-output-refusal.txt": b"src/example/ledger.py:12:1: 'os' imported but unused\n",
     "posture-report.json": b'{"developerAccountIsAdministrator": false, "gateAccountSeparate": true}\n',
     "enforcement-evidence-pass.jsonl":
         b'{"beat": 1, "at": "2026-12-03T14:31:02Z"}\n{"beat": 68, "at": "2026-12-03T15:04:41Z"}\n',
@@ -199,7 +233,7 @@ MATERIAL_FILES = {
 
 def contract(defs: dict) -> dict:
     return {
-        "repository": {"name": "acme/payments", "uri": REPO_URI, "id": "123456"},
+        "repository": {"name": "example-org/example-repo", "uri": REPO_URI, "id": "100001"},
         "requiredLevel": "level-1",
         "checks": [
             {"id": "unit-tests", "definition": {"sha256": defs["unit-tests"]}},
@@ -220,13 +254,13 @@ def enrollment(material: dict) -> dict:
         "subject": [{"digest": {"sha256": sha256(gate_public)}}],
         "predicateType": ZTIP + "gate-key/v1",
         "predicate": {
-            "gate": {"id": "ws07-payments"},
+            "gate": {"id": "gate-01"},
             "key": {
                 "algorithm": "ed25519",
                 "publicKey": base64.b64encode(gate_public).decode("ascii"),
                 "keyId": key_id(gate_public),
             },
-            "repositories": ["acme/payments"],
+            "repositories": ["example-org/example-repo"],
             "ceiling": "level-1",
             "posture": {
                 "result": "PASSED",
@@ -266,12 +300,12 @@ def completion(case: dict, defs: dict, contract_digest: str, enrollment_digest: 
             "reasonCodes": case["issuerCodes"],
             "assurance": {"level": "level-1", "cleanCopy": True},
             "issuer": {
-                "id": "zti-gate:ws07-payments",
+                "id": "zti-gate:gate-01",
                 "profile": 1,
                 "software": {"example-gate": "1.4.2"},
             },
             "repository": {
-                "name": "acme/payments",
+                "name": "example-org/example-repo",
                 "binding": {"type": "plane-enrollment",
                             "digest": {"sha256": enrollment_digest}},
             },
@@ -310,7 +344,7 @@ def acceptance(case: dict, contract_digest: str, enrollment_digest: str,
             "timeVerified": case["timeVerified"],
             "resourceUri": REPO_URI,
             "policy": {
-                "uri": PLANE_URI + "/contracts/acme/payments/v7",
+                "uri": PLANE_URI + "/contracts/example-org/example-repo/v7",
                 "digest": {"sha256": contract_digest},
             },
             "inputAttestations": [
@@ -335,7 +369,7 @@ CASES = {
         "tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
         "result": "PASSED", "issuerCodes": [], "lint": "PASSED", "lintOutput": None,
         "nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I",
-        "session": "sess-ws07-0193", "sessionStart": "2026-12-03T14:31:02Z",
+        "session": "sess-0193", "sessionStart": "2026-12-03T14:31:02Z",
         "evidence": "enforcement-evidence-pass.jsonl",
         "nonceIssuedOn": "2026-12-03T15:01:00Z",
         "startedOn": "2026-12-03T15:02:11Z", "finishedOn": "2026-12-03T15:04:40Z",
@@ -346,13 +380,227 @@ CASES = {
         "result": "FAILED", "issuerCodes": ["VERIFY_FAILED"], "lint": "FAILED",
         "lintOutput": "lint-output-refusal.txt",
         "nonce": "XQOXU3Cfr_sTuRHvI0YI4FJL2xL3UCr0oi0_LYEKqpI",
-        "session": "sess-ws07-0194", "sessionStart": "2026-12-03T15:20:09Z",
+        "session": "sess-0194", "sessionStart": "2026-12-03T15:20:09Z",
         "evidence": "enforcement-evidence-refusal.jsonl",
         "nonceIssuedOn": "2026-12-03T15:38:30Z",
         "startedOn": "2026-12-03T15:39:02Z", "finishedOn": "2026-12-03T15:41:36Z",
         "issuedOn": "2026-12-03T15:41:37Z", "timeVerified": "2026-12-03T15:41:39Z",
     },
 }
+
+
+# -- level 2 ---------------------------------------------------------------------------
+
+GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
+SIGNER = "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1"
+SIGNER_DIGEST = "3f2a9c0b5d7e1f4a6c8b0d2e4f6a8c0b1d3e5f7a"
+REPO_ID, OWNER_ID = "100001", "200002"
+TOKEN_FILE = "level-2-token-plane-witnessed.txt"
+LEVEL2_MATERIAL = {
+    TOKEN_FILE: (b"TEST ONLY: stands in for the GitHub Actions sign-in token the plane checked "
+                 b"on the plane-witnessed route; not a token\n"),
+}
+
+
+def nonce_for(label: str) -> str:
+    """A well-formed example nonce (32 bytes, base64url, no padding), derived from a
+    label so that it is reproducible; a real nonce is 32 random bytes."""
+    digest = hashlib.sha256(b"ZTIP example nonce: " + label.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+
+
+def contract_level2(defs: dict, route: str | None) -> dict:
+    level2 = {
+        "signers": [{"uri": SIGNER, "digests": [SIGNER_DIGEST]}],
+        "triggers": ["pull_request", "merge_group"],
+        "runnerEnvironment": "github-hosted",
+    }
+    if route is not None:
+        level2["signingRoute"] = route
+    return {
+        "repository": {"name": "example-org/example-repo", "uri": REPO_URI, "id": REPO_ID,
+                       "ownerId": OWNER_ID},
+        "requiredLevel": "level-2",
+        "checks": [
+            {"id": "unit-tests", "definition": {"sha256": defs["unit-tests"]}},
+            {"id": "lint", "definition": {"sha256": defs["lint"]}},
+        ],
+        "nonceLifetimeMinutes": 60,
+        "level2": level2,
+    }
+
+
+LEVEL2_CASES = {
+    "github": {
+        "route": "github", "tree": "6a0b3f9e2c4d8a1b7e5f0c3d9a2b4e6f8a0c1d3e",
+        "commit": "4e1a0c2b9d8f7e6a5b4c3d2e1f0a9b8c7d6e5f4a", "ref": "refs/pull/7/merge",
+        "trigger": "pull_request", "run": "300003", "hour": "17:0",
+    },
+    "public-good": {
+        "route": "public-good", "tree": "7b1c4a0f3d5e9b2c8f6a1d4e0b3c5f7a9b1d2e4f",
+        "commit": "5f2b1d3c0e9a8f7b6c5d4e3f2a1b0c9d8e7f6a5b",
+        "ref": "refs/heads/gh-readonly-queue/main/pr-8-5f2b1d3c", "trigger": "merge_group",
+        "run": "300004", "hour": "17:1",
+    },
+    "plane-witnessed": {
+        "route": "plane-witnessed", "tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "commit": "6a3c2e4d1f0b9a8c7d6e5f4a3b2c1d0e9f8a7b6c", "ref": "refs/pull/9/merge",
+        "trigger": "pull_request", "run": "300005", "hour": "17:3",
+    },
+    "refusal": {
+        "route": "public-good", "tree": "9d3e6c2b5f7a1d4e0c8b3f6a2d5e7b9c1d3f4a6b",
+        "commit": "7b4d3f5e2a1c0b9d8e7f6a5b4c3d2e1f0a9b8c7d", "ref": "refs/pull/11/merge",
+        "trigger": "pull_request", "run": "300006", "hour": "17:4",
+    },
+}
+
+
+def _t(case: dict, rest: str) -> str:
+    return f"2026-12-03T{case['hour']}{rest}Z"
+
+
+def claims(case: dict) -> dict:
+    return {
+        "buildSignerUri": SIGNER,
+        "buildSignerDigest": SIGNER_DIGEST,
+        "runnerEnvironment": "github-hosted",
+        "sourceRepositoryUri": REPO_URI,
+        "sourceRepositoryDigest": case["commit"],
+        "sourceRepositoryRef": case["ref"],
+        "sourceRepositoryIdentifier": REPO_ID,
+        "sourceRepositoryOwnerIdentifier": OWNER_ID,
+        "buildTrigger": case["trigger"],
+        "runInvocationUri": f"{REPO_URI}/actions/runs/{case['run']}/attempts/1",
+    }
+
+
+def completion_level2(name: str, case: dict, defs: dict, contract_digest: str) -> dict:
+    witnessed = case["route"] == "plane-witnessed"
+    return {
+        "_type": STATEMENT,
+        "subject": [{"digest": {"gitTree": case["tree"]}}],
+        "predicateType": ZTIP + "completion/v1",
+        "predicate": {
+            "result": "PASSED",
+            "reasonCodes": [],
+            "assurance": {"level": "level-2", "cleanCopy": True},
+            "issuer": {"id": SIGNER, "profile": 1, "software": {"example-signer": "2.0.1"},
+                       "signingRoute": case["route"]},
+            "repository": {"name": "example-org/example-repo",
+                           "binding": {"type": "plane-witnessed" if witnessed
+                                       else "oidc-certificate"}},
+            "objectFormat": "sha1",
+            "contract": {"version": "v1", "digest": {"sha256": contract_digest}},
+            "checks": [check("unit-tests", defs, "PASSED"), check("lint", defs, "PASSED")],
+            "nonce": nonce_for("level-2 " + name),
+            "plane": {"id": PLANE_ID},
+            "source": {"commit": case["commit"], "ref": case["ref"],
+                       "run": {"id": case["run"], "attempt": 1}},
+            "executorClaim": "none",
+            "startedOn": _t(case, "1:10"),
+            "finishedOn": _t(case, "3:55"),
+            "issuedOn": _t(case, "4:20"),
+        },
+    }
+
+
+def witness_level2(case: dict, completion_payload: bytes, token_digest: str) -> dict:
+    statement_digest = sha256(completion_payload)
+    return {
+        "_type": STATEMENT,
+        "subject": [{"digest": {"sha256": statement_digest}}],
+        "predicateType": ZTIP + "witness/v1",
+        "predicate": {
+            "witness": {"id": PLANE_ID, "keyId": key_id(public_key(WITNESS_SECRET))},
+            "token": {
+                "issuer": GITHUB_ISSUER,
+                "audience": "sha256:" + statement_digest,
+                "digest": {"sha256": token_digest},
+                "issuedAt": _t(case, "4:25"),
+                "expiresAt": _t(case, "9:25"),
+            },
+            "claims": claims(case),
+            "witnessedOn": _t(case, "4:30"),
+        },
+    }
+
+
+def acceptance_level2(name: str, case: dict, contract_digest: str, completion_digest: str,
+                      witness_digest: str | None) -> dict:
+    passed = name != "refusal"
+    inputs = [{"name": "completion", "digest": {"sha256": completion_digest},
+               "uri": f"{PLANE_URI}/receipts/{case['tree']}/completion"}]
+    if witness_digest is not None:
+        inputs.append({"name": "witness", "digest": {"sha256": witness_digest},
+                       "uri": f"{PLANE_URI}/receipts/{case['tree']}/witness"})
+    return {
+        "_type": STATEMENT,
+        "subject": [{"digest": {"gitTree": case["tree"]}}],
+        "predicateType": "https://slsa.dev/verification_summary/v1",
+        "predicate": {
+            "verifier": {"id": PLANE_ID, "version": {"example-plane": "3.1.0"}},
+            "timeVerified": _t(case, "4:40"),
+            "resourceUri": REPO_URI,
+            "policy": {
+                "uri": PLANE_URI + "/contracts/example-org/example-repo/v1",
+                "digest": {"sha256": contract_digest},
+            },
+            "inputAttestations": inputs,
+            "verificationResult": "PASSED" if passed else "FAILED",
+            "verifiedLevels": ["ZTIP_COMPLETION_LEVEL_2" if passed else "FAILED"],
+            ZTIP + "reasonCodes": [] if passed else ["SIGNING_ROUTE_NOT_ALLOWED"],
+            ZTIP + "nonce": nonce_for("level-2 " + name),
+            ZTIP + "nonceIssuedOn": _t(case, "0:00"),
+            ZTIP + "currentContract": {"number": 1, "digest": {"sha256": contract_digest}},
+            ZTIP + "run": {"id": case["run"], "attempt": 1},
+        },
+    }
+
+
+def certificate_document(name: str, case: dict) -> dict:
+    return {
+        "note": ("TEST ONLY: the claims a signature verifier would read from this example's "
+                 "certificate after verifying it to the route's trust root; the explicit "
+                 "input of the level-2 rules (CertificateIdentity.from_document)."),
+        "route": case["route"],
+        "issuer": GITHUB_ISSUER,
+        "subjectAlternativeName": SIGNER,
+        "claims": claims(case),
+    }
+
+
+def build_level2(files: dict, material: dict, defs: dict) -> None:
+    for file_name, data in LEVEL2_MATERIAL.items():
+        files[MATERIAL / file_name] = data
+        material[file_name] = sha256(data)
+    contracts = {}
+    for label, route in (("default", None), ("public-good", "public-good")):
+        suffix = "" if label == "default" else "-public-good"
+        data = render(contract_level2(defs, route))
+        files[EXAMPLES / "contracts" / f"contract-terms-level-2{suffix}.json"] = data
+        contracts[label] = sha256(data)
+    for name, case in LEVEL2_CASES.items():
+        contract_digest = contracts["public-good" if name == "public-good" else "default"]
+        completion_bytes = render(completion_level2(name, case, defs, contract_digest))
+        files[EXAMPLES / f"completion-level-2-{name}.json"] = completion_bytes
+        witness_digest, witness_line = None, None
+        if case["route"] == "plane-witnessed":
+            completion_line = envelope_line(completion_bytes, WITNESS_SECRET)
+            witness_bytes = render(witness_level2(case, completion_bytes, material[TOKEN_FILE]))
+            files[EXAMPLES / f"witness-level-2-{name}.json"] = witness_bytes
+            witness_line = envelope_line(witness_bytes, WITNESS_SECRET)
+            witness_digest = sha256(witness_line)
+        else:
+            completion_line = bundle_line(completion_bytes, name)
+            files[EXAMPLES / "certificates" / f"certificate-level-2-{name}.json"] = render(
+                certificate_document(name, case))
+        acceptance_bytes = render(acceptance_level2(name, case, contract_digest,
+                                                    sha256(completion_line), witness_digest))
+        files[EXAMPLES / f"acceptance-level-2-{name}.json"] = acceptance_bytes
+        lines = [completion_line] + ([witness_line] if witness_line else []) + [
+            envelope_line(acceptance_bytes, PLANE_SECRET)]
+        files[EXAMPLES / f"receipt-level-2-{name}.intoto.jsonl"] = b"".join(
+            line + b"\n" for line in lines)
 
 
 def build() -> dict[Path, bytes]:
@@ -380,6 +628,7 @@ def build() -> dict[Path, bytes]:
         files[EXAMPLES / f"acceptance-level-1-{name}.json"] = acceptance_bytes
         files[EXAMPLES / f"receipt-level-1-{name}.intoto.jsonl"] = (
             enrollment_line + b"\n" + completion_line + b"\n" + acceptance_line + b"\n")
+    build_level2(files, material, defs)
     return files
 
 

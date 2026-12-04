@@ -18,6 +18,15 @@ envelope per line.
   envelope with a JSON statement). Two lines with the same known predicate type
   are refused: a receipt carries one enrollment, one completion and one
   acceptance at most, and a verifier must never choose between two.
+* At level 2 on a certificate route (``github``, ``public-good``) the completion
+  line is a Sigstore bundle (media type
+  ``application/vnd.dev.sigstore.bundle.v0.3+json``) whose ``dsseEnvelope`` is the
+  completion's envelope: the certificate and its log entry or signed timestamp
+  must travel with the signature, and that is the form every Sigstore client
+  writes. The envelope inside is read like any other line; the line digest is
+  still the SHA-256 of the whole line. A bundle of another media type, or one
+  without a ``dsseEnvelope``, is ignored. (The in-toto bundle format says each
+  line SHOULD be an envelope; a plain in-toto reader ignores such a line.)
 * A line whose envelope has a payload type other than in-toto's is ignored, as
   the in-toto bundle rule says of lines a consumer does not recognise: its
   payload is never read, so it can never count as an enrollment, a completion
@@ -47,6 +56,8 @@ from .statements import (
     COMPLETION_PREDICATE,
     GATE_KEY_PREDICATE,
     PAYLOAD_TYPE,
+    SIGSTORE_BUNDLE_MEDIA_TYPE,
+    WITNESS_PREDICATE,
 )
 
 #: The line kinds a ZTIP receipt can carry, by predicate type.
@@ -54,6 +65,7 @@ KIND_OF = {
     GATE_KEY_PREDICATE: "enrollment",
     COMPLETION_PREDICATE: "completion",
     ACCEPTANCE_PREDICATE: "acceptance",
+    WITNESS_PREDICATE: "witness",
 }
 
 
@@ -62,11 +74,13 @@ class Line:
     """One line of a receipt file.
 
     ``raw`` is the exact line without its LF and ``digest`` its SHA-256. ``kind``
-    is ``enrollment``, ``completion``, ``acceptance`` or ``None`` (a predicate
-    type ZTIP does not know, or no statement could be read). ``foreign`` is true
-    for an envelope whose payload type is not in-toto's: it is ignored, and its
-    payload is not read. ``envelope_problems`` are for R1, ``statement_problems``
-    for R0.
+    is ``enrollment``, ``completion``, ``acceptance``, ``witness`` or ``None`` (a
+    predicate type ZTIP does not know, or no statement could be read).
+    ``foreign`` is true for a line ZTIP ignores without reading its payload: an
+    envelope whose payload type is not in-toto's, or a bundle of another media
+    type. ``bundle`` is the whole Sigstore bundle when the line is one (its
+    ``dsseEnvelope`` is ``envelope``), for the signature verifier.
+    ``envelope_problems`` are for R1, ``statement_problems`` for R0.
     """
 
     number: int
@@ -78,6 +92,7 @@ class Line:
     envelope_problems: tuple[str, ...]
     statement_problems: tuple[str, ...]
     foreign: bool = False
+    bundle: Any = None
 
 
 @dataclass(frozen=True)
@@ -164,30 +179,41 @@ def _read_line(number: int, raw: bytes) -> Line:
     if not isinstance(envelope, dict):
         return Line(number, raw, digest, envelope, None, None,
                     (f"line {number} is not a JSON object",), ())
+    bundle = None
+    if "mediaType" in envelope and "payloadType" not in envelope:
+        if envelope.get("mediaType") != SIGSTORE_BUNDLE_MEDIA_TYPE \
+                or not isinstance(envelope.get("dsseEnvelope"), dict):
+            return Line(number, raw, digest, envelope, None, None, (), (), foreign=True)
+        bundle, envelope = envelope, envelope["dsseEnvelope"]
     payload_type = envelope.get("payloadType")
+
+    def line(statement: Any, kind: str | None, envelope_problems: tuple = (),
+             statement_problems: tuple = (), foreign: bool = False) -> Line:
+        return Line(number, raw, digest, envelope, statement, kind, envelope_problems,
+                    statement_problems, foreign, bundle)
+
     if not isinstance(payload_type, str):
-        return Line(number, raw, digest, envelope, None, None,
-                    (f"line {number} has no payloadType string: not a DSSE envelope",), ())
+        return line(None, None, (f"line {number} has no payloadType string: not a DSSE "
+                                 "envelope",))
     if payload_type != PAYLOAD_TYPE:
         if is_variant_of_in_toto(payload_type):
-            return Line(number, raw, digest, envelope, None, None, (
+            return line(None, None, (
                 f"line {number}: payloadType {json.dumps(payload_type[:80])} is the in-toto "
-                f"type spelled another way; only {PAYLOAD_TYPE} exactly is read",), ())
-        return Line(number, raw, digest, envelope, None, None, (), (), foreign=True)
+                f"type spelled another way; only {PAYLOAD_TYPE} exactly is read",))
+        return line(None, None, foreign=True)
     payload = decode_base64(envelope.get("payload"))
     if payload is None:
-        return Line(number, raw, digest, envelope, None, None, (), (
-            f"line {number}: the payload is not base64",))
+        return line(None, None, (), (f"line {number}: the payload is not base64",))
     try:
         statement = jsonio.loads(payload)
     except jsonio.JSONFormatError as exc:
-        return Line(number, raw, digest, envelope, None, None, (), (
+        return line(None, None, (), (
             f"line {number}: the payload is not one strict JSON statement: {exc}",))
     predicate_type = statement.get("predicateType") if isinstance(statement, dict) else None
     if not isinstance(predicate_type, str):
-        return Line(number, raw, digest, envelope, statement, None, (), (
+        return line(statement, None, (), (
             f"line {number}: the payload is not a statement with a predicate type",))
-    return Line(number, raw, digest, envelope, statement, KIND_OF.get(predicate_type), (), ())
+    return line(statement, KIND_OF.get(predicate_type))
 
 
 def is_variant_of_in_toto(payload_type: str) -> bool:

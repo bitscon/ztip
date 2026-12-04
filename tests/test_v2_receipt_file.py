@@ -169,12 +169,17 @@ def test_every_digest_in_the_worked_receipts_is_recomputed(case):
 def test_no_sha256_value_in_the_examples_is_unaccounted_for():
     """Every 64-hex value in an example file is one of the digests computed above."""
     known = {sha256(p.read_bytes()) for p in MATERIAL.iterdir()}
-    known.add(sha256((EXAMPLES / "contracts" / "contract-terms-v7.json").read_bytes()))
-    for case in ("pass", "refusal"):
-        receipt = parse((EXAMPLES / f"receipt-level-1-{case}.intoto.jsonl").read_bytes())
+    known.update(sha256(p.read_bytes()) for p in (EXAMPLES / "contracts").glob("*.json"))
+    for path in EXAMPLES.glob("receipt-*.intoto.jsonl"):
+        receipt = parse(path.read_bytes())
         known.update(line.digest for line in receipt.lines)
+        known.update(sha256(base64.b64decode(line.envelope["payload"]))
+                     for line in receipt.lines)
     enrollment = _load("gate-key-level-1.json")
     known.add(enrollment["subject"][0]["digest"]["sha256"])
+    b = _builder()
+    known.update(sha256(b.public_key(secret)) for secret in (
+        b.GATE_SECRET, b.PLANE_SECRET, b.WITNESS_SECRET, b.EPHEMERAL_SECRET))
     for path in list(EXAMPLES.glob("*.json")) + list((EXAMPLES / "contracts").glob("*.json")):
         found = set(re.findall(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", path.read_text()))
         assert found <= known, (path.name, found - known)

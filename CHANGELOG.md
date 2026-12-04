@@ -5,6 +5,15 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Level 2 protocol.** Contract terms for build-server receipts (`repository.ownerId`;
+  `level2` with allowed signing workflows and commits, triggers, hosted runners only and
+  the signing route `github`, `plane-witnessed` or `public-good`, the last only when the
+  contract says so); completion `issuer.signingRoute` and `source` (commit, ref, run);
+  binding `plane-witnessed` with a witness statement
+  (`https://zerotrustintelligence.io/ztip/witness/v1`); acceptance `.../ztip/run`; rules
+  R26 to R31 over the signing identity with codes `SIGNER_NOT_ALLOWED`,
+  `RUNNER_NOT_HOSTED`, `TRIGGER_NOT_ALLOWED`, `RUN_MISMATCH`, `SIGNING_ROUTE_NOT_ALLOWED`,
+  `WITNESS_MISMATCH`; worked examples for each route.
 - **Size limits.** Every count and length a verifier reads is bounded (`ztip/v2/limits.py`):
   a receipt over 2 MiB, 16 lines or 512 KiB in a line is refused before parsing with the
   new code `RECEIPT_TOO_LARGE`; every schema array has a `maxItems` and every string a

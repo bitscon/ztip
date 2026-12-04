@@ -1,0 +1,82 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "digest": {
+        "gitTree": "6a0b3f9e2c4d8a1b7e5f0c3d9a2b4e6f8a0c1d3e"
+      }
+    }
+  ],
+  "predicateType": "https://zerotrustintelligence.io/ztip/completion/v1",
+  "predicate": {
+    "result": "PASSED",
+    "reasonCodes": [],
+    "assurance": {
+      "level": "level-2",
+      "cleanCopy": true
+    },
+    "issuer": {
+      "id": "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1",
+      "profile": 1,
+      "software": {
+        "example-signer": "2.0.1"
+      },
+      "signingRoute": "github"
+    },
+    "repository": {
+      "name": "example-org/example-repo",
+      "binding": {
+        "type": "oidc-certificate"
+      }
+    },
+    "objectFormat": "sha1",
+    "contract": {
+      "version": "v1",
+      "digest": {
+        "sha256": "b05420063ae5534968c6e93e0417e039e390d5dc4fbe91240d0379c24f1f4f7a"
+      }
+    },
+    "checks": [
+      {
+        "id": "unit-tests",
+        "definition": {
+          "digest": {
+            "sha256": "0a185a7d60d0334412223f0d7100736b115b69cb7788d1adc9c77df700113d0b"
+          },
+          "annotations": {
+            "source": "contract"
+          }
+        },
+        "result": "PASSED"
+      },
+      {
+        "id": "lint",
+        "definition": {
+          "digest": {
+            "sha256": "8fe06cff69593eeb70810ec5e1bf6cae790e05387c50ad50b5b34d0916051f37"
+          },
+          "annotations": {
+            "source": "contract"
+          }
+        },
+        "result": "PASSED"
+      }
+    ],
+    "nonce": "SoC-AmcQN6jzNAJN1qw3BEk2NamyqpVjgz0Hq8dUYtk",
+    "plane": {
+      "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
+    },
+    "source": {
+      "commit": "4e1a0c2b9d8f7e6a5b4c3d2e1f0a9b8c7d6e5f4a",
+      "ref": "refs/pull/7/merge",
+      "run": {
+        "id": "300003",
+        "attempt": 1
+      }
+    },
+    "executorClaim": "none",
+    "startedOn": "2026-12-03T17:01:10Z",
+    "finishedOn": "2026-12-03T17:03:55Z",
+    "issuedOn": "2026-12-03T17:04:20Z"
+  }
+}

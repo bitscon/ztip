@@ -30,6 +30,7 @@ checks ran is accepted, and the window says so: a short window proves little.
 
 from __future__ import annotations
 
+import hashlib
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -44,8 +45,8 @@ from .model import (
     NonceRecord,
     SessionRecord,
 )
-from .receipt import Receipt, parse
-from .statements import CURRENT_CONTRACT_EXTENSION, NONCE_ISSUED_EXTENSION
+from .receipt import Receipt, decode_base64, parse
+from .statements import BINDING_WITNESSED, CURRENT_CONTRACT_EXTENSION, NONCE_ISSUED_EXTENSION
 
 ACCEPTED = "ACCEPTED"
 REFUSED = "REFUSED"
@@ -72,10 +73,15 @@ class Inputs:
         offline the files the holder has, and the acceptance names the current one.
     ``tree``
         The tree being judged, computed by the verifier from the repository.
+    ``commit``
+        Level 2: the commit the verifier resolved ``tree`` from. It must be the
+        certificate's commit (R29).
     ``nonce_record``, ``session_record``
         The plane's own records (online).
     ``certificate``
-        Level 2: the verified certificate's claims.
+        Level 2 on a certificate route: the verified certificate's claims, from
+        the signature verifier. On the plane-witnessed route the claims are read
+        from the witness line instead, and this input is not used.
     ``outputs``
         Check outputs in hand, by check id.
     ``other_acceptances``
@@ -92,6 +98,7 @@ class Inputs:
     plane_id: str
     contracts: ContractHistory = field(default_factory=ContractHistory)
     tree: str | None = None
+    commit: str | None = None
     nonce_record: NonceRecord | None = None
     session_record: SessionRecord | None = None
     certificate: CertificateIdentity | None = None
@@ -164,6 +171,10 @@ class _Context:
     acceptance: Any
     completion_digest: str | None
     enrollment_digest: str | None
+    witness: Any
+    witness_digest: str | None
+    completion_payload_digest: str | None
+    certificate: Any
     contracts: ContractHistory
     time_verified: datetime | None
     nonce_issued_at: datetime | None
@@ -180,14 +191,28 @@ def _context(inputs: Inputs) -> _Context:
         if isinstance(named_current, str):
             contracts = ContractHistory(contracts.versions, current_digest=named_current)
     record = inputs.nonce_record if isinstance(inputs.nonce_record, NonceRecord) else None
+    completion = receipt.statement("completion")
+    witness = receipt.statement("witness")
+    line = receipt.line("completion")
+    payload = decode_base64(line.envelope.get("payload")) \
+        if line is not None and isinstance(line.envelope, Mapping) else None
+    if R._get(completion, "predicate", "repository", "binding", "type") == BINDING_WITNESSED:
+        certificate = CertificateIdentity.from_witness(witness)
+    else:
+        certificate = inputs.certificate
     return _Context(
         inputs=inputs,
         receipt=receipt,
-        completion=receipt.statement("completion"),
+        completion=completion,
         enrollment=receipt.statement("enrollment"),
         acceptance=acceptance,
         completion_digest=receipt.digest("completion"),
         enrollment_digest=receipt.digest("enrollment"),
+        witness=witness,
+        witness_digest=receipt.digest("witness"),
+        completion_payload_digest=(hashlib.sha256(payload).hexdigest()
+                                   if payload is not None else None),
+        certificate=certificate,
         contracts=contracts,
         time_verified=R.parse_time(R._get(acceptance, "predicate", "timeVerified")),
         nonce_issued_at=(record.issued_at if record is not None else R.parse_time(
@@ -208,14 +233,14 @@ _APPLY = {
     "R3": lambda c: R.r3_key_status(enrollment=c.enrollment, time_verified=c.time_verified,
                                     revocations=c.inputs.revocations),
     "R4": lambda c: R.r4_predicate_types(c.completion, enrollment=c.enrollment,
-                                         acceptance=c.acceptance),
+                                         acceptance=c.acceptance, witness=c.witness),
     "R5": lambda c: R.r5_subjects(c.completion, enrollment=c.enrollment,
                                   acceptance=c.acceptance),
     "R6": lambda c: R.r6_subject_is_tree(c.completion, tree=c.inputs.tree),
     "R7": lambda c: R.r7_repository_binding(
         c.completion, repository=c.inputs.repository, plane_id=c.inputs.plane_id,
         enrollment=c.enrollment, enrollment_digest=c.enrollment_digest,
-        certificate=c.inputs.certificate, contracts=c.contracts),
+        certificate=c.certificate, contracts=c.contracts),
     "R8": lambda c: R.r8_level_ceiling(c.completion, enrollment=c.enrollment),
     "R9": lambda c: R.r9_level_required(c.completion, contracts=c.contracts),
     "R10": lambda c: R.r10_contract_published(c.completion, contracts=c.contracts),
@@ -226,7 +251,8 @@ _APPLY = {
     "R15": lambda c: R.r15_result_consistency(c.completion),
     "R16": lambda c: R.r16_clean_copy(c.completion),
     "R17": lambda c: R.r17_identifiers(c.completion, enrollment=c.enrollment,
-                                       acceptance=c.acceptance, contracts=c.contracts),
+                                       acceptance=c.acceptance, contracts=c.contracts,
+                                       witness=c.witness),
     "R18": lambda c: R.r18_nonce(
         c.completion, plane_id=c.inputs.plane_id, nonce_record=c.inputs.nonce_record,
         completion_digest=c.completion_digest, time_verified=c.time_verified,
@@ -243,7 +269,8 @@ _APPLY = {
         c.completion, c.acceptance, completion_digest=c.completion_digest,
         repository=c.inputs.repository, plane_id=c.inputs.plane_id,
         enrollment_digest=c.enrollment_digest, contracts=c.contracts,
-        nonce_record=c.inputs.nonce_record, session_record=c.inputs.session_record),
+        nonce_record=c.inputs.nonce_record, session_record=c.inputs.session_record,
+        witness_digest=c.witness_digest),
     "R22.signature": lambda c: R.r22_acceptance_signature(
         acceptance_envelope=(c.receipt.line("acceptance").envelope
                              if c.receipt.line("acceptance") else None),
@@ -251,6 +278,20 @@ _APPLY = {
     "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.inputs.other_acceptances),
     "R24": lambda c: R.r24_legacy_receipt(is_legacy=False, newly_shipped=False, now=None),
     "R25": lambda c: R.r25_check_outputs(c.completion, outputs=c.inputs.outputs),
+    "R26": lambda c: R.r26_signer(c.completion, certificate=c.certificate,
+                                  contracts=c.contracts),
+    "R27": lambda c: R.r27_runner(c.completion, certificate=c.certificate,
+                                  contracts=c.contracts),
+    "R28": lambda c: R.r28_trigger(c.completion, certificate=c.certificate,
+                                   contracts=c.contracts),
+    "R29": lambda c: R.r29_run(c.completion, certificate=c.certificate,
+                               acceptance=c.acceptance, nonce_record=c.inputs.nonce_record,
+                               commit=c.inputs.commit),
+    "R30": lambda c: R.r30_signing_route(c.completion, certificate=c.certificate,
+                                         contracts=c.contracts),
+    "R31": lambda c: R.r31_witness(c.completion, witness=c.witness,
+                                   completion_payload_digest=c.completion_payload_digest,
+                                   plane_id=c.inputs.plane_id, acceptance=c.acceptance),
 }
 
 

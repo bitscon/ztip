@@ -1,0 +1,39 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "5e3a51e2546bc6df7ad932bde8b57e7c702012aedc57281fe4aa2ef9bd74ce00"
+      }
+    }
+  ],
+  "predicateType": "https://zerotrustintelligence.io/ztip/witness/v1",
+  "predicate": {
+    "witness": {
+      "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+      "keyId": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e"
+    },
+    "token": {
+      "issuer": "https://token.actions.githubusercontent.com",
+      "audience": "sha256:5e3a51e2546bc6df7ad932bde8b57e7c702012aedc57281fe4aa2ef9bd74ce00",
+      "digest": {
+        "sha256": "b7119323493a5d433885ad626ba39622a456b1cdbd35b3b0c26d7375e9a07f26"
+      },
+      "issuedAt": "2026-12-03T17:34:25Z",
+      "expiresAt": "2026-12-03T17:39:25Z"
+    },
+    "claims": {
+      "buildSignerUri": "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1",
+      "buildSignerDigest": "3f2a9c0b5d7e1f4a6c8b0d2e4f6a8c0b1d3e5f7a",
+      "runnerEnvironment": "github-hosted",
+      "sourceRepositoryUri": "https://github.com/example-org/example-repo",
+      "sourceRepositoryDigest": "6a3c2e4d1f0b9a8c7d6e5f4a3b2c1d0e9f8a7b6c",
+      "sourceRepositoryRef": "refs/pull/9/merge",
+      "sourceRepositoryIdentifier": "100001",
+      "sourceRepositoryOwnerIdentifier": "200002",
+      "buildTrigger": "pull_request",
+      "runInvocationUri": "https://github.com/example-org/example-repo/actions/runs/300005/attempts/1"
+    },
+    "witnessedOn": "2026-12-03T17:34:30Z"
+  }
+}

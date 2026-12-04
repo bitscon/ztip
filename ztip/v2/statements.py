@@ -11,8 +11,10 @@ Line   Statement                   Signed by
 3      acceptance (SLSA summary)   the plane's acceptance key
 =====  ==========================  ======================================
 
-Line 1 is present at early warning and level 1, absent at level 2. Lines are
-found by predicate type, never by position (``ztip.v2.receipt``).
+Line 1 is present at early warning and level 1, absent at level 2. A level-2
+completion signed on the plane-witnessed route adds a witness statement, signed by
+the plane's level-2 witness key. Lines are found by predicate type, never by
+position (``ztip.v2.receipt``).
 """
 
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
@@ -23,6 +25,9 @@ ZTIP_BASE = "https://zerotrustintelligence.io/ztip/"
 
 COMPLETION_PREDICATE = ZTIP_BASE + "completion/v1"
 GATE_KEY_PREDICATE = ZTIP_BASE + "gate-key/v1"
+#: The plane's record that it checked a level-2 build's sign-in token itself
+#: (the plane-witnessed signing route).
+WITNESS_PREDICATE = ZTIP_BASE + "witness/v1"
 ACCEPTANCE_PREDICATE = "https://slsa.dev/verification_summary/v1"
 
 #: Extension fields ZTIP adds to the SLSA verification summary.
@@ -36,6 +41,8 @@ NONCE_ISSUED_EXTENSION = ZTIP_BASE + "nonceIssuedOn"
 CURRENT_CONTRACT_EXTENSION = ZTIP_BASE + "currentContract"
 #: The work session the plane minted: its id and the plane-recorded start (R21).
 SESSION_EXTENSION = ZTIP_BASE + "session"
+#: Level 2: the build run the plane bound the nonce to, its id and attempt (R29).
+RUN_EXTENSION = ZTIP_BASE + "run"
 
 #: Assurance levels, lowest first.
 EARLY_WARNING = "early-warning"
@@ -68,6 +75,38 @@ CLOCK_SKEW_SECONDS = 5 * 60
 #: Binding types: where the completion's repository name came from.
 BINDING_ENROLLMENT = "plane-enrollment"
 BINDING_CERTIFICATE = "oidc-certificate"
+#: Level 2 on the plane-witnessed route: the plane checked the build's sign-in
+#: token itself and signed the completion with its level-2 witness key.
+BINDING_WITNESSED = "plane-witnessed"
+
+#: Level-2 signing routes. ``github``: GitHub's own signing instance (no public
+#: log). ``plane-witnessed``: the plane's witness key, after the plane checked the
+#: build's token. ``public-good``: the public Sigstore instance, whose log is
+#: public forever. Every level-2 completion names its route.
+ROUTE_GITHUB = "github"
+ROUTE_WITNESSED = "plane-witnessed"
+ROUTE_PUBLIC_GOOD = "public-good"
+SIGNING_ROUTES = (ROUTE_GITHUB, ROUTE_WITNESSED, ROUTE_PUBLIC_GOOD)
+#: The routes a contract allows when it names none: GitHub's own instance where
+#: the organisation has it, otherwise plane-witnessed. Public-good is allowed
+#: only when the contract says so in words.
+DEFAULT_SIGNING_ROUTES = frozenset({ROUTE_GITHUB, ROUTE_WITNESSED})
+#: Which binding type each route signs with.
+BINDING_OF_ROUTE = {ROUTE_GITHUB: BINDING_CERTIFICATE, ROUTE_PUBLIC_GOOD: BINDING_CERTIFICATE,
+                    ROUTE_WITNESSED: BINDING_WITNESSED}
+
+#: The issuer of GitHub Actions sign-in tokens (certificate extension .1.8).
+GITHUB_TOKEN_ISSUER = "https://token.actions.githubusercontent.com"
+#: The only runner environment level 2 accepts (certificate extension .1.11).
+HOSTED_RUNNER = "github-hosted"
+#: The events a level-2 run may be triggered by, unless a contract narrows the
+#: list. ``pull_request_target`` and ``workflow_run`` are never allowed: they run
+#: base-branch context against other commits.
+LEVEL2_TRIGGERS = ("pull_request", "merge_group", "push", "workflow_dispatch")
+
+#: A level-2 completion on a certificate route travels as a Sigstore bundle
+#: holding its DSSE envelope, with the certificate and its log entry or timestamp.
+SIGSTORE_BUNDLE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle.v0.3+json"
 
 #: Where a check definition may come from. Never the tree under test.
 TRUSTED_CHECK_SOURCES = frozenset({"contract", "base-revision"})
@@ -75,3 +114,4 @@ TRUSTED_CHECK_SOURCES = frozenset({"contract", "base-revision"})
 #: The ``inputAttestations`` names in the acceptance summary.
 INPUT_ENROLLMENT = "enrollment"
 INPUT_COMPLETION = "completion"
+INPUT_WITNESS = "witness"

@@ -57,7 +57,8 @@
               ]
             },
             "profile": {"type": "integer", "minimum": 1},
-            "software": {"$ref": "common.schema.json#/$defs/versionMap"}
+            "software": {"$ref": "common.schema.json#/$defs/versionMap"},
+            "signingRoute": {"$ref": "common.schema.json#/$defs/signingRoute"}
           }
         },
         "repository": {
@@ -69,7 +70,7 @@
               "type": "object",
               "required": ["type"],
               "properties": {
-                "type": {"enum": ["plane-enrollment", "oidc-certificate"]},
+                "type": {"enum": ["plane-enrollment", "oidc-certificate", "plane-witnessed"]},
                 "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
               },
               "if": {"properties": {"type": {"const": "plane-enrollment"}}},
@@ -110,10 +111,28 @@
             "evidenceDigest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
           }
         },
+        "source": {
+          "description": "Level 2: the commit the build server checked out, its ref, and the run that signed.",
+          "type": "object",
+          "required": ["commit", "ref", "run"],
+          "properties": {
+            "commit": {"$ref": "common.schema.json#/$defs/gitObjectHex"},
+            "ref": {"$ref": "identifiers.schema.json#/$defs/gitRef"},
+            "run": {"$ref": "common.schema.json#/$defs/run"}
+          }
+        },
         "executorClaim": {"enum": ["succeeded", "failed", "none"]},
         "startedOn": {"$ref": "common.schema.json#/$defs/timestamp"},
         "finishedOn": {"$ref": "common.schema.json#/$defs/timestamp"},
         "issuedOn": {"$ref": "common.schema.json#/$defs/timestamp"}
+      },
+      "if": {
+        "required": ["assurance"],
+        "properties": {"assurance": {"required": ["level"], "properties": {"level": {"const": "level-2"}}}}
+      },
+      "then": {
+        "required": ["source"],
+        "properties": {"issuer": {"required": ["signingRoute"]}}
       }
     },
     "check": {

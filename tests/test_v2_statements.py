@@ -28,6 +28,7 @@ from ztip.v2.statements import (  # noqa: E402
     COMPLETION_PREDICATE,
     GATE_KEY_PREDICATE,
     STATEMENT_TYPE,
+    WITNESS_PREDICATE,
     ZTIP_BASE,
 )
 
@@ -39,6 +40,7 @@ SCHEMA_FOR = {
     COMPLETION_PREDICATE: "completion-v1.schema.json",
     GATE_KEY_PREDICATE: "gate-key-v1.schema.json",
     ACCEPTANCE_PREDICATE: "acceptance-v1.schema.json",
+    WITNESS_PREDICATE: "witness-v1.schema.json",
 }
 
 
@@ -186,7 +188,7 @@ def _mutations():
             {"digest": {"gitTree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
                         "sha256": 7}}]),
         "subject with a name": setp(["subject"], [
-            {"name": "acme/payments",
+            {"name": "example-org/example-repo",
              "digest": {"gitTree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d"}}]),
         "uppercase tree hex": setp(["subject"], [
             {"digest": {"gitTree": "1813BE90555EBCE12F8C98E4D189F43FB0FDD99D"}}]),
@@ -200,10 +202,10 @@ def _mutations():
         "issuer profile zero": setp([p, "issuer", "profile"], 0),
         "issuer id not a gate or URI": setp([p, "issuer", "id"], "my laptop"),
         "gate id with a quote": setp([p, "issuer", "id"], "zti-gate:g\"2"),
-        "repository with ..": setp([p, "repository", "name"], "acme/.."),
-        "repository with a space": setp([p, "repository", "name"], "acme/pay ments"),
-        "repository with trailing newline": setp([p, "repository", "name"], "acme/payments\n"),
-        "repository with RLO": setp([p, "repository", "name"], "acme/\u202epayments"),
+        "repository with ..": setp([p, "repository", "name"], "example-org/.."),
+        "repository with a space": setp([p, "repository", "name"], "example-org/pay ments"),
+        "repository with trailing newline": setp([p, "repository", "name"], "example-org/example-repo\n"),
+        "repository with RLO": setp([p, "repository", "name"], "example-org/\u202erepo"),
         "unknown binding type": setp([p, "repository", "binding", "type"], "gate-says-so"),
         "enrollment binding without digest": delp([p, "repository", "binding", "digest"]),
         "unknown object format": setp([p, "objectFormat"], "sha512"),
@@ -259,8 +261,13 @@ def test_a_level_2_completion_shape_is_accepted():
     doc = _completion()
     doc["predicate"]["assurance"]["level"] = "level-2"
     doc["predicate"]["issuer"]["id"] = (
-        "https://github.com/acme/payments/.github/workflows/ztip.yml@refs/heads/main")
+        "https://github.com/example-org/example-repo/.github/workflows/ztip.yml@refs/heads/main")
     doc["predicate"]["repository"]["binding"] = {"type": "oidc-certificate"}
+    assert errors("completion-v1.schema.json", doc), "level 2 needs source and signingRoute"
+    doc["predicate"]["issuer"]["signingRoute"] = "github"
+    doc["predicate"]["source"] = {"commit": "4e1a0c2b9d8f7e6a5b4c3d2e1f0a9b8c7d6e5f4a",
+                                  "ref": "refs/pull/7/merge",
+                                  "run": {"id": "300003", "attempt": 1}}
     assert errors("completion-v1.schema.json", doc) == []
 
 
@@ -289,7 +296,7 @@ def test_unknown_fields_are_ignored_as_in_toto_requires():
 @pytest.mark.parametrize("label,path,value", [
     ("ceiling level-2", ["predicate", "ceiling"], "level-2"),
     ("no repositories", ["predicate", "repositories"], []),
-    ("repository with a quote", ["predicate", "repositories"], ["acme/pay'ments"]),
+    ("repository with a quote", ["predicate", "repositories"], ["example-org/pay'ments"]),
     ("gate id with a space", ["predicate", "gate", "id"], "ws 07"),
     ("algorithm rsa", ["predicate", "key", "algorithm"], "rsa"),
     ("key id lower prefix", ["predicate", "key", "keyId"], "sha256:" + "a" * 64),
@@ -368,7 +375,7 @@ IDENTIFIER_TABLE = [
     ("name_part", "a/b", False),
     ("name_part", "a~b", False),
     ("name_part", "a:b", False),
-    ("gate_id", "ws07-payments", True),
+    ("gate_id", "gate-01", True),
     ("gate_id", "gate~slug~3f9a", True),
     ("gate_id", "x" * 128, True),
     ("gate_id", "x" * 129, False),
@@ -376,31 +383,31 @@ IDENTIFIER_TABLE = [
     ("gate_id", "-gate", False),
     ("gate_id", "g\"2'$(x)", False),
     ("gate_id", "g;rm", False),
-    ("repository", "acme/payments", True),
-    ("repository", "payments", True),
+    ("repository", "example-org/example-repo", True),
+    ("repository", "example-repo", True),
     ("repository", "group/sub.group/repo-1", True),
     ("repository", "a/" * 127 + "b", True),
     ("repository", "a/" * 128 + "b", False),
-    ("repository", "acme/..", False),
-    ("repository", "acme/.", False),
-    ("repository", "../acme", False),
-    ("repository", "acme//payments", False),
-    ("repository", "/acme", False),
-    ("repository", "acme/", False),
-    ("repository", "acme/-x", False),
-    ("repository", "acme/pay ments", False),
-    ("repository", "acme/payments\n", False),
-    ("repository", "acme;rm -rf ~", False),
-    ("repository", "acme/~x", False),
+    ("repository", "example-org/..", False),
+    ("repository", "example-org/.", False),
+    ("repository", "../example-org", False),
+    ("repository", "example-org//repo", False),
+    ("repository", "/example-org", False),
+    ("repository", "example-org/", False),
+    ("repository", "example-org/-x", False),
+    ("repository", "example-org/pay ments", False),
+    ("repository", "example-org/example-repo\n", False),
+    ("repository", "example-org;rm -rf ~", False),
+    ("repository", "example-org/~x", False),
     ("repository", "org/.github", True),
     ("repository", ".github", True),
     ("repository", "user/.dotfiles", True),
     ("repository", "a/..b", True),
     ("repository", "a/...", False),
     ("repository", "./a", False),
-    ("repository", "acme/_x", False),
-    ("repository", "acme/pay$ments", False),
-    ("repository", "acme/pay(ments)", False),
+    ("repository", "example-org/_x", False),
+    ("repository", "example-org/pay$ments", False),
+    ("repository", "example-org/pay(ments)", False),
     ("label", "v7", True),
     ("label", "1.4.2+build.7~rc1", True),
     ("label", "x" * 64, True),
@@ -411,12 +418,12 @@ IDENTIFIER_TABLE = [
     ("label", "'v7'", False),
     ("label", "-v7", False),
     ("label", "v 7", False),
-    ("https_uri", "https://github.com/acme/payments", True),
-    ("https_uri", "https://github.com/acme/payments/.github/workflows/z.yml@refs/heads/main",
+    ("https_uri", "https://github.com/example-org/example-repo", True),
+    ("https_uri", "https://github.com/example-org/example-repo/.github/workflows/z.yml@refs/heads/main",
      True),
     ("https_uri", "https://plane.example:8443/c/v7?x=1#top", True),
     ("https_uri", "https://a.example/%2Fx", True),
-    ("https_uri", "http://github.com/acme", False),
+    ("https_uri", "http://github.com/example-org", False),
     ("https_uri", "https://a.example/$(id)", False),
     ("https_uri", "https://a.example/a;b", False),
     ("https_uri", "https://a.example/a&b", False),
@@ -521,6 +528,7 @@ def _field_paths(root, node, prefix=""):
     ("gate-key-v1.schema.json", "gate-key-v1.md"),
     ("acceptance-v1.schema.json", "acceptance-v1.md"),
     ("contract-terms-v1.schema.json", "contract-terms-v1.md"),
+    ("witness-v1.schema.json", "witness-v1.md"),
 ])
 def test_every_field_the_schema_defines_is_explained_in_its_document(schema_name, doc_name):
     root = json.loads((SCHEMAS / schema_name).read_text("utf-8"))
@@ -538,6 +546,6 @@ def test_spec_has_the_signed_receipt_section_and_points_at_each_document():
     assert "## Signed Completion Receipts (ZTIP 2.0)" in spec
     for name in ("completion-v1.md", "gate-key-v1.md", "acceptance-v1.md",
                  "acceptance-rules.md", "identifiers.md", "contract-terms-v1.md",
-                 "receipt-file.md"):
+                 "receipt-file.md", "witness-v1.md"):
         assert f"docs/v2/{name}" in spec, name
         assert (DOCS / name).exists(), name

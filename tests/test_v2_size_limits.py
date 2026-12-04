@@ -116,6 +116,10 @@ def test_the_walk_sees_every_kind_of_schema_node():
     ("acceptance-v1.schema.json",
      ("$defs", "summary", "properties", "https://zerotrustintelligence.io/ztip/reasonCodes"),
      "MAX_ACCEPTANCE_CODES"),
+    ("contract-terms-v1.schema.json", ("properties", "level2", "properties", "signers"),
+     "MAX_SIGNERS"),
+    ("contract-terms-v1.schema.json", ("properties", "level2", "properties", "signers", "items",
+                                       "properties", "digests"), "MAX_SIGNER_DIGESTS"),
 ])
 def test_the_schema_caps_are_the_package_limits(schema_name, pointer, cap):
     node = json.loads((SCHEMAS / schema_name).read_text("utf-8"))
@@ -128,7 +132,8 @@ def test_the_documents_state_every_limit():
     text = (REPO_ROOT / "docs" / "v2" / "receipt-file.md").read_text("utf-8")
     for name in ("MAX_RECEIPT_BYTES", "MAX_LINE_BYTES", "MAX_LINES", "MAX_SIGNATURES",
                  "MAX_CONTRACT_BYTES", "MAX_CHECKS", "MAX_PATH_PATTERNS", "MAX_REPOSITORIES",
-                 "MAX_ISSUER_CODES", "MAX_ACCEPTANCE_CODES"):
+                 "MAX_ISSUER_CODES", "MAX_ACCEPTANCE_CODES", "MAX_SIGNERS",
+                 "MAX_SIGNER_DIGESTS"):
         assert f"| `{name}` | {getattr(limits, name):,} |".replace(",", " ") in text, name
 
 

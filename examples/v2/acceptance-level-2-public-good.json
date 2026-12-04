@@ -1,0 +1,53 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "digest": {
+        "gitTree": "7b1c4a0f3d5e9b2c8f6a1d4e0b3c5f7a9b1d2e4f"
+      }
+    }
+  ],
+  "predicateType": "https://slsa.dev/verification_summary/v1",
+  "predicate": {
+    "verifier": {
+      "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+      "version": {
+        "example-plane": "3.1.0"
+      }
+    },
+    "timeVerified": "2026-12-03T17:14:40Z",
+    "resourceUri": "https://github.com/example-org/example-repo",
+    "policy": {
+      "uri": "https://plane.example/contracts/example-org/example-repo/v1",
+      "digest": {
+        "sha256": "e93279ff05dc97e90536f48848b737b009ee676adbccf23eceda3d7d5462a7ed"
+      }
+    },
+    "inputAttestations": [
+      {
+        "name": "completion",
+        "digest": {
+          "sha256": "44a94e5bc94799e5333af00dedd2ebf1eeaeec57786daa3d0d27f9600d530e29"
+        },
+        "uri": "https://plane.example/receipts/7b1c4a0f3d5e9b2c8f6a1d4e0b3c5f7a9b1d2e4f/completion"
+      }
+    ],
+    "verificationResult": "PASSED",
+    "verifiedLevels": [
+      "ZTIP_COMPLETION_LEVEL_2"
+    ],
+    "https://zerotrustintelligence.io/ztip/reasonCodes": [],
+    "https://zerotrustintelligence.io/ztip/nonce": "yX6nmnLakfBE_SKshm0tyz75Uq53QAPoEzUHqIyLWYs",
+    "https://zerotrustintelligence.io/ztip/nonceIssuedOn": "2026-12-03T17:10:00Z",
+    "https://zerotrustintelligence.io/ztip/currentContract": {
+      "number": 1,
+      "digest": {
+        "sha256": "e93279ff05dc97e90536f48848b737b009ee676adbccf23eceda3d7d5462a7ed"
+      }
+    },
+    "https://zerotrustintelligence.io/ztip/run": {
+      "id": "300004",
+      "attempt": 1
+    }
+  }
+}
