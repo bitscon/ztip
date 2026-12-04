@@ -115,7 +115,9 @@ def test_a_failed_acceptance_with_a_newer_pass_for_the_tree_is_still_refused(
 
 def test_a_newer_failed_acceptance_for_the_tree_refuses_an_older_pass(signatures_verified):
     newer = load("acceptance-level-1-pass.json")
-    newer["predicate"].update(timeVerified="2026-12-03T16:00:00Z", verificationResult="FAILED",
+    # Newer than this receipt's and not after the verifier's clock (15:05:00): a FAILED
+    # acceptance dated after the clock plus the skew would be TIME_INVALID instead.
+    newer["predicate"].update(timeVerified="2026-12-03T15:05:00Z", verificationResult="FAILED",
                               verifiedLevels=["FAILED"])
     newer["predicate"][ZTIP + "reasonCodes"] = ["COMPLETION_FAILED"]
     result = evaluate(inputs(other_acceptances=(newer,)))

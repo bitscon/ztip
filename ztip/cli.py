@@ -62,18 +62,41 @@ EXIT_RECEIPT_INTERNAL_ERROR = 5
 def _verifier_unavailable(argv: list[str]) -> int:
     """The fixed internal-error result of ``ztip verify-receipt`` when its modules
     cannot be imported (a missing or broken dependency)."""
-    if "--debug" in argv:
-        import traceback
-        traceback.print_exc(file=sys.stderr)
-    print("ERROR  internal error: the verifier could not be loaded and gave no verdict"
-          + ("" if "--debug" in argv else " (run again with --debug to see why)"),
-          file=sys.stderr)
-    if "--json" in argv:
-        print(json.dumps({"verdict": "INTERNAL_ERROR", "exitCode": EXIT_RECEIPT_INTERNAL_ERROR,
-                          "error": "internal error"}, indent=2))
-    else:
-        print("INTERNAL ERROR")
+    # Every write is best effort: whether or not it can be written, the result is
+    # the internal-error code, never 0.
+    try:
+        if "--debug" in argv:
+            import traceback
+            traceback.print_exc(file=sys.stderr)
+        print("ERROR  internal error: the verifier could not be loaded and gave no verdict"
+              + ("" if "--debug" in argv else " (run again with --debug to see why)"),
+              file=sys.stderr)
+    except Exception:
+        _to_null(sys.stderr)
+    try:
+        if "--json" in argv:
+            print(json.dumps({"verdict": "INTERNAL_ERROR",
+                              "exitCode": EXIT_RECEIPT_INTERNAL_ERROR,
+                              "error": "internal error"}, indent=2), flush=True)
+        else:
+            print("INTERNAL ERROR", flush=True)
+    except Exception:
+        _to_null(sys.stdout)
     return EXIT_RECEIPT_INTERNAL_ERROR
+
+
+def _to_null(stream: Any) -> None:
+    """Point a stream that failed at the null device, so that the interpreter's
+    flush at exit cannot change the exit code."""
+    try:
+        import os
+        null = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(null, stream.fileno())
+        finally:
+            os.close(null)
+    except Exception:
+        pass
 
 SCOPE_NOTE = (
     "    scope: integrity and the envelope contract only — field values were not validated "

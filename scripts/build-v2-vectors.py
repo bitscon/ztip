@@ -563,6 +563,25 @@ def s_revocations_stale(fmt):
     return {"case": case, "args": {"--now": "2026-12-11T18:00:01Z"}}
 
 
+def s_binding_type(value):
+    def build(fmt):
+        case = S.level1(fmt)
+        case["completion"]["predicate"]["repository"]["binding"]["type"] = value
+        return {"case": case}
+    return build
+
+
+def s_other_receipt_future(fmt):
+    case = S.level1(fmt)
+    other = other_acceptance(case, "2026-12-03T19:05:01Z", "FAILED")
+    return {"case": case, "files": {"other": other}, "args": {"--other-receipt": "other"}}
+
+
+#: What a binding type that is not a string gives: no role signs the completion, the
+#: schema refuses it, and nothing else may be judged on it. Never an internal error.
+BINDING_NOT_A_STRING = ["ACCEPTANCE_MISMATCH", "ENFORCEMENT_EVIDENCE_MISSING",
+                        "REPOSITORY_MISMATCH", "SIGNATURE_INVALID", "STATEMENT_INVALID"]
+
 #: Each settles one point the documents now state: (what it shows, builder, verdict, codes).
 SETTLED = {
     "base64-url-safe": ("DSSE base64: every envelope in padded URL-safe base64, which DSSE "
@@ -584,6 +603,16 @@ SETTLED = {
                            ["TIME_INVALID"]),
     "revocations-stale": ("the revocation list is more than 7 days old at the verifier's clock",
                           s_revocations_stale, "PARTIAL", []),
+    "binding-type-list": ("the completion's binding type is a list, not a string: a coded "
+                          "refusal, never an internal error", s_binding_type(
+                              ["plane-enrollment"]), "REFUSED", BINDING_NOT_A_STRING),
+    "binding-type-object": ("the completion's binding type is an object, not a string: a "
+                            "coded refusal, never an internal error", s_binding_type(
+                                {"type": "plane-enrollment"}), "REFUSED", BINDING_NOT_A_STRING),
+    "other-receipt-future": ("another receipt's FAILED acceptance is dated a second past the "
+                             "verifier's clock plus the five-minute skew: refused, and it "
+                             "cannot decide the tree", s_other_receipt_future, "REFUSED",
+                             ["TIME_INVALID"]),
 }
 
 PASSES = {

@@ -1217,10 +1217,13 @@ def _summary(acceptance, when, result):
     return a
 
 
+_R23_NOW = datetime(2026, 12, 3, 17, 0, 0, tzinfo=timezone.utc)
+
+
 def test_r23_the_newest_acceptance_decides_and_failures_are_counted(acceptance):
     others = [_summary(acceptance, "2026-12-03T14:00:00Z", "FAILED"),
               _summary(acceptance, "2026-12-03T14:30:00Z", "FAILED")]
-    result = ok(rules.r23_receipt_history(acceptance, others=others))
+    result = ok(rules.r23_receipt_history(acceptance, others=others, now=_R23_NOW))
     assert result.facts == {"decided": "PASSED", "failuresBefore": 2, "receipts": 3}
     assert "passed after 2 failures" in result.detail
 

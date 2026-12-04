@@ -86,8 +86,15 @@ reaches the terminal unescaped, on standard output or standard error. One output
 (`ztip/v2/display.py`) prints every such value as printable ASCII: a backslash as `\\`, LF,
 CR and TAB as `\n`, `\r`, `\t`, every other control character, ESC, DEL, C1 control and
 every non-ASCII character (invisible, direction-changing, combining or look-alike) as
-`\xNN`, `\uNNNN` or `\UNNNNNNNN`; a value longer than 240 characters (a rule's detail: 400)
-is cut and ends `...[cut: N more characters]`.
+`\xNN`, `\uNNNN` or `\UNNNNNNNN`; in a run of two or more spaces every space is `\x20`, so
+padding is visible. Every printed value is cut so that what is printed, the mark included, is
+at most 64 characters, well under a terminal row, and a cut value ends `...[cut]` (an escape
+is never split); the JSON output carries every value whole. A rule's detail is the rule's own
+sentence, at most 400 characters, and every input value quoted in it is cut at 64 characters
+first. Every line of the text report is then kept within 79 columns: a longer line goes on in
+lines that begin `  ... `. So a terminal at least 80 columns wide never wraps a row, no value
+can place a word at the start of a row, and no line but the last begins with a verdict word.
+On a narrower terminal rows do wrap; the verdict is still the exit code or the JSON.
 
 `--json` gives the same as one object: `verdict`, `exitCode`, `level` (one of the three
 values or `unknown`, with `levelClaimed` then), `route`, `certificate` (`verified`,
@@ -111,7 +118,13 @@ Exit code 0 means `ACCEPTED` and nothing else, ever.
 | 2 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 2 |
 | 3 | `INCOMPLETE` | something that must be checked was not: an input was not given, or a route this verifier cannot check yet |
 | 4 | `PARTIAL` | only the revocation list was left out or too old, or anything else when `--partial` was given |
-| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given |
+| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120 |
+
+No behaviour of the command depends on a docstring or an `assert`: it gives the same
+verdicts, codes and exit codes under `python -OO`, and the test suite runs the command's
+tests and every vector that way. A failure to write standard error never changes the exit
+code. `-h`, `--help` and `--version` print plain text to standard output even under `--json`
+(and exit 2); every other exit under `--json` prints one JSON object.
 
 ## Signatures and roles
 
@@ -195,6 +208,15 @@ library verified must be byte for byte the one the rules read.
   root, have not been run against them.
 - The GitHub-route vectors are structure only and non-normative: their signed timestamp is a
   placeholder ([vectors](../../vectors/v2/README.md)).
+- Mixed-order keys are not tested. A key that is an honest key plus a small-order component
+  has a valid encoding that is neither one of the eight small-order encodings nor
+  non-canonical, so a table cannot catch it, and this reference holds no curve arithmetic to
+  test subgroup membership. Defence rests on the issuer's duty ([gate key](gate-key-v1.md#keys-that-must-never-be-enrolled)):
+  an enrolling plane MUST generate or accept only keys in the prime-order subgroup and MUST
+  require proof of possession at enrollment. A verifier that can test subgroup membership
+  with its library SHOULD refuse a mixed-order key; this one does not.
+- A terminal narrower than 80 columns wraps rows of the text report; the verdict is still
+  the exit code or `verdict` in the JSON, never a search of the text.
 - An older or newer major version of the optional Sigstore library is reported by its
   version ("the Sigstore library 3.6.1 is installed; this verifier needs sigstore>=4.6,<5"),
   and the public-good route is then not checked (`INCOMPLETE`).

@@ -7,6 +7,7 @@ codes; no network; nothing written outside standard output; no exception on any
 input. The legacy ``ztip verify`` is unchanged.
 """
 
+import ast
 import base64
 import io
 import json
@@ -209,7 +210,9 @@ def test_the_exit_codes_are_documented():
         assert re.search(rf"\| {code} \| `?{verdict}`? \|", text), verdict
     assert re.search(r"\| 2 \| bad input \|", text)
     assert re.search(r"\| 5 \| internal error \|", text)
-    assert command.__doc__.count("ACCEPTED") == 2   # "0 means ACCEPTED", and the table
+    # Read from the source, not __doc__: the command's tests also run under python -OO.
+    doc = ast.get_docstring(ast.parse(Path(command.__file__).read_text("utf-8")))
+    assert doc.count("ACCEPTED") == 2   # "0 means ACCEPTED", and the table
 
 
 # -- what the report says ---------------------------------------------------------------------
@@ -231,8 +234,10 @@ def test_the_json_report_names_everything(level1):
 
 
 def test_the_plain_report_says_the_same_in_words(level1):
-    code, out, _ = run(level1.args())
+    code, folded, _ = run(level1.args())
     assert code == 0
+    assert all(len(line) <= 79 for line in folded.splitlines())
+    out = folded.replace("\n  ... ", " ")    # lines over 79 columns go on in "  ... " lines
     assert "level        level-1" in out and "route        gate key" in out
     assert re.search(r"^R13 +ok", out, re.M)
     assert "window       enforcement covered 2026-12-03T14:31:02Z to 2026-12-03T15:04:40Z " \

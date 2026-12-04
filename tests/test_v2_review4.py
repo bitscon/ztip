@@ -363,7 +363,8 @@ def test_the_one_output_function_escapes_every_value(value, shown):
 def test_long_values_are_cut_with_a_visible_mark():
     from ztip.v2 import display
     text = display.show("x" * 100_000)
-    assert len(text) < 1000 and "[cut:" in text and text.startswith("x" * 100)
+    assert len(text) == display.MAX_SHOWN and text.endswith("...[cut]") \
+        and text.startswith("x" * 50)
     assert display.show(12) == "12" and display.show(None) == "None"
 
 

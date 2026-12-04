@@ -5,6 +5,14 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Fifth review (verifier).** No receipt reaches the internal-error path: every lookup
+  keyed by a value read from an input goes through one guard, and a structural test finds
+  any that does not; no behaviour depends on a docstring or an assert (`python -OO` runs
+  the command's tests and every vector); runs of spaces are shown, every printed value is
+  cut at 64 characters and the report is folded within 79 columns; every output failure
+  exits 5; an acceptance dated after the verifier's clock plus the skew is refused
+  (`TIME_INVALID`, R23) and never decides; mixed-order keys are a stated limit and an
+  issuer duty (prime-order keys, proof of possession at enrollment).
 - **Fourth review (verifier).** Nothing a receipt, contract, list, certificate or file
   name controls reaches the terminal unescaped (one output function; the verdict is the
   last line, alone); a hostile certificate is a coded refusal, and any unexpected error is

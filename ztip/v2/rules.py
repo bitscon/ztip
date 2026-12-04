@@ -51,6 +51,7 @@ from . import certificates, signatures
 from . import codes as C
 from . import revocations as revocation_list
 from . import schema
+from .guard import lookup, member
 from .identifiers import IDENTIFIER_FIELDS, gate_id_of, is_valid, is_valid_issuer_id
 from .limits import MAX_OUTPUT_BYTES, MAX_SIGNATURES
 from .model import (
@@ -103,6 +104,9 @@ NOT_CHECKED = "not_checked"
 NEEDS_SIGNATURE_VERIFIER = "signature-verifier"
 
 _SKEW = timedelta(seconds=CLOCK_SKEW_SECONDS)
+#: The longest input value quoted in a rule's detail, in characters: well under a
+#: terminal row, as every value the text report prints (``ztip.v2.display``).
+SHOWN_IN_DETAIL = 64
 
 
 @dataclass(frozen=True)
@@ -373,7 +377,8 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
         kind = line.kind
         if kind is None:
             continue
-        role = ROLE_OF_COMPLETION.get(btype) if kind == "completion" else ROLE_OF_LINE.get(kind)
+        role = lookup(ROLE_OF_COMPLETION, btype) if kind == "completion" \
+            else lookup(ROLE_OF_LINE, kind)
         if role is None:
             problems.append(f"{kind}: no signing role for binding {_safe(btype)}")
             codes.add(C.SIGNATURE_INVALID)
@@ -1397,7 +1402,8 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
 
 
 def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
-                        refused_others: Iterable[tuple[str, str]] = ()) -> RuleResult:
+                        refused_others: Iterable[tuple[str, str]] = (),
+                        now: datetime | None = None) -> RuleResult:
     """R23. Several receipts for one tree and repository: all are kept, the newest
     acceptance decides, and the receipt counts only when that decision is PASSED.
 
@@ -1417,6 +1423,12 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
     plane's acceptance key (``SIGNATURE_INVALID``). They refuse: what the auditor
     was given about the tree's history cannot be weighed, and that is about the
     receipts, not about the auditor's own inputs.
+
+    ``now`` is the verifier's clock. An acceptance, this receipt's or any other,
+    whose ``timeVerified`` is later than ``now`` plus the five minutes of clock
+    skew is refused ``TIME_INVALID``: it would otherwise be the newest and
+    decide. Without ``now`` that cannot be ruled out, so when other acceptances
+    were given and the history would hold, the rule is not checked.
     """
     rule = "R23"
     try:
@@ -1447,6 +1459,14 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
             return _refuse(rule, [C.CONFLICTING_RECEIPTS],
                            "an acceptance for another tree or repository was given")
         entries.append((when, verdict))
+    clock = now if isinstance(now, datetime) and _aware(now) else None
+    if clock is not None:
+        future = [i for i, (when, _) in enumerate(entries) if when > clock + _SKEW]
+        if future:
+            which = ", ".join("this receipt's" if i == 0 else f"other {i}" for i in future[:4])
+            return _refuse(rule, [C.TIME_INVALID],
+                           f"an acceptance is dated after the verifier's clock plus five "
+                           f"minutes ({which}); it can never decide which result is newest")
     newest = max(when for when, _ in entries)
     deciding = {verdict for when, verdict in entries if when == newest}
     if len(deciding) > 1:
@@ -1466,6 +1486,10 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
         return RuleResult(rule, REFUSED, (C.TREE_DECIDED_FAILED,),
                           "a newer acceptance for this tree is FAILED", None, facts)
     detail = f"passed after {failures} failures" if failures else "passed"
+    if clock is None and len(entries) > 1:
+        return RuleResult(rule, NOT_CHECKED, (),
+                          "the verifier's clock was not given, so an acceptance dated in the "
+                          "future, which would be the newest, was not ruled out", None, facts)
     return _ok(rule, detail, facts)
 
 
@@ -1857,7 +1881,7 @@ RULES: tuple[Rule, ...] = (
     Rule("R22", (C.ACCEPTANCE_MISSING, C.ACCEPTANCE_MISMATCH), r22_acceptance),
     Rule("R22.signature", (C.SIGNATURE_INVALID,), r22_acceptance_signature, True),
     Rule("R23", (C.CONFLICTING_RECEIPTS, C.TREE_DECIDED_FAILED, C.SIGNATURE_INVALID,
-                 C.RECEIPT_TOO_LARGE), r23_receipt_history),
+                 C.RECEIPT_TOO_LARGE, C.TIME_INVALID), r23_receipt_history),
     Rule("R24", (C.LEGACY_UNSIGNED,), r24_legacy_receipt),
     Rule("R25", (C.EVIDENCE_DIGEST_MISMATCH,), r25_check_outputs),
     Rule("R26", (C.SIGNER_NOT_ALLOWED,), r26_signer),
@@ -1921,10 +1945,9 @@ def _get(node: Any, *path: Any) -> Any:
     return node
 
 
-def _member(value: Any, collection: Any) -> bool:
-    """``value in collection`` for a string value; False for anything else, so an
-    unhashable value never reaches a set or dict lookup."""
-    return isinstance(value, str) and value in collection
+#: ``value in collection`` for a string value, False for anything else: every lookup
+#: keyed by a value read from an input goes through the guard (``ztip.v2.guard``).
+_member = member
 
 
 def _is_int(value: Any) -> bool:
@@ -1995,4 +2018,4 @@ def _safe(value: Any) -> str:
     text = text[:200]
     if not (text.isprintable() and text.isascii()):
         text = json.dumps(text)
-    return text if len(text) <= 80 else text[:77] + "..."
+    return text if len(text) <= SHOWN_IN_DETAIL else text[:SHOWN_IN_DETAIL - 3] + "..."

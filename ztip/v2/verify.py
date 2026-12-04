@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping, Sequence
 
 from . import rules as R
-from .display import show
+from .display import fold, show
 from .model import ContractHistory, ContractVersion, JudgedRepository, TrustAnchors
 from .receipt import parse
 from .signatures import key_id, signed_by
@@ -290,7 +290,9 @@ def as_text(report: Report, *, receipt_name: str = "") -> str:
     """The report in plain words: what was judged, one line per rule, the window,
     the revocation list's age, everything not checked, a summary, and last, alone
     on its line, the verdict (``ACCEPTED``, ``REFUSED``, ``INCOMPLETE`` or
-    ``PARTIAL``). Every value is printed through :func:`ztip.v2.display.show`."""
+    ``PARTIAL``). Every value is printed through :func:`ztip.v2.display.show`,
+    and every line is folded to :data:`ztip.v2.display.REPORT_WIDTH` columns, so
+    every line but the verdict that is longer goes on indented."""
     verdict = report.verdict
     out = []
     if receipt_name:
@@ -332,8 +334,9 @@ def as_text(report: Report, *, receipt_name: str = "") -> str:
         label = "partial" if verdict.outcome == PARTIAL else "not accepted"
         summary = f"{label}: not checked " + ", ".join(show(r) for r in verdict.not_checked)
     out.append(f"summary      {summary}")
-    out.append(_verdict_word(verdict.outcome))
-    return "\n".join(out) + "\n"
+    lines = [folded for line in out for folded in fold(line)]
+    lines.append(_verdict_word(verdict.outcome))
+    return "\n".join(lines) + "\n"
 
 
 def _verdict_word(outcome: str) -> str:

@@ -301,7 +301,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
     if link:
         attestations = _member(acceptance, "predicate", "inputAttestations")
         for item in attestations if isinstance(attestations, list) else []:
-            if isinstance(item, dict) and item.get("name") in lines \
+            if isinstance(item, dict) and isinstance(item.get("name"), str) \
+                    and item.get("name") in lines \
                     and isinstance(item.get("digest"), dict):
                 item["digest"]["sha256"] = sha256(lines[item["name"]])
     lines["acceptance"] = compact(envelope(render(acceptance),
@@ -327,7 +328,8 @@ def certificate_bundle(case: dict, payload: bytes) -> dict:
     certificate = case["certificate"]
     claims = dict(certificate["claims"])
     claims["issuer"] = certificate["issuer"]
-    issued = parse_time(case["completion"]["predicate"]["issuedOn"])
+    issued_on = _member(case["completion"], "predicate", "issuedOn")
+    issued = parse_time(issued_on if isinstance(issued_on, str) else LEVEL1_NOW)
     serial = _SERIALS[route] + (0 if len(case["tree"]) == 40 else 1)
     return MockInstance(route).sign(payload, identity=certificate["identity"], claims=claims,
                                     signed_at=issued + dt.timedelta(seconds=5), serial=serial)

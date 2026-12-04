@@ -56,6 +56,12 @@ Every list of codes is sorted: that is the order the verifier prints them in.
 | `settled-revocations-future-sha256` | the revocation list is dated a second past the verifier's clock plus the five-minute skew | REFUSED |
 | `settled-revocations-stale-sha1` | the revocation list is more than 7 days old at the verifier's clock | PARTIAL |
 | `settled-revocations-stale-sha256` | the revocation list is more than 7 days old at the verifier's clock | PARTIAL |
+| `settled-binding-type-list-sha1` | the completion's binding type is a list, not a string: a coded refusal, never an internal error | REFUSED |
+| `settled-binding-type-list-sha256` | the completion's binding type is a list, not a string: a coded refusal, never an internal error | REFUSED |
+| `settled-binding-type-object-sha1` | the completion's binding type is an object, not a string: a coded refusal, never an internal error | REFUSED |
+| `settled-binding-type-object-sha256` | the completion's binding type is an object, not a string: a coded refusal, never an internal error | REFUSED |
+| `settled-other-receipt-future-sha1` | another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree | REFUSED |
+| `settled-other-receipt-future-sha256` | another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree | REFUSED |
 
 ## One receipt for every reason code
 
@@ -132,8 +138,11 @@ Each shows one point the documents now state, for both tree sizes.
 |---|---|---|---|---|
 | `settled-base64-unpadded-sha1` | `settled-base64-unpadded-sha256` | REFUSED | `ENVELOPE_INVALID`, `SIGNATURE_INVALID` | DSSE base64: every envelope in the standard alphabet without padding, which RFC 4648 does not allow DSSE to omit |
 | `settled-base64-url-safe-sha1` | `settled-base64-url-safe-sha256` | ACCEPTED | none | DSSE base64: every envelope in padded URL-safe base64, which DSSE v1.0.2 says a verifier MUST accept |
+| `settled-binding-type-list-sha1` | `settled-binding-type-list-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `ENFORCEMENT_EVIDENCE_MISSING`, `REPOSITORY_MISMATCH`, `SIGNATURE_INVALID`, `STATEMENT_INVALID` | the completion's binding type is a list, not a string: a coded refusal, never an internal error |
+| `settled-binding-type-object-sha1` | `settled-binding-type-object-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `ENFORCEMENT_EVIDENCE_MISSING`, `REPOSITORY_MISMATCH`, `SIGNATURE_INVALID`, `STATEMENT_INVALID` | the completion's binding type is an object, not a string: a coded refusal, never an internal error |
 | `settled-certificate-two-uris-sha1` | `settled-certificate-two-uris-sha256` | REFUSED | `REPOSITORY_MISMATCH`, `SIGNER_NOT_ALLOWED` | public-good: the certificate's alternative name holds two URIs, not exactly one |
 | `settled-failed-codes-sorted-sha1` | `settled-failed-codes-sorted-sha256` | REFUSED | `NONCE_REUSED`, `TIME_INVALID` | a FAILED acceptance's codes are copied into the verdict, sorted |
+| `settled-other-receipt-future-sha1` | `settled-other-receipt-future-sha256` | REFUSED | `TIME_INVALID` | another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree |
 | `settled-other-receipt-unsigned-sha1` | `settled-other-receipt-unsigned-sha256` | REFUSED | `SIGNATURE_INVALID` | bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input |
 | `settled-revocations-future-sha1` | `settled-revocations-future-sha256` | REFUSED | `TIME_INVALID` | the revocation list is dated a second past the verifier's clock plus the five-minute skew |
 | `settled-revocations-stale-sha1` | `settled-revocations-stale-sha256` | PARTIAL | none | the revocation list is more than 7 days old at the verifier's clock |

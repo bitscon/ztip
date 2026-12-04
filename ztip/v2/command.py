@@ -28,7 +28,13 @@ Exit codes. 0 means ACCEPTED and nothing else, ever:
                       given, or a route this verifier cannot check yet)
   4   PARTIAL         only what may be left out offline was not checked: the
                       revocation list, or anything else when --partial was given
-  5   internal error  the verifier failed; no verdict (--debug shows why)
+  5   internal error  the verifier failed, or its report could not be written
+                      or flushed to standard output (a full device, a closed
+                      pipe, a closed stream); no verdict (--debug shows why)
+
+Under --json, -h, --help and --version still print plain text (and exit 2);
+every other exit under --json prints one JSON object. No behaviour depends on a
+docstring or an assert: the command works the same under python -OO.
 """
 
 from __future__ import annotations
@@ -71,6 +77,9 @@ _DAYS = re.compile(r"[0-9]{1,5}")
 MAX_REVOCATION_AGE_DAYS = 36500
 
 PROG = "ztip verify-receipt"
+#: The parser's description. A constant, never read from a docstring: under
+#: ``python -OO`` docstrings are None.
+DESCRIPTION = "ztip verify-receipt: verify a ZTIP 2.0 receipt offline."
 
 
 class BadInput(Exception):
@@ -123,13 +132,13 @@ class _Help(argparse.Action):
         super().__init__(option_strings, dest, nargs=0, default=argparse.SUPPRESS, **kwargs)
 
     def __call__(self, parser, namespace, values, option_string=None):
-        sys.stdout.write(parser.format_help())
+        _out(parser.format_help())
         raise _Stop()
 
 
 class _Version(_Help):
     def __call__(self, parser, namespace, values, option_string=None):
-        sys.stdout.write(f"{PROG} {_version()}\n")
+        _out(f"{PROG} {_version()}\n")
         raise _Stop()
 
 
@@ -145,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The command's own parser: no abbreviations, no repeats of single-valued
     flags, help and version exit 2, every error is :class:`BadInput`."""
     p = _Parser(prog=PROG, add_help=False, allow_abbrev=False,
-                description=__doc__.split("\n\n", 1)[0],
+                description=DESCRIPTION,
                 epilog="exit codes: 0 accepted (and nothing else), 1 refused, 2 bad input "
                        "(also after -h, --help, --version), 3 incomplete, 4 partial, "
                        "5 internal error",
@@ -328,24 +337,92 @@ def _fixed(verdict: str, code: int, error: str) -> dict:
     return {"verdict": verdict, "exitCode": code, "error": error}
 
 
+class OutputFailed(Exception):
+    """Standard output could not be written or flushed: exit 5, never a verdict."""
+
+
+def _out(text: str) -> None:
+    """Write ``text`` to standard output and flush it; any failure (no stream, a
+    full device, a closed pipe, a closed file) is :class:`OutputFailed`."""
+    stream = sys.stdout
+    if stream is None:
+        raise OutputFailed("there is no standard output")
+    try:
+        stream.write(text)
+        stream.flush()
+    except Exception as exc:   # OSError, BrokenPipeError, ValueError (closed), others
+        raise OutputFailed(type(exc).__name__) from exc
+
+
+def _err(text: str) -> None:
+    """Write a line to standard error, best effort: a failure there never changes
+    the exit code, and leaves nothing behind for the interpreter to flush."""
+    stream = sys.stderr
+    if stream is None:
+        return
+    try:
+        stream.write(text + "\n")
+        stream.flush()
+    except Exception:
+        _silence(stream)
+
+
+def _silence(stream: Any) -> None:
+    """Point a failed stream's descriptor at the null device, so that the
+    interpreter's own flush at exit cannot fail and change the exit code."""
+    try:
+        fd = stream.fileno()
+    except Exception:   # not a real file (a test's stand-in): nothing to redirect
+        return
+    try:
+        null = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(null, fd)
+        finally:
+            os.close(null)
+    except OSError:
+        pass
+
+
+def _output_failed(debug: bool) -> int:
+    if debug:
+        try:
+            traceback.print_exc(file=sys.stderr)
+        except Exception:
+            pass
+    _silence(sys.stdout)
+    _err("ERROR  internal error: the report could not be written to standard output; "
+         "no verdict")
+    return EXIT_INTERNAL_ERROR
+
+
 def main(argv: list[str]) -> int:
     """Run the command on the arguments after ``verify-receipt``. Never raises:
-    any unexpected error is the fixed internal-error result (exit 5)."""
+    any unexpected error, and any failure to write or flush standard output, is
+    the fixed internal-error result (exit 5)."""
     argv = list(argv)
     as_json_wanted = "--json" in argv
     debug = "--debug" in argv
     try:
         return _run(argv, as_json_wanted)
+    except OutputFailed:
+        return _output_failed(debug)
     except Exception:   # the one guard: no traceback, no verdict, a fixed result
         if debug:
-            traceback.print_exc(file=sys.stderr)
-        print("ERROR  internal error: the verifier failed and gave no verdict"
-              + ("" if debug else " (run again with --debug to see why)"), file=sys.stderr)
-        if as_json_wanted:
-            print(json.dumps(_fixed("INTERNAL_ERROR", EXIT_INTERNAL_ERROR, "internal error"),
-                             indent=2))
-        else:
-            print("INTERNAL ERROR")
+            try:
+                traceback.print_exc(file=sys.stderr)
+            except Exception:
+                pass
+        _err("ERROR  internal error: the verifier failed and gave no verdict"
+             + ("" if debug else " (run again with --debug to see why)"))
+        try:
+            if as_json_wanted:
+                _out(json.dumps(_fixed("INTERNAL_ERROR", EXIT_INTERNAL_ERROR,
+                                       "internal error"), indent=2) + "\n")
+            else:
+                _out("INTERNAL ERROR\n")
+        except OutputFailed:
+            return _output_failed(debug)
         return EXIT_INTERNAL_ERROR
 
 
@@ -357,13 +434,13 @@ def _run(argv: list[str], as_json_wanted: bool) -> int:
         return EXIT_BAD_INPUT
     except BadInput as exc:
         text = show(exc, limit=1000)
-        print("ERROR  " + text, file=sys.stderr)
+        _err("ERROR  " + text)
         if as_json_wanted:
-            print(json.dumps(_fixed("BAD_INPUT", EXIT_BAD_INPUT, text), indent=2))
+            _out(json.dumps(_fixed("BAD_INPUT", EXIT_BAD_INPUT, text), indent=2) + "\n")
         return EXIT_BAD_INPUT
     report = verify_receipt(**inputs)
     if args.json:
-        print(json.dumps(as_json(report), indent=2, sort_keys=False))
+        _out(json.dumps(as_json(report), indent=2, sort_keys=False) + "\n")
     else:
-        sys.stdout.write(as_text(report, receipt_name=args.file))
+        _out(as_text(report, receipt_name=args.file))
     return report.exit_code

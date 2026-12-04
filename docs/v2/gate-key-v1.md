@@ -63,6 +63,14 @@ is refused `KEY_INVALID` (R2) and the key is never used; a revocation list that 
 its id is refused `KEY_INVALID` (R3); as a verifier's own trust-anchor file it is bad input.
 The vectors `refuse-key-invalid-*` enroll the identity point.
 
+A table cannot catch a mixed-order key: an honest key plus a small-order component, whose
+encoding is canonical and not one of the eight. So an enrolling plane MUST generate or accept
+only keys in the prime-order subgroup, and MUST require proof of possession at enrollment (a
+signature by the key over the plane's enrollment challenge). A verifier refuses the known
+small-order encodings and every non-canonical encoding; a verifier that can test subgroup
+membership with its library SHOULD refuse a mixed-order key. The reference verifier does not
+test it: it holds no curve arithmetic, and says so in its [known limits](verifier.md#known-limits).
+
 ## Worked example
 
 [`examples/v2/gate-key-level-1.json`](../../examples/v2/gate-key-level-1.json), line 1 of the
