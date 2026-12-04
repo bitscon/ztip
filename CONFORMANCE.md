@@ -48,13 +48,38 @@ and it serves a signed revocation list that R3 accepts. Every receipt a plane fi
 every normative refusal vector names a receipt a conforming plane would have filed
 `FAILED` with that code.
 
-**As a verifier**: it gives, for every normative vector, the verdict, the reason codes (as
-a set) and the exit code the manifest names. That is what `ztip conformance` checks
-([runner](docs/v2/conformance.md#the-runner-testing-another-implementation)), and it is
-every rule (R0 to R31, R22.signature), every `AR` statement on the verdict, the strict
-JSON and base64 statements (RF-2 to RF-7), the key statements (GK-2; GK-5 is a
-recommendation), and the verifier statements (VF-1 to VF-3). A verifier that implements
-only some routes claims those routes, and is run with `--route` for each.
+**As a verifier**: it gives, for every normative vector, the verdict, the reason codes in
+their order and the exit code the manifest names, and for a vector marked `display` a text
+report that holds the display contract. That is what `ztip conformance` checks
+([runner](docs/v2/conformance.md#the-runner-testing-another-implementation)).
+A verifier that implements only some routes claims those routes, and is run with `--route`
+for each.
+
+A pass shows an identifier only where some vector fails when that identifier is broken.
+The evidence for that is the mutant suite (`scripts/v2-mutants.py`): it breaks a temporary
+copy of the reference one way at a time and requires the runner to fail on the vectors
+named as the proof, after the unbroken copy passed the same vectors.
+
+### What the mutant suite shows
+
+| Breakage of the reference | Vectors the runner fails on |
+|---|---|
+| a member name given twice in one object is kept | `settled-member-duplicate-*` |
+| member names equal after case folding are kept | `settled-member-case-folded-*` |
+| nesting 65 deep is read | `settled-depth-one-past-*` (`settled-depth-at-limit-*` holds the other side: 64 deep is read) |
+| only the first signature entry of a line is tried | `settled-second-signature-*` |
+| the text report shows values as they came | `settled-hostile-display-*` |
+| the current contract is taken to be the last one listed | `settled-current-contract-listed-first-*` |
+| the verdict does not add its own `COMPLETION_FAILED` | `settled-completion-failed-own-code-*` |
+| every code a plane's `FAILED` acceptance lists is copied | `settled-plane-codes-filtered-*` |
+
+Not shown yet: no vector fails when the comparison of the payload the Sigstore library
+verified with the envelope's payload is switched off. The script lists that breakage as
+open and exits 1 while it is.
+
+The list of every identifier as one of "shown by vectors", "shown by the plane or issuer
+harness" or "not testable from outside" is not written yet. Until it is, the rows above
+are all this document claims a runner pass shows.
 
 ### Which vectors are normative
 
