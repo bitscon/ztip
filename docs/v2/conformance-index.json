@@ -4,7 +4,7 @@
     "statements": 62,
     "rules": 33,
     "keywords": 29,
-    "vectors": 142,
+    "vectors": 152,
     "tests": 194
   },
   "statements": [
@@ -1307,7 +1307,10 @@
       "codes": [],
       "text": "A verifier MUST refuse an envelope or a statement that declares the same member name twice in any object.",
       "sha256": "0f1fc0e8b7edf2e48c12081cafb4c7c2fec27a3878f43f8c2711b51d1d674f98",
-      "vectors": [],
+      "vectors": [
+        "settled-member-duplicate-sha1",
+        "settled-member-duplicate-sha256"
+      ],
       "tests": [
         "tests/test_v2_receipt_file.py::test_duplicate_member_names_are_refused",
         "tests/test_v2_verdict.py::test_a_duplicate_member_name_in_a_statement_is_refused",
@@ -1323,7 +1326,10 @@
       "codes": [],
       "text": "A verifier MUST refuse two member names in one object that are equal after case folding (`\"result\"` and `\"Result\"`, `\"k\"` and the Kelvin sign).",
       "sha256": "9c06cbc2fb0943330d53dbd8c7383493e3c0624ab9079d6866a9918679ea85a8",
-      "vectors": [],
+      "vectors": [
+        "settled-member-case-folded-sha1",
+        "settled-member-case-folded-sha256"
+      ],
       "tests": [
         "tests/test_v2_hardening.py::test_member_names_equal_after_case_folding_are_refused"
       ]
@@ -1351,7 +1357,12 @@
       "codes": [],
       "text": "A verifier MUST read a document of exactly 64 nested arrays and objects and MUST refuse one nested deeper (`[]` counts as one level).",
       "sha256": "c2b6ce359f34829afe7382abbdb420e06b4c3c3ed91bae1c608e18ffa53b2c78",
-      "vectors": [],
+      "vectors": [
+        "settled-depth-at-limit-sha1",
+        "settled-depth-at-limit-sha256",
+        "settled-depth-one-past-sha1",
+        "settled-depth-one-past-sha256"
+      ],
       "tests": [
         "tests/test_v2_hardening.py::test_the_depth_limit_is_exact_on_both_sides"
       ]
@@ -1367,7 +1378,10 @@
       "codes": [],
       "text": "A ZTIP verifier MUST NOT use the `keyid` to decide anything, and MUST try every signature entry, at most `MAX_SIGNATURES`, against the role's key (R2).",
       "sha256": "e70e5f8aee4fd6863a28526afe43a20183f47dd1001b8a11cf2d9124c41805de",
-      "vectors": [],
+      "vectors": [
+        "settled-second-signature-sha1",
+        "settled-second-signature-sha256"
+      ],
       "tests": [
         "tests/test_v2_signatures.py::test_only_the_first_signature_entries_up_to_the_cap_are_tried",
         "tests/test_v2_signatures.py::test_the_keyid_decides_nothing"
@@ -1402,7 +1416,10 @@
       "codes": [],
       "text": "A verifier that prints a text report MUST NOT let any value that a receipt, a contract, a revocation list, a certificate or a file name controls reach the terminal unescaped.",
       "sha256": "06cbe96d0c9894e370e11490800570da25823ff8bcf7f571d4a07fb285a19dbc",
-      "vectors": [],
+      "vectors": [
+        "settled-hostile-display-sha1",
+        "settled-hostile-display-sha256"
+      ],
       "tests": [
         "tests/test_v2_review4.py::test_every_certificate_claim_set_to_hostile_text_never_forges_the_report",
         "tests/test_v2_review4.py::test_every_contract_string_set_to_hostile_text_never_forges_the_report",

@@ -5177,7 +5177,9 @@
       "description": "a line whose object gives one member name twice, with the same value: not one strict JSON object, refused",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-3"
+      ],
       "receipt": "receipts/settled-member-duplicate-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -5213,7 +5215,9 @@
       "description": "a line whose object gives one member name twice, with the same value: not one strict JSON object, refused",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-3"
+      ],
       "receipt": "receipts/settled-member-duplicate-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -5249,7 +5253,9 @@
       "description": "a line whose object gives two member names that are equal after case folding: refused",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-4"
+      ],
       "receipt": "receipts/settled-member-case-folded-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -5285,7 +5291,9 @@
       "description": "a line whose object gives two member names that are equal after case folding: refused",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-4"
+      ],
       "receipt": "receipts/settled-member-case-folded-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -5321,7 +5329,9 @@
       "description": "a line nested exactly 64 arrays and objects deep, the limit: read",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-6"
+      ],
       "receipt": "receipts/settled-depth-at-limit-sha1.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -5354,7 +5364,9 @@
       "description": "a line nested exactly 64 arrays and objects deep, the limit: read",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-6"
+      ],
       "receipt": "receipts/settled-depth-at-limit-sha256.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -5387,7 +5399,9 @@
       "description": "a line nested 65 arrays and objects deep, one past the limit: refused",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-6"
+      ],
       "receipt": "receipts/settled-depth-one-past-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -5423,7 +5437,9 @@
       "description": "a line nested 65 arrays and objects deep, one past the limit: refused",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "RF-6"
+      ],
       "receipt": "receipts/settled-depth-one-past-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -5460,7 +5476,8 @@
       "normative": true,
       "route": "gate-key",
       "requirements": [
-        "R2"
+        "R2",
+        "RF-7"
       ],
       "receipt": "receipts/settled-second-signature-sha1.intoto.jsonl",
       "expect": {
@@ -5495,7 +5512,8 @@
       "normative": true,
       "route": "gate-key",
       "requirements": [
-        "R2"
+        "R2",
+        "RF-7"
       ],
       "receipt": "receipts/settled-second-signature-sha256.intoto.jsonl",
       "expect": {
@@ -5529,7 +5547,9 @@
       "description": "the completion claims a level holding an escape sequence, a carriage return and line feeds followed by a verdict word: refused, and the text report shows it as visible escapes with the real verdict alone on the last line",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "VF-1"
+      ],
       "receipt": "receipts/settled-hostile-display-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -5569,7 +5589,9 @@
       "description": "the completion claims a level holding an escape sequence, a carriage return and line feeds followed by a verdict word: refused, and the text report shows it as visible escapes with the real verdict alone on the last line",
       "normative": true,
       "route": "gate-key",
-      "requirements": [],
+      "requirements": [
+        "VF-1"
+      ],
       "receipt": "receipts/settled-hostile-display-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",

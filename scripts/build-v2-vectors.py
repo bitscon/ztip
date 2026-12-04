@@ -716,25 +716,25 @@ SETTLED = {
     "member-duplicate": ("a line whose object gives one member name twice, with the same "
                          "value: not one strict JSON object, refused",
                          h_raw_member('"payloadType":"' + S.PAYLOAD_TYPE + '"'),
-                         "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], []),
+                         "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-3"]),
     "member-case-folded": ("a line whose object gives two member names that are equal after "
                            "case folding: refused",
                            h_raw_member('"PAYLOADTYPE":"' + S.PAYLOAD_TYPE + '"'),
-                           "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], []),
+                           "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-4"]),
     "depth-at-limit": ("a line nested exactly 64 arrays and objects deep, the limit: read",
-                       h_raw_member(_nested(DEPTH_LIMIT - 1)), "ACCEPTED", [], []),
+                       h_raw_member(_nested(DEPTH_LIMIT - 1)), "ACCEPTED", [], ["RF-6"]),
     "depth-one-past": ("a line nested 65 arrays and objects deep, one past the limit: refused",
                        h_raw_member(_nested(DEPTH_LIMIT)), "REFUSED",
-                       ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], []),
+                       ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-6"]),
     "second-signature": ("the acceptance line carries two signatures and only the second is "
                          "the plane's: every signature entry is tried", h_second_signature,
-                         "ACCEPTED", [], ["R2"]),
+                         "ACCEPTED", [], ["R2", "RF-7"]),
     "hostile-display": ("the completion claims a level holding an escape sequence, a "
                         "carriage return and line feeds followed by a verdict word: refused, "
                         "and the text report shows it as visible escapes with the real "
                         "verdict alone on the last line", h_hostile_display, "REFUSED",
                         ["ACCEPTANCE_MISMATCH", "LEVEL_INSUFFICIENT", "LEVEL_OVERCLAIMED",
-                         "REPOSITORY_MISMATCH", "STATEMENT_INVALID"], []),
+                         "REPOSITORY_MISMATCH", "STATEMENT_INVALID"], ["VF-1"]),
     "current-contract-listed-first": ("two contract versions are given and the current one "
                                       "is listed first: which is current comes from the "
                                       "plane's signed acceptance, never from the order",
