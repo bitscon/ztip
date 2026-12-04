@@ -26,6 +26,10 @@ checks everything below in ``--check`` mode:
   hash (``sha256``) and fails the check until the index is written again;
 * every identifier has at least one test or vector; every test marker and every
   vector names identifiers that exist; every named vector is normative;
+* every refusal the code can raise is registered (:func:`refusal_problems`): a
+  rule's function names only the codes its entry in ``ztip.v2.rules.RULES`` carries,
+  no module names a reason code that no rule registers, and no refusal carries a
+  code written as text;
 * every rule and reason code in the code is in the documents, and the reverse:
   the rule table's ids and codes against ``ztip.v2.rules.RULES``, the acceptance
   vocabulary against ``ztip.v2.codes``, the issuer vocabulary against the table in
@@ -47,6 +51,7 @@ DOCS = REPO_ROOT / "docs" / "v2"
 TESTS = REPO_ROOT / "tests"
 MANIFEST = REPO_ROOT / "vectors" / "v2" / "manifest.json"
 INDEX = DOCS / "conformance-index.json"
+PACKAGE = REPO_ROOT / "ztip" / "v2"
 
 #: Document prefixes of identifiers. A new document gets a new prefix here.
 PREFIXES = {
@@ -375,6 +380,114 @@ def code_problems(statements: list[Statement], docs: Path = DOCS) -> list[Proble
     return problems
 
 
+# -- every refusal is registered ---------------------------------------------------------
+
+#: The verdict's own code. No rule registers it; acceptance-rules.md says so.
+VERDICT_ONLY = ("COMPLETION_FAILED",)
+
+
+def _assigns(statement: ast.AST, name: str) -> bool:
+    if isinstance(statement, ast.AnnAssign):
+        targets = [statement.target]
+    elif isinstance(statement, ast.Assign):
+        targets = statement.targets
+    else:
+        return False
+    return any(isinstance(target, ast.Name) and target.id == name for target in targets)
+
+
+def _named(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    if isinstance(node, ast.Name):
+        return node.id
+    return None
+
+
+def _rules_register(tree: ast.AST, names: set) -> tuple[dict, dict]:
+    """Read the ``RULES`` table from the source of rules.py: the code names each rule
+    registers, and the rule each rule function belongs to."""
+    registered: dict = {}
+    owner: dict = {}
+    for statement in tree.body:
+        if not _assigns(statement, "RULES") or statement.value is None:
+            continue
+        for call in ast.walk(statement.value):
+            if not (isinstance(call, ast.Call) and _named(call.func) == "Rule"
+                    and len(call.args) >= 3 and isinstance(call.args[0], ast.Constant)):
+                continue
+            rule_id = call.args[0].value
+            registered[rule_id] = {_named(n) for n in ast.walk(call.args[1])} & names
+            function = _named(call.args[2])
+            if function is not None:
+                owner[function] = rule_id
+    return registered, owner
+
+
+def refusal_problems(package: Path = PACKAGE) -> list[Problem]:
+    """Every refusal the code can raise is registered.
+
+    The register is the ``RULES`` table of ``ztip/v2/rules.py``: each rule with the
+    reason codes it may refuse with (:func:`code_problems` holds that table to the
+    rule table of the documents). This reads the source of every module in
+    ``package`` and reports
+
+    * a rule's function that names a reason code its rule does not register;
+    * a reason code named anywhere that no rule registers (the verdict's own code
+      apart);
+    * a refusal whose code is written as text in a ``_refuse(...)`` call: a code is
+      named through ``ztip.v2.codes``, or it is in no vocabulary at all.
+
+    It reads names, so a code a function only computes (taken from a list another
+    function returned) is seen where it is named, not where it is raised.
+    """
+    sys.path.insert(0, str(REPO_ROOT))
+    from ztip.v2 import codes as C
+
+    vocabulary_values = set(C.ACCEPTANCE_REASON_CODES) | set(VERDICT_ONLY)
+    names = {name for name, value in vars(C).items()
+             if name.isupper() and isinstance(value, str) and value in vocabulary_values}
+    trees = {path.name: ast.parse(path.read_text("utf-8"))
+             for path in sorted(package.glob("*.py")) if path.name != "codes.py"}
+    registered, owner = _rules_register(trees.get("rules.py", ast.Module([], [])), names)
+    if not registered:
+        return [Problem("ztip/v2/rules.py", "no RULES table was found: the refusals "
+                                            "cannot be checked")]
+    everywhere = set().union(*registered.values())
+    problems = []
+    for module, tree in trees.items():
+        where = f"ztip/v2/{module}"
+        for statement in tree.body:
+            if _assigns(statement, "RULES"):
+                continue
+            function = statement.name if isinstance(
+                statement, (ast.FunctionDef, ast.AsyncFunctionDef)) else None
+            rule_id = owner.get(function) if module == "rules.py" else None
+            for node in ast.walk(statement):
+                name = _named(node)
+                if name in names:
+                    if rule_id is not None and name not in registered[rule_id]:
+                        problems.append(Problem(where, (
+                            f"line {node.lineno}: {function} is rule {rule_id} and names "
+                            f"{name}, which {rule_id} does not register in RULES")))
+                    elif name not in everywhere and name not in VERDICT_ONLY:
+                        problems.append(Problem(where, (
+                            f"line {node.lineno}: {name} is named here and no rule "
+                            "registers it in RULES")))
+                if isinstance(node, ast.Call) and _named(node.func) == "_refuse":
+                    given = node.args[1] if len(node.args) > 1 else next(
+                        (k.value for k in node.keywords if k.arg == "codes"), None)
+                    parts = given.elts if isinstance(given, (ast.List, ast.Tuple, ast.Set)) \
+                        else [given]
+                    for part in parts:
+                        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                            problems.append(Problem(where, (
+                                f"line {node.lineno}: a refusal with the code "
+                                f"{part.value!r} written as text: name it through "
+                                "ztip.v2.codes so that it is registered")))
+    return problems
+
+
 # -- the index ---------------------------------------------------------------------------
 
 def vocabulary() -> set[str]:
@@ -387,6 +500,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     """The index document and every problem found: (index, problems)."""
     statements, problems = extract(docs, vocabulary())
     problems += code_problems(statements, docs)
+    problems += refusal_problems()
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)
     ids = {s.id for s in statements}

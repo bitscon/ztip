@@ -177,3 +177,60 @@ def test_workflow_installs_only_pinned_dependencies_with_hashes():
     assert "-r requirements-lock.txt" in locked and "--upgrade" not in locked
     assert package.endswith(" .") and "--no-index" in package and "--no-deps" in package
     assert "--no-build-isolation" in package
+
+
+# ------------------------------------------------- every refusal is registered
+
+import shutil  # noqa: E402
+
+import conformance_index as CI  # noqa: E402
+
+PACKAGE_V2 = REPO_ROOT / "ztip" / "v2"
+
+
+def _planted_package(tmp_path, module, old, new):
+    copy = tmp_path / "v2"
+    copy.mkdir()
+    for path in PACKAGE_V2.glob("*.py"):
+        shutil.copy(path, copy / path.name)
+    target = copy / module
+    text = target.read_text("utf-8")
+    assert old in text, old
+    target.write_text(text.replace(old, new, 1), "utf-8")
+    return copy
+
+
+def test_every_refusal_the_package_can_raise_is_registered():
+    assert [str(problem) for problem in CI.refusal_problems()] == []
+
+
+@pytest.mark.parametrize("module, old, new, expected", [
+    # a rule refuses with a code its entry in RULES does not carry
+    ("rules.py", "return _refuse(rule, [C.PREDICATE_UNKNOWN],",
+     "return _refuse(rule, [C.PREDICATE_UNKNOWN, C.KEY_REVOKED],",
+     ["R4", "KEY_REVOKED", "does not register"]),
+    # a refusal whose code is written as text, outside the vocabulary
+    ("rules.py", "return _refuse(rule, [C.SUBJECT_MISMATCH],",
+     "return _refuse(rule, ['SUBJECT_WRONG'],", ["SUBJECT_WRONG", "written as text"]),
+    # a rule's registration is taken away: its code is now registered by no rule
+    ("rules.py", 'Rule("R4", (C.PREDICATE_UNKNOWN,), r4_predicate_types),',
+     'Rule("R4", (), r4_predicate_types),', ["R4", "PREDICATE_UNKNOWN", "does not register"]),
+    # the verdict's own code is no rule's code: naming it is allowed
+    ("verify.py", "\n\ndef ", "\n\ndef _planted():\n    return C.COMPLETION_FAILED\n\n\ndef ",
+     None),
+])
+def test_an_unregistered_refusal_fails_the_check(module, old, new, expected, tmp_path):
+    copy = _planted_package(tmp_path, module, old, new)
+    problems = [str(problem) for problem in CI.refusal_problems(copy)]
+    if expected is None:
+        assert problems == []
+        return
+    assert problems, (module, new)
+    assert any(all(word in problem for word in expected) for problem in problems), problems
+
+
+def test_the_refusal_check_is_part_of_the_index_check(monkeypatch):
+    monkeypatch.setattr(CI, "refusal_problems",
+                        lambda *a, **k: [CI.Problem("ztip/v2/rules.py", "planted refusal")])
+    index, problems = CI.build()
+    assert any("planted refusal" in str(problem) for problem in problems)
