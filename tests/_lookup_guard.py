@@ -23,7 +23,21 @@ plainly safe when its key is
 A lookup is a call of ``.get``, ``.setdefault`` or ``.pop`` with a key, ``key in
 X`` or ``key not in X`` (not against a literal tuple or list, which compares
 with ``==`` and never hashes), ``X[key]``, and every path step after the first
-argument of the package's ``_get`` helper.
+argument of the package's ``_get`` helper. It is also every place that hashes a
+key to store it: a set display (``{key}``, ``{'a', key}``, ``{*keys}``), ``X.add(key)``
+and ``X.discard(key)``, ``set([key])`` and ``frozenset((key,))`` (a list or tuple
+display handed to a set builder), and ``dict.fromkeys([key])``. :data:`FORMS`
+names every form, and the self-test plants each one.
+
+A check counts only where it must hold. ``isinstance(key, str) or other`` shows
+nothing about the key, nor does a check under ``not`` inside an ``and``: neither
+is taken for a guard.
+
+Not covered: a set or key builder whose argument is not a display (``set(values)``,
+``{v for v in values}``, ``dict.fromkeys(values)``) and a dictionary display
+(``{key: 1}``). Their keys are not written where the builder is called, so each
+needs a review of where the elements come from; the runtime type test (every
+JSON type at every member, tests/test_v2_review5.py) is what covers them.
 
 Every other site is listed with the function it is in and its source text; the
 test holds a reviewed register of them, each with the reason its key is a
@@ -36,6 +50,25 @@ from __future__ import annotations
 import ast
 
 LOOKUP_METHODS = ("get", "setdefault", "pop")
+#: Methods that hash their one argument to store or remove it: ``seen.add(key)``.
+STORE_METHODS = ("add", "discard")
+#: Builders that hash every element of their argument: ``set([key])``.
+SET_BUILDERS = ("set", "frozenset")
+#: ``dict.fromkeys(keys)`` hashes every element of its first argument.
+KEY_BUILDER_METHODS = ("fromkeys",)
+#: Every form of lookup :func:`lookups` sees. tests/test_v2_fw4_lookup_guard.py
+#: plants each one, unguarded, and requires that it is found.
+FORMS = (
+    "method",            # X.get(key), X.setdefault(key, ...), X.pop(key)
+    "membership",        # key in X, key not in X
+    "subscript",         # X[key]
+    "path helper",       # _get(X, 'a', key)
+    "set display",       # {key}, {'a', key}, {*keys}
+    "store method",      # X.add(key), X.discard(key)
+    "set builder",       # set([key]), set((key,)), frozenset([key])
+    "fromkeys",          # dict.fromkeys([key]), {}.fromkeys((key,), 0)
+    "isinstance-or",     # isinstance(key, str) or other: shows nothing about key
+)
 #: Calls whose first argument is checked to be a string (or the lookup refused).
 MEMBER_GUARDS = ("member", "_member")
 #: The package's path helper: every argument after the first is a lookup key.
@@ -79,20 +112,30 @@ def _constant(key: ast.AST) -> bool:
     return False
 
 
+def _is_check(node: ast.AST, src: str) -> bool:
+    """``node`` is itself a check that ``src`` is a string (or int, or bytes)."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.args
+            and ast.unparse(node.args[0]) == src):
+        return False
+    if node.func.id in MEMBER_GUARDS:
+        return True
+    if node.func.id == "isinstance" and len(node.args) == 2:
+        kinds = node.args[1]
+        names = [ast.unparse(e) for e in (kinds.elts if isinstance(kinds, ast.Tuple)
+                                          else [kinds])]
+        return bool(names) and all(n in SAFE_TYPES for n in names)
+    return False
+
+
 def _checks(expr: ast.AST, src: str) -> bool:
-    """``expr`` contains a check that ``src`` is a string (or int, or bytes)."""
-    for node in ast.walk(expr):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.args
-                and ast.unparse(node.args[0]) == src):
-            continue
-        if node.func.id in MEMBER_GUARDS:
-            return True
-        if node.func.id == "isinstance" and len(node.args) == 2:
-            kinds = node.args[1]
-            names = [ast.unparse(e) for e in (kinds.elts if isinstance(kinds, ast.Tuple)
-                                              else [kinds])]
-            if names and all(n in SAFE_TYPES for n in names):
-                return True
+    """``expr`` being true shows that ``src`` is a string (or int, or bytes): it is
+    the check itself, or an ``and`` chain with such a part. A check under ``or``
+    (``isinstance(key, str) or other``), under ``not`` or inside any other
+    expression shows nothing about the key and does not count."""
+    if _is_check(expr, src):
+        return True
+    if isinstance(expr, ast.BoolOp) and isinstance(expr.op, ast.And):
+        return any(_checks(value, src) for value in expr.values)
     return False
 
 
@@ -144,6 +187,8 @@ def _guarded(node: ast.AST, key: ast.AST, parent: dict) -> bool:
         if isinstance(cur, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             if any(_loop_over_constants(src, gen) for gen in cur.generators):
                 return True
+            if any(_checks(test, src) for gen in cur.generators for test in gen.ifs):
+                return True
         block = getattr(cur, "body", None)
         if isinstance(block, list) and child in block:
             for stmt in block[:block.index(child)]:
@@ -165,20 +210,42 @@ def _function(node: ast.AST, parent: dict) -> str:
     return ".".join(reversed(names)) or "<module>"
 
 
+def _elements(arg: ast.AST) -> list:
+    """The keys a set or key builder hashes when its argument is a list or tuple
+    display: ``set([key])``, ``dict.fromkeys((a, key))``. A set display as the
+    argument reports itself. Any other argument is not covered (see the module
+    text): its elements are not written where the builder is called."""
+    if isinstance(arg, (ast.List, ast.Tuple)):
+        return [(e.value if isinstance(e, ast.Starred) else e, None) for e in arg.elts]
+    return []
+
+
 def _keys(node: ast.AST):
-    """The lookup keys at ``node``, if it is a lookup."""
+    """The lookup keys at ``node``, if it is a lookup: ``(key, where)`` pairs, where
+    ``where`` is the node the search for a guard starts from (``None``: ``node``)."""
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
             and node.func.attr in LOOKUP_METHODS and node.args:
-        return [node.args[0]]
+        return [(node.args[0], None)]
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+            and node.func.attr in STORE_METHODS and len(node.args) == 1:
+        return [(node.args[0], None)]
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+            and node.func.attr in KEY_BUILDER_METHODS and node.args:
+        return _elements(node.args[0])
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+            and node.func.id in SET_BUILDERS and len(node.args) == 1:
+        return _elements(node.args[0])
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
             and node.func.id in PATH_HELPERS:
-        return list(node.args[1:])
+        return [(key, None) for key in node.args[1:]]
+    if isinstance(node, ast.Set):
+        return [(e.value if isinstance(e, ast.Starred) else e, None) for e in node.elts]
     if isinstance(node, ast.Compare) and len(node.ops) == 1 \
             and isinstance(node.ops[0], (ast.In, ast.NotIn)) \
             and not isinstance(node.comparators[0], (ast.Tuple, ast.List)):
-        return [node.left]
+        return [(node.left, None)]
     if isinstance(node, ast.Subscript) and not isinstance(node.slice, ast.Slice):
-        return [node.slice]
+        return [(node.slice, None)]
     return []
 
 
@@ -192,8 +259,8 @@ def lookups(source: str) -> list[tuple[str, str, int]]:
     for node in ast.walk(tree):
         if id(node) in annotations:
             continue
-        for key in _keys(node):
-            if _constant(key) or _guarded(node, key, parent):
+        for key, where in _keys(node):
+            if _constant(key) or _guarded(where or node, key, parent):
                 continue
             found.append((_function(node, parent), ast.unparse(node), node.lineno))
             break
