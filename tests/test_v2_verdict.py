@@ -62,13 +62,13 @@ def signatures_verified(monkeypatch):
 
 # -- what the verdict demands ------------------------------------------------------
 
-def test_the_worked_pass_is_refused_while_signatures_are_unverified():
+def test_the_worked_pass_is_refused_without_trust_anchors():
     result = evaluate(inputs())
     assert result.outcome == REFUSED
     assert not result.accepted
-    assert {"SIGNATURE_INVALID", "KEY_REVOKED"} <= set(result.codes)
+    assert result.codes == ("SIGNATURE_INVALID",)
     refusing = {r.rule for r in result.results if r.status == rules.REFUSED}
-    assert refusing == {"R2", "R3", "R22.signature"}
+    assert refusing == {"R2", "R22.signature"}
 
 
 def test_the_worked_pass_is_accepted_once_signatures_hold(signatures_verified):
@@ -83,7 +83,8 @@ def test_the_worked_refusal_is_refused(signatures_verified):
     result = evaluate(inputs(data, tree=REFUSAL_TREE, outputs={"lint": LINT_OUTPUT}))
     assert result.outcome == REFUSED
     assert "COMPLETION_FAILED" in result.codes
-    assert "TREE_DECIDED_FAILED" in result.codes
+    # Its own acceptance decides the tree: no second code says so.
+    assert "TREE_DECIDED_FAILED" not in result.codes
 
 
 def test_a_passed_completion_whose_acceptance_failed_is_refused(signatures_verified):

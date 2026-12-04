@@ -29,6 +29,9 @@ GATE_KEY_PREDICATE = ZTIP_BASE + "gate-key/v1"
 #: (the plane-witnessed signing route).
 WITNESS_PREDICATE = ZTIP_BASE + "witness/v1"
 ACCEPTANCE_PREDICATE = "https://slsa.dev/verification_summary/v1"
+#: The plane's signed list of revoked gate and witness keys (rule R3). Not a line
+#: of a receipt: a separate file a verifier is given.
+REVOCATIONS_PREDICATE = ZTIP_BASE + "revocations/v1"
 
 #: Extension fields ZTIP adds to the SLSA verification summary.
 REASON_CODES_EXTENSION = ZTIP_BASE + "reasonCodes"

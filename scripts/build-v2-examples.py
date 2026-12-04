@@ -603,6 +603,21 @@ def build_level2(files: dict, material: dict, defs: dict) -> None:
             line + b"\n" for line in lines)
 
 
+def revocations_example() -> dict:
+    """The plane's signed revocation list: one retired gate key (TEST 1024)."""
+    return {
+        "_type": STATEMENT,
+        "subject": [{"digest": {"sha256": sha256(public_key(PLANE_SECRET))}}],
+        "predicateType": ZTIP + "revocations/v1",
+        "predicate": {
+            "plane": {"id": PLANE_ID},
+            "issuedOn": "2026-12-04T00:00:00Z",
+            "revoked": [{"keyId": key_id(public_key(EPHEMERAL_SECRET)),
+                         "revokedOn": "2026-11-30T12:00:00Z", "reason": "retired"}],
+        },
+    }
+
+
 def build() -> dict[Path, bytes]:
     files: dict[Path, bytes] = {}
     material = {}
@@ -629,6 +644,10 @@ def build() -> dict[Path, bytes]:
         files[EXAMPLES / f"receipt-level-1-{name}.intoto.jsonl"] = (
             enrollment_line + b"\n" + completion_line + b"\n" + acceptance_line + b"\n")
     build_level2(files, material, defs)
+    revocations_bytes = render(revocations_example())
+    files[EXAMPLES / "revocations-example.json"] = revocations_bytes
+    files[EXAMPLES / "revocations-example.intoto.jsonl"] = \
+        envelope_line(revocations_bytes, PLANE_SECRET) + b"\n"
     return files
 
 

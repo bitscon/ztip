@@ -33,6 +33,7 @@ BASES = {
                    "acceptance-level-2-plane-witnessed.json"],
     "contract": ["contracts/contract-terms-v7.json", "contracts/contract-terms-level-2.json"],
     "witness": ["witness-level-2-plane-witnessed.json"],
+    "revocations": ["revocations-example.json"],
 }
 
 SCALARS = [None, True, False, 0, 1, -1, 1.0, 2.5, 2 ** 64, "", "x", [], ["x"], {}, {"x": 1}]

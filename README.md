@@ -57,10 +57,44 @@ an Internet-Draft is a working document, not an IETF standard.
 
 **ZTIP 2.0 is in development:** a receipt becomes up to three signed in-toto
 statements, issued by the party that ran the checks and accepted by the control plane, at a
-stated assurance level. The statement schemas, the identifier rule and the acceptance rules
-are here (`docs/v2/`, `schemas/v2/`, `ztip.v2`); signature verification is not yet. The
-`ztip verify` command above is the 1.0-draft reader and stays for legacy receipts. See
+stated assurance level. The statement schemas, the identifier rule, the acceptance rules and
+an offline verifier, `ztip verify-receipt`, are here (`docs/v2/`, `schemas/v2/`, `ztip.v2`):
+see [Verifying a ZTIP 2.0 receipt](#verifying-a-ztip-20-receipt). The `ztip verify` command
+above is the 1.0-draft reader and stays for legacy receipts. See
 [SPEC.md](SPEC.md#signed-completion-receipts-ztip-20).
+
+## Verifying a ZTIP 2.0 Receipt
+
+`ztip verify-receipt` judges a signed receipt offline: it needs no network and writes
+nothing but its report. Its inputs, output and exit codes are in
+[docs/v2/verifier.md](docs/v2/verifier.md).
+
+**Get the verifier from the public package index, pinned by hash, never from the party
+being audited.** A verifier handed over by the control plane, its operator or a link they
+serve proves nothing about their receipts. On a machine you trust, write a requirements file
+with the exact version of `ztip` and the SHA-256 of the published file, taken from the
+project's release notes on its public repository, and the same for each dependency
+(`cryptography` and what it needs; `pip-compile --generate-hashes` writes such a file), then:
+
+```bash
+pip install --require-hashes -r requirements-verify.txt
+```
+
+pip refuses any file whose hash is not listed. The public-good signing route needs the
+optional Sigstore library too (`ztip[sigstore]`, pinned the same way).
+
+```bash
+ztip verify-receipt receipt-1813be90.intoto.jsonl \
+  --plane-id urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14 \
+  --plane-key plane-acceptance.pem --plane-key-id SHA256:<id written down at install> \
+  --repository example-org/example-repo \
+  --repository-uri https://github.com/example-org/example-repo --repository-id 100001 \
+  --contract contract-v7.json --tree "$(git rev-parse <commit>^{tree})" \
+  --revocations revocations.intoto.jsonl
+```
+
+Exit codes: 0 accepted, 1 refused, 2 bad input, 3 incomplete (something that must be checked
+was not), 4 partial (only the revocation list, or what `--partial` allowed, was left out).
 
 ---
 
@@ -246,7 +280,8 @@ are drafted. This repository is the canonical home for that work.
 The repository also ships a reference runtime: the `ztip/` Python package implements RFC 8785
 canonicalization, SHA-256 hashing, and hash-chain integrity verification, with a `ztip` CLI
 (`ztip hash`, `ztip verify`) that fails closed on any integrity or envelope-contract defect —
-and states the limits of what it checked on every run. Full schema conformance is
+and states the limits of what it checked on every run. For ZTIP 2.0 it adds the offline
+receipt verifier `ztip verify-receipt`, whose one runtime dependency is `cryptography`. Full schema conformance is
 `scripts/validate-examples.py`. The integrity hashes in the `examples/` files are real and
 recomputable with the runtime.
 

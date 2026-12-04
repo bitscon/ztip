@@ -5,6 +5,15 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Offline verifier.** `ztip verify-receipt` judges a signed receipt offline under
+  explicit trust anchors (the plane's acceptance key pinned by its id, the plane id, the
+  judged repository, the contracts, the revocation list) and prints the verdict, level,
+  route, covered window, every rule and everything not checked, or JSON; exit codes 0 to 4.
+  The signature rules R2, R3 and R22.signature are real: Ed25519 over DSSE with the
+  `cryptography` package (the one runtime dependency), roles per line, multi-signature
+  envelopes; a plane-signed revocation list (`.../ztip/revocations/v1`); the level-2
+  public-good route verified by the optional Sigstore library (`ztip[sigstore]`); the
+  GitHub route reported as not checked until a timestamp-capable helper exists.
 - **Third review.** R21 refuses an enforcement block from an issuer that is not a gate,
   so a contract requiring runtime enforcement is unsatisfiable at level 2 for now (target
   design recorded as future work); every carrier a standard in-toto or Sigstore reader

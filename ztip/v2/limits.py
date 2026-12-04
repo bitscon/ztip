@@ -69,3 +69,22 @@ MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 #: checks, 256 forbidden and 256 allowed path patterns of the longest length)
 #: is under 600 KiB.
 MAX_CONTRACT_BYTES = 1024 * 1024
+
+#: Bytes in a revocation list file (one envelope line). A list of
+#: ``MAX_REVOKED_KEYS`` entries is about 600 KiB as a line.
+MAX_REVOCATION_BYTES = 1024 * 1024
+
+#: Keys one revocation list names. A plane enrolls one gate key per developer
+#: machine and replaces each every 90 days; retired keys may be dropped from the
+#: list once every enrollment of theirs has expired.
+MAX_REVOKED_KEYS = 4096
+
+#: Bytes in a public key file a verifier is given (PEM or base64 of 32 bytes).
+MAX_KEY_FILE_BYTES = 4096
+
+#: Bytes in a Sigstore trusted root file. Sigstore's public-good root is about
+#: 7 KiB and GitHub's about 32 KiB.
+MAX_TRUSTED_ROOT_BYTES = 1024 * 1024
+
+#: Bytes in a kept check output a verifier is given (rule R25).
+MAX_OUTPUT_BYTES = 16 * 1024 * 1024

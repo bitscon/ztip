@@ -228,25 +228,29 @@ def test_r1_a_non_object_is_envelope_invalid():
     refused_with(rules.r1_envelope(["payload"]), "ENVELOPE_INVALID")
 
 
-# -- R2, R3 and the signature half of R22 need the signature verifier --------------
+# -- R2, R3 and the signature half of R22 verify signatures ----------------------------
+# Their full tests are in tests/test_v2_signatures.py; here: they fail closed.
 
-@pytest.mark.parametrize("rule_id", ["R2", "R3", "R22.signature"])
-def test_signature_rules_are_declared_and_refuse_until_the_verifier_exists(rule_id):
+@pytest.mark.parametrize("rule_id", ["R2", "R22.signature"])
+def test_signature_rules_refuse_without_trust_anchors(rule_id):
     rule = next(r for r in RULES if r.id == rule_id)
     assert rule.needs_signature_verifier is True
     result = rule.check()
     assert result.status == REFUSED
-    assert result.needs == rules.NEEDS_SIGNATURE_VERIFIER
-    assert result.codes and set(result.codes) <= set(rule.codes)
+    assert result.codes == ("SIGNATURE_INVALID",)
 
 
-def test_signature_stubs_refuse_whatever_they_are_given(enrollment):
-    refused_with(rules.r2_signatures(envelopes=[_envelope()], trusted_keys={"k": b"x"}),
-                 "SIGNATURE_INVALID")
-    refused_with(rules.r3_key_status(enrollment=enrollment, time_verified=TIME_VERIFIED,
-                                     revocations=frozenset()), "KEY_REVOKED")
+def test_signature_rules_refuse_what_no_trusted_key_signed(enrollment):
+    refused_with(rules.r2_signatures(receipt=None, anchors=None), "SIGNATURE_INVALID")
     refused_with(rules.r22_acceptance_signature(acceptance_envelope=_envelope(),
-                                                plane_key=b"k"), "SIGNATURE_INVALID")
+                                                anchors=None), "SIGNATURE_INVALID")
+
+
+def test_r3_without_a_revocation_list_is_not_checked_never_ok(enrollment):
+    result = rules.r3_key_status(enrollment=enrollment, time_verified=TIME_VERIFIED)
+    assert result.status == rules.NOT_CHECKED
+    assert result.needs == rules.NEEDS_REVOCATION_LIST
+    assert result.detail.startswith("revocation not checked")
 
 
 def test_only_the_signature_rules_are_marked_as_needing_the_verifier():
@@ -903,8 +907,9 @@ def test_r18_a_nonce_from_another_plane_is_unknown_even_offline(completion, acce
                  "NONCE_UNKNOWN")
 
 
-def test_r18_no_record_and_no_acceptance_is_unknown(completion):
-    refused_with(r18(completion), "NONCE_UNKNOWN")
+def test_r18_no_record_and_no_acceptance_is_not_checked(completion):
+    # Never ok: the verdict refuses a receipt without an acceptance through R22.
+    assert r18(completion).status == NOT_CHECKED
 
 
 def test_r18_a_nonce_used_by_another_completion_is_reused(completion, nonce_record):
@@ -1228,7 +1233,15 @@ def test_r23_a_newer_failure_overrides_an_older_pass(acceptance):
 
 
 def test_r23_a_receipt_whose_own_acceptance_failed_is_decided_failed(refusal_acceptance):
-    refused_with(rules.r23_receipt_history(refusal_acceptance), "TREE_DECIDED_FAILED")
+    # The receipt's own FAILED acceptance decides: the rule says so in its facts and
+    # the verdict refuses with the plane's codes (tests/test_v2_verdict.py).
+    result = ok(rules.r23_receipt_history(refusal_acceptance))
+    assert result.facts["decided"] == "FAILED"
+
+
+def test_r23_a_newer_failed_acceptance_decides_the_tree_failed(acceptance):
+    others = [_summary(acceptance, "2026-12-03T15:30:00Z", "FAILED")]
+    refused_with(rules.r23_receipt_history(acceptance, others=others), "TREE_DECIDED_FAILED")
 
 
 def test_r23_two_newest_with_different_results_conflict(acceptance):

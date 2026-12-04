@@ -19,8 +19,14 @@ offline partial verdict (``partial=True``) gets ``PARTIAL`` instead of
 ``INCOMPLETE``: "partial: not checked ...", a different outcome, never the word
 accepted.
 
-The three rules that need a signature verifier (R2, R3, R22.signature) refuse
-until that verifier exists, so today no receipt is ``ACCEPTED``.
+The three signature rules (R2, R3, R22.signature) verify Ed25519 signatures
+under the trust anchors (``anchors``), and at level 2 on the ``public-good`` route
+the Sigstore bundle through the optional Sigstore library. Some rules can be not
+checked for a reason no caller can waive: a certificate route whose signature
+could not be verified (``github`` needs the timestamp-capable helper;
+``public-good`` needs the library and a trust root) makes the verdict
+``INCOMPLETE`` even when a partial verdict was asked for. A missing revocation
+list, alone, makes it ``PARTIAL``: "revocation not checked", never ``ACCEPTED``.
 
 Every verdict carries the covered work window (``window``): from the session
 start the plane recorded to the end of the check run, the time runtime
@@ -36,6 +42,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
+from . import certificates
 from . import codes as C
 from . import rules as R
 from .model import (
@@ -44,14 +51,24 @@ from .model import (
     JudgedRepository,
     NonceRecord,
     SessionRecord,
+    TrustAnchors,
 )
 from .receipt import Receipt, decode_base64, parse
-from .statements import BINDING_WITNESSED, CURRENT_CONTRACT_EXTENSION, NONCE_ISSUED_EXTENSION
+from .statements import (
+    BINDING_CERTIFICATE,
+    BINDING_WITNESSED,
+    CURRENT_CONTRACT_EXTENSION,
+    NONCE_ISSUED_EXTENSION,
+)
 
 ACCEPTED = "ACCEPTED"
 REFUSED = "REFUSED"
 PARTIAL = "PARTIAL"
 INCOMPLETE = "INCOMPLETE"
+
+#: Not-checked reasons that no caller can waive: the verdict stays INCOMPLETE.
+BLOCKING = frozenset({certificates.NEEDS_TIMESTAMP_HELPER, certificates.NEEDS_SIGSTORE_LIBRARY,
+                      certificates.NEEDS_TRUST_ROOT})
 
 
 @dataclass(frozen=True)
@@ -79,9 +96,12 @@ class Inputs:
     ``nonce_record``, ``session_record``
         The plane's own records (online).
     ``certificate``
-        Level 2 on a certificate route: the verified certificate's claims, from
-        the signature verifier. On the plane-witnessed route the claims are read
-        from the witness line instead, and this input is not used.
+        Level 2 on a certificate route: the verified certificate's claims, when
+        the caller verified the certificate itself (the plane, online). When it
+        is not given they are read from the certificate in the completion's
+        Sigstore bundle, and they count only because R2 must verify that same
+        bundle for the verdict to be ``ACCEPTED``. On the plane-witnessed route
+        the claims are read from the witness line, and this input is not used.
     ``outputs``
         Check outputs in hand, by check id.
     ``other_acceptances``
@@ -89,8 +109,14 @@ class Inputs:
     ``now``
         The verifier's clock, used to refuse a ``timeVerified`` in the future.
         Without it R19 is not checked, so the verdict cannot be ``ACCEPTED``.
-    ``revocations``, ``trusted_keys``
-        For the signature rules.
+    ``anchors``
+        The trust anchors (:class:`~ztip.v2.model.TrustAnchors`): the plane's
+        acceptance key, its level-2 witness key, and Sigstore trust roots by
+        route. Without them no signature verifies and the verdict is refused.
+    ``revocations``
+        The exact bytes of the plane's signed revocation list file (R3).
+        Without it revocation is not checked and the verdict is at best
+        ``PARTIAL``.
     """
 
     receipt: bytes
@@ -105,8 +131,8 @@ class Inputs:
     outputs: Mapping[str, bytes] | None = None
     other_acceptances: tuple[Any, ...] = ()
     now: datetime | None = None
-    revocations: Any = None
-    trusted_keys: Any = None
+    revocations: bytes | None = None
+    anchors: TrustAnchors | None = None
 
 
 @dataclass(frozen=True)
@@ -178,6 +204,7 @@ class _Context:
     contracts: ContractHistory
     time_verified: datetime | None
     nonce_issued_at: datetime | None
+    bundle_check: Any = None
 
 
 def _context(inputs: Inputs) -> _Context:
@@ -196,10 +223,26 @@ def _context(inputs: Inputs) -> _Context:
     line = receipt.line("completion")
     payload = decode_base64(line.envelope.get("payload")) \
         if line is not None and isinstance(line.envelope, Mapping) else None
-    if R._get(completion, "predicate", "repository", "binding", "type") == BINDING_WITNESSED:
+    btype = R._get(completion, "predicate", "repository", "binding", "type")
+    route = R._get(completion, "predicate", "issuer", "signingRoute")
+    bundle_check = None
+    if btype == BINDING_WITNESSED:
         certificate = CertificateIdentity.from_witness(witness)
-    else:
+    elif inputs.certificate is not None:
         certificate = inputs.certificate
+    elif btype == BINDING_CERTIFICATE and line is not None and line.bundle is not None:
+        certificate = certificates.claims_of(line.bundle, route)
+    else:
+        certificate = None
+    if btype == BINDING_CERTIFICATE and line is not None and line.bundle is not None \
+            and isinstance(inputs.anchors, TrustAnchors):
+        roots = inputs.anchors.sigstore_roots
+        bundle_check = certificates.verify_bundle(
+            line.bundle, route=route,
+            trusted_root=roots.get(route) if isinstance(route, str) else None,
+            payload_type=line.envelope.get("payloadType")
+            if isinstance(line.envelope, Mapping) else None,
+            payload=payload)
     return _Context(
         inputs=inputs,
         receipt=receipt,
@@ -217,21 +260,20 @@ def _context(inputs: Inputs) -> _Context:
         time_verified=R.parse_time(R._get(acceptance, "predicate", "timeVerified")),
         nonce_issued_at=(record.issued_at if record is not None else R.parse_time(
             R._get(acceptance, "predicate", NONCE_ISSUED_EXTENSION))),
+        bundle_check=bundle_check,
     )
-
-
-def _envelopes(ctx: _Context) -> list:
-    return [line.envelope for line in ctx.receipt.lines]
 
 
 #: How each rule reads the input bundle. A test holds these keys to RULE_IDS.
 _APPLY = {
     "R0": lambda c: R.r0_statements(receipt=c.receipt, contracts=c.contracts),
     "R1": lambda c: R.r1_receipt(c.receipt),
-    "R2": lambda c: R.r2_signatures(envelopes=_envelopes(c),
-                                    trusted_keys=c.inputs.trusted_keys),
+    "R2": lambda c: R.r2_signatures(receipt=c.receipt, anchors=c.inputs.anchors,
+                                    bundle_check=c.bundle_check),
     "R3": lambda c: R.r3_key_status(enrollment=c.enrollment, time_verified=c.time_verified,
-                                    revocations=c.inputs.revocations),
+                                    revocations=c.inputs.revocations,
+                                    completion=c.completion, anchors=c.inputs.anchors,
+                                    plane_id=c.inputs.plane_id),
     "R4": lambda c: R.r4_predicate_types(c.completion, enrollment=c.enrollment,
                                          acceptance=c.acceptance, witness=c.witness),
     "R5": lambda c: R.r5_subjects(c.completion, enrollment=c.enrollment,
@@ -274,7 +316,7 @@ _APPLY = {
     "R22.signature": lambda c: R.r22_acceptance_signature(
         acceptance_envelope=(c.receipt.line("acceptance").envelope
                              if c.receipt.line("acceptance") else None),
-        plane_key=c.inputs.trusted_keys),
+        anchors=c.inputs.anchors, receipt=c.receipt),
     "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.inputs.other_acceptances),
     "R24": lambda c: R.r24_legacy_receipt(is_legacy=False, newly_shipped=False, now=None),
     "R25": lambda c: R.r25_check_outputs(c.completion, outputs=c.inputs.outputs),
@@ -329,7 +371,13 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
         outcome = REFUSED
         codes = codes or [C.ACCEPTANCE_MISMATCH]
     elif not_checked:
-        outcome = PARTIAL if partial else INCOMPLETE
+        needs = {r.needs for r in results if r.status == R.NOT_CHECKED}
+        if needs & BLOCKING:
+            outcome = INCOMPLETE
+        elif partial or needs == {R.NEEDS_REVOCATION_LIST}:
+            outcome = PARTIAL
+        else:
+            outcome = INCOMPLETE
     elif all(r.status == R.OK for r in results):
         outcome = ACCEPTED
     else:

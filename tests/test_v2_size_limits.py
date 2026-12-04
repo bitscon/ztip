@@ -120,6 +120,8 @@ def test_the_walk_sees_every_kind_of_schema_node():
      "MAX_SIGNERS"),
     ("contract-terms-v1.schema.json", ("properties", "level2", "properties", "signers", "items",
                                        "properties", "digests"), "MAX_SIGNER_DIGESTS"),
+    ("revocations-v1.schema.json", ("$defs", "revocations", "properties", "revoked"),
+     "MAX_REVOKED_KEYS"),
 ])
 def test_the_schema_caps_are_the_package_limits(schema_name, pointer, cap):
     node = json.loads((SCHEMAS / schema_name).read_text("utf-8"))

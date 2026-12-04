@@ -1259,6 +1259,8 @@ The full field tables are in the predicate documents above. The rest of ZTIP 2.0
 | The receipt file: lines, line digests, strict JSON, signatures, the contract bytes, known limits with common tools | [`docs/v2/receipt-file.md`](docs/v2/receipt-file.md) | |
 | Acceptance rules R0 to R31 (R26 to R31 judge the level-2 signing identity), their reason codes, and the one verdict | [`docs/v2/acceptance-rules.md`](docs/v2/acceptance-rules.md) | |
 | The witness statement of the level-2 `plane-witnessed` route | [`docs/v2/witness-v1.md`](docs/v2/witness-v1.md) | `schemas/v2/witness-v1.schema.json` |
+| The plane's signed key revocation list | [`docs/v2/revocations-v1.md`](docs/v2/revocations-v1.md) | `schemas/v2/revocations-v1.schema.json` |
+| The offline verifier `ztip verify-receipt`: inputs, output, exit codes, roles, what each route checks | [`docs/v2/verifier.md`](docs/v2/verifier.md) | |
 | The one identifier character rule | [`docs/v2/identifiers.md`](docs/v2/identifiers.md) | `schemas/v2/identifiers.schema.json` |
 | Contract terms the rules read | [`docs/v2/contract-terms-v1.md`](docs/v2/contract-terms-v1.md) | `schemas/v2/contract-terms-v1.schema.json` |
 | Statement schemas | | `schemas/v2/completion-v1.schema.json`, `schemas/v2/gate-key-v1.schema.json`, `schemas/v2/acceptance-v1.schema.json` |
@@ -1275,8 +1277,11 @@ nonce issue time and its `timeVerified`, and keys are judged at `timeVerified`.
 Predicate type names live under `https://zerotrustintelligence.io/ztip/`. The reference
 package (`ztip` 2.0) carries the statement names, the identifier rule, strict JSON
 reading, the receipt-file reader, structural validation against the schemas with no
-dependency, the acceptance rules as pure functions and the one verdict (`ztip.v2`);
-signature verification is not in it yet, so it accepts no receipt today. The 1.0-draft
+dependency, the acceptance rules as pure functions, the one verdict, Ed25519 signature
+verification over the DSSE encoding and the offline verifier `ztip verify-receipt`
+(`ztip.v2`, with one runtime dependency, `cryptography`; the level-2 public-good route uses
+the optional Sigstore library, and the GitHub route is reported as not checked until a
+timestamp-capable helper exists). The 1.0-draft
 envelope reader (`ztip.chain`, `ztip verify`) is unchanged and stays for legacy receipts.
 
 ---

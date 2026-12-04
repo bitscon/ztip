@@ -1,0 +1,99 @@
+"""The plane's signed key revocation list (``docs/v2/revocations-v1.md``).
+
+A revocation list is one in-toto statement (predicate
+``https://zerotrustintelligence.io/ztip/revocations/v1``) in one DSSE envelope,
+signed by the plane's acceptance key, in a file of one line. It names the gate
+keys and level-2 witness keys the plane revoked, by key id, each with the time
+from which it no longer counts. Rule R3 reads it: a key revoked at or before the
+plane's ``timeVerified`` is ``KEY_REVOKED``.
+
+:func:`read` checks everything about the list before any entry is believed: the
+size cap, the framing, the strict JSON, the exact envelope, the plane
+acceptance key's signature, the schema, that its subject is that key and that it
+comes from the expected plane, and that no key is listed twice. It never raises
+on the file's content.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Mapping
+
+from . import jsonio, schema
+from .limits import MAX_REVOCATION_BYTES
+from .receipt import decode_base64
+from .signatures import signed_by
+from .statements import PAYLOAD_TYPE, REVOCATIONS_PREDICATE, STATEMENT_TYPE
+
+
+@dataclass(frozen=True)
+class RevocationList:
+    """A verified revocation list: its plane, when it was issued, and the revoked
+    key ids with the time each stopped counting."""
+
+    plane_id: str
+    issued_on: datetime
+    revoked: Mapping[str, datetime]
+
+    def revoked_at(self, key_id: Any, when: datetime) -> bool:
+        """True when ``key_id`` was revoked at or before ``when``."""
+        since = self.revoked.get(key_id) if isinstance(key_id, str) else None
+        return since is not None and since <= when
+
+
+def read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList | None, str]:
+    """The verified list in ``data``, or ``(None, why)``."""
+    from .rules import parse_time  # one time reader for the whole package
+
+    if not isinstance(data, (bytes, bytearray)):
+        return None, "the revocation list is not bytes"
+    data = bytes(data)
+    if len(data) > MAX_REVOCATION_BYTES:
+        return None, (f"the revocation list is {len(data)} bytes, over the cap of "
+                      f"{MAX_REVOCATION_BYTES}")
+    if b"\r" in data or not data.endswith(b"\n") or data.count(b"\n") != 1:
+        return None, "the revocation list is not exactly one line ending in a single LF"
+    try:
+        envelope = jsonio.loads(data[:-1])
+    except jsonio.JSONFormatError as exc:
+        return None, f"the revocation list is not one strict JSON object: {exc}"
+    if not isinstance(envelope, dict) or envelope.get("payloadType") != PAYLOAD_TYPE:
+        return None, "the revocation list is not a DSSE envelope of an in-toto statement"
+    payload = decode_base64(envelope.get("payload"))
+    if payload is None:
+        return None, "the revocation list's payload is not base64"
+    if not isinstance(plane_key, bytes) or "plane" not in signed_by(envelope,
+                                                                    {"plane": plane_key}):
+        return None, "the revocation list is not signed by the plane's acceptance key"
+    try:
+        statement = jsonio.loads(payload)
+    except jsonio.JSONFormatError as exc:
+        return None, f"the revocation list's statement is not strict JSON: {exc}"
+    problems = schema.validate("revocations", statement)
+    if problems:
+        return None, "the revocation list does not match its schema: " + "; ".join(problems[:3])
+    if statement.get("_type") != STATEMENT_TYPE or \
+            statement.get("predicateType") != REVOCATIONS_PREDICATE:
+        return None, "the revocation list is not a revocations/v1 statement"
+    subject = statement["subject"][0]["digest"].get("sha256")
+    if subject != hashlib.sha256(plane_key).hexdigest():
+        return None, "the revocation list's subject is not the plane's acceptance key"
+    predicate = statement["predicate"]
+    if predicate["plane"]["id"] != plane_id:
+        return None, "the revocation list comes from another plane"
+    issued_on = parse_time(predicate["issuedOn"])
+    revoked: dict[str, datetime] = {}
+    for entry in predicate["revoked"]:
+        when = parse_time(entry["revokedOn"])
+        if when is None or issued_on is None:
+            return None, "a time in the revocation list is not RFC 3339 UTC"
+        if entry["keyId"] in revoked:
+            return None, "the revocation list names a key twice"
+        if when > issued_on:
+            return None, "the revocation list revokes a key from after its own issue time"
+        revoked[entry["keyId"]] = when
+    if issued_on is None:
+        return None, "the revocation list's issue time is not RFC 3339 UTC"
+    return RevocationList(predicate["plane"]["id"], issued_on, revoked), ""

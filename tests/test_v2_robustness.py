@@ -69,6 +69,7 @@ VALIDATORS = {
     "acceptance": strict_validator("acceptance-v1.schema.json"),
     "contract": strict_validator("contract-terms-v1.schema.json"),
     "witness": strict_validator("witness-v1.schema.json"),
+    "revocations": strict_validator("revocations-v1.schema.json"),
 }
 
 

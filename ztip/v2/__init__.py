@@ -9,10 +9,13 @@ validation against the schemas (:mod:`.schema`), the explicit inputs the
 acceptance rules read (:mod:`.model`), the rules themselves (:mod:`.rules`) and
 the one verdict over all of them (:mod:`.verdict`).
 
-It verifies no signature. The rules that need one are declared in :mod:`.rules`
-and refuse until a signature verifier exists, so :func:`.verdict.evaluate`
-accepts no receipt yet. The 1.0-draft reader in ``ztip.chain`` is unchanged and
+Signatures are verified by :mod:`.signatures` (Ed25519 over DSSE's
+pre-authentication encoding, with the ``cryptography`` package), the level-2
+certificate routes by :mod:`.certificates` (through the optional Sigstore
+library), and the plane's revocation list by :mod:`.revocations`.
+:mod:`.verify` and :mod:`.command` are the offline verifier,
+``ztip verify-receipt``. The 1.0-draft reader in ``ztip.chain`` is unchanged and
 stays for legacy receipts.
 
-Standard library only, like the rest of the package.
+One runtime dependency, ``cryptography``; the Sigstore library is optional.
 """

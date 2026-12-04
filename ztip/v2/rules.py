@@ -24,12 +24,13 @@ is accepted; there is no other public way to turn results into "accepted".
 Rules R26 to R31 judge a level-2 completion's signing identity (the certificate
 claims, or the plane's witness record) and hold trivially at the lower levels.
 
-Rules that need a signature verifier (R2, R3 and the signature half of R22) are
-declared here with their inputs and refuse until that verifier exists, with
-``needs`` set to :data:`NEEDS_SIGNATURE_VERIFIER`: a signature nobody checked
-counts as an invalid one. The rules below them assume their statements came out
-of envelopes whose signatures were verified; on their own they establish
-consistency, not authenticity.
+The signature rules (R2, R3 and the signature half of R22) verify Ed25519
+signatures under explicit trust anchors (:class:`~ztip.v2.model.TrustAnchors`),
+and at level 2 on a certificate route rely on the bundle check the verdict made
+with the optional Sigstore library (:mod:`ztip.v2.certificates`). A signature
+nobody could check is never a valid one. The other rules assume their
+statements came out of envelopes whose signatures were verified; on their own
+they establish consistency, not authenticity.
 
 No rule raises on any JSON value: an attacker chooses the shape of what reaches
 a verifier. Malformed statements are refused (R0 first of all), never raised on.
@@ -46,7 +47,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
 
+from . import certificates, signatures
 from . import codes as C
+from . import revocations as revocation_list
 from . import schema
 from .identifiers import IDENTIFIER_FIELDS, gate_id_of, is_valid, is_valid_issuer_id
 from .limits import MAX_SIGNATURES
@@ -56,6 +59,7 @@ from .model import (
     JudgedRepository,
     NonceRecord,
     SessionRecord,
+    TrustAnchors,
 )
 from .receipt import Receipt, decode_base64
 from .statements import (
@@ -95,7 +99,7 @@ OK = "ok"
 REFUSED = "refused"
 NOT_CHECKED = "not_checked"
 
-#: Marks a result that cannot be decided until signatures are verified.
+#: Marks a level-2 refusal for want of the signing identity's claims.
 NEEDS_SIGNATURE_VERIFIER = "signature-verifier"
 
 _SKEW = timedelta(seconds=CLOCK_SKEW_SECONDS)
@@ -260,53 +264,215 @@ def _envelope_problem(envelope: Any) -> tuple[str, str] | None:
     return None
 
 
-def r2_signatures(*, envelopes: Any = None, trusted_keys: Any = None) -> RuleResult:
+#: Why a signature or key-status check was not made. The first three come from
+#: the certificate routes (:mod:`ztip.v2.certificates`) and make the verdict
+#: INCOMPLETE whatever was asked; a missing revocation list makes it PARTIAL.
+NEEDS_TIMESTAMP_HELPER = certificates.NEEDS_TIMESTAMP_HELPER
+NEEDS_SIGSTORE_LIBRARY = certificates.NEEDS_SIGSTORE_LIBRARY
+NEEDS_TRUST_ROOT = certificates.NEEDS_TRUST_ROOT
+NEEDS_REVOCATION_LIST = "revocation-list"
+
+#: Which key may sign which line, by the completion's binding. ``gate`` is the key
+#: the verified enrollment line names; ``witness`` and ``plane`` are trust anchors.
+ROLE_OF_LINE = {
+    "enrollment": "plane",
+    "acceptance": "plane",
+    "witness": "witness",
+}
+ROLE_OF_COMPLETION = {
+    BINDING_ENROLLMENT: "gate",
+    BINDING_WITNESSED: "witness",
+    BINDING_CERTIFICATE: "certificate",
+}
+_ROLE_NAMES = {"plane": "the plane's acceptance key", "witness": "the plane's level-2 witness key",
+               "gate": "the enrolled gate key", "certificate": "a certificate"}
+
+
+def role_keys(receipt: Any, anchors: Any) -> dict[str, bytes | None]:
+    """The raw key for each role: the plane's acceptance and witness keys from the
+    trust anchors, and the gate key from the enrollment line, but only when that
+    line verifies under the plane's acceptance key and the key is not one of the
+    plane's own."""
+    if not isinstance(anchors, TrustAnchors):
+        return {}
+    keys: dict[str, bytes | None] = {"plane": anchors.plane_key, "witness": anchors.witness_key,
+                                     "gate": None}
+    line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
+    if line is not None and "plane" in signatures.signed_by(line.envelope,
+                                                             {"plane": anchors.plane_key}):
+        raw = _b64_std(_get(line.statement, "predicate", "key", "publicKey"))
+        if raw is not None and len(raw) == signatures.PUBLIC_KEY_BYTES \
+                and raw not in (anchors.plane_key, anchors.witness_key):
+            keys["gate"] = raw
+    return keys
+
+
+def _signed_line(envelope: Any, role: str, keys: Mapping[str, Any], kind: str) -> str | None:
+    """None when ``envelope`` verifies under ``role``'s key, else why not."""
+    if keys.get(role) is None:
+        return f"{kind}: no key for {_ROLE_NAMES[role]} was available"
+    signers = signatures.signed_by(envelope, keys)
+    if role in signers:
+        return None
+    if signers:
+        return (f"{kind}: signed by {_ROLE_NAMES[signers[0]]}, which may not sign a {kind} "
+                f"line; no signature verifies under {_ROLE_NAMES[role]}")
+    return f"{kind}: no signature verifies under {_ROLE_NAMES[role]}"
+
+
+def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | None = None,
+                  bundle_check: Any = None) -> RuleResult:
     """R2. For each line, at least one signature verifies under a trusted key for
     that line's role; other signatures on the line are ignored; a line with no
     signature is invalid (R1).
 
-    Inputs: every envelope of the receipt, and the trusted public keys by role
-    (the plane's acceptance key, the enrolled gate key from line 1). At level 2:
-    on the ``github`` and ``public-good`` routes, the completion line is a
-    Sigstore bundle whose certificate must chain to that route's trust root and
-    carry a log entry or signed timestamp the root vouches for, and the
-    certificate's claims become the ``CertificateIdentity`` rules R7 and R26 to
-    R30 compare; on the ``plane-witnessed`` route, the completion and witness
-    lines must be signed by the plane's level-2 witness key. The ``keyid`` only
-    narrows the search, never decides. Needs the signature verifier.
+    Roles: the enrollment and the acceptance are signed by the plane's acceptance
+    key; the witness line by the plane's level-2 witness key; the completion by
+    the gate key the verified enrollment names (binding ``plane-enrollment``), by
+    the witness key (``plane-witnessed``), or by a certificate (``oidc-certificate``:
+    the line is a Sigstore bundle whose chain, timestamp or log entry and
+    signature ``bundle_check`` verified with the Sigstore library). A valid
+    signature by the wrong role is refused. The ``keyid`` is never read: every
+    signature is tried against the role's key. Lines ZTIP ignores are not
+    verified. Without the plane's acceptance key nothing can verify: refused.
+
+    ``facts`` carries ``signers``: for each line kind, the key or route that
+    signed it. A certificate route whose bundle could not be verified (the
+    ``github`` route, or no Sigstore library or trust root) leaves the rule not
+    checked, with ``needs`` saying why.
     """
-    return _refuse("R2", [C.SIGNATURE_INVALID],
-                   "signatures are not verified by this module; until the signature "
-                   "verifier exists an unverified signature counts as invalid",
-                   needs=NEEDS_SIGNATURE_VERIFIER)
+    rule = "R2"
+    if not isinstance(anchors, TrustAnchors):
+        return _refuse(rule, [C.SIGNATURE_INVALID], "no trusted plane acceptance key was given, "
+                                                    "so no signature can be verified")
+    if not isinstance(receipt, Receipt):
+        return _refuse(rule, [C.SIGNATURE_INVALID], "no receipt file")
+    keys = role_keys(receipt, anchors)
+    completion = receipt.statement("completion")
+    btype = _get(completion, "predicate", "repository", "binding", "type")
+    problems: list[str] = []
+    signers: dict[str, str] = {}
+    unchecked = None
+    for line in receipt.lines:
+        kind = line.kind
+        if kind is None:
+            continue
+        role = ROLE_OF_COMPLETION.get(btype) if kind == "completion" else ROLE_OF_LINE.get(kind)
+        if role is None:
+            problems.append(f"{kind}: no signing role for binding {_safe(btype)}")
+            continue
+        if role == "certificate":
+            if line.bundle is None:
+                problems.append("completion: a certificate-route completion travels as a "
+                                "Sigstore bundle with its certificate")
+            elif not isinstance(bundle_check, certificates.BundleCheck):
+                problems.append("completion: the certificate was not verified")
+            elif bundle_check.status == "verified":
+                signers[kind] = f"certificate ({_safe(_get(completion, 'predicate', 'issuer', 'signingRoute'))})"
+            elif bundle_check.status == "not_checked":
+                unchecked = bundle_check
+            else:
+                problems.append("completion: " + bundle_check.detail)
+            continue
+        if role == "gate" and keys.get("gate") is None:
+            problems.append("completion: no gate key, because the enrollment line is missing, "
+                            "not signed by the plane's acceptance key, or names one of the "
+                            "plane's own keys")
+            continue
+        why = _signed_line(line.envelope, role, keys, kind)
+        if why:
+            problems.append(why)
+        else:
+            signers[kind] = f"{role} key {signatures.key_id(keys[role])}"
+    if problems:
+        return RuleResult(rule, REFUSED, (C.SIGNATURE_INVALID,), "; ".join(problems[:4]), None,
+                          {"signers": signers})
+    if unchecked is not None:
+        return RuleResult(rule, NOT_CHECKED, (), unchecked.detail, unchecked.needs,
+                          {"signers": signers})
+    return _ok(rule, "every line is signed by its role's key", {"signers": signers})
 
 
 def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = None,
-                  revocations: Any = None) -> RuleResult:
-    """R3. At the plane's ``timeVerified``, the signing key's enrollment was valid
-    (``validFrom`` <= time <= ``validUntil``, issued no later) and the key was not
-    revoked.
+                  revocations: Any = None, completion: Any = None,
+                  anchors: TrustAnchors | None = None, plane_id: str | None = None
+                  ) -> RuleResult:
+    """R3. At the plane's ``timeVerified``, the key that signed the completion was
+    enrolled and valid, and was not revoked.
 
-    Never judged at a time the gate wrote (``issuedOn``). Inputs: the verified
-    enrollment, the plane's ``timeVerified`` and a verified plane-signed revocation
-    list. The validity window is decided here: outside it, ``KEY_EXPIRED``. Which
-    key actually signed comes from R2 and the revocation list needs a signature
-    too, so otherwise the rule refuses until the signature verifier exists.
+    Never judged at a time the gate wrote (``issuedOn``). Binding
+    ``plane-enrollment``: the enrollment's window (``validFrom`` <= time <=
+    ``validUntil``, issued no later) is decided here, ``KEY_EXPIRED`` outside it,
+    and the gate key must not be revoked. ``plane-witnessed``: the plane's witness
+    key must not be revoked. ``oidc-certificate``: a short-lived certificate with
+    no plane-enrolled key to revoke; the list is still required and read, so that
+    "revocation not checked" means the same on every route (a trust root's own
+    revocations since its snapshot are a stated limit).
+
+    ``revocations`` is the plane's signed revocation list, the exact bytes of its
+    file (:mod:`ztip.v2.revocations`), verified here under the plane's acceptance
+    key from ``anchors``. A key revoked at or before ``timeVerified`` is
+    ``KEY_REVOKED``. Without a list, or with one issued before ``timeVerified``,
+    revocation was not checked (``needs`` is ``revocation-list``): the verdict
+    is then at best PARTIAL, never ACCEPTED. A list that cannot be used (not
+    signed by the plane, another plane, malformed) is refused: the key's status
+    is unknown.
     """
     rule = "R3"
-    p = _get(enrollment, "predicate")
-    start, end, issued = (parse_time(_get(p, k))
-                          for k in ("validFrom", "validUntil", "issuedOn"))
-    if isinstance(time_verified, datetime) and _aware(time_verified) \
-            and isinstance(enrollment, Mapping):
-        if None in (start, end, issued) or not (
-                issued <= time_verified and start <= time_verified <= end):
-            return _refuse(rule, [C.KEY_EXPIRED],
-                           "the enrollment was not valid at the plane's timeVerified")
-    return _refuse(rule, [C.KEY_REVOKED],
-                   "the signing key's status cannot be established without the "
-                   "signature verifier; until it exists the key counts as revoked",
-                   needs=NEEDS_SIGNATURE_VERIFIER)
+    btype = _get(completion, "predicate", "repository", "binding", "type") \
+        if completion is not None else BINDING_ENROLLMENT
+    keys: list[tuple[str, Any]] = []
+    if btype == BINDING_CERTIFICATE:
+        pass  # a short-lived certificate: no plane-enrolled key; the list is still read
+    elif btype == BINDING_WITNESSED:
+        witness = anchors.witness_key if isinstance(anchors, TrustAnchors) else None
+        if witness is None:
+            return _not_checked(rule, "no witness key was given, so its status is unknown")
+        keys.append(("the plane's witness key", signatures.key_id(witness)))
+    else:
+        p = _get(enrollment, "predicate")
+        start, end, issued = (parse_time(_get(p, k))
+                              for k in ("validFrom", "validUntil", "issuedOn"))
+        if isinstance(time_verified, datetime) and _aware(time_verified) \
+                and isinstance(enrollment, Mapping):
+            if None in (start, end, issued) or not (
+                    issued <= time_verified and start <= time_verified <= end):
+                return _refuse(rule, [C.KEY_EXPIRED],
+                               "the enrollment was not valid at the plane's timeVerified")
+        keys.append(("the gate key", _get(p, "key", "keyId")))
+    if not (isinstance(time_verified, datetime) and _aware(time_verified)):
+        return _not_checked(rule, "the plane's timeVerified is unknown, so the key's status "
+                                  "at that time was not checked")
+    if revocations is None:
+        return RuleResult(rule, NOT_CHECKED, (), "revocation not checked: no revocation list "
+                                                 "was given", NEEDS_REVOCATION_LIST)
+    if not isinstance(anchors, TrustAnchors):
+        return _not_checked(rule, "no trust anchors were given, so the revocation list could not "
+                                  "be verified")
+    listed, why = revocation_list.read(revocations, plane_key=anchors.plane_key,
+                                       plane_id=plane_id)
+    if listed is None:
+        return _refuse(rule, [C.KEY_REVOKED], f"the revocation list given cannot be used ({why}), "
+                                              "so the key's status is unknown")
+    if listed.issued_on < time_verified:
+        return RuleResult(rule, NOT_CHECKED, (),
+                          f"revocation not checked: the revocation list was issued "
+                          f"{_iso(listed.issued_on)}, before the plane accepted the receipt "
+                          f"({_iso(time_verified)})", NEEDS_REVOCATION_LIST)
+    revoked = [label for label, kid in keys if listed.revoked_at(kid, time_verified)]
+    if revoked:
+        return _refuse(rule, [C.KEY_REVOKED], ", ".join(revoked) + " was revoked at or before "
+                                                                   "the plane's timeVerified")
+    if not keys:
+        return _ok(rule, "a short-lived certificate signed the completion: no plane-enrolled "
+                         f"key to revoke (revocation list issued {_iso(listed.issued_on)} read)",
+                   {"revocationList": listed.issued_on})
+    return _ok(rule, f"not revoked in the list issued {_iso(listed.issued_on)}",
+               {"revocationList": listed.issued_on})
+
+
+def _iso(when: datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # -- R4 to R8: what the statements are about, and who may say it ---------------
@@ -465,8 +631,8 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
             if problems:
                 return _refuse(rule, [C.REPOSITORY_MISMATCH], "; ".join(problems))
             return _refuse(rule, [C.REPOSITORY_MISMATCH],
-                           "the certificate's claims come from the signature verifier, "
-                           "which does not exist yet", needs=NEEDS_SIGNATURE_VERIFIER)
+                           "no readable certificate claims: the completion carries no "
+                           "certificate the verifier could read", needs=NEEDS_SIGNATURE_VERIFIER)
         if not isinstance(certificate, CertificateIdentity):
             problems.append("the certificate claims are not readable")
         else:
@@ -568,9 +734,9 @@ def r11_contract_not_tightened(completion: Any, *,
     named, current, reason = _named_and_current(completion, contracts)
     if reason:
         return _not_checked(rule, reason)
-    if named.digest == current.digest:
+    if current is not None and named.digest == current.digest:
         return _ok(rule, "the named version is the current one")
-    if named.terms is None or current.terms is None:
+    if current is None or named.terms is None or current.terms is None:
         return _refuse(rule, [C.CONTRACT_UNVERIFIABLE],
                        "an older contract version was named and its text or the current "
                        "text is not in hand, so tightening cannot be ruled out")
@@ -588,9 +754,9 @@ def r12_contract_verifiable(completion: Any, *,
     named, current, reason = _named_and_current(completion, contracts)
     if reason:
         return _not_checked(rule, reason)
-    if named.digest == current.digest:
+    if current is not None and named.digest == current.digest:
         return _ok(rule, "the named version is the current one")
-    if named.terms is None or current.terms is None:
+    if current is None or named.terms is None or current.terms is None:
         return _refuse(rule, [C.CONTRACT_UNVERIFIABLE],
                        "older contract named without the texts to compare")
     return _ok(rule)
@@ -603,6 +769,11 @@ def _named_and_current(completion: Any, contracts: Any):
     if named is None:
         return None, None, "the named contract is not published (R10)"
     current = contracts.current
+    if current is None and isinstance(contracts.current_digest, str):
+        # The plane named the current version by digest and its text is not in
+        # hand: the same version is fine; an older one cannot be compared.
+        return (named, named, "") if named.digest == contracts.current_digest \
+            else (named, None, "")
     if current is None:
         return None, None, ("which version is current is not known from the plane, so "
                             "currency was not checked")
@@ -846,8 +1017,8 @@ def r18_nonce(completion: Any, *, plane_id: str | None, nonce_record: NonceRecor
             return _refuse(rule, [C.NONCE_EXPIRED],
                            "the plane accepted the completion after the nonce's lifetime")
         return _ok(rule)
-    return _refuse(rule, [C.NONCE_UNKNOWN],
-                   "no nonce record and no acceptance line to compare the nonce with")
+    return _not_checked(rule, "no nonce record and no acceptance line to compare the nonce "
+                              "with (R22 refuses a receipt without an acceptance line)")
 
 
 def _expired(issued_at: Any, lifetime: timedelta, time_verified: Any) -> bool | None:
@@ -1139,16 +1310,25 @@ def _verdict_problems(p: Any, a: Any) -> list[str]:
 
 
 def r22_acceptance_signature(*, acceptance_envelope: Any = None,
-                             plane_key: Any = None) -> RuleResult:
+                             anchors: TrustAnchors | None = None,
+                             receipt: Receipt | None = None) -> RuleResult:
     """R22, signature half. The acceptance line is signed by the plane acceptance key.
 
-    Inputs: line 3's envelope and the plane's public key, obtained apart from the
-    plane. Needs the signature verifier.
+    Inputs: line 3's envelope and the trust anchors (the plane's public key,
+    obtained apart from the plane). A valid signature by any other role (the gate
+    key, the witness key) is refused.
     """
-    return _refuse("R22.signature", [C.SIGNATURE_INVALID],
-                   "the plane's signature on the acceptance line is not verified by this "
-                   "module; until the signature verifier exists it counts as invalid",
-                   needs=NEEDS_SIGNATURE_VERIFIER)
+    rule = "R22.signature"
+    if not isinstance(anchors, TrustAnchors):
+        return _refuse(rule, [C.SIGNATURE_INVALID], "no trusted plane acceptance key was given")
+    if acceptance_envelope is None:
+        return _not_checked(rule, "no acceptance line to verify (R22 refuses its absence)")
+    keys = role_keys(receipt, anchors) or {"plane": anchors.plane_key}
+    why = _signed_line(acceptance_envelope, "plane", keys, "acceptance")
+    if why:
+        return _refuse(rule, [C.SIGNATURE_INVALID], why)
+    return _ok(rule, "signed by the plane acceptance key "
+               + signatures.key_id(anchors.plane_key))
 
 
 def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None) -> RuleResult:
@@ -1157,9 +1337,13 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None)
 
     ``acceptance`` is this receipt's line 3; ``others`` are every other acceptance
     the plane holds for the same tree and repository (offline: the ones the holder
-    has). Two newest with different results conflict; a newest ``FAILED`` is
-    ``TREE_DECIDED_FAILED``. ``facts`` carries ``decided``, ``failuresBefore``
-    (failed acceptances older than the deciding one) and ``receipts``.
+    has). Two newest with different results conflict; a newer ``FAILED``
+    acceptance than this receipt's is ``TREE_DECIDED_FAILED``. When this receipt's
+    own acceptance is the newest and ``FAILED``, the rule holds with ``decided``
+    ``FAILED``: the verdict, which demands a ``PASSED`` acceptance and a ``PASSED``
+    decision, refuses with the plane's own reason codes. ``facts`` carries
+    ``decided``, ``failuresBefore`` (failed acceptances older than the deciding
+    one) and ``receipts``.
     """
     rule = "R23"
     if acceptance is None:
@@ -1191,9 +1375,16 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None)
     decided = deciding.pop()
     failures = sum(1 for when, verdict in entries if when < newest and verdict == "FAILED")
     facts = {"decided": decided, "failuresBefore": failures, "receipts": len(entries)}
+    if decided != "PASSED" and entries[0] == (newest, decided):
+        # This receipt's own acceptance is the newest and it says FAILED: the verdict
+        # refuses with the plane's own reason codes (it demands a PASSED acceptance and
+        # decided PASSED); TREE_DECIDED_FAILED is kept for a receipt that a newer
+        # failure for the same tree overrides.
+        return _ok(rule, "this receipt's own acceptance is the newest for the tree, and it is "
+                         "FAILED: the verdict refuses with its reason codes", facts)
     if decided != "PASSED":
         return RuleResult(rule, REFUSED, (C.TREE_DECIDED_FAILED,),
-                          "the newest acceptance for this tree is FAILED", None, facts)
+                          "a newer acceptance for this tree is FAILED", None, facts)
     detail = f"passed after {failures} failures" if failures else "passed"
     return _ok(rule, detail, facts)
 
@@ -1266,9 +1457,9 @@ def _level_2(completion: Any) -> bool:
 
 
 def _no_certificate(rule: str, code: str) -> RuleResult:
-    return _refuse(rule, [code], "the signing identity's claims come from the signature "
-                                 "verifier, which does not exist yet; until it does a level-2 "
-                                 "completion is refused", needs=NEEDS_SIGNATURE_VERIFIER)
+    return _refuse(rule, [code], "no readable signing identity: a level-2 completion without "
+                                 "certificate claims (or a witness line) is refused",
+                   needs=NEEDS_SIGNATURE_VERIFIER)
 
 
 def _named_terms(completion: Any, contracts: Any):

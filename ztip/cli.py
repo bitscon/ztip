@@ -3,12 +3,15 @@
     ztip hash <file>     Print the SHA-256 (RFC 8785) hash of each envelope.
     ztip verify <file>   Recompute hashes, check the envelope floor, and resolve
                          references; fail-closed on any defect.
+    ztip verify-receipt <receipt> ...
+                         Verify a ZTIP 2.0 signed receipt offline: see
+                         ``ztip.v2.command`` for its inputs and exit codes.
 
 ``verify`` reports how many envelopes it verified and how many references it
 resolved. A bundle with nothing in it is a failure, not a pass: automation must
 never be able to read "nothing to verify" as "everything verified".
 
-Exit codes:
+Exit codes of ``hash`` and ``verify``:
 
   0   verified
   1   integrity findings — the bundle is not verified
@@ -220,6 +223,9 @@ def build_parser() -> argparse.ArgumentParser:
              "The success line then states that chain linkage was not verified.",
     )
     p_verify.set_defaults(func=cmd_verify)
+
+    from .v2 import command as receipt_command
+    receipt_command.add_parser(sub)
 
     return parser
 

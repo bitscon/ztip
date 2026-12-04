@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
+# One runtime dependency, for signatures: Ed25519 over the DSSE pre-authentication
+# encoding, and reading X.509 certificates on the level-2 certificate routes.
+dependencies = ["cryptography>=42"]
 authors = [{ name = "Chad McCormack" }]
 keywords = ["ztip", "zero-trust", "ai-agents", "integrity", "audit", "protocol"]
 classifiers = [
@@ -17,6 +20,11 @@ classifiers = [
     "Topic :: Security",
     "Topic :: Software Development :: Quality Assurance",
 ]
+
+[project.optional-dependencies]
+# Level 2, public-good route: certificate chain, log entry and signature are
+# verified by the Sigstore library, never by code of this package.
+sigstore = ["sigstore>=4.6,<5"]
 
 [project.urls]
 Homepage = "https://github.com/bitscon/ztip"

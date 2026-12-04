@@ -124,6 +124,11 @@ and uniqueness is checked in linear time. The values are in
 | `MAX_ACCEPTANCE_CODES` | 64 | reason codes in an acceptance: each once, with room above the vocabulary |
 | `MAX_SIGNERS` | 8 | level 2: signing workflows one contract allows |
 | `MAX_SIGNER_DIGESTS` | 64 | level 2: approved commits of one signing workflow; years of releases, and retired ones should be removed |
+| `MAX_REVOCATION_BYTES` | 1 048 576 | the revocation list file, one line; a list of `MAX_REVOKED_KEYS` entries is about 600 KiB |
+| `MAX_REVOKED_KEYS` | 4096 | keys one revocation list names: one gate key per developer machine, replaced every 90 days, and retired keys may be dropped once their enrollments have expired |
+| `MAX_KEY_FILE_BYTES` | 4096 | a public key file given to the verifier |
+| `MAX_TRUSTED_ROOT_BYTES` | 1 048 576 | a Sigstore trusted root given to the verifier; real ones are 7 to 32 KiB |
+| `MAX_OUTPUT_BYTES` | 16 777 216 | a kept check output given to the verifier (R25) |
 
 Also bounded: a software-version map holds at most 16 entries and a digest set at most 8
 algorithms, each value at most 128 characters (SHA-512 in hex). Lengths of identifiers are
@@ -136,7 +141,11 @@ bytes. A line is valid for its role when **at least one** of its signatures veri
 under a key trusted for that role: the plane's acceptance key for the enrollment and the
 acceptance; the gate key named by the enrollment, or at level 2 the platform identity,
 for the completion. Other signatures on the line are ignored. A line with no signature is
-invalid (R1). A `keyid` only narrows the search for a key; it never decides (R2).
+invalid (R1). A `keyid` is an unauthenticated hint (DSSE says it must not be used for
+security decisions): a ZTIP verifier never reads it and tries every signature entry, at most
+`MAX_SIGNATURES`, against the role's key (R2). Every signature ZTIP itself defines is
+Ed25519 over the pre-authentication encoding; which key may sign which line is in the
+[verifier](verifier.md#signatures-and-roles).
 
 ## The contract text
 

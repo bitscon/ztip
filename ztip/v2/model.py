@@ -359,6 +359,39 @@ class ContractHistory:
         return None
 
 
+@dataclass(frozen=True)
+class TrustAnchors:
+    """What a verifier trusts, obtained apart from the plane being audited.
+
+    ``plane_key`` is the raw 32-byte Ed25519 public key of the plane's acceptance
+    key: it signs enrollments, acceptances and revocation lists. ``witness_key`` is
+    the plane's level-2 witness key (the ``plane-witnessed`` route), when the
+    verifier has it. ``sigstore_roots`` maps a certificate route (``public-good``)
+    to the exact bytes of its Sigstore trusted root. A verifier pins each key by
+    its id (``SHA256:<hex>``), written down outside the plane at install; the
+    command checks a key file against that id before it builds this.
+
+    The roles are kept apart: the witness key is never the acceptance key.
+    """
+
+    plane_key: bytes
+    witness_key: bytes | None = None
+    sigstore_roots: Mapping[str, bytes] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for name, key in (("plane_key", self.plane_key), ("witness_key", self.witness_key)):
+            if key is not None and not (isinstance(key, bytes) and len(key) == 32):
+                raise ValueError(f"{name} must be the raw 32 bytes of an Ed25519 public key")
+        if self.plane_key is None:
+            raise ValueError("the plane's acceptance key is required")
+        if self.witness_key is not None and self.witness_key == self.plane_key:
+            raise ValueError("the witness key must not be the plane's acceptance key")
+        if not isinstance(self.sigstore_roots, Mapping) or not all(
+                isinstance(k, str) and isinstance(v, bytes)
+                for k, v in self.sigstore_roots.items()):
+            raise ValueError("sigstore_roots maps a route name to trusted-root bytes")
+
+
 class NonceRecord(NamedTuple):
     """What the plane recorded when it issued a nonce.
 

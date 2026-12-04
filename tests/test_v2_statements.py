@@ -29,6 +29,7 @@ from ztip.v2.statements import (  # noqa: E402
     GATE_KEY_PREDICATE,
     STATEMENT_TYPE,
     WITNESS_PREDICATE,
+    REVOCATIONS_PREDICATE,
     ZTIP_BASE,
 )
 
@@ -41,6 +42,7 @@ SCHEMA_FOR = {
     GATE_KEY_PREDICATE: "gate-key-v1.schema.json",
     ACCEPTANCE_PREDICATE: "acceptance-v1.schema.json",
     WITNESS_PREDICATE: "witness-v1.schema.json",
+    REVOCATIONS_PREDICATE: "revocations-v1.schema.json",
 }
 
 
@@ -529,6 +531,7 @@ def _field_paths(root, node, prefix=""):
     ("acceptance-v1.schema.json", "acceptance-v1.md"),
     ("contract-terms-v1.schema.json", "contract-terms-v1.md"),
     ("witness-v1.schema.json", "witness-v1.md"),
+    ("revocations-v1.schema.json", "revocations-v1.md"),
 ])
 def test_every_field_the_schema_defines_is_explained_in_its_document(schema_name, doc_name):
     root = json.loads((SCHEMAS / schema_name).read_text("utf-8"))
@@ -546,6 +549,6 @@ def test_spec_has_the_signed_receipt_section_and_points_at_each_document():
     assert "## Signed Completion Receipts (ZTIP 2.0)" in spec
     for name in ("completion-v1.md", "gate-key-v1.md", "acceptance-v1.md",
                  "acceptance-rules.md", "identifiers.md", "contract-terms-v1.md",
-                 "receipt-file.md", "witness-v1.md"):
+                 "receipt-file.md", "witness-v1.md", "revocations-v1.md", "verifier.md"):
         assert f"docs/v2/{name}" in spec, name
         assert (DOCS / name).exists(), name

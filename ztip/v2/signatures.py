@@ -1,0 +1,150 @@
+"""Ed25519 signatures over the DSSE pre-authentication encoding.
+
+Every signature ZTIP itself defines is Ed25519 (RFC 8032) over DSSE's
+pre-authentication encoding (PAE) of the envelope's payload type and the
+payload's exact bytes: the gate key's at early warning and level 1, and the
+plane's acceptance and level-2 witness keys' everywhere. Verification uses the
+``cryptography`` package (OpenSSL's Ed25519), the package's one runtime
+dependency for signatures; nothing here signs.
+
+A public key is the raw 32 bytes RFC 8032 defines. A key's id is
+``SHA256:<hex of the SHA-256 of those bytes>``, the form the gate-key enrollment
+and the witness statement use. A ``keyid`` in an envelope is never used to pick
+or skip a key (DSSE says it must not be used for security decisions): every
+signature entry is tried against every key trusted for the line's role, at most
+``MAX_SIGNATURES`` entries per line.
+
+Nothing here raises on the content of an envelope or a key file: what cannot be
+read does not verify.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+import re
+from typing import Any, Iterable, Mapping
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+from .limits import MAX_KEY_FILE_BYTES, MAX_SIGNATURES
+from .receipt import decode_base64
+
+#: Length of an Ed25519 public key and of a signature, in bytes.
+PUBLIC_KEY_BYTES = 32
+SIGNATURE_BYTES = 64
+
+_FINGERPRINT = re.compile(r"SHA256:[0-9a-f]{64}")
+
+
+class KeyFormatError(ValueError):
+    """A key file is not one Ed25519 public key."""
+
+
+def pae(payload_type: str, payload: bytes) -> bytes:
+    """DSSE v1 pre-authentication encoding: ``DSSEv1 SP LEN(type) SP type SP
+    LEN(body) SP body``, lengths in ASCII decimal, the type as UTF-8."""
+    kind = payload_type.encode("utf-8")
+    return b"DSSEv1 %d %s %d %s" % (len(kind), kind, len(payload), payload)
+
+
+def key_id(raw: bytes) -> str:
+    """``SHA256:<hex>`` of a raw public key."""
+    return "SHA256:" + hashlib.sha256(raw).hexdigest()
+
+
+def is_key_id(value: Any) -> bool:
+    return isinstance(value, str) and _FINGERPRINT.fullmatch(value) is not None
+
+
+def load_public_key(data: bytes) -> bytes:
+    """The raw 32-byte Ed25519 public key in a key file.
+
+    Two forms are read: a PEM ``PUBLIC KEY`` block (SubjectPublicKeyInfo, as
+    ``openssl pkey -pubout`` writes it) holding an Ed25519 key, or one line of
+    standard base64 of the raw 32 bytes (the form the enrollment's
+    ``key.publicKey`` uses). Raises :class:`KeyFormatError` for anything else.
+    """
+    if not isinstance(data, (bytes, bytearray)):
+        raise KeyFormatError("a key file is bytes")
+    data = bytes(data)
+    if len(data) > MAX_KEY_FILE_BYTES:
+        raise KeyFormatError(f"a key file is at most {MAX_KEY_FILE_BYTES} bytes")
+    text = data.strip()
+    if text.startswith(b"-----BEGIN PUBLIC KEY-----"):
+        try:
+            key = serialization.load_pem_public_key(text)
+        except (ValueError, TypeError) as exc:
+            raise KeyFormatError("not a PEM public key") from exc
+        if not isinstance(key, Ed25519PublicKey):
+            raise KeyFormatError("the PEM public key is not an Ed25519 key")
+        return key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    try:
+        raw = base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise KeyFormatError("neither a PEM public key nor base64 of 32 bytes") from exc
+    if len(raw) != PUBLIC_KEY_BYTES:
+        raise KeyFormatError(f"base64 of {len(raw)} bytes, not {PUBLIC_KEY_BYTES}")
+    return raw
+
+
+def verify(raw_key: Any, signature: Any, message: bytes) -> bool:
+    """True when ``signature`` is a valid Ed25519 signature of ``message`` under the
+    raw public key. False for anything that is not, including keys and
+    signatures of the wrong length or type."""
+    if not (isinstance(raw_key, bytes) and len(raw_key) == PUBLIC_KEY_BYTES
+            and isinstance(signature, bytes) and len(signature) == SIGNATURE_BYTES):
+        return False
+    try:
+        Ed25519PublicKey.from_public_bytes(raw_key).verify(signature, message)
+    except (InvalidSignature, ValueError):
+        return False
+    return True
+
+
+def envelope_message(envelope: Any) -> bytes | None:
+    """The PAE bytes an envelope's signatures sign, or None when the envelope has
+    no payload type string or no strict base64 payload."""
+    if not isinstance(envelope, Mapping):
+        return None
+    payload_type = envelope.get("payloadType")
+    payload = decode_base64(envelope.get("payload"))
+    if not isinstance(payload_type, str) or payload is None:
+        return None
+    return pae(payload_type, payload)
+
+
+def signatures_of(envelope: Any) -> list[bytes]:
+    """The decoded ``sig`` values of an envelope's signature entries, at most
+    ``MAX_SIGNATURES``; entries that cannot be decoded are left out. The
+    ``keyid`` is not read."""
+    entries = envelope.get("signatures") if isinstance(envelope, Mapping) else None
+    if not isinstance(entries, list):
+        return []
+    found = []
+    for entry in entries[:MAX_SIGNATURES]:
+        sig = decode_base64(entry.get("sig")) if isinstance(entry, Mapping) else None
+        if sig is not None:
+            found.append(sig)
+    return found
+
+
+def signed_by(envelope: Any, keys: Mapping[str, Any]) -> list[str]:
+    """The names of the keys in ``keys`` (name to raw key) under which at least one
+    of the envelope's signatures verifies, in the order given. A line is valid for
+    a role when the role's key is among them; other signatures are ignored."""
+    message = envelope_message(envelope)
+    if message is None:
+        return []
+    sigs = signatures_of(envelope)
+    return [name for name, raw in keys.items()
+            if raw is not None and any(verify(raw, sig, message) for sig in sigs)]
+
+
+def distinct(keys: Iterable[Any]) -> bool:
+    """True when no two of the given raw keys are the same key."""
+    seen = [k for k in keys if k is not None]
+    return len(seen) == len(set(seen))
