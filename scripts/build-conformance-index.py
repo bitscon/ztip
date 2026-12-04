@@ -11,10 +11,14 @@
 The index is written from the documents in ``docs/v2``, the requirement markers
 of the tests and ``vectors/v2/manifest.json`` (see ``scripts/conformance_index.py``);
 nothing in it is typed by hand.
+
+The arguments are read strictly: an unknown flag, a shortened flag or a stray word
+is an error (exit 2) and ``--help`` only prints the usage; neither touches the index.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -59,10 +63,33 @@ def junit_problems(index: dict, report: Path) -> list[str]:
     return problems
 
 
+def parse_arguments(argv: list[str]) -> argparse.Namespace:
+    """Read the arguments strictly, before anything is read or written.
+
+    An unknown flag, a shortened flag or a stray word is an error (exit 2), and
+    ``--help`` prints the usage and exits 0: neither builds or writes the index.
+    """
+    parser = argparse.ArgumentParser(
+        prog="build-conformance-index.py", allow_abbrev=False,
+        description="Write or check the ZTIP 2.0 conformance index, "
+                    "docs/v2/conformance-index.json.")
+    parser.add_argument("--check", action="store_true",
+                        help="write nothing; exit 1 if the index is not current or a check "
+                             "of the documents fails")
+    parser.add_argument("--junit", metavar="REPORT.xml",
+                        help="with --check: also exit 1 unless every test the index names "
+                             "passed in this JUnit report")
+    arguments = parser.parse_args(argv)
+    if arguments.junit is not None and not arguments.check:
+        parser.error("--junit is only read with --check")
+    return arguments
+
+
 def main(argv: list[str]) -> int:
+    arguments = parse_arguments(argv)
     index, problems = CI.build()
     data = CI.render(index)
-    if "--check" not in argv:
+    if not arguments.check:
         for problem in problems:
             print(f"warning: {problem}")
         CI.INDEX.write_bytes(data)
@@ -79,12 +106,8 @@ def main(argv: list[str]) -> int:
                             "review the tests and vectors that prove it")
         failures.append(f"{CI.INDEX.relative_to(CI.REPO_ROOT)} is not current: run "
                         "scripts/build-conformance-index.py")
-    if "--junit" in argv:
-        at = argv.index("--junit")
-        if at + 1 >= len(argv):
-            print("--junit needs a report file")
-            return 2
-        failures += junit_problems(index, Path(argv[at + 1]))
+    if arguments.junit is not None:
+        failures += junit_problems(index, Path(arguments.junit))
     for failure in failures:
         print(failure)
     if failures:
