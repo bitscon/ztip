@@ -4,7 +4,7 @@
     "statements": 62,
     "rules": 33,
     "keywords": 29,
-    "vectors": 136,
+    "vectors": 142,
     "tests": 194
   },
   "statements": [
@@ -70,7 +70,9 @@
       "sha256": "637b336701746bbdb6f27453ea3737e829bddcf7f6fc2aaa89d6a02d8b51b721",
       "vectors": [
         "refuse-completion-failed-sha1",
-        "refuse-completion-failed-sha256"
+        "refuse-completion-failed-sha256",
+        "settled-completion-failed-own-code-sha1",
+        "settled-completion-failed-own-code-sha256"
       ],
       "tests": [
         "tests/test_v2_verdict.py::test_the_worked_refusal_is_refused"
@@ -99,7 +101,9 @@
         "refuse-predicate-unknown-sha1",
         "refuse-predicate-unknown-sha256",
         "settled-failed-codes-sorted-sha1",
-        "settled-failed-codes-sorted-sha256"
+        "settled-failed-codes-sorted-sha256",
+        "settled-plane-codes-filtered-sha1",
+        "settled-plane-codes-filtered-sha256"
       ],
       "tests": [
         "tests/test_v2_review4.py::test_the_verdict_codes_are_sorted_and_include_the_plane_codes"
@@ -287,7 +291,9 @@
         "settled-binding-type-list-sha1",
         "settled-binding-type-list-sha256",
         "settled-binding-type-object-sha1",
-        "settled-binding-type-object-sha256"
+        "settled-binding-type-object-sha256",
+        "settled-second-signature-sha1",
+        "settled-second-signature-sha256"
       ],
       "tests": [
         "tests/test_v2_review4.py::test_a_non_canonical_gate_key_is_refused_key_invalid",
