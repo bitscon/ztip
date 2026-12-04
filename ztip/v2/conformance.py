@@ -10,8 +10,10 @@ the receipt and the ``ztip verify-receipt`` flags the manifest gives (every path
 absolute) and ``--json``, and compares the verdict, the reason codes in their
 order and the exit code with what the manifest expects. For a vector marked
 ``display`` it also runs the implementation without ``--json`` and holds its
-text report to the display contract. Plane and issuer modes drive the other two
-roles (``ztip.v2.roles``). The template is split like a shell command line and
+text report to the display contract. Plane and issuer modes are named for the
+other two roles; their harness (``ztip.v2.roles``) is not part of this package
+yet, and until it is the runner refuses those modes as bad input. The template
+is split like a shell command line and
 never run by a shell; the word ``{args}`` in it marks where the arguments go,
 and without it they go at the end. The contracts an implementation offers to be
 testable are in ``docs/v2/conformance.md``.
@@ -28,6 +30,7 @@ differed; 2 bad input; 5 internal error.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import selectors
@@ -140,8 +143,10 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
     standard output and standard error as they come. The session is killed when
     either passes its cap, when ``timeout`` (or the deadline) passes, and as soon
     as the command has exited."""
-    if deadline is not None:
-        timeout = min(timeout, deadline.left())
+    late = f"no answer within {timeout:g} s"
+    if deadline is not None and deadline.left() < timeout:
+        timeout = deadline.left()
+        late = "stopped: the run's total time ran out"
         if timeout <= 0:
             return Outcome(None, b"", b"", "not run: the run's total time ran out")
     try:
@@ -164,7 +169,7 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         while sel.get_map():
             left = ends - time.monotonic()
             if left <= 0:
-                problem = f"no answer within {timeout:g} s"
+                problem = late
                 _kill_session(proc.pid)
                 killed = True
                 break
@@ -193,6 +198,14 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
                     break
             if problem:
                 break
+    if not problem:
+        # Both streams are closed, and the exit code is part of the answer: the
+        # command has what is left of its time to exit before its session ends.
+        while not _exited(proc.pid):
+            if time.monotonic() >= ends:
+                problem = late
+                break
+            time.sleep(0.01)
     _kill_session(proc.pid)
     for stream in (proc.stdout, proc.stderr):
         try:
@@ -459,6 +472,9 @@ def main(argv: list[str]) -> int:
                           timeout=args.timeout, total=args.total_timeout)
             what = "normative vectors"
         else:
+            if importlib.util.find_spec(f"{__package__}.roles") is None:
+                raise BadInput(f"--mode {args.mode}: this package has no harness for "
+                               "that role; only verifier mode can be run")
             from . import roles
             routes = ["gate-key"]
             results = roles.run_mode(args.mode, template, folder, only=args.only,
