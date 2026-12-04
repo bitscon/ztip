@@ -42,3 +42,6 @@ include = ["ztip*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "requirement(*ids): the docs/v2 normative statements this test proves (docs/v2/conformance.md)",
+]

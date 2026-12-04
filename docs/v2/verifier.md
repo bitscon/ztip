@@ -25,12 +25,12 @@ Install it from the public package index pinned by hash, never from the party be
 |---|---|---|
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
 | `--plane-id` | yes | The plane the verifier trusts (`urn:uuid:...`). |
-| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. The file must be that key, or the command stops (exit 2). |
+| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
 | `--commit HEX` | no | Level 2: a commit you hold whose tree is the tree being judged. Optional: the acceptance records the certificate's commit ([acceptance rules](acceptance-rules.md#the-commit-at-level-2-and-pull-requests)). |
-| `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. It must not be the acceptance key. |
+| `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. The acceptance key given as the witness key is bad input (exit 2). |
 | `--sigstore-root FILE` | on the `public-good` route | Sigstore's public-good trusted root (`trusted_root.json`), fetched on an online machine and carried in. |
 | `--revocations FILE` | no | The plane's signed revocation list ([revocations](revocations-v1.md)). Without it, revocation is not checked and the verdict is at best `PARTIAL`. |
 | `--revocation-max-age DAYS` | no | The oldest revocation list that counts, in whole days at the verifier's clock (0 to 36500; default 7). An older list gives "revocation not checked: list is N days old" and `PARTIAL`. |
@@ -47,9 +47,9 @@ single-valued flag given twice is bad input (even with the same value: a second
 `--plane-key` never replaces the first), and an unknown flag or a second receipt is bad
 input. Only `--contract`, `--check-output` and `--other-receipt` repeat.
 
-Every path must name a regular file once symbolic links are followed. It is opened without
-blocking and read only up to its cap plus one byte: a FIFO, a socket, a directory, a device,
-a dangling or looping link is bad input, and nothing waits for a writer.
+Every path names a regular file once symbolic links are followed, or it is bad input. It is
+opened without blocking and read only up to its cap plus one byte: a FIFO, a socket, a
+directory, a device, a dangling or looping link is bad input, and nothing waits for a writer.
 
 ### Bad input or REFUSED
 
@@ -67,6 +67,10 @@ refused. The vector `settled-other-receipt-unsigned` shows the line.
 
 **Take the verdict from the exit code, or from `verdict` in the `--json` output,
 never by searching the text.** The text is for people. Its last line is the verdict, alone.
+
+A verifier that prints a text report MUST NOT let any value that a receipt, a contract, a
+revocation list, a certificate or a file name controls reach the terminal unescaped. [VF-1]
+How this one does it follows.
 
 In order: the receipt file name; the level (`early-warning`, `level-1` or `level-2`, and
 anything else as `unknown "<value>"`); the signing route; on a certificate route whose
@@ -109,14 +113,15 @@ copied into the verdict's ([acceptance rules](acceptance-rules.md#the-verdict)).
 
 ## Exit codes
 
-Exit code 0 means `ACCEPTED` and nothing else, ever.
+A verifier's exit status for success MUST mean `ACCEPTED` and nothing else. [VF-2] Here,
+exit code 0 means `ACCEPTED` and nothing else, ever.
 
 | Exit | Verdict | Means |
 |---|---|---|
 | 0 | `ACCEPTED` | every rule held and nothing was left unchecked |
 | 1 | `REFUSED` | a rule refused, or the issuer or the plane said `FAILED` |
 | 2 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 2 |
-| 3 | `INCOMPLETE` | something that must be checked was not: an input was not given, or a route this verifier cannot check yet |
+| 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |
 | 4 | `PARTIAL` | only the revocation list was left out or too old, or anything else when `--partial` was given |
 | 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120 |
 
@@ -136,7 +141,7 @@ never read. Which key may sign which line:
 | Line | Signed by |
 |---|---|
 | enrollment | the plane's acceptance key |
-| completion, binding `plane-enrollment` (early warning, level 1) | the gate key the verified enrollment names, which must not be one of the plane's own keys |
+| completion, binding `plane-enrollment` (early warning, level 1) | the gate key the verified enrollment names, never one of the plane's own keys (R2 refuses it) |
 | completion, binding `plane-witnessed` | the plane's level-2 witness key |
 | completion, binding `oidc-certificate` | a short-lived certificate, in a Sigstore bundle |
 | witness | the plane's level-2 witness key |
@@ -151,7 +156,8 @@ loaded or named: as a trust-anchor file it is bad input; as the gate key a plane
 enrollment names it is `KEY_INVALID` (R2), and the key is never used; a revocation list that
 names one by its id is refused `KEY_INVALID` (R3). With such a key enrolled, the signature
 made of the identity point and 32 zero bytes verifies for any message, and the Ed25519
-library accepts the key, so the verifier MUST refuse it and an issuer MUST NOT enroll one.
+library accepts the key, so a verifier refuses it and an issuer never enrolls one
+([gate key](gate-key-v1.md#keys-never-to-be-enrolled), GK-1 and GK-2).
 
 ## What each route checks, and what it does not
 
@@ -197,8 +203,9 @@ treated as an absent claim, which the rules refuse. The older Fulcio extensions
 The Sigstore library's verification policy pins the issuer only (`OIDCIssuerV2` with GitHub
 Actions' token issuer). Everything else about the identity (the signing workflow and its
 commit, the repository, its owner, the runner, the trigger, the run, the route) is checked
-by ZTIP's own rules on the same certificate the library verified, and the payload the
-library verified must be byte for byte the one the rules read.
+by ZTIP's own rules on the same certificate the library verified. A verifier MUST apply
+ZTIP's rules to the very certificate and the very payload bytes the Sigstore library
+verified, never to a second reading of the bundle. [VF-3]
 
 ## Known limits
 
@@ -211,10 +218,11 @@ library verified must be byte for byte the one the rules read.
 - Mixed-order keys are not tested. A key that is an honest key plus a small-order component
   has a valid encoding that is neither one of the eight small-order encodings nor
   non-canonical, so a table cannot catch it, and this reference holds no curve arithmetic to
-  test subgroup membership. Defence rests on the issuer's duty ([gate key](gate-key-v1.md#keys-that-must-never-be-enrolled)):
-  an enrolling plane MUST generate or accept only keys in the prime-order subgroup and MUST
-  require proof of possession at enrollment. A verifier that can test subgroup membership
-  with its library SHOULD refuse a mixed-order key; this one does not.
+  test subgroup membership. Defence rests on the issuer's duty
+  ([gate key](gate-key-v1.md#keys-never-to-be-enrolled)): an enrolling plane generates or
+  accepts only keys in the prime-order subgroup and requires proof of possession at
+  enrollment (GK-3, GK-4). This verifier does not do what GK-5 recommends to a verifier that
+  can test subgroup membership: refuse a mixed-order key.
 - A terminal narrower than 80 columns wraps rows of the text report; the verdict is still
   the exit code or `verdict` in the JSON, never a search of the text.
 - An older or newer major version of the optional Sigstore library is reported by its

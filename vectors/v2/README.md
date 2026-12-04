@@ -28,6 +28,13 @@ stand-in's own root when the timestamp-capable helper exists.
 
 Every list of codes is sorted: that is the order the verifier prints them in.
 
+Each manifest entry also names its `route` (`gate-key`, `plane-witnessed`,
+`public-good`, `github`) and the identifiers of `docs/v2` it proves
+(`requirements`; see `docs/v2/conformance.md`). `ztip conformance` runs every
+normative vector through an implementation under test and compares the verdict, the
+sorted codes and the exit code; a flag whose value is `true` is a switch, and a
+flag a vector leaves out is not given.
+
 ## Passing receipts
 
 | Vector | Level and route | Verdict |
@@ -62,6 +69,16 @@ Every list of codes is sorted: that is the order the verifier prints them in.
 | `settled-binding-type-object-sha256` | the completion's binding type is an object, not a string: a coded refusal, never an internal error | REFUSED |
 | `settled-other-receipt-future-sha1` | another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree | REFUSED |
 | `settled-other-receipt-future-sha256` | another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree | REFUSED |
+| `settled-no-tree-sha1` | no tree is given: the subject is not compared, nothing refused, so the verdict is not accepted: not checked | INCOMPLETE |
+| `settled-no-tree-sha256` | no tree is given: the subject is not compared, nothing refused, so the verdict is not accepted: not checked | INCOMPLETE |
+| `settled-partial-asked-sha1` | no tree is given and an offline partial verdict is asked for: partial, never accepted | PARTIAL |
+| `settled-partial-asked-sha256` | no tree is given and an offline partial verdict is asked for: partial, never accepted | PARTIAL |
+| `settled-no-revocations-sha1` | no revocation list is given and nothing else is missing: partial without being asked for | PARTIAL |
+| `settled-no-revocations-sha256` | no revocation list is given and nothing else is missing: partial without being asked for | PARTIAL |
+| `settled-public-good-no-root-sha1` | public-good without the Sigstore trusted root: the certificate is not verified, so not accepted: not checked | INCOMPLETE |
+| `settled-public-good-no-root-sha256` | public-good without the Sigstore trusted root: the certificate is not verified, so not accepted: not checked | INCOMPLETE |
+| `settled-public-good-no-root-partial-sha1` | public-good without the trusted root, with a partial verdict asked for: still not checked, never partial | INCOMPLETE |
+| `settled-public-good-no-root-partial-sha256` | public-good without the trusted root, with a partial verdict asked for: still not checked, never partial | INCOMPLETE |
 
 ## One receipt for every reason code
 
@@ -142,7 +159,12 @@ Each shows one point the documents now state, for both tree sizes.
 | `settled-binding-type-object-sha1` | `settled-binding-type-object-sha256` | REFUSED | `ACCEPTANCE_MISMATCH`, `ENFORCEMENT_EVIDENCE_MISSING`, `REPOSITORY_MISMATCH`, `SIGNATURE_INVALID`, `STATEMENT_INVALID` | the completion's binding type is an object, not a string: a coded refusal, never an internal error |
 | `settled-certificate-two-uris-sha1` | `settled-certificate-two-uris-sha256` | REFUSED | `REPOSITORY_MISMATCH`, `SIGNER_NOT_ALLOWED` | public-good: the certificate's alternative name holds two URIs, not exactly one |
 | `settled-failed-codes-sorted-sha1` | `settled-failed-codes-sorted-sha256` | REFUSED | `NONCE_REUSED`, `TIME_INVALID` | a FAILED acceptance's codes are copied into the verdict, sorted |
+| `settled-no-revocations-sha1` | `settled-no-revocations-sha256` | PARTIAL | none | no revocation list is given and nothing else is missing: partial without being asked for |
+| `settled-no-tree-sha1` | `settled-no-tree-sha256` | INCOMPLETE | none | no tree is given: the subject is not compared, nothing refused, so the verdict is not accepted: not checked |
 | `settled-other-receipt-future-sha1` | `settled-other-receipt-future-sha256` | REFUSED | `TIME_INVALID` | another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree |
 | `settled-other-receipt-unsigned-sha1` | `settled-other-receipt-unsigned-sha256` | REFUSED | `SIGNATURE_INVALID` | bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input |
+| `settled-partial-asked-sha1` | `settled-partial-asked-sha256` | PARTIAL | none | no tree is given and an offline partial verdict is asked for: partial, never accepted |
+| `settled-public-good-no-root-sha1` | `settled-public-good-no-root-sha256` | INCOMPLETE | none | public-good without the Sigstore trusted root: the certificate is not verified, so not accepted: not checked |
+| `settled-public-good-no-root-partial-sha1` | `settled-public-good-no-root-partial-sha256` | INCOMPLETE | none | public-good without the trusted root, with a partial verdict asked for: still not checked, never partial |
 | `settled-revocations-future-sha1` | `settled-revocations-future-sha256` | REFUSED | `TIME_INVALID` | the revocation list is dated a second past the verifier's clock plus the five-minute skew |
 | `settled-revocations-stale-sha1` | `settled-revocations-stale-sha256` | PARTIAL | none | the revocation list is more than 7 days old at the verifier's clock |

@@ -28,6 +28,7 @@ import base64
 import copy
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -577,6 +578,13 @@ def s_other_receipt_future(fmt):
     return {"case": case, "files": {"other": other}, "args": {"--other-receipt": "other"}}
 
 
+def s_args(make, args: dict):
+    """A passing case judged with other inputs: ``None`` leaves a flag out."""
+    def build(fmt):
+        return {"case": make(fmt), "args": dict(args)}
+    return build
+
+
 #: What a binding type that is not a string gives: no role signs the completion, the
 #: schema refuses it, and nothing else may be judged on it. Never an internal error.
 BINDING_NOT_A_STRING = ["ACCEPTANCE_MISMATCH", "ENFORCEMENT_EVIDENCE_MISSING",
@@ -586,33 +594,56 @@ BINDING_NOT_A_STRING = ["ACCEPTANCE_MISMATCH", "ENFORCEMENT_EVIDENCE_MISSING",
 SETTLED = {
     "base64-url-safe": ("DSSE base64: every envelope in padded URL-safe base64, which DSSE "
                         "v1.0.2 says a verifier MUST accept", s_base64("url-safe"),
-                        "ACCEPTED", []),
+                        "ACCEPTED", [], ["RF-2", "R1", "R2"]),
     "base64-unpadded": ("DSSE base64: every envelope in the standard alphabet without padding, "
                         "which RFC 4648 does not allow DSSE to omit", s_base64("unpadded"),
-                        "REFUSED", ["ENVELOPE_INVALID", "SIGNATURE_INVALID"]),
+                        "REFUSED", ["ENVELOPE_INVALID", "SIGNATURE_INVALID"],
+                        ["RF-2", "R1", "R2"]),
     "other-receipt-unsigned": ("bad input against REFUSED: another receipt whose acceptance "
                                "is not signed by the plane refuses, it is not bad input",
-                               s_unsigned_other_receipt, "REFUSED", ["SIGNATURE_INVALID"]),
+                               s_unsigned_other_receipt, "REFUSED", ["SIGNATURE_INVALID"],
+                               ["R23"]),
     "failed-codes-sorted": ("a FAILED acceptance's codes are copied into the verdict, sorted",
-                            s_failed_codes_sorted, "REFUSED", ["NONCE_REUSED", "TIME_INVALID"]),
+                            s_failed_codes_sorted, "REFUSED", ["NONCE_REUSED", "TIME_INVALID"],
+                            ["AR-4", "AR-5"]),
     "certificate-two-uris": ("public-good: the certificate's alternative name holds two URIs, "
                              "not exactly one", s_two_uris, "REFUSED",
-                             ["REPOSITORY_MISMATCH", "SIGNER_NOT_ALLOWED"]),
+                             ["REPOSITORY_MISMATCH", "SIGNER_NOT_ALLOWED"], ["R7", "R26"]),
     "revocations-future": ("the revocation list is dated a second past the verifier's clock "
                            "plus the five-minute skew", s_revocations_future, "REFUSED",
-                           ["TIME_INVALID"]),
+                           ["TIME_INVALID"], ["R3"]),
     "revocations-stale": ("the revocation list is more than 7 days old at the verifier's clock",
-                          s_revocations_stale, "PARTIAL", []),
+                          s_revocations_stale, "PARTIAL", [], ["R3", "AR-8"]),
     "binding-type-list": ("the completion's binding type is a list, not a string: a coded "
                           "refusal, never an internal error", s_binding_type(
-                              ["plane-enrollment"]), "REFUSED", BINDING_NOT_A_STRING),
+                              ["plane-enrollment"]), "REFUSED", BINDING_NOT_A_STRING,
+                          ["AR-1", "R0", "R2"]),
     "binding-type-object": ("the completion's binding type is an object, not a string: a "
                             "coded refusal, never an internal error", s_binding_type(
-                                {"type": "plane-enrollment"}), "REFUSED", BINDING_NOT_A_STRING),
+                                {"type": "plane-enrollment"}), "REFUSED", BINDING_NOT_A_STRING,
+                            ["AR-1", "R0", "R2"]),
     "other-receipt-future": ("another receipt's FAILED acceptance is dated a second past the "
                              "verifier's clock plus the five-minute skew: refused, and it "
                              "cannot decide the tree", s_other_receipt_future, "REFUSED",
-                             ["TIME_INVALID"]),
+                             ["TIME_INVALID"], ["R23"]),
+    "no-tree": ("no tree is given: the subject is not compared, nothing refused, so the verdict "
+                "is not accepted: not checked", s_args(S.level1, {"--tree": None}),
+                "INCOMPLETE", [], ["AR-6", "R6"]),
+    "partial-asked": ("no tree is given and an offline partial verdict is asked for: partial, "
+                      "never accepted", s_args(S.level1, {"--tree": None, "--partial": True}),
+                      "PARTIAL", [], ["AR-7"]),
+    "no-revocations": ("no revocation list is given and nothing else is missing: partial "
+                       "without being asked for", s_args(S.level1, {"--revocations": None}),
+                       "PARTIAL", [], ["AR-8", "R3"]),
+    "public-good-no-root": ("public-good without the Sigstore trusted root: the certificate is "
+                            "not verified, so not accepted: not checked",
+                            s_args(lambda fmt: S.level2("public-good", fmt),
+                                   {"--sigstore-root": None}), "INCOMPLETE", [], ["AR-9"]),
+    "public-good-no-root-partial": ("public-good without the trusted root, with a partial "
+                                    "verdict asked for: still not checked, never partial",
+                                    s_args(lambda fmt: S.level2("public-good", fmt),
+                                           {"--sigstore-root": None, "--partial": True}),
+                                    "INCOMPLETE", [], ["AR-9"]),
 }
 
 PASSES = {
@@ -622,6 +653,27 @@ PASSES = {
     "public-good": "level 2, public-good route (needs the optional Sigstore library)",
     "github": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper; "
               "structure only, non-normative (its signed timestamp is a placeholder)",
+}
+
+
+# -- what each vector proves -------------------------------------------------------------------
+# Identifiers of docs/v2 (see docs/v2/conformance.md). A refusal vector proves the rules
+# its "how" names; the lists below add what else a vector proves.
+
+def _rules_in(how: str) -> list[str]:
+    return re.findall(r"\bR[0-9]+(?:\.signature)?\b", how)
+
+
+#: Every passing vector: accepted only when everything held, and the runner's contract.
+PASS_PROVES = ["AR-2", "CF-1", "CF-2", "CF-3", "VF-2"]
+#: How a refusal vector reaches its code, beyond its rules.
+HOW_PROVES = {"plane": ["AR-4"], "verdict": ["AR-3"]}
+#: What a refusal vector of one code proves beyond its rules.
+CODE_PROVES = {
+    "KEY_INVALID": ["GK-1", "GK-2"],
+    "SUBJECT_INVALID": ["RF-8"],
+    "SUBJECT_MISMATCH": ["RF-8"],
+    "SIGNATURE_INVALID": ["RF-1"],
 }
 
 
@@ -651,7 +703,7 @@ def base_args(case: dict, files: dict) -> dict:
 
 
 def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt,
-           files: dict, normative: bool = True) -> dict:
+           files: dict, normative: bool = True, requirements: list | None = None) -> dict:
     case = built["case"]
     receipt = built.get("receipt", S.assemble(case))
     files[f"receipts/{vid}.intoto.jsonl"] = receipt
@@ -659,6 +711,12 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
     for name, data in built.get("files", {}).items():
         files[f"inputs/{vid}-{name}"] = data
     for flag, value in built.get("args", {}).items():
+        if value is None:       # the vector leaves this input out
+            args.pop(flag, None)
+            continue
+        if value is True:       # a switch
+            args[flag] = True
+            continue
         if flag in ("--other-receipt", "--revocations") or flag == "--check-output":
             if flag == "--check-output":
                 check_id, _, name = value.partition("=")
@@ -666,8 +724,12 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
             else:
                 value = f"inputs/{vid}-{value}"
         args[flag] = value
+    route = case.get("route", "gate key")
     return {"id": vid, "code": code, "format": fmt, "how": how, "description": description,
-            "normative": normative, "receipt": f"receipts/{vid}.intoto.jsonl",
+            "normative": normative,
+            "route": "gate-key" if route == "gate key" else route,
+            "requirements": sorted(set(requirements or ()) | set(_rules_in(how))),
+            "receipt": f"receipts/{vid}.intoto.jsonl",
             "expect": {"verdict": verdict, "codes": codes,
                        "exitCode": {"ACCEPTED": 0, "REFUSED": 1, "INCOMPLETE": 3,
                                     "PARTIAL": 4}[verdict]},
@@ -684,25 +746,29 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
             vectors.append(vector(vid, {"case": S.passing(name, fmt)}, code=None,
                                   verdict=verdict, codes=[], how="all rules",
                                   description=description, fmt=fmt, files=files,
-                                  normative=name != "github"))
+                                  normative=name != "github",
+                                  requirements=PASS_PROVES if name != "github" else []))
     for code, (how, description, builder) in sorted(REFUSALS.items()):
         for fmt in S.FORMATS:
             vid = f"refuse-{code.lower().replace('_', '-')}-{fmt}"
             vectors.append(vector(vid, builder(fmt), code=code, verdict="REFUSED",
                                   codes=[code], how=how, description=description, fmt=fmt,
-                                  files=files))
+                                  files=files, requirements=HOW_PROVES.get(how, [])
+                                  + CODE_PROVES.get(code, [])))
     for code, (how, description, builder) in sorted(WITH_SCHEMA.items()):
         for fmt in S.FORMATS:
             vid = f"offline-{code.lower().replace('_', '-')}-{fmt}"
             vectors.append(vector(vid, builder(fmt), code=code, verdict="REFUSED",
                                   codes=sorted(["STATEMENT_INVALID", code]), how=how,
-                                  description=description, fmt=fmt, files=files))
+                                  description=description, fmt=fmt, files=files,
+                                  requirements=CODE_PROVES.get(code, [])))
             vectors[-1]["alsoGives"] = "STATEMENT_INVALID"
-    for name, (description, builder, verdict, codes) in SETTLED.items():
+    for name, (description, builder, verdict, codes, proves) in SETTLED.items():
         for fmt in S.FORMATS:
             vectors.append(vector(f"settled-{name}-{fmt}", builder(fmt), code=None,
                                   verdict=verdict, codes=codes, how="settled",
-                                  description=description, fmt=fmt, files=files))
+                                  description=description, fmt=fmt, files=files,
+                                  requirements=proves))
     files["manifest.json"] = (json.dumps({
         "note": ("TEST ONLY. Every key that signed these files is published; never trust any "
                  "of them. Paths are relative to this folder; args are the ztip "
@@ -744,6 +810,13 @@ def readme(vectors: list[dict]) -> str:
         "stand-in's own root when the timestamp-capable helper exists.",
         "",
         "Every list of codes is sorted: that is the order the verifier prints them in.",
+        "",
+        "Each manifest entry also names its `route` (`gate-key`, `plane-witnessed`,",
+        "`public-good`, `github`) and the identifiers of `docs/v2` it proves",
+        "(`requirements`; see `docs/v2/conformance.md`). `ztip conformance` runs every",
+        "normative vector through an implementation under test and compares the verdict, the",
+        "sorted codes and the exit code; a flag whose value is `true` is a switch, and a",
+        "flag a vector leaves out is not given.",
         "",
         "## Passing receipts",
         "",

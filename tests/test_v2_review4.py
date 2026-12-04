@@ -211,6 +211,7 @@ def _check(report, text, document):
     assert rendered.isascii()
 
 
+@pytest.mark.requirement("VF-1")
 @pytest.mark.parametrize("kind", ["early-warning", "level-1", "plane-witnessed", "public-good",
                                   "github"])
 def test_every_statement_string_set_to_hostile_text_never_forges_the_report(kind):
@@ -232,6 +233,7 @@ def test_every_statement_string_set_to_hostile_text_never_forges_the_report(kind
                     _check(report, text, document)
 
 
+@pytest.mark.requirement("VF-1")
 def test_every_contract_string_set_to_hostile_text_never_forges_the_report():
     base = S.level1()
     contract = json.loads(base["contracts"][0])
@@ -247,6 +249,7 @@ def test_every_contract_string_set_to_hostile_text_never_forges_the_report():
             _check(report, text, document)
 
 
+@pytest.mark.requirement("VF-1")
 def test_every_revocation_list_string_set_to_hostile_text_never_forges_the_report():
     base = S.level1()
     for label, text in HOSTILE.items():
@@ -260,6 +263,7 @@ def test_every_revocation_list_string_set_to_hostile_text_never_forges_the_repor
             _check(report, out, document)
 
 
+@pytest.mark.requirement("VF-1")
 def test_every_certificate_claim_set_to_hostile_text_never_forges_the_report():
     for route in ("public-good", "github"):
         base = S.level2(route)
@@ -497,6 +501,7 @@ def hostile_certificates():
     return certs
 
 
+@pytest.mark.requirement("AR-1")
 @pytest.mark.parametrize("label, der", list(hostile_certificates().items()))
 def test_reading_a_hostile_certificate_never_raises(label, der):
     bundle = {"verificationMaterial": {"certificate": {
@@ -672,6 +677,7 @@ def accepted(tmp_path):
     return files
 
 
+@pytest.mark.requirement("VF-2")
 @pytest.mark.parametrize("where", ["end", "start", "middle"])
 @pytest.mark.parametrize("flag", ["-h", "--help", "--version"])
 def test_help_and_version_exit_2_wherever_they_are(accepted, flag, where):
@@ -742,6 +748,7 @@ def test_unknown_flags_and_arguments_are_bad_input(accepted, extra):
     assert code == 2 and out == ""
 
 
+@pytest.mark.requirement("VF-2")
 def test_exit_0_only_with_the_verdict_accepted(accepted):
     code, out, _ = run(accepted.args())
     assert code == 0 and out.rstrip("\n").split("\n")[-1] == "ACCEPTED"
@@ -821,6 +828,7 @@ def _examples_module():
     return module
 
 
+@pytest.mark.requirement("GK-2")
 def test_the_small_order_table_is_exactly_the_eight_points_of_small_order():
     ex = _examples_module()
     table = signatures.SMALL_ORDER_ENCODINGS
@@ -832,6 +840,7 @@ def test_the_small_order_table_is_exactly_the_eight_points_of_small_order():
         assert ex._compress(point) == encoding
 
 
+@pytest.mark.requirement("GK-2")
 def test_unsafe_keys_include_every_non_canonical_encoding():
     p = 2 ** 255 - 19
     for y in range(p, 2 ** 255):
@@ -853,6 +862,7 @@ def test_a_small_order_key_makes_a_trivial_signature_verify_in_the_library():
     assert not signatures.verify(identity, identity + bytes(32), b"any message")
 
 
+@pytest.mark.requirement("GK-2")
 @pytest.mark.parametrize("index", range(8))
 def test_an_anchor_file_with_a_small_order_key_is_bad_input(tmp_path, index):
     raw = signatures.SMALL_ORDER_ENCODINGS[index]
@@ -898,6 +908,7 @@ def _weak_gate(case: dict, raw: bytes) -> None:
     case["enrollment"]["subject"][0]["digest"]["sha256"] = hashlib.sha256(raw).hexdigest()
 
 
+@pytest.mark.requirement("GK-2", "R2")
 @pytest.mark.parametrize("index", range(8))
 def test_an_enrolled_small_order_gate_key_is_refused_key_invalid(index):
     case = S.level1()
@@ -909,6 +920,7 @@ def test_an_enrolled_small_order_gate_key_is_refused_key_invalid(index):
     assert verdict.codes == ("KEY_INVALID",), verdict.codes
 
 
+@pytest.mark.requirement("GK-2", "R2")
 def test_a_non_canonical_gate_key_is_refused_key_invalid():
     case = S.level1()
     _weak_gate(case, (2 ** 255 - 18).to_bytes(32, "little"))
@@ -916,6 +928,7 @@ def test_a_non_canonical_gate_key_is_refused_key_invalid():
     assert "KEY_INVALID" in verdict.codes
 
 
+@pytest.mark.requirement("GK-2", "R3")
 def test_a_revocation_list_naming_an_unsafe_key_is_refused_key_invalid():
     case = S.level1()
     weak = signatures.key_id(signatures.SMALL_ORDER_ENCODINGS[1])
@@ -1087,6 +1100,7 @@ def test_a_sigstore_library_that_breaks_on_import_is_named_not_a_crash(monkeypat
     ("aG k=", False),           # white space
     ("", False),
 ])
+@pytest.mark.requirement("RF-2")
 def test_dsse_base64_standard_or_url_safe_padded_and_canonical(text, ok):
     assert (decode_base64(text) is not None) is ok, text
 
@@ -1146,6 +1160,7 @@ def test_the_line_between_bad_input_and_refused_is_documented():
 
 # -- reason codes: copied from a FAILED acceptance, sorted --------------------------------------
 
+@pytest.mark.requirement("AR-4", "AR-5")
 def test_the_verdict_codes_are_sorted_and_include_the_plane_codes():
     case = S.level1()
     p = case["acceptance"]["predicate"]
@@ -1164,8 +1179,9 @@ def test_the_verdict_codes_are_sorted_and_include_the_plane_codes():
 
 
 def test_acceptance_rules_say_failed_codes_are_copied_and_sorted():
-    doc = (DOCS / "acceptance-rules.md").read_text("utf-8")
-    assert "copied into the verdict" in doc and "sorted" in doc
+    doc = " ".join((DOCS / "acceptance-rules.md").read_text("utf-8").split())
+    assert "MUST copy its own reason codes" in doc and "into the verdict" in doc
+    assert "**sorted** in code point order" in doc
 
 
 # -- the documents settle the remaining ambiguities ---------------------------------------------

@@ -16,8 +16,8 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
 - **Line digest.** A line's digest is the SHA-256 of the exact bytes of that line,
   excluding the LF. `repository.binding.digest` in the completion and
   `inputAttestations[].digest` in the acceptance are line digests. Nothing is
-  re-serialized: a verifier hashes the bytes it was given, and lines must travel byte for
-  byte.
+  re-serialized: a verifier MUST compute every line digest over the exact bytes it was
+  given, and a holder MUST carry every line byte for byte. [RF-1]
 - **Lines are found by predicate type, never by position.** Line 1, 2 and 3 in this
   document are names, not places: the enrollment is the line whose statement has predicate
   type `https://zerotrustintelligence.io/ztip/gate-key/v1`, the completion
@@ -30,20 +30,22 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
   completion's DSSE envelope and whose `verificationMaterial` carries the short-lived
   certificate and its log entry or signed timestamp. A verifier reads the envelope inside
   as it reads any other line; the line digest is still the SHA-256 of the whole line. The
-  in-toto bundle format says each line SHOULD be an envelope; ZTIP departs from that here
-  because the certificate must travel with the signature and the Sigstore bundle is the
+  in-toto bundle format says each line "SHOULD be an envelope"; ZTIP departs from that here
+  because the certificate travels with the signature and the Sigstore bundle is the
   form Sigstore clients write and verify. A bundle carries only a completion bound by
   `oidc-certificate` (R1).
 - **Unknown lines are ignored.** A line whose statement, in the exact envelope, has another
-  predicate type is ignored, so that later profiles can add lines. It must still be a valid
-  envelope whose payload is one strict JSON statement with a `predicateType` string (R0, R1).
+  predicate type is ignored, so that later profiles can add lines. R0 and R1 still refuse
+  it unless it is a valid envelope whose payload is one strict JSON statement with a
+  `predicateType` string.
 - **Every carrier is read, and its statements counted.** A verifier recognises every carrier
   a standard in-toto or Sigstore reader would recognise (listed below) and counts the
   statements inside, whatever the wrapper: a statement whose predicate type is a known ZTIP
   kind counts toward "at most one of each kind", and an in-toto statement in any carrier but
   the one exact form is refused (`ENVELOPE_INVALID`, R1), never ignored, because another
   reader would count it. Only a line that cannot be decoded into any in-toto statement, by
-  any of those carriers, is ignored; it must still be one strict JSON object.
+  any of those carriers, is ignored; R1 still refuses it unless it is one strict JSON
+  object.
 - **Two statements of one known kind are refused** (`STATEMENT_INVALID`, R0), in one line or
   in two. A receipt holds at most one enrollment, exactly one completion, at most one witness
   and at most one acceptance; a verifier never chooses between two.
@@ -91,8 +93,10 @@ the `=` padding unless the referring specification says otherwise, and DSSE does
 - canonical: exactly what encoding its bytes in that alphabet gives, so the pad bits are zero
   (RFC 4648 section 3.5), and there is no white space.
 
-Every other form is refused (R1, `ENVELOPE_INVALID`; a `sig` in such a form verifies nothing,
-so R2 refuses it too), and a statement found in one still counts. Vectors:
+A verifier MUST accept a `payload`, a `sig` and a `rawBytes` value in either alphabet when
+it meets all three, and MUST refuse every other form (R1, `ENVELOPE_INVALID`). [RF-2] A `sig`
+in such a form verifies nothing, so R2 refuses it too, and a statement found in one still
+counts. Vectors:
 `settled-base64-url-safe-*` (every envelope in URL-safe base64: accepted) and
 `settled-base64-unpadded-*` (every envelope without padding: refused); every other vector is
 the standard alphabet, padded.
@@ -100,19 +104,19 @@ the standard alphabet, padded.
 ## Strict JSON
 
 A verifier MUST refuse an envelope or a statement that declares the same member name
-twice in any object: RFC 8259 leaves the meaning of a duplicate to each parser, so one
-reader would see `"result": "FAILED"` and another `"PASSED"` in the same bytes. For the
-same reason a verifier MUST refuse:
+twice in any object. [RF-3] RFC 8259 leaves the meaning of a duplicate to each parser, so
+one reader would see `"result": "FAILED"` and another `"PASSED"` in the same bytes. For the
+same reason:
 
-- two member names in one object that are equal after case folding (`"result"` and
-  `"Result"`, `"k"` and the Kelvin sign): a reader that matches names without regard to
-  case would see a duplicate;
-- a number that does not round-trip to a finite value: `1e400`, which common parsers
-  read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an
-  integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754
-  doubles cannot hold exactly (the I-JSON rule of RFC 7493);
-- nesting deeper than 64 arrays and objects: a document of exactly 64 nested arrays or
-  objects is read, one more is refused (`[]` counts as one level).
+- A verifier MUST refuse two member names in one object that are equal after case folding
+  (`"result"` and `"Result"`, `"k"` and the Kelvin sign). [RF-4] A reader that matches names
+  without regard to case would see a duplicate.
+- A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which
+  common parsers read as infinity; a non-zero number that underflows to zero, such as
+  `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers
+  as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493). [RF-5]
+- A verifier MUST read a document of exactly 64 nested arrays and objects and MUST refuse
+  one nested deeper (`[]` counts as one level). [RF-6]
 
 The package's reader refuses all of these, and also a byte order mark, bytes that are not
 UTF-8, `NaN` and `Infinity`, and strings holding a lone surrogate. Such a fault in an
@@ -141,7 +145,7 @@ and uniqueness is checked in linear time. The values are in
 | `MAX_ISSUER_CODES` | 7 | reason codes in a completion: the issuer vocabulary has seven, each listed once |
 | `MAX_ACCEPTANCE_CODES` | 64 | reason codes in an acceptance: each once, with room above the vocabulary |
 | `MAX_SIGNERS` | 8 | level 2: signing workflows one contract allows |
-| `MAX_SIGNER_DIGESTS` | 64 | level 2: approved commits of one signing workflow; years of releases, and retired ones should be removed |
+| `MAX_SIGNER_DIGESTS` | 64 | level 2: approved commits of one signing workflow; years of releases, and retired ones can be removed |
 | `MAX_REVOCATION_BYTES` | 1 048 576 | the revocation list file, one line; a list of `MAX_REVOKED_KEYS` entries is about 600 KiB |
 | `MAX_REVOKED_KEYS` | 4096 | keys one revocation list names: one gate key per developer machine, replaced every 90 days, and retired keys may be dropped once their enrollments have expired |
 | `MAX_KEY_FILE_BYTES` | 4096 | a public key file given to the verifier |
@@ -159,9 +163,9 @@ bytes. A line is valid for its role when **at least one** of its signatures veri
 under a key trusted for that role: the plane's acceptance key for the enrollment and the
 acceptance; the gate key named by the enrollment, or at level 2 the platform identity,
 for the completion. Other signatures on the line are ignored. A line with no signature is
-invalid (R1). A `keyid` is an unauthenticated hint (DSSE says it must not be used for
-security decisions): a ZTIP verifier never reads it and tries every signature entry, at most
-`MAX_SIGNATURES`, against the role's key (R2). Every signature ZTIP itself defines is
+invalid (R1). A `keyid` is an unauthenticated hint that DSSE does not sign. A ZTIP verifier
+MUST NOT use the `keyid` to decide anything, and MUST try every signature entry, at most
+`MAX_SIGNATURES`, against the role's key (R2). [RF-7] Every signature ZTIP itself defines is
 Ed25519 over the pre-authentication encoding; which key may sign which line is in the
 [verifier](verifier.md#signatures-and-roles).
 
@@ -183,26 +187,27 @@ since (R11, R12).
 
 A git tree id is 40 hexadecimal characters in a SHA-1 repository and 64 in a SHA-256
 repository; both sit under the in-toto digest name `gitTree`. The completion states
-`objectFormat`, and the length and `objectFormat` must agree. Neither wins: a
-disagreement is refused (`SUBJECT_INVALID`, R5). Other digest algorithms in a subject's
-digest set are ignored, as the in-toto digest-set specification tells consumers to do,
-but `gitTree` must be present and valid.
+`objectFormat`, and a length that disagrees with `objectFormat` is refused: neither wins
+(`SUBJECT_INVALID`, R5). Other digest algorithms in a subject's digest set are ignored, as
+the in-toto digest-set specification tells consumers to do, but a subject without a valid
+`gitTree` is refused (R5).
 
 ## Known limits with common tools
 
 Two widely used tools do not yet read every ZTIP receipt, and an implementer choosing
-libraries should know before they start. The in-toto Go library validates a `gitTree`
+libraries is better off knowing before they start. The in-toto Go library validates a `gitTree`
 digest as a 20-byte (40 hex character) SHA-1 value, so the `Validate` step of a statement
 whose subject is a SHA-256 tree (64 hex) fails there, although the in-toto specification
 allows both lengths under `gitTree`. And some Sigstore clients accept only SHA-2 or SHA-3
 digest names in a statement's subject, so they refuse a subject named only by `gitTree`.
-Neither changes what a ZTIP verifier does; a ZTIP verifier built on those tools must read
-the subject itself rather than rely on their validation. ZTIP keeps `gitTree` because it is
+Neither changes what a ZTIP verifier does. A ZTIP verifier built on those tools MUST read
+and check the subject itself rather than rely on their validation (R5, R6). [RF-8] ZTIP
+keeps `gitTree` because it is
 the specification's own name for the object a receipt is about.
 
 **Known limits for implementers at level 2.** A private test of the common Sigstore
 libraries (signing a `gitTree` statement keylessly against a local test instance, then
-verifying it) found three things an implementer must handle, because the library will not:
+verifying it) found three things the library leaves to the implementer:
 
 - **Some client libraries publish by default when no service address is given.** A signing
   call that names no certificate authority or log address signs with the public-good
@@ -211,7 +216,7 @@ verifying it) found three things an implementer must handle, because the library
   private repository that publishes its name, branch names and commit ids forever. A
   level-2 signer names every service address explicitly, turns uploads off, and uses the
   public-good addresses only when the contract's route is `public-good`. A signer that
-  reads its sign-in token from the environment should be given the token explicitly: one
+  reads its sign-in token from the environment is best given the token explicitly: one
   library takes the first token source it finds, and another variable set by mistake would
   put another identity in the certificate (the identity rules then refuse it).
 - **Some verifiers do not check the subject or the payload type.** One widely used
@@ -219,7 +224,7 @@ verifying it) found three things an implementer must handle, because the library
   payload type and payload unread, so a validly signed statement about another tree, or a
   payload that is not an in-toto statement, passes it. A ZTIP verifier checks the payload
   type, the statement type, exactly one subject equal to the expected `gitTree`, and the
-  predicate type itself, whatever the library returned.
+  predicate type itself, whatever the library returned (R1, R4, R5, R6).
 - **One cannot verify a bundle that has a signed timestamp and no log entry.** GitHub's own
   signing instance keeps no transparency log; its bundles carry a signed timestamp instead.
   A verifier library that requires exactly one log entry refuses every such bundle, so the

@@ -41,6 +41,9 @@ def _builder():
 def argv_of(vector):
     argv = ["verify-receipt", str(VECTORS / vector["receipt"]), "--json"]
     for flag, value in vector["args"].items():
+        if value is True:   # a switch
+            argv.append(flag)
+            continue
         for item in value if isinstance(value, list) else [value]:
             if flag in PATH_FLAGS:
                 item = str(VECTORS / item)
@@ -77,7 +80,7 @@ def test_a_passing_vector_for_each_level_and_route_and_both_tree_sizes():
 def test_the_tree_sizes_are_what_they_say():
     for v in ALL:
         tree = v["args"].get("--tree")
-        if v["code"] != "SUBJECT_MISMATCH":
+        if v["code"] != "SUBJECT_MISMATCH" and tree is not None:
             assert len(tree) == (40 if v["format"] == "sha1" else 64), v["id"]
 
 

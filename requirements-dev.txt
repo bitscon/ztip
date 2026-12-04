@@ -2,3 +2,5 @@ jsonschema[format-nongpl]>=4.18  # 4.18 brings the referencing API; format-nongp
 pytest>=7.0
 cryptography>=42  # the package's one runtime dependency (Ed25519, X.509)
 sigstore>=4.6,<5  # the optional public-good route; its tests are skipped without it
+pytest-xdist>=3.5  # the suite runs on 4 workers in the workflow
+pyflakes>=3.2  # the workflow's lint

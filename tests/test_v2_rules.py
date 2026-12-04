@@ -157,6 +157,7 @@ def r22(completion, acceptance, **kwargs):
 
 # -- R0 structure ----------------------------------------------------------------
 
+@pytest.mark.requirement("R0")
 def test_r0_the_worked_statements_and_contract_are_valid(completion, enrollment, acceptance,
                                                          contracts):
     ok(rules.r0_statements(completion=completion, enrollment=enrollment,
@@ -164,6 +165,7 @@ def test_r0_the_worked_statements_and_contract_are_valid(completion, enrollment,
     ok(rules.r0_statements(receipt=_RECEIPT, contracts=contracts))
 
 
+@pytest.mark.requirement("R0")
 @pytest.mark.parametrize("label,path,value", [
     ("empty nonce", ["nonce"], ""),
     ("boolean evidence digest", ["enforcement", "evidenceDigest"], True),
@@ -182,10 +184,12 @@ def test_r0_refuses_what_the_rules_used_to_take_on_trust(completion, label, path
     refused_with(rules.r0_statements(completion=completion), "STATEMENT_INVALID")
 
 
+@pytest.mark.requirement("R0")
 def test_r0_without_a_completion_is_refused():
     refused_with(rules.r0_statements(), "STATEMENT_INVALID")
 
 
+@pytest.mark.requirement("R0")
 def test_r0_refuses_a_contract_text_that_is_not_valid_contract_terms(completion):
     doc = terms_doc()
     doc["checks"] = "unit-tests"
@@ -202,6 +206,7 @@ def _envelope():
             "signatures": [{"keyid": "SHA256:ab", "sig": "c2lnbmF0dXJl"}]}
 
 
+@pytest.mark.requirement("R1")
 def test_r1_a_dsse_envelope_with_the_in_toto_payload_type_passes():
     ok(rules.r1_envelope(_envelope()))
     ok(rules.r1_receipt(_RECEIPT))
@@ -218,12 +223,14 @@ def test_r1_a_dsse_envelope_with_the_in_toto_payload_type_passes():
     lambda e: e.pop("payload"),
     lambda e: e.clear(),
 ])
+@pytest.mark.requirement("R1")
 def test_r1_anything_else_is_envelope_invalid(mutate):
     env = _envelope()
     mutate(env)
     refused_with(rules.r1_envelope(env), "ENVELOPE_INVALID")
 
 
+@pytest.mark.requirement("R1")
 def test_r1_a_non_object_is_envelope_invalid():
     refused_with(rules.r1_envelope(["payload"]), "ENVELOPE_INVALID")
 
@@ -231,6 +238,7 @@ def test_r1_a_non_object_is_envelope_invalid():
 # -- R2, R3 and the signature half of R22 verify signatures ----------------------------
 # Their full tests are in tests/test_v2_signatures.py; here: they fail closed.
 
+@pytest.mark.requirement("R2", "R22.signature")
 @pytest.mark.parametrize("rule_id", ["R2", "R22.signature"])
 def test_signature_rules_refuse_without_trust_anchors(rule_id):
     rule = next(r for r in RULES if r.id == rule_id)
@@ -246,6 +254,7 @@ def test_signature_rules_refuse_what_no_trusted_key_signed(enrollment):
                                                 anchors=None), "SIGNATURE_INVALID")
 
 
+@pytest.mark.requirement("R3")
 def test_r3_without_a_revocation_list_is_not_checked_never_ok(enrollment):
     result = rules.r3_key_status(enrollment=enrollment, time_verified=TIME_VERIFIED)
     assert result.status == rules.NOT_CHECKED
@@ -258,6 +267,7 @@ def test_only_the_signature_rules_are_marked_as_needing_the_verifier():
     assert needing == {"R2", "R3", "R22.signature"}
 
 
+@pytest.mark.requirement("R3")
 @pytest.mark.parametrize("label,field,value", [
     ("expired in 2020", "validUntil", "2020-01-01T00:00:00Z"),
     ("not yet valid", "validFrom", "2027-01-01T00:00:00Z"),
@@ -270,6 +280,7 @@ def test_r3_the_key_is_judged_at_the_planes_time_verified(enrollment, label, fie
     assert result.needs is None
 
 
+@pytest.mark.requirement("R3")
 def test_r3_never_uses_a_time_the_gate_wrote(enrollment, completion):
     """An issuedOn inside the window does not rescue an enrollment that had
     expired when the plane verified the completion."""
@@ -281,10 +292,12 @@ def test_r3_never_uses_a_time_the_gate_wrote(enrollment, completion):
 
 # -- R4 statement and predicate types -------------------------------------------------
 
+@pytest.mark.requirement("R4")
 def test_r4_known_types_pass(completion, enrollment, acceptance):
     ok(rules.r4_predicate_types(completion, enrollment=enrollment, acceptance=acceptance))
 
 
+@pytest.mark.requirement("R4")
 @pytest.mark.parametrize("field,value", [
     ("_type", "https://in-toto.io/Statement/v0.1"),
     ("predicateType", "https://zerotrustintelligence.io/ztip/completion/v2"),
@@ -295,6 +308,7 @@ def test_r4_unknown_types_are_refused(completion, field, value):
     refused_with(rules.r4_predicate_types(completion), "PREDICATE_UNKNOWN")
 
 
+@pytest.mark.requirement("R4")
 def test_r4_an_enrollment_line_with_the_completion_type_is_refused(completion, enrollment):
     enrollment["predicateType"] = completion["predicateType"]
     refused_with(rules.r4_predicate_types(completion, enrollment=enrollment),
@@ -303,16 +317,19 @@ def test_r4_an_enrollment_line_with_the_completion_type_is_refused(completion, e
 
 # -- R5 subjects ------------------------------------------------------------------------
 
+@pytest.mark.requirement("R5")
 def test_r5_one_sha1_tree_with_object_format_sha1_passes(completion, enrollment, acceptance):
     ok(rules.r5_subjects(completion, enrollment=enrollment, acceptance=acceptance))
 
 
+@pytest.mark.requirement("R5")
 def test_r5_a_sha256_tree_with_object_format_sha256_passes(completion):
     completion["subject"] = [{"digest": {"gitTree": "ab" * 32}}]
     completion["predicate"]["objectFormat"] = "sha256"
     ok(rules.r5_subjects(completion))
 
 
+@pytest.mark.requirement("R5")
 def test_r5_extra_digest_algorithms_are_ignored_as_in_toto_says(completion, enrollment):
     completion["subject"][0]["digest"]["sha256"] = "cd" * 32
     enrollment["subject"][0]["digest"]["sha512"] = "ef" * 64
@@ -330,22 +347,26 @@ def test_r5_extra_digest_algorithms_are_ignored_as_in_toto_says(completion, enro
     ([{"digest": {"gitTree": TREE}}], ["sha1"]),
     ("not a list", "sha1"),
 ])
+@pytest.mark.requirement("R5")
 def test_r5_a_subject_that_disagrees_with_its_format_is_refused(completion, subject, fmt):
     completion["subject"] = subject
     completion["predicate"]["objectFormat"] = fmt
     refused_with(rules.r5_subjects(completion), "SUBJECT_INVALID")
 
 
+@pytest.mark.requirement("R5")
 def test_r5_an_enrollment_whose_subject_is_not_its_key_is_refused(completion, enrollment):
     enrollment["subject"] = [{"digest": {"sha256": "0" * 64}}]
     refused_with(rules.r5_subjects(completion, enrollment=enrollment), "SUBJECT_INVALID")
 
 
+@pytest.mark.requirement("R5")
 def test_r5_an_enrollment_whose_key_id_is_not_its_key_is_refused(completion, enrollment):
     enrollment["predicate"]["key"]["keyId"] = "SHA256:" + "0" * 64
     refused_with(rules.r5_subjects(completion, enrollment=enrollment), "SUBJECT_INVALID")
 
 
+@pytest.mark.requirement("R5")
 def test_r5_an_acceptance_with_two_subjects_is_refused(completion, acceptance):
     acceptance["subject"] = acceptance["subject"] * 2
     refused_with(rules.r5_subjects(completion, acceptance=acceptance), "SUBJECT_INVALID")
@@ -353,29 +374,35 @@ def test_r5_an_acceptance_with_two_subjects_is_refused(completion, acceptance):
 
 # -- R6 the subject is the tree in hand ---------------------------------------------
 
+@pytest.mark.requirement("R6")
 def test_r6_the_tree_in_hand_matches(completion):
     ok(rules.r6_subject_is_tree(completion, tree=TREE))
 
 
+@pytest.mark.requirement("R6")
 def test_r6_another_tree_is_a_mismatch(completion):
     refused_with(rules.r6_subject_is_tree(completion, tree="0" * 40), "SUBJECT_MISMATCH")
 
 
+@pytest.mark.requirement("R6")
 def test_r6_case_does_not_launder_a_tree(completion):
     refused_with(rules.r6_subject_is_tree(completion, tree=TREE.upper()), "SUBJECT_MISMATCH")
 
 
+@pytest.mark.requirement("R6")
 def test_r6_without_a_tree_in_hand_nothing_is_claimed(completion):
     assert rules.r6_subject_is_tree(completion, tree=None).status == NOT_CHECKED
 
 
 # -- R7 the repository is the judged one, from the binding ------------------------------
 
+@pytest.mark.requirement("R7")
 def test_r7_enrolled_repository_and_gate_pass(completion, enrollment, contracts):
     ok(r7(completion, enrollment=enrollment, enrollment_digest=ENROLLMENT_DIGEST,
           contracts=contracts))
 
 
+@pytest.mark.requirement("R7")
 @pytest.mark.parametrize("label", [
     "repository not enrolled", "binding digest not this enrollment", "gate not enrolled",
     "no enrollment", "level-1 with a certificate binding", "enrollment from another plane",
@@ -404,6 +431,7 @@ def test_r7_a_repository_the_binding_does_not_give_is_refused(completion, enroll
     refused_with(r7(completion, **kwargs), "REPOSITORY_MISMATCH")
 
 
+@pytest.mark.requirement("R7")
 def test_r7_a_gate_enrolled_for_two_repositories_cannot_borrow_the_other_contract(
         completion, enrollment):
     """The gate is enrolled for both; its completion names one; the verifier is
@@ -418,6 +446,7 @@ def test_r7_a_gate_enrolled_for_two_repositories_cannot_borrow_the_other_contrac
     assert "another repository" in result.detail
 
 
+@pytest.mark.requirement("R7")
 def test_r7_a_contract_for_another_repository_is_refused(completion, enrollment):
     doc = terms_doc()
     doc["repository"]["uri"] = "https://github.com/example-org/other"
@@ -442,12 +471,14 @@ def _with_owner():
     return history(version(doc))
 
 
+@pytest.mark.requirement("R7")
 def test_r7_level_2_repository_from_the_certificate_passes(completion):
     cert = CertificateIdentity("https://github.com/example-org/example-repo", "100001", WORKFLOW,
                                repository_owner_id="200002")
     ok(r7(_level2(completion), certificate=cert, contracts=_with_owner()))
 
 
+@pytest.mark.requirement("R7")
 def test_r7_level_2_needs_the_owner_id_in_the_contract(completion, contracts):
     cert = CertificateIdentity("https://github.com/example-org/example-repo", "100001", WORKFLOW,
                                repository_owner_id="200002")
@@ -455,6 +486,7 @@ def test_r7_level_2_needs_the_owner_id_in_the_contract(completion, contracts):
                  "REPOSITORY_MISMATCH")
 
 
+@pytest.mark.requirement("R7")
 @pytest.mark.parametrize("cert", [
     CertificateIdentity("https://github.com/example-org/other", "100001", WORKFLOW),
     CertificateIdentity("https://github.com/example-org/example-repo", "999", WORKFLOW),
@@ -469,12 +501,14 @@ def test_r7_level_2_certificate_for_another_repository_or_signer_is_refused(
                  "REPOSITORY_MISMATCH")
 
 
+@pytest.mark.requirement("R7")
 def test_r7_level_2_issuer_id_is_bound_to_the_certificate_identity(completion, contracts):
     cert = CertificateIdentity("https://github.com/example-org/example-repo", "100001", WORKFLOW)
     _level2(completion)["predicate"]["issuer"]["id"] = "https://example.org/someone-else"
     refused_with(r7(completion, certificate=cert, contracts=contracts), "REPOSITORY_MISMATCH")
 
 
+@pytest.mark.requirement("R7")
 def test_r7_level_2_without_certificate_claims_needs_the_verifier(completion):
     result = r7(_level2(completion), contracts=_with_owner())
     assert result.status == REFUSED
@@ -483,39 +517,47 @@ def test_r7_level_2_without_certificate_claims_needs_the_verifier(completion):
 
 # -- R8 level within the key's ceiling ------------------------------------------------
 
+@pytest.mark.requirement("R8")
 def test_r8_level_1_under_a_level_1_ceiling_passes(completion, enrollment):
     ok(rules.r8_level_ceiling(completion, enrollment=enrollment))
 
 
+@pytest.mark.requirement("R8")
 def test_r8_early_warning_under_a_level_1_ceiling_passes(completion, enrollment):
     completion["predicate"]["assurance"]["level"] = "early-warning"
     ok(rules.r8_level_ceiling(completion, enrollment=enrollment))
 
 
+@pytest.mark.requirement("R8")
 def test_r8_level_1_signed_by_an_early_warning_key_is_overclaimed(completion, enrollment):
     enrollment["predicate"]["ceiling"] = "early-warning"
     refused_with(rules.r8_level_ceiling(completion, enrollment=enrollment), "LEVEL_OVERCLAIMED")
 
 
+@pytest.mark.requirement("R8")
 def test_r8_a_failed_posture_drops_the_ceiling_to_early_warning(completion, enrollment):
     enrollment["predicate"]["posture"]["result"] = "FAILED"
     refused_with(rules.r8_level_ceiling(completion, enrollment=enrollment), "LEVEL_OVERCLAIMED")
 
 
+@pytest.mark.requirement("R8")
 def test_r8_a_level_1_ceiling_without_posture_is_early_warning(completion, enrollment):
     del enrollment["predicate"]["posture"]
     refused_with(rules.r8_level_ceiling(completion, enrollment=enrollment), "LEVEL_OVERCLAIMED")
 
 
+@pytest.mark.requirement("R8")
 def test_r8_an_enrolled_key_can_never_claim_level_2(completion, enrollment):
     completion["predicate"]["assurance"]["level"] = "level-2"
     refused_with(rules.r8_level_ceiling(completion, enrollment=enrollment), "LEVEL_OVERCLAIMED")
 
 
+@pytest.mark.requirement("R8")
 def test_r8_level_2_with_a_certificate_binding_passes(completion):
     ok(rules.r8_level_ceiling(_level2(completion)))
 
 
+@pytest.mark.requirement("R8")
 @pytest.mark.parametrize("level", ["level-9", ["level-1"], {"x": 1}])
 def test_r8_an_unknown_level_is_overclaimed(completion, enrollment, level):
     completion["predicate"]["assurance"]["level"] = level
@@ -524,12 +566,14 @@ def test_r8_an_unknown_level_is_overclaimed(completion, enrollment, level):
 
 # -- R9 level at least what the current contract requires ------------------------------
 
+@pytest.mark.requirement("R9")
 def test_r9_level_1_meets_the_default(completion):
     doc = terms_doc()
     doc.pop("requiredLevel", None)
     ok(rules.r9_level_required(completion, contracts=history(v7(doc))))
 
 
+@pytest.mark.requirement("R9")
 def test_r9_new_contracts_default_to_level_1(completion):
     doc = terms_doc()
     doc.pop("requiredLevel", None)
@@ -539,6 +583,7 @@ def test_r9_new_contracts_default_to_level_1(completion):
                  "LEVEL_INSUFFICIENT")
 
 
+@pytest.mark.requirement("R9")
 def test_r9_early_warning_merges_only_when_the_contract_says_so(completion):
     doc = terms_doc()
     doc["requiredLevel"] = "early-warning"
@@ -546,6 +591,7 @@ def test_r9_early_warning_merges_only_when_the_contract_says_so(completion):
     ok(rules.r9_level_required(completion, contracts=history(v7(doc))))
 
 
+@pytest.mark.requirement("R9")
 def test_r9_level_1_is_insufficient_when_level_2_is_required(completion):
     doc = terms_doc()
     doc["requiredLevel"] = "level-2"
@@ -553,6 +599,7 @@ def test_r9_level_1_is_insufficient_when_level_2_is_required(completion):
                  "LEVEL_INSUFFICIENT")
 
 
+@pytest.mark.requirement("R9")
 def test_r9_uses_the_current_contract_not_the_one_the_gate_named(completion):
     old = terms_doc()
     old["requiredLevel"] = "early-warning"
@@ -562,6 +609,7 @@ def test_r9_uses_the_current_contract_not_the_one_the_gate_named(completion):
     refused_with(rules.r9_level_required(completion, contracts=contracts), "LEVEL_INSUFFICIENT")
 
 
+@pytest.mark.requirement("R9")
 def test_r9_without_the_planes_word_on_which_version_is_current_is_not_checked(completion):
     """Offline, the holder supplying files proves nothing about which is current."""
     assert rules.r9_level_required(completion, contracts=history(version())).status == \
@@ -570,15 +618,18 @@ def test_r9_without_the_planes_word_on_which_version_is_current_is_not_checked(c
 
 # -- R10 published contract and known digest ------------------------------------------
 
+@pytest.mark.requirement("R10")
 def test_r10_a_published_digest_passes(completion, contracts):
     ok(rules.r10_contract_published(completion, contracts=contracts))
 
 
+@pytest.mark.requirement("R10")
 def test_r10_no_published_contract(completion):
     refused_with(rules.r10_contract_published(completion, contracts=history()),
                  "POLICY_NOT_PUBLISHED")
 
 
+@pytest.mark.requirement("R10")
 @pytest.mark.parametrize("digest", ["0" * 64, ["x"], None])
 def test_r10_an_unknown_digest(completion, contracts, digest):
     completion["predicate"]["contract"]["digest"]["sha256"] = digest
@@ -595,10 +646,12 @@ def _older_and_current(mutate_current):
                    version(new, number=7, label="v7"))
 
 
+@pytest.mark.requirement("R11")
 def test_r11_the_current_contract_needs_no_comparison(completion, contracts):
     ok(rules.r11_contract_not_tightened(completion, contracts=contracts))
 
 
+@pytest.mark.requirement("R11")
 @pytest.mark.parametrize("label,mutate", [
     ("dropped check", lambda d: d["checks"].pop()),
     ("dropped forbidden path", lambda d: d["forbiddenPaths"].pop()),
@@ -630,12 +683,14 @@ def test_r11_loosening_or_no_change_keeps_an_older_receipt(completion, label, mu
         branch="main")),
     ("repository id changed", lambda d: d["repository"].update(id="999")),
 ])
+@pytest.mark.requirement("R11")
 def test_r11_tightening_turns_an_older_receipt_red(completion, label, mutate):
     refused_with(rules.r11_contract_not_tightened(completion,
                                                   contracts=_older_and_current(mutate)),
                  "CONTRACT_TIGHTENED")
 
 
+@pytest.mark.requirement("R11")
 def test_r11_session_rule_switched_on_is_tightening(completion):
     old = terms_doc()
     old["requireEnforcement"] = False
@@ -645,6 +700,7 @@ def test_r11_session_rule_switched_on_is_tightening(completion):
                  "CONTRACT_TIGHTENED")
 
 
+@pytest.mark.requirement("R11")
 def test_r11_and_r12_are_not_checked_when_only_the_named_version_is_supplied(completion):
     contracts = history(version(None))
     assert rules.r11_contract_not_tightened(completion, contracts=contracts).status == \
@@ -653,6 +709,7 @@ def test_r11_and_r12_are_not_checked_when_only_the_named_version_is_supplied(com
         NOT_CHECKED
 
 
+@pytest.mark.requirement("AR-10", "R11")
 def test_r11_the_order_the_caller_lists_versions_in_does_not_decide(completion):
     """A tightened current version listed first is still the current one."""
     tight = terms_doc()
@@ -666,20 +723,24 @@ def test_r11_the_order_the_caller_lists_versions_in_does_not_decide(completion):
                  "CONTRACT_TIGHTENED")
 
 
+@pytest.mark.requirement("R11")
 def test_r11_repeated_sequence_numbers_leave_the_current_version_unknown(completion):
     contracts = history(version(None, number=7), version(terms_doc() | {"x": 1}, number=7))
     assert rules.r11_contract_not_tightened(completion, contracts=contracts).status == \
         NOT_CHECKED
 
 
+@pytest.mark.requirement("R12")
 def test_r12_the_current_contract_is_verifiable(completion, contracts):
     ok(rules.r12_contract_verifiable(completion, contracts=contracts))
 
 
+@pytest.mark.requirement("R12")
 def test_r12_an_older_contract_with_its_text_is_verifiable(completion):
     ok(rules.r12_contract_verifiable(completion, contracts=_older_and_current(lambda d: None)))
 
 
+@pytest.mark.requirement("R12")
 def test_r12_an_older_contract_without_its_text_fails_closed(completion):
     contracts = history(ContractVersion._without_text(CONTRACT_V7, number=6, version="v6"),
                         version(terms_doc() | {"x": 1}, number=7))
@@ -689,6 +750,7 @@ def test_r12_an_older_contract_without_its_text_fails_closed(completion):
                  "CONTRACT_UNVERIFIABLE")
 
 
+@pytest.mark.requirement("R12")
 def test_r12_without_the_current_text_fails_closed(completion):
     contracts = history(version(None, number=6), ContractVersion._without_text(
         "7" * 64, number=7, version="v7"))
@@ -704,16 +766,19 @@ def _extra_check(check_id="format"):
             "result": "PASSED"}
 
 
+@pytest.mark.requirement("R13")
 def test_r13_every_required_check_answered_once(completion, contracts):
     ok(rules.r13_results_cover_contract(completion, contracts=contracts))
 
 
+@pytest.mark.requirement("R13")
 def test_r13_an_undeclared_extra_result_is_refused(completion, contracts):
     completion["predicate"]["checks"].append(_extra_check())
     refused_with(rules.r13_results_cover_contract(completion, contracts=contracts),
                  "CHECK_NOT_IN_CONTRACT")
 
 
+@pytest.mark.requirement("R13")
 def test_r13_a_pass_under_a_contract_with_no_checks_is_refused(completion):
     doc = terms_doc()
     doc["checks"] = []
@@ -725,18 +790,21 @@ def test_r13_a_pass_under_a_contract_with_no_checks_is_refused(completion):
     refused_with(result, "CHECK_NOT_IN_CONTRACT")
 
 
+@pytest.mark.requirement("R13")
 def test_r13_a_required_check_with_no_result(completion, contracts):
     completion["predicate"]["checks"].pop()
     refused_with(rules.r13_results_cover_contract(completion, contracts=contracts),
                  "RESULTS_DO_NOT_COVER_REQUEST")
 
 
+@pytest.mark.requirement("R13")
 def test_r13_a_required_check_answered_twice(completion, contracts):
     completion["predicate"]["checks"].append(copy.deepcopy(completion["predicate"]["checks"][0]))
     refused_with(rules.r13_results_cover_contract(completion, contracts=contracts),
                  "RESULTS_DO_NOT_COVER_REQUEST")
 
 
+@pytest.mark.requirement("R13")
 def test_r13_only_an_unrelated_check_answered(completion, contracts):
     completion["predicate"]["checks"] = [_extra_check("unrelated")]
     result = rules.r13_results_cover_contract(completion, contracts=contracts)
@@ -744,12 +812,14 @@ def test_r13_only_an_unrelated_check_answered(completion, contracts):
     refused_with(result, "CHECK_NOT_IN_CONTRACT")
 
 
+@pytest.mark.requirement("R13")
 def test_r13_same_id_different_definition(completion, contracts):
     completion["predicate"]["checks"][0]["definition"]["digest"]["sha256"] = "4" * 64
     refused_with(rules.r13_results_cover_contract(completion, contracts=contracts),
                  "CHECK_DEFINITION_MISMATCH")
 
 
+@pytest.mark.requirement("R13")
 def test_r13_without_the_named_contract_text_nothing_is_claimed(completion):
     result = rules.r13_results_cover_contract(
         completion, contracts=history(ContractVersion._without_text(CONTRACT_V7, version="v7")))
@@ -758,16 +828,19 @@ def test_r13_without_the_named_contract_text_nothing_is_claimed(completion):
 
 # -- R14 no check definition from the tree under test ------------------------------------
 
+@pytest.mark.requirement("R14")
 def test_r14_definitions_from_the_contract_pass(completion):
     ok(rules.r14_check_sources(completion))
 
 
+@pytest.mark.requirement("R14")
 def test_r14_a_definition_from_the_base_revision_passes(completion):
     ann = completion["predicate"]["checks"][0]["definition"]["annotations"]
     ann["source"] = "base-revision"
     ok(rules.r14_check_sources(completion))
 
 
+@pytest.mark.requirement("R14")
 @pytest.mark.parametrize("source", ["tree", "working-copy", None, ""])
 def test_r14_a_definition_from_anywhere_else_is_untrusted(completion, source):
     ann = completion["predicate"]["checks"][1]["definition"]["annotations"]
@@ -780,35 +853,42 @@ def test_r14_a_definition_from_anywhere_else_is_untrusted(completion, source):
 
 # -- R15 result, checks and reason codes agree -------------------------------------------
 
+@pytest.mark.requirement("R15")
 def test_r15_a_consistent_pass(completion):
     ok(rules.r15_result_consistency(completion))
 
 
+@pytest.mark.requirement("R15")
 def test_r15_a_consistent_failure(refusal):
     ok(rules.r15_result_consistency(refusal))
 
 
+@pytest.mark.requirement("R15")
 def test_r15_a_pass_with_no_checks(completion):
     completion["predicate"]["checks"] = []
     refused_with(rules.r15_result_consistency(completion), "NO_CHECK_RESULTS")
 
 
+@pytest.mark.requirement("R15")
 @pytest.mark.parametrize("outcome", ["FAILED", "UNAVAILABLE"])
 def test_r15_a_pass_with_a_check_that_did_not_pass(completion, outcome):
     completion["predicate"]["checks"][1]["result"] = outcome
     refused_with(rules.r15_result_consistency(completion), "RESULTS_CONTRADICT_STATUS")
 
 
+@pytest.mark.requirement("R15")
 def test_r15_a_pass_with_a_reason_code(completion):
     completion["predicate"]["reasonCodes"] = ["VERIFY_FAILED"]
     refused_with(rules.r15_result_consistency(completion), "REASON_CODES_INCONSISTENT")
 
 
+@pytest.mark.requirement("R15")
 def test_r15_a_failure_without_a_reason_code(refusal):
     refusal["predicate"]["reasonCodes"] = []
     refused_with(rules.r15_result_consistency(refusal), "REASON_CODES_INCONSISTENT")
 
 
+@pytest.mark.requirement("R15")
 def test_r15_an_unknown_result(completion):
     completion["predicate"]["result"] = "WARNED"
     refused_with(rules.r15_result_consistency(completion), "RESULTS_CONTRADICT_STATUS")
@@ -816,15 +896,18 @@ def test_r15_an_unknown_result(completion):
 
 # -- R16 clean copy at level 1 and 2 -----------------------------------------------------
 
+@pytest.mark.requirement("R16")
 def test_r16_level_1_on_a_clean_copy(completion):
     ok(rules.r16_clean_copy(completion))
 
 
+@pytest.mark.requirement("R16")
 def test_r16_early_warning_may_run_in_the_working_folder(completion):
     completion["predicate"]["assurance"].update(level="early-warning", cleanCopy=False)
     ok(rules.r16_clean_copy(completion))
 
 
+@pytest.mark.requirement("R16")
 @pytest.mark.parametrize("level", ["level-1", "level-2"])
 @pytest.mark.parametrize("clean", [False, None, "true", 1])
 def test_r16_level_1_and_2_need_clean_copy_true(completion, level, clean):
@@ -832,6 +915,7 @@ def test_r16_level_1_and_2_need_clean_copy_true(completion, level, clean):
     refused_with(rules.r16_clean_copy(completion), "NOT_CLEAN_COPY")
 
 
+@pytest.mark.requirement("R15")
 def test_r15_reason_codes_must_be_issuer_codes(refusal):
     refusal["predicate"]["reasonCodes"] = ["NONCE_REUSED"]
     refused_with(rules.r15_result_consistency(refusal), "REASON_CODES_INCONSISTENT")
@@ -841,6 +925,7 @@ def test_r15_reason_codes_must_be_issuer_codes(refusal):
 
 # -- R17 identifiers in the restricted character set ------------------------------------
 
+@pytest.mark.requirement("R17")
 def test_r17_the_example_identifiers_pass(completion, enrollment, acceptance, contracts):
     ok(rules.r17_identifiers(completion, enrollment=enrollment, acceptance=acceptance,
                              contracts=contracts))
@@ -859,6 +944,7 @@ def test_r17_the_example_identifiers_pass(completion, enrollment, acceptance, co
     ("contract version with $", ["contract", "version"], "v7$x"),
     ("software version with a quote", ["issuer", "software", "example-gate"], "1'2"),
 ])
+@pytest.mark.requirement("R17")
 def test_r17_an_identifier_outside_the_rule_is_refused(completion, label, path, value):
     node = completion["predicate"]
     for key in path[:-1]:
@@ -867,6 +953,7 @@ def test_r17_an_identifier_outside_the_rule_is_refused(completion, label, path, 
     refused_with(rules.r17_identifiers(completion), "IDENTIFIER_INVALID")
 
 
+@pytest.mark.requirement("R17")
 def test_r17_an_enrolled_repository_outside_the_rule_is_refused(completion, enrollment):
     enrollment["predicate"]["repositories"].append("example-org/;rm -rf ~")
     refused_with(rules.r17_identifiers(completion, enrollment=enrollment), "IDENTIFIER_INVALID")
@@ -881,14 +968,17 @@ def r18(completion, **kwargs):
     return rules.r18_nonce(completion, **kwargs)
 
 
+@pytest.mark.requirement("R18")
 def test_r18_a_fresh_nonce_issued_for_this_repository_and_tree(completion, nonce_record):
     ok(r18(completion, nonce_record=nonce_record))
 
 
+@pytest.mark.requirement("R18")
 def test_r18_resubmitting_the_same_completion_is_not_reuse(completion, nonce_record):
     ok(r18(completion, nonce_record=nonce_record._replace(consumed_by=COMPLETION_DIGEST)))
 
 
+@pytest.mark.requirement("R18")
 @pytest.mark.parametrize("field,value", [
     ("nonce", "A" * 43), ("plane_id", OTHER_PLANE),
     ("repository", "example-org/other"), ("tree", "0" * 40),
@@ -899,6 +989,7 @@ def test_r18_a_nonce_not_issued_for_this_receipt_is_unknown(completion, nonce_re
                  "NONCE_UNKNOWN")
 
 
+@pytest.mark.requirement("R18")
 def test_r18_a_nonce_from_another_plane_is_unknown_even_offline(completion, acceptance,
                                                                 contracts):
     completion["predicate"]["plane"]["id"] = OTHER_PLANE
@@ -907,37 +998,44 @@ def test_r18_a_nonce_from_another_plane_is_unknown_even_offline(completion, acce
                  "NONCE_UNKNOWN")
 
 
+@pytest.mark.requirement("R18")
 def test_r18_no_record_and_no_acceptance_is_not_checked(completion):
     # Never ok: the verdict refuses a receipt without an acceptance through R22.
     assert r18(completion).status == NOT_CHECKED
 
 
+@pytest.mark.requirement("R18")
 def test_r18_a_nonce_used_by_another_completion_is_reused(completion, nonce_record):
     refused_with(r18(completion, nonce_record=nonce_record._replace(consumed_by="e" * 64)),
                  "NONCE_REUSED")
 
 
+@pytest.mark.requirement("R18")
 def test_r18_a_nonce_past_its_lifetime_is_expired(completion, nonce_record):
     refused_with(r18(completion, nonce_record=nonce_record,
                      time_verified=TIME_VERIFIED + timedelta(hours=1)), "NONCE_EXPIRED")
 
 
+@pytest.mark.requirement("R18")
 def test_r18_reused_and_expired_reports_both(completion, nonce_record):
     result = r18(completion, nonce_record=nonce_record._replace(consumed_by="e" * 64),
                  time_verified=TIME_VERIFIED + timedelta(hours=1))
     assert set(result.codes) == {"NONCE_REUSED", "NONCE_EXPIRED"}
 
 
+@pytest.mark.requirement("R18")
 def test_r18_the_lifetime_may_be_raised_up_to_a_day(completion, nonce_record):
     ok(r18(completion, nonce_record=nonce_record._replace(lifetime=timedelta(hours=24)),
            time_verified=TIME_VERIFIED + timedelta(hours=20)))
 
 
+@pytest.mark.requirement("R18")
 def test_r18_a_lifetime_beyond_a_day_is_capped(completion, nonce_record):
     refused_with(r18(completion, nonce_record=nonce_record._replace(lifetime=timedelta(days=30)),
                      time_verified=TIME_VERIFIED + timedelta(hours=25)), "NONCE_EXPIRED")
 
 
+@pytest.mark.requirement("R18")
 def test_r18_offline_the_nonce_must_equal_the_acceptance_nonce(completion, acceptance,
                                                                contracts):
     ok(r18(completion, acceptance=acceptance, contracts=contracts))
@@ -945,12 +1043,14 @@ def test_r18_offline_the_nonce_must_equal_the_acceptance_nonce(completion, accep
     refused_with(r18(completion, acceptance=acceptance, contracts=contracts), "NONCE_UNKNOWN")
 
 
+@pytest.mark.requirement("R18")
 def test_r18_offline_the_plane_accepted_within_the_nonce_lifetime(completion, acceptance,
                                                                   contracts):
     acceptance["predicate"][ZTIP + "nonceIssuedOn"] = "2026-12-03T13:00:00Z"
     refused_with(r18(completion, acceptance=acceptance, contracts=contracts), "NONCE_EXPIRED")
 
 
+@pytest.mark.requirement("R18")
 def test_r18_offline_without_the_named_contract_the_lifetime_is_not_checked(completion,
                                                                            acceptance):
     assert r18(completion, acceptance=acceptance).status == NOT_CHECKED
@@ -965,15 +1065,18 @@ def r19(completion, **kwargs):
     return rules.r19_times(completion, **kwargs)
 
 
+@pytest.mark.requirement("R19")
 def test_r19_ordered_times_between_the_nonce_and_the_acceptance(completion):
     ok(r19(completion, now=NOW))
 
 
+@pytest.mark.requirement("R19")
 def test_r19_within_five_minutes_of_skew_is_allowed(completion):
     ok(r19(completion, time_verified=TIME_VERIFIED - timedelta(minutes=4)))
     ok(r19(completion, nonce_issued_at=datetime(2026, 12, 3, 15, 9, 0, tzinfo=timezone.utc)))
 
 
+@pytest.mark.requirement("R19")
 @pytest.mark.parametrize("label", [
     "started after finished", "finished after issued", "issued after the plane verified",
     "issued before the nonce", "issued in 1999", "not a time", "offset not UTC",
@@ -1009,6 +1112,7 @@ def test_r19_times_out_of_order_or_outside_the_planes_times(completion, label):
     refused_with(r19(completion, **kwargs), "TIME_INVALID")
 
 
+@pytest.mark.requirement("R19")
 def test_r19_without_the_planes_times_only_the_order_is_checked(completion):
     assert rules.r19_times(completion, nonce_issued_at=None, time_verified=None).status == \
         NOT_CHECKED
@@ -1024,10 +1128,12 @@ def test_parse_time_refuses_rather_than_truncates():
 
 # -- R20 issuer profile at least the contract minimum ----------------------------------
 
+@pytest.mark.requirement("R20")
 def test_r20_profile_meets_the_minimum(completion, contracts):
     ok(rules.r20_issuer_profile(completion, contracts=contracts))
 
 
+@pytest.mark.requirement("R20")
 def test_r20_profile_below_the_minimum(completion):
     doc = terms_doc()
     doc["minIssuerProfile"] = 2
@@ -1035,6 +1141,7 @@ def test_r20_profile_below_the_minimum(completion):
                  "ISSUER_PROFILE_TOO_OLD")
 
 
+@pytest.mark.requirement("R20")
 @pytest.mark.parametrize("profile", [1.0, True, "1", None])
 def test_r20_a_profile_that_is_not_a_json_integer_is_refused(completion, contracts, profile):
     completion["predicate"]["issuer"]["profile"] = profile
@@ -1051,18 +1158,22 @@ def r21(completion, **kwargs):
     return rules.r21_enforcement(completion, **kwargs)
 
 
+@pytest.mark.requirement("R21")
 def test_r21_the_worked_contract_requires_enforcement():
     assert v7().terms.require_enforcement is True
 
 
+@pytest.mark.requirement("R21")
 def test_r21_continuous_enforcement_over_the_session_online(completion, session_record):
     ok(r21(completion, session_record=session_record))
 
 
+@pytest.mark.requirement("R21")
 def test_r21_continuous_enforcement_over_the_session_offline(completion, acceptance):
     ok(r21(completion, acceptance=acceptance))
 
 
+@pytest.mark.requirement("R21")
 def test_r21_not_required_and_absent_passes(completion):
     doc = terms_doc()
     doc["requireEnforcement"] = False
@@ -1072,26 +1183,31 @@ def test_r21_not_required_and_absent_passes(completion):
     ok(r21(completion, contracts=history(loose), acceptance=None))
 
 
+@pytest.mark.requirement("R21")
 def test_r21_required_and_missing(completion, session_record):
     del completion["predicate"]["enforcement"]
     refused_with(r21(completion, session_record=session_record),
                  "ENFORCEMENT_EVIDENCE_MISSING")
 
 
+@pytest.mark.requirement("R21")
 def test_r21_the_plane_named_no_session(completion, acceptance):
     del acceptance["predicate"][ZTIP + "session"]
     refused_with(r21(completion, acceptance=acceptance), "ENFORCEMENT_EVIDENCE_MISSING")
 
 
+@pytest.mark.requirement("R21")
 def test_r21_evidence_for_another_session(completion, session_record):
     refused_with(r21(completion, session_record=session_record._replace(session_id="other")),
                  "ENFORCEMENT_EVIDENCE_MISSING")
 
 
+@pytest.mark.requirement("R21")
 def test_r21_without_any_plane_record_of_the_session_is_not_checked(completion):
     assert r21(completion).status == NOT_CHECKED
 
 
+@pytest.mark.requirement("R21")
 @pytest.mark.parametrize("label", [
     "a gap", "starts after the session started", "starts after the check run",
     "ends before the check run", "issuer says not continuous", "gaps written as 0.0",
@@ -1114,6 +1230,7 @@ def test_r21_evidence_that_does_not_cover_the_session(completion, session_record
     refused_with(r21(completion, session_record=session_record), "ENFORCEMENT_NOT_CONTINUOUS")
 
 
+@pytest.mark.requirement("R21")
 def test_r21_work_before_the_session_started_is_not_covered(completion, session_record):
     """The plane minted the session later than the gate claims coverage from: the
     block covers the session, so it passes; the earlier work is outside it, as the
@@ -1124,24 +1241,29 @@ def test_r21_work_before_the_session_started_is_not_covered(completion, session_
 
 # -- R22 the acceptance line agrees ------------------------------------------------------
 
+@pytest.mark.requirement("R22")
 def test_r22_an_acceptance_that_names_lines_1_and_2(completion, acceptance, contracts,
                                                     nonce_record, session_record):
     ok(r22(completion, acceptance, contracts=contracts, nonce_record=nonce_record,
            session_record=session_record))
 
 
+@pytest.mark.requirement("R22")
 def test_r22_no_acceptance(completion):
     refused_with(r22(completion, None), "ACCEPTANCE_MISSING")
 
 
+@pytest.mark.requirement("R22")
 def test_r22_no_completion_is_refused(acceptance):
     refused_with(r22(None, acceptance), "ACCEPTANCE_MISMATCH")
 
 
+@pytest.mark.requirement("R22")
 def test_r22_without_the_completion_digest_it_is_not_checked(completion, acceptance):
     assert r22(completion, acceptance, completion_digest=None).status == NOT_CHECKED
 
 
+@pytest.mark.requirement("R22")
 @pytest.mark.parametrize("label", [
     "another subject", "another completion", "enrollment not named", "another policy",
     "another plane", "not the expected plane", "passed over a failed completion",
@@ -1194,12 +1316,14 @@ def test_r22_an_acceptance_that_does_not_match(completion, acceptance, contracts
     refused_with(r22(completion, acceptance, **kwargs), "ACCEPTANCE_MISMATCH")
 
 
+@pytest.mark.requirement("R22")
 def test_r22_the_refusal_example_is_a_matching_failed_summary(refusal, refusal_acceptance):
     receipt = parse((EXAMPLES / "receipt-level-1-refusal.intoto.jsonl").read_bytes())
     ok(r22(refusal, refusal_acceptance, completion_digest=receipt.digest("completion"),
            enrollment_digest=receipt.digest("enrollment"), contracts=history(v7())))
 
 
+@pytest.mark.requirement("R22")
 def test_r22_a_failed_completion_needs_completion_failed_in_the_summary(
         refusal, refusal_acceptance):
     receipt = parse((EXAMPLES / "receipt-level-1-refusal.intoto.jsonl").read_bytes())
@@ -1220,6 +1344,7 @@ def _summary(acceptance, when, result):
 _R23_NOW = datetime(2026, 12, 3, 17, 0, 0, tzinfo=timezone.utc)
 
 
+@pytest.mark.requirement("R23")
 def test_r23_the_newest_acceptance_decides_and_failures_are_counted(acceptance):
     others = [_summary(acceptance, "2026-12-03T14:00:00Z", "FAILED"),
               _summary(acceptance, "2026-12-03T14:30:00Z", "FAILED")]
@@ -1228,6 +1353,7 @@ def test_r23_the_newest_acceptance_decides_and_failures_are_counted(acceptance):
     assert "passed after 2 failures" in result.detail
 
 
+@pytest.mark.requirement("R23")
 def test_r23_a_newer_failure_overrides_an_older_pass(acceptance):
     others = [_summary(acceptance, "2026-12-03T16:00:00Z", "FAILED")]
     result = refused_with(rules.r23_receipt_history(acceptance, others=others),
@@ -1235,6 +1361,7 @@ def test_r23_a_newer_failure_overrides_an_older_pass(acceptance):
     assert result.facts["decided"] == "FAILED"
 
 
+@pytest.mark.requirement("R23")
 def test_r23_a_receipt_whose_own_acceptance_failed_is_decided_failed(refusal_acceptance):
     # The receipt's own FAILED acceptance decides: the rule says so in its facts and
     # the verdict refuses with the plane's codes (tests/test_v2_verdict.py).
@@ -1242,53 +1369,63 @@ def test_r23_a_receipt_whose_own_acceptance_failed_is_decided_failed(refusal_acc
     assert result.facts["decided"] == "FAILED"
 
 
+@pytest.mark.requirement("R23")
 def test_r23_a_newer_failed_acceptance_decides_the_tree_failed(acceptance):
     others = [_summary(acceptance, "2026-12-03T15:30:00Z", "FAILED")]
     refused_with(rules.r23_receipt_history(acceptance, others=others), "TREE_DECIDED_FAILED")
 
 
+@pytest.mark.requirement("R23")
 def test_r23_two_newest_with_different_results_conflict(acceptance):
     others = [_summary(acceptance, "2026-12-03T15:04:43Z", "FAILED")]
     refused_with(rules.r23_receipt_history(acceptance, others=others), "CONFLICTING_RECEIPTS")
 
 
+@pytest.mark.requirement("R23")
 def test_r23_an_unreadable_time_conflicts(acceptance):
     others = [_summary(acceptance, "later", "PASSED")]
     refused_with(rules.r23_receipt_history(acceptance, others=others), "CONFLICTING_RECEIPTS")
 
 
+@pytest.mark.requirement("R23")
 def test_r23_an_acceptance_for_another_tree_is_not_history(acceptance):
     other = _summary(acceptance, "2026-12-03T16:00:00Z", "PASSED")
     other["subject"] = [{"digest": {"gitTree": "0" * 40}}]
     refused_with(rules.r23_receipt_history(acceptance, others=[other]), "CONFLICTING_RECEIPTS")
 
 
+@pytest.mark.requirement("R23")
 def test_r23_without_an_acceptance_nothing_is_decided():
     assert rules.r23_receipt_history(None).status == NOT_CHECKED
 
 
 # -- R24 legacy unsigned receipts --------------------------------------------------------
 
+@pytest.mark.requirement("R24")
 def test_r24_a_signed_receipt_is_not_legacy():
     ok(rules.r24_legacy_receipt(is_legacy=False, newly_shipped=True, now=NOW))
 
 
+@pytest.mark.requirement("R24")
 def test_r24_a_stored_legacy_pass_counts_during_the_grace():
     ok(rules.r24_legacy_receipt(is_legacy=True, newly_shipped=False,
                                 grace_ends=NOW + timedelta(days=14), now=NOW))
 
 
+@pytest.mark.requirement("R24")
 def test_r24_a_stored_legacy_pass_stops_counting_after_the_grace():
     refused_with(rules.r24_legacy_receipt(is_legacy=True, newly_shipped=False,
                                           grace_ends=NOW, now=NOW), "LEGACY_UNSIGNED")
 
 
+@pytest.mark.requirement("R24")
 def test_r24_a_newly_shipped_legacy_receipt_is_refused_even_in_the_grace():
     refused_with(rules.r24_legacy_receipt(is_legacy=True, newly_shipped=True,
                                           grace_ends=NOW + timedelta(days=14), now=NOW),
                  "LEGACY_UNSIGNED")
 
 
+@pytest.mark.requirement("R24")
 def test_r24_no_grace_means_no_legacy_receipt_counts():
     refused_with(rules.r24_legacy_receipt(is_legacy=True, newly_shipped=False, now=NOW),
                  "LEGACY_UNSIGNED")
@@ -1299,31 +1436,37 @@ def test_r24_no_grace_means_no_legacy_receipt_counts():
 LINT_OUTPUT = (EXAMPLES / "material" / "lint-output-refusal.txt").read_bytes()
 
 
+@pytest.mark.requirement("R25")
 def test_r25_a_matching_output(refusal):
     ok(rules.r25_check_outputs(refusal, outputs={"lint": LINT_OUTPUT}))
 
 
+@pytest.mark.requirement("R25")
 @pytest.mark.parametrize("outputs", [None, {}])
 def test_r25_a_kept_output_not_supplied_is_not_checked(refusal, outputs):
     assert rules.r25_check_outputs(refusal, outputs=outputs).status == NOT_CHECKED
 
 
+@pytest.mark.requirement("R25")
 def test_r25_when_no_check_kept_an_output_it_says_so(completion):
     result = ok(rules.r25_check_outputs(completion, outputs=None))
     assert "nothing could be compared" in result.detail
 
 
+@pytest.mark.requirement("R25")
 def test_r25_an_output_that_does_not_match(refusal):
     refused_with(rules.r25_check_outputs(refusal, outputs={"lint": b"all good\n"}),
                  "EVIDENCE_DIGEST_MISMATCH")
 
 
+@pytest.mark.requirement("R25")
 def test_r25_an_output_for_a_check_that_kept_none(refusal):
     refused_with(rules.r25_check_outputs(refusal, outputs={"lint": LINT_OUTPUT,
                                                            "unit-tests": b"ok\n"}),
                  "EVIDENCE_DIGEST_MISMATCH")
 
 
+@pytest.mark.requirement("R25")
 def test_r25_an_output_for_a_check_that_was_not_run(refusal):
     refused_with(rules.r25_check_outputs(refusal, outputs={"lint": LINT_OUTPUT, "ghost": b"x"}),
                  "EVIDENCE_DIGEST_MISMATCH")

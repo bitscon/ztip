@@ -46,6 +46,7 @@ def sha256(data):
 
 # -- strict JSON -------------------------------------------------------------------
 
+@pytest.mark.requirement("RF-3")
 @pytest.mark.parametrize("text", [
     b'{"result": "FAILED", "result": "PASSED"}',
     b'{"a": {"b": 1, "b": 1}}',
@@ -82,6 +83,7 @@ def test_the_example_receipt_reads_cleanly():
     assert [line.kind for line in receipt.lines] == ["enrollment", "completion", "acceptance"]
 
 
+@pytest.mark.requirement("RF-1")
 def test_a_line_digest_is_sha256_of_its_exact_bytes_without_the_lf():
     receipt = parse(PASS)
     raw_lines = PASS.split(b"\n")[:-1]

@@ -12,7 +12,7 @@ generated from it by `scripts/generate-identifier-schema.py`; a test fails if th
 |---|---|---|---|
 | Name part: check id, session id, agent name | ASCII letters, digits, `.` `_` `-`; the first character a letter or digit | 1 to 128 | `namePart` |
 | Repository | segments joined by `/`; a segment is ASCII letters, digits, `.` `_` `-`, starts with a letter, a digit or `.` (so `org/.github` and `user/.dotfiles` are valid), and is never made of dots only (`.`, `..`, `...` are refused); no empty segment | 1 to 256 | `repositoryName` |
-| Gate id | a name part that may also carry `~` (the hashed form `gate~slug~hash` must fit) | 1 to 128 | `gateId` |
+| Gate id | a name part that may also carry `~` (so that the hashed form `gate~slug~hash` fits) | 1 to 128 | `gateId` |
 | Event kind | lowercase letters, digits, `_` | 1 to 64 | `eventKind` |
 | Key-signed issuer id | `zti-gate:` followed by a gate id | | `gateIssuerId` |
 | Version label: `contract.version`, software and plane versions | ASCII letters, digits, `.` `_` `-` `+` `~`; the first character a letter or digit | 1 to 64 | `label` |
@@ -42,8 +42,8 @@ schemas to list the same fields.
 
 ## One definition for the protocol and the product
 
-The repository-name rule here is the one the product's own name check must apply,
-character for character, including the leading-dot change that admits `org/.github`. The
+The repository-name rule here is the one the product's own name check applies, character
+for character, including the leading-dot change that admits `org/.github`. The
 single definition is `REPOSITORY` in `ztip/v2/identifiers.py` (with its schema projection
 `repositoryName`); an implementation that checks names elsewhere copies it from there and
 tests itself against the identifier table in `tests/test_v2_statements.py`.

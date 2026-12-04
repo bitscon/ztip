@@ -56,6 +56,7 @@ CONTAINERS = ([], {}, [[]], {"a": {}})
 
 # -- MEDIUM: a receipt can never reach the internal-error path ---------------------------------
 
+@pytest.mark.requirement("AR-1", "R0")
 @pytest.mark.parametrize("value", NOT_STRINGS, ids=repr)
 @pytest.mark.parametrize("route", ROUTES)
 def test_a_binding_type_that_is_not_a_string_is_a_coded_refusal(route, value):
@@ -109,6 +110,7 @@ def _set(node, path, value):
     node[path[-1]] = value
 
 
+@pytest.mark.requirement("AR-1")
 @pytest.mark.parametrize("route", ROUTES)
 def test_every_statement_node_set_to_a_list_or_an_object_never_raises(route):
     base = S.passing(route, "sha1")
@@ -126,6 +128,7 @@ def test_every_statement_node_set_to_a_list_or_an_object_never_raises(route):
     assert runs > 300
 
 
+@pytest.mark.requirement("AR-1")
 @pytest.mark.parametrize("route", ("level-1", "plane-witnessed", "public-good"))
 def test_every_contract_and_revocation_list_node_set_to_another_type_never_raises(route):
     from ztip.v2.model import ContractVersion
@@ -445,6 +448,7 @@ PADDED = {
 }
 
 
+@pytest.mark.requirement("VF-1")
 @pytest.mark.parametrize("kind", ["completion", "enrollment", "acceptance"])
 def test_padding_in_any_field_never_starts_a_terminal_row_with_a_verdict_word(kind):
     base = S.level1("sha1")
@@ -527,6 +531,7 @@ def _argvs(files):
     }
 
 
+@pytest.mark.requirement("VF-2")
 @pytest.mark.parametrize("on", ["write", "flush"])
 @pytest.mark.parametrize("failure", sorted(FAILURES))
 def test_every_output_failure_exits_5(tmp_path, failure, on):
@@ -634,6 +639,7 @@ def _acceptance(when: datetime, result: str = "PASSED"):
     return a
 
 
+@pytest.mark.requirement("R23")
 @pytest.mark.parametrize("result", ["PASSED", "FAILED"])
 def test_another_acceptance_dated_in_the_future_is_refused_and_never_decides(result):
     own = _acceptance(CLOCK - timedelta(hours=1))
@@ -684,6 +690,7 @@ def test_r23_lists_time_invalid_in_the_rule_table_and_the_document():
 
 # -- RULING: mixed-order keys, a stated limit and the issuer's duty ----------------------------
 
+@pytest.mark.requirement("GK-5")
 def test_the_documents_state_the_mixed_order_limit_and_the_issuers_duty():
     gate = " ".join((DOCS / "gate-key-v1.md").read_text("utf-8").split())
     assert "MUST generate or accept only keys in the prime-order subgroup" in gate

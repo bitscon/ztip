@@ -21,7 +21,7 @@ plane needs no certificate authority.
 ## Subject
 
 Exactly one subject: `{"digest": {"sha256": "<hex>"}}`, the SHA-256 of the raw 32-byte
-public key. It must equal the SHA-256 of `key.publicKey` (R5). Other digest algorithms
+public key; R5 refuses any other than the SHA-256 of `key.publicKey`. Other digest algorithms
 beside `sha256` are ignored.
 
 ## Fields
@@ -29,29 +29,29 @@ beside `sha256` are ignored.
 | Field | Required | Meaning |
 |---|---|---|
 | `gate` | yes | The gate this key belongs to. |
-| `gate.id` | yes | The gate id, restricted characters ([identifiers](identifiers.md)). The completion's `issuer.id` must be `zti-gate:` followed by this id (R7). |
+| `gate.id` | yes | The gate id, restricted characters ([identifiers](identifiers.md)). R7 refuses a completion whose `issuer.id` is not `zti-gate:` followed by this id. |
 | `key` | yes | The public key. |
 | `key.algorithm` | yes | `ed25519`. |
 | `key.publicKey` | yes | The raw 32-byte public key, standard base64 with padding. Never a small-order or non-canonical encoding (below). |
 | `key.keyId` | yes | `SHA256:<hex>`, the subject digest, the same form as the evidence-pack fingerprint. A `keyid` in a DSSE envelope only narrows the search for a key; it never decides. |
-| `repositories` | yes | The repository names this key may issue completions for, restricted characters. The completion's `repository.name` must be one of them (R7). |
+| `repositories` | yes | The repository names this key may issue completions for, restricted characters. R7 refuses a completion whose `repository.name` is not one of them. |
 | `ceiling` | yes | `early-warning` or `level-1`: the highest level a completion signed by this key may claim (R8). An enrolled key never reaches `level-2`. |
 | `posture` | with ceiling `level-1` | The result of the separate-account check the plane relied on. |
 | `posture.result` | yes, in the block | `PASSED` or `FAILED`. Anything but `PASSED` makes the ceiling `early-warning` whatever `ceiling` says (R8). |
 | `posture.checkedOn` | yes, in the block | When the posture was last checked. |
 | `posture.reportDigest` | no | `{"sha256": ...}` of the posture report. |
 | `plane` | yes | The plane that enrolled the key. |
-| `plane.id` | yes | The plane's stable id, `urn:uuid:...`. Must be the plane the verifier trusts (R7). |
+| `plane.id` | yes | The plane's stable id, `urn:uuid:...`: the plane the verifier trusts, or R7 refuses. |
 | `validFrom` | yes | Start of the enrollment's validity. |
 | `validUntil` | yes | End of the enrollment's validity. Ninety days after `validFrom` by default; renewed with proof of possession. Judged at the plane's `timeVerified`, never at a time the gate wrote: outside the window the key is refused `KEY_EXPIRED` (R3). |
 | `issuedOn` | yes | When the plane signed this enrollment; no later than `timeVerified` (R3). |
 
 Times are RFC 3339, UTC, `Z` suffix. Unknown fields are ignored.
 
-## Keys that must never be enrolled
+## Keys never to be enrolled
 
-A plane MUST NOT enroll a small-order or non-canonical Ed25519 public key, and a verifier
-MUST refuse one wherever a key is loaded or named. With a small-order key enrolled (the
+A plane MUST NOT enroll a small-order or non-canonical Ed25519 public key. [GK-1] A verifier
+MUST refuse one wherever a key is loaded or named. [GK-2] With a small-order key enrolled (the
 identity point's encoding, for one), the signature made of the identity's encoding and 32
 zero bytes verifies for any message under RFC 8032's check, and common Ed25519 libraries
 accept such a key; a non-canonical encoding (a y coordinate at or above 2^255 - 19, or
@@ -65,11 +65,12 @@ The vectors `refuse-key-invalid-*` enroll the identity point.
 
 A table cannot catch a mixed-order key: an honest key plus a small-order component, whose
 encoding is canonical and not one of the eight. So an enrolling plane MUST generate or accept
-only keys in the prime-order subgroup, and MUST require proof of possession at enrollment (a
-signature by the key over the plane's enrollment challenge). A verifier refuses the known
-small-order encodings and every non-canonical encoding; a verifier that can test subgroup
-membership with its library SHOULD refuse a mixed-order key. The reference verifier does not
-test it: it holds no curve arithmetic, and says so in its [known limits](verifier.md#known-limits).
+only keys in the prime-order subgroup. [GK-3] An enrolling plane MUST require proof of
+possession at enrollment (a signature by the key over the plane's enrollment challenge).
+[GK-4] A verifier refuses the known small-order encodings and every non-canonical encoding
+(GK-2). A verifier that can test subgroup membership with its library SHOULD refuse a
+mixed-order key. [GK-5] The reference verifier does not test it: it holds no curve
+arithmetic, and says so in its [known limits](verifier.md#known-limits).
 
 ## Worked example
 

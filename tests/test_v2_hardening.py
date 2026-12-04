@@ -163,6 +163,7 @@ def test_the_documents_say_which_levels_carry_a_repository_id():
 
 # -- strict JSON: numbers, depth, case-folded member names ----------------------------
 
+@pytest.mark.requirement("RF-5")
 @pytest.mark.parametrize("text", [
     "1e400", "-1e400", "1E400", "1.5e309", "1e-400", "-1e-400", "0.1e-999",
     "9007199254740992", "-9007199254740992", "123456789012345678901234567890",
@@ -185,6 +186,7 @@ def _nested(depth, opener="[", closer="]"):
     return opener * depth + closer * depth
 
 
+@pytest.mark.requirement("RF-6")
 @pytest.mark.parametrize("opener,closer,leaf", [("[", "]", ""), ("[", "]", "1"),
                                                 ('{"a":', "}", None)])
 def test_the_depth_limit_is_exact_on_both_sides(opener, closer, leaf):
@@ -213,6 +215,7 @@ def test_the_schema_validator_uses_the_same_exact_depth_limit():
                                                       with_extra(jsonio.MAX_DEPTH + 1)))
 
 
+@pytest.mark.requirement("RF-4")
 @pytest.mark.parametrize("text", [
     '{"result": "PASSED", "Result": "FAILED"}',
     '{"a": {"sha256": "x", "SHA256": "y"}}',

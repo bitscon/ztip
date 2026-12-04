@@ -1,10 +1,96 @@
-# ZTIP Conformance Draft
+# ZTIP Conformance
+
+This document has two parts. **ZTIP 2.0**, the signed receipt, is the current
+development draft; its requirements live in [`docs/v2`](docs/v2/), each with an
+identifier and the tests and vectors that prove it. **ZTIP 1.0-draft** follows below,
+unchanged and marked legacy: it governs the 1.x envelopes that `ztip verify` reads.
+
+## ZTIP 2.0 (development draft)
+
+### Where the requirements are
+
+Every normative statement of ZTIP 2.0 is in `docs/v2`: a sentence with a BCP 14 key word
+in capitals, carrying an identifier such as `[GK-2]`, or a numbered acceptance rule, `R0`
+to `R31` and `R22.signature`. [`docs/v2/conformance.md`](docs/v2/conformance.md) says how to
+read them, and [`docs/v2/conformance-index.json`](docs/v2/conformance-index.json) maps each
+identifier to its document and section, the rules and reason codes it names, the SHA-256
+of its text, and the vectors and tests that prove it. A check in the test suite and in the
+repository's workflow fails when a statement has no identifier, an identifier has no
+passing test or vector, a test or vector names an identifier that does not exist, a rule
+or reason code is in the code and not in the documents (or the reverse), or a normative
+sentence changed without its entry.
+
+### Three ways to conform
+
+A party conforms to ZTIP 2.0 in one or more roles. Each role is judged by what it
+produces or decides, against the identifiers below and the normative vectors.
+
+**As an issuer** (a gate at early warning or level 1, or a build server at level 2): every
+completion statement it signs, once the plane has filed it, passes the reference verifier,
+and every one it would not sign is not signed. Concretely: the completion matches its
+schema and the receipt file's form (R0, R1, R4, RF-1); exactly one subject, the tree the
+checks ran on (R5, R6); the repository named by its binding (R7); a level no higher than
+its key's ceiling (R8); results that answer exactly the named contract's checks, with
+definitions never from the tree under test (R13, R14, R15); a clean copy at level 1 and
+above (R16); restricted identifiers (R17); the plane's nonce, used once (R18); its times in
+order (R19); continuous enforcement evidence when the contract asks for it, from a gate
+only (R21); at level 2, a signing identity the contract allows (R26 to R30). An issuer that
+uses common in-toto or Sigstore tooling reads the subject itself (RF-8).
+
+**As a plane** (the acceptance issuer): it enrolls only keys it may (GK-1, GK-3, GK-4); it
+runs every rule before it signs an acceptance summary, and signs `PASSED` only when the
+verdict would be accepted (AR-2, R22); a `FAILED` acceptance carries the codes of every
+rule that refused, and `COMPLETION_FAILED` when the completion failed (AR-3, AR-4, R22); it
+serves contract versions by digest and names the current one in every acceptance (R9 to
+R12, AR-10); it witnesses level-2 builds on the `plane-witnessed` route as R31 requires;
+and it serves a signed revocation list that R3 accepts. Every receipt a plane files with a
+`PASSED` acceptance passes the reference verifier under that plane's trust anchors, and
+every normative refusal vector names a receipt a conforming plane would have filed
+`FAILED` with that code.
+
+**As a verifier**: it gives, for every normative vector, the verdict, the reason codes (as
+a set) and the exit code the manifest names. That is what `ztip conformance` checks
+([runner](docs/v2/conformance.md#the-runner-testing-another-implementation)), and it is
+every rule (R0 to R31, R22.signature), every `AR` statement on the verdict, the strict
+JSON and base64 statements (RF-2 to RF-7), the key statements (GK-2; GK-5 is a
+recommendation), and the verifier statements (VF-1 to VF-3). A verifier that implements
+only some routes claims those routes, and is run with `--route` for each.
+
+### Which vectors are normative
+
+Every vector in [`vectors/v2/manifest.json`](vectors/v2/manifest.json) with
+`"normative": true`: a passing receipt for early warning, level 1 and the `plane-witnessed`
+and `public-good` routes; one receipt for every acceptance reason code; and one for each
+settled ambiguity and ruling, each for a SHA-1 and a SHA-256 tree, with the inputs, verdict,
+codes and exit code each gives, and the identifiers each proves (`requirements`). The
+GitHub-route vectors (`incomplete-github-*`) are structure only and not normative: their
+signed timestamp is a placeholder until a timestamp-capable verifier exists.
+
+### Testing an implementation
+
+    ztip conformance --implementation "my-verifier verify" --vectors vectors/v2 --jobs 4
+
+The implementation is given each vector's receipt and the `ztip verify-receipt` flags the
+manifest names, then `--json`; it prints one JSON object with `verdict` and `codes` and
+exits 0, 1, 3 or 4 for `ACCEPTED`, `REFUSED`, `INCOMPLETE` and `PARTIAL` (CF-1 to CF-3). The
+runner prints one line per vector and a summary and exits 0 only when every vector passed.
+The reference verifier is the first implementation it was run against.
+
+---
+
+## Legacy: ZTIP 1.0-draft conformance
+
+> **Legacy.** This part is the ZTIP 1.0-draft conformance draft as it stood before ZTIP
+> 2.0. It governs 1.x envelopes and the `ztip verify` reader, which stays unchanged; it is
+> not a statement of ZTIP 2.0.
+
+### ZTIP Conformance Draft
 
 *Zero Trust Intelligence Protocol — What It Means to Be Compliant*
 
 ---
 
-## Status
+### Status
 
 **DRAFT — Conformance target for ZTIP `1.0-draft`.**
 
@@ -20,7 +106,7 @@ Do not build production certification processes against this draft.
 
 ---
 
-## Conformance Philosophy
+### Conformance Philosophy
 
 ZTIP conformance is grounded in the following non-negotiable principles:
 
@@ -52,14 +138,14 @@ record governs. The transport does not.
 
 ---
 
-## Conformance Levels
+### Conformance Levels
 
 ZTIP defines three conformance levels. Higher levels include the requirements of all lower
 levels. A conforming implementation must declare which level it targets.
 
 ---
 
-### Level 1 — Envelope Validator
+#### Level 1 — Envelope Validator
 
 An Envelope Validator can parse, validate, and report on the structural correctness of ZTIP
 envelopes. It does not need to evaluate policy, manage actor registrations, or process
@@ -103,7 +189,7 @@ not claim them.
 
 ---
 
-### Level 2 — Control Plane
+#### Level 2 — Control Plane
 
 A Level 2 Control Plane can manage the full transaction lifecycle: receive submissions,
 evaluate policy, authorize or reject transactions, issue authorization records, receive
@@ -166,7 +252,7 @@ receipts, and maintain an auditable record.
 
 ---
 
-### Level 3 — Governed Executor / Runtime
+#### Level 3 — Governed Executor / Runtime
 
 A Level 3 Governed Executor is a target actor, runtime, or execution system that performs
 work on behalf of governed transactions. It is the entity at the trust boundary where
@@ -210,7 +296,7 @@ governance is finally enforced by either accepting or refusing action.
 
 ---
 
-## Required Invariants
+### Required Invariants
 
 The following invariants are mandatory for all conforming implementations at all levels.
 Violation of any invariant makes an implementation non-conforming.
@@ -242,7 +328,7 @@ These invariants are not configurable. They are not defaults. They are protocol 
 
 ---
 
-## Role and Capability Conformance
+### Role and Capability Conformance
 
 Roles are governance classifications defined by the ZTIP protocol. A conforming implementation
 must enforce the following:
@@ -258,7 +344,7 @@ must enforce the following:
 - A transaction requesting a capability not registered for the target actor must be rejected
   with `CAPABILITY_MISSING`.
 
-### Capability Namespacing Conformance
+#### Capability Namespacing Conformance
 
 Capability identifiers follow an open governed registry model. A conforming implementation must:
 
@@ -272,7 +358,7 @@ Capability identifiers follow an open governed registry model. A conforming impl
 - Allow control planes to restrict which extension namespaces are accepted within their
   deployment.
 
-### Profile Conformance
+#### Profile Conformance
 
 Action profiles follow the same open governed registry model. A conforming control plane must:
 
@@ -286,7 +372,7 @@ Action profiles follow the same open governed registry model. A conforming contr
 
 ---
 
-## Integrity Conformance
+### Integrity Conformance
 
 A conforming implementation must:
 
@@ -314,7 +400,7 @@ A conforming control plane must additionally:
 - Maintain a hash-linked audit log. Each stored record must reference the prior record's hash.
 - Make the hash chain available for auditor verification.
 
-### Bundle Verification Conformance
+#### Bundle Verification Conformance
 
 A *bundle* is a set of ZTIP envelopes verified together — the envelopes of one transaction,
 an audit-trail export, or an evidence package. An implementation that reports a verification
@@ -358,7 +444,7 @@ result over a bundle must:
   authenticity, not that any declared check was executed, and not the content of non-normative
   annotation fields, which are excluded from the hash by design.
 
-### Multi-Version Integrity Conformance
+#### Multi-Version Integrity Conformance
 
 A conforming control plane that stores envelopes from multiple ZTIP versions must:
 
@@ -375,7 +461,7 @@ A conforming control plane that stores envelopes from multiple ZTIP versions mus
 
 ---
 
-## Authorization Conformance
+### Authorization Conformance
 
 A conforming control plane must recognize and correctly handle all six `authorization_status`
 values:
@@ -402,7 +488,7 @@ A conforming implementation must:
 
 ---
 
-## Receipt Conformance
+### Receipt Conformance
 
 > **1.0-draft (legacy).** In ZTIP 2.0 the receipt of record is a signed completion
 > statement issued by the gate or the build server that ran the checks, never by the
@@ -433,7 +519,7 @@ A conforming receipt must:
 
 ---
 
-## Evidence Conformance
+### Evidence Conformance
 
 A conforming implementation must:
 - Recognize and correctly process all ZTIP core evidence types defined in Section 10 of
@@ -446,7 +532,7 @@ A conforming implementation must:
 
 ---
 
-## Reason Code Conformance
+### Reason Code Conformance
 
 ZTIP uses an open governed registry for reason codes. A conforming implementation must:
 
@@ -458,7 +544,7 @@ ZTIP uses an open governed registry for reason codes. A conforming implementatio
 
 ---
 
-## Trust Boundary Conformance
+### Trust Boundary Conformance
 
 **ZTIP does not secure the pipe. ZTIP governs the action.**
 
@@ -481,7 +567,7 @@ control plane's evaluation and receiving a valid authorization record.
 
 ---
 
-## Non-Conforming Behaviors
+### Non-Conforming Behaviors
 
 The following behaviors make an implementation non-conforming. They are listed explicitly
 because they are common failure modes in multi-agent governance systems.
@@ -524,7 +610,7 @@ because they are common failure modes in multi-agent governance systems.
 
 ---
 
-## Minimal Test Matrix
+### Minimal Test Matrix
 
 The following table defines a minimum set of positive and negative conformance tests. Each
 test should be implementable as a deterministic, automated check. A conforming implementation
@@ -589,7 +675,7 @@ Envelope Validator that only ever validates one envelope at a time is not held t
 
 ---
 
-## Open Questions
+### Open Questions
 
 The following conformance questions are unresolved and require operator input before a
 finalized conformance specification can be published:
@@ -627,7 +713,7 @@ finalized conformance specification can be published:
 
 ---
 
-## Next Steps
+### Next Steps
 
 **Delivered since this conformance draft was written:** the resolved decisions are applied
 in `examples/` (including `authorization_status: "human_approved"` in example 02 and the

@@ -78,6 +78,7 @@ def test_the_worked_pass_is_accepted_once_signatures_hold(signatures_verified):
     assert result.summary().startswith("accepted; enforcement covered ")
 
 
+@pytest.mark.requirement("AR-3")
 def test_the_worked_refusal_is_refused(signatures_verified):
     data = (EXAMPLES / "receipt-level-1-refusal.intoto.jsonl").read_bytes()
     result = evaluate(inputs(data, tree=REFUSAL_TREE, outputs={"lint": LINT_OUTPUT}))
@@ -87,6 +88,7 @@ def test_the_worked_refusal_is_refused(signatures_verified):
     assert "TREE_DECIDED_FAILED" not in result.codes
 
 
+@pytest.mark.requirement("AR-2")
 def test_a_passed_completion_whose_acceptance_failed_is_refused(signatures_verified):
     enrollment, completion, acceptance = statements()
     p = acceptance["predicate"]
@@ -133,6 +135,7 @@ def test_every_rule_in_the_table_gives_exactly_one_result():
     assert len(result.results) == len(rules.RULE_IDS)
 
 
+@pytest.mark.requirement("AR-2")
 def test_there_is_no_public_way_to_accept_a_subset_of_results():
     assert not hasattr(rules, "accepted")
     assert not hasattr(verdict, "accepted")
@@ -164,6 +167,7 @@ def test_the_required_inputs_are_required():
 
 # -- not checked is never accepted -------------------------------------------------------
 
+@pytest.mark.requirement("AR-6")
 def test_a_rule_not_checked_makes_the_verdict_incomplete(signatures_verified):
     result = evaluate(inputs(tree=None))
     assert result.outcome == INCOMPLETE
@@ -172,6 +176,7 @@ def test_a_rule_not_checked_makes_the_verdict_incomplete(signatures_verified):
     assert result.summary().startswith("not accepted: not checked R6; ")
 
 
+@pytest.mark.requirement("AR-7")
 def test_an_offline_partial_verdict_is_named_partial_never_accepted(signatures_verified):
     result = evaluate(inputs(tree=None), partial=True)
     assert result.outcome == PARTIAL
@@ -261,6 +266,7 @@ def test_both_plane_ids_absent_is_refused_offline(signatures_verified):
     assert result.outcome == REFUSED
 
 
+@pytest.mark.requirement("RF-3")
 def test_a_duplicate_member_name_in_a_statement_is_refused(signatures_verified):
     enrollment, completion, acceptance = statements()
     text = __import__("json").dumps(completion)
@@ -272,6 +278,7 @@ def test_a_duplicate_member_name_in_a_statement_is_refused(signatures_verified):
     assert "STATEMENT_INVALID" in result.codes
 
 
+@pytest.mark.requirement("RF-3")
 def test_a_duplicate_member_name_in_an_envelope_is_refused(signatures_verified):
     data = (EXAMPLES / "receipt-level-1-pass.intoto.jsonl").read_bytes()
     first, rest = data.split(b"\n", 1)

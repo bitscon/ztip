@@ -6,6 +6,9 @@
     ztip verify-receipt <receipt> ...
                          Verify a ZTIP 2.0 signed receipt offline: see
                          ``ztip.v2.command`` for its inputs and exit codes.
+    ztip conformance --implementation TEMPLATE ...
+                         Run an implementation under test over the ZTIP 2.0
+                         vectors: see ``ztip.v2.conformance``.
 
 ``verify`` reports how many envelopes it verified and how many references it
 resolved. A bundle with nothing in it is a failure, not a pass: automation must
@@ -53,6 +56,7 @@ EXIT_FINDINGS = 1
 EXIT_UNREADABLE = 2
 
 VERIFY_RECEIPT = "verify-receipt"
+CONFORMANCE = "conformance"
 #: ``ztip verify-receipt``'s bad-input and internal-error codes (``ztip.v2.command``),
 #: here too for when the verifier cannot be loaded at all.
 EXIT_RECEIPT_BAD_INPUT = 2
@@ -272,6 +276,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     from .v2 import command as receipt_command
     receipt_command.add_parser(sub)
+    sub.add_parser(CONFORMANCE, add_help=False,
+                   help="run an implementation under test over the ZTIP 2.0 vectors and "
+                        "compare verdict, codes and exit code (exit 0 all passed, 1 a "
+                        "difference, 2 bad input, 5 internal error); ztip conformance "
+                        "--implementation TEMPLATE")
 
     return parser
 
@@ -295,6 +304,14 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:   # the verifier cannot even load: the fixed internal error
             return _verifier_unavailable(argv)
         return receipt_command.main(argv[1:])
+    if argv[:1] == [CONFORMANCE]:
+        try:
+            from .v2 import conformance
+        except Exception:   # the runner cannot even load: no result, never 0
+            print("ERROR  internal error: the conformance runner could not be loaded",
+                  file=sys.stderr)
+            return EXIT_RECEIPT_INTERNAL_ERROR
+        return conformance.main(argv[1:])
     if VERIFY_RECEIPT in argv and all(
             a.startswith("-") for a in argv[:argv.index(VERIFY_RECEIPT)]):
         # Options of ``ztip`` itself before verify-receipt (``ztip -h verify-receipt``)

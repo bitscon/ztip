@@ -115,6 +115,7 @@ def test_a_garbage_signature_beside_a_good_one_is_ignored():
     assert signatures.signed_by(env, {"gate": S.public(S.GATE)}) == ["gate"]
 
 
+@pytest.mark.requirement("RF-7")
 def test_the_keyid_decides_nothing():
     keys = {"gate": S.public(S.GATE)}
     # A wrong key id on a good signature still verifies...
@@ -124,6 +125,7 @@ def test_the_keyid_decides_nothing():
     assert signatures.signed_by(_envelope(S.STRANGER, keyids=[S.key_id(S.GATE)]), keys) == []
 
 
+@pytest.mark.requirement("RF-7")
 def test_only_the_first_signature_entries_up_to_the_cap_are_tried():
     env = _envelope(*([S.STRANGER] * signatures.MAX_SIGNATURES + [S.GATE]))
     assert signatures.signed_by(env, {"gate": S.public(S.GATE)}) == []
@@ -159,6 +161,7 @@ def test_the_github_route_is_incomplete_and_says_why(fmt):
     assert "needs the timestamp-capable helper" in r2.detail
 
 
+@pytest.mark.requirement("AR-9")
 def test_the_github_route_stays_incomplete_when_a_partial_verdict_is_asked_for():
     assert judge(S.passing("github", "sha1"), partial=True).outcome == INCOMPLETE
 
@@ -180,6 +183,7 @@ def test_the_worked_example_receipt_verifies_under_the_test_keys():
     ("acceptance", S.WITNESS, {"R2", "R22.signature"}),
     ("acceptance", S.STRANGER, {"R2", "R22.signature"}),
 ])
+@pytest.mark.requirement("R2", "R22.signature")
 def test_level_1_wrong_role_is_refused(line, signer, rule_ids):
     verdict = judge(S.level1(), S.assemble(S.level1(), signers={line: (signer,)}))
     refused_only(verdict, "SIGNATURE_INVALID")
@@ -218,6 +222,7 @@ def test_an_enrollment_of_one_of_the_planes_own_keys_is_refused():
     assert verdict.outcome == REFUSED and "SIGNATURE_INVALID" in verdict.codes
 
 
+@pytest.mark.requirement("R2")
 @pytest.mark.parametrize("line,signer", [
     ("completion", S.PLANE), ("completion", S.GATE), ("witness", S.PLANE),
     ("witness", S.STRANGER), ("acceptance", S.WITNESS),
@@ -243,6 +248,7 @@ def test_another_plane_key_verifies_nothing():
     refused_only(judge(S.level1(), anchors=anchors, revocations=None), "SIGNATURE_INVALID")
 
 
+@pytest.mark.requirement("RF-1", "R2")
 def test_a_changed_byte_in_a_signed_payload_is_refused():
     case = S.level1()
     data = S.assemble(case)
@@ -298,6 +304,7 @@ def test_public_good_a_certificate_from_another_authority_is_refused():
     assert verdict.outcome == REFUSED and "SIGNATURE_INVALID" in verdict.codes
 
 
+@pytest.mark.requirement("AR-9")
 def test_public_good_without_a_trust_root_is_incomplete():
     anchors = TrustAnchors(plane_key=S.public(S.PLANE), witness_key=S.public(S.WITNESS))
     verdict = judge(S.level2("public-good"), anchors=anchors, partial=True)
@@ -354,6 +361,7 @@ def test_a_github_route_bundle_is_still_judged_on_its_claims():
 
 # -- R3: revocation ---------------------------------------------------------------------------
 
+@pytest.mark.requirement("AR-8")
 def test_without_a_revocation_list_the_verdict_is_partial_never_accepted():
     for name in ("level-1", "plane-witnessed", "public-good"):
         verdict = judge(S.passing(name, "sha1"), revocations=None)
@@ -363,6 +371,7 @@ def test_without_a_revocation_list_the_verdict_is_partial_never_accepted():
         assert r3.detail.startswith("revocation not checked")
 
 
+@pytest.mark.requirement("AR-8")
 def test_partial_for_revocation_alone_and_incomplete_when_more_is_missing():
     assert judge(S.level1(), revocations=None, tree=None).outcome == INCOMPLETE
     assert judge(S.level1(), revocations=None, tree=None, partial=True).outcome == PARTIAL

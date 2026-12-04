@@ -5,6 +5,15 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Conformance suite.** Every normative statement in `docs/v2` has an identifier (BCP 14
+  key words in capitals only; the numbered rules under their rule ids), and
+  `docs/v2/conformance-index.json` maps each to its location, rules, reason codes, the
+  SHA-256 of its text, and the vectors and tests that prove it; a check fails on any
+  statement without an identifier or proof, any marker naming an unknown identifier, any
+  rule or code in only one of code and documents, and any changed sentence. `ztip
+  conformance` runs another implementation over every normative vector. `CONFORMANCE.md`
+  says what it means to conform as an issuer, a plane and a verifier (the 1.0-draft part
+  stays, marked legacy). The workflow pins its actions by commit and runs offline.
 - **Fifth review (verifier).** No receipt reaches the internal-error path: every lookup
   keyed by a value read from an input goes through one guard, and a structural test finds
   any that does not; no behaviour depends on a docstring or an assert (`python -OO` runs

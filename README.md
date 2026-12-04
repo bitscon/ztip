@@ -100,6 +100,11 @@ revocation list, or what `--partial` allowed, was left out), 5 internal error (n
 Take the verdict from the exit code or from `verdict` in the `--json` output, never by
 searching the text.
 
+Testing another implementation of the verifier: `ztip conformance --implementation
+"<command>" --vectors vectors/v2` runs it over every normative test vector and compares
+the verdict, the reason codes and the exit code with what each vector expects
+([CONFORMANCE.md](CONFORMANCE.md), [docs/v2/conformance.md](docs/v2/conformance.md)).
+
 ---
 
 ## What Is ZTIP?

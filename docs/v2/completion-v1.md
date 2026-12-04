@@ -28,16 +28,16 @@ re-canonicalized.
 Exactly one subject: `{"digest": {"gitTree": "<hex>"}}`, with no `name`. A SHA-1
 repository gives 40 lowercase hex characters, a SHA-256 repository 64, under the same
 `gitTree` key, as the in-toto digest-set specification defines. `objectFormat` says which.
-The two must agree and neither wins: a verifier refuses a length that disagrees with
+The two agree, and neither wins: a verifier refuses a length that disagrees with
 `objectFormat` (rule R5). Other digest algorithms in the subject's digest set are ignored,
-as in-toto requires of consumers; `gitTree` must be present and valid. The repository
+as in-toto requires of consumers; a subject without a valid `gitTree` is refused. The repository
 lives in one place only, the predicate's `repository.name`.
 
 **Known limit with common tools.** The in-toto Go library validates a `gitTree` digest as
 20 bytes (40 hex, SHA-1), so its `Validate` fails on a SHA-256 tree subject although the
 specification allows it; and some Sigstore clients accept only SHA-2 or SHA-3 digest names
 in a subject, so they refuse one named only by `gitTree`. A verifier built on those tools
-must read the subject itself. Details: [receipt file](receipt-file.md#known-limits-with-common-tools).
+reads the subject itself (RF-8). Details: [receipt file](receipt-file.md#known-limits-with-common-tools).
 
 ## Fields
 
@@ -47,12 +47,12 @@ must read the subject itself. Details: [receipt file](receipt-file.md#known-limi
 | `reasonCodes` | yes | Empty exactly when `PASSED`; otherwise one or more issuer codes (below). Every condition that is true is recorded. |
 | `assurance` | yes | The level claimed and how the checks ran. |
 | `assurance.level` | yes | `early-warning`, `level-1` or `level-2`. Never above the signing key's ceiling (R8). |
-| `assurance.cleanCopy` | yes | True only if every check ran on a fresh copy of exactly the subject tree. Must be true at `level-1` and `level-2` (R16). |
+| `assurance.cleanCopy` | yes | True only if every check ran on a fresh copy of exactly the subject tree. At `level-1` and `level-2` it is true, or R16 refuses. |
 | `issuer` | yes | Who ran the checks and signed. |
-| `issuer.id` | yes | `zti-gate:<gate id>` for a key-signed issuer (early warning, level 1), or the workflow identity URI (level 2), which must be the identity the signing certificate was issued to (R7). |
+| `issuer.id` | yes | `zti-gate:<gate id>` for a key-signed issuer (early warning, level 1), or the workflow identity URI (level 2), the identity the signing certificate was issued to; R7 refuses any other. |
 | `issuer.profile` | yes | Integer version of the ZTIP issuer rules this issuer implements, starting at 1. A contract can set a minimum (R20). |
 | `issuer.software` | yes | Map of component name to version label, for example `{"example-gate": "1.4.2"}`. Informational; names and labels use the restricted characters. |
-| `issuer.signingRoute` | at `level-2` | Who stamped the build server's signature: `github` (GitHub's own signing instance), `plane-witnessed` (the plane's level-2 witness key) or `public-good` (the public Sigstore instance). It must be a route the contract allows and the one whose trust root verified the identity (R30). |
+| `issuer.signingRoute` | at `level-2` | Who stamped the build server's signature: `github` (GitHub's own signing instance), `plane-witnessed` (the plane's level-2 witness key) or `public-good` (the public Sigstore instance). R30 refuses a route the contract does not allow, and one other than the route whose trust root verified the identity. |
 | `repository` | yes | The repository the work belongs to. |
 | `repository.name` | yes | Restricted characters ([identifiers](identifiers.md)). Copied from the binding, never typed by the issuer. |
 | `repository.binding` | yes | Where the name came from. |
@@ -66,7 +66,7 @@ must read the subject itself. Details: [receipt file](receipt-file.md#known-limi
 | `checks[].id` | yes | The check's id, restricted characters. |
 | `checks[].definition` | yes | An in-toto resource descriptor for the exact bytes of the check's definition. |
 | `checks[].definition.digest` | yes | Digests of the definition. |
-| `checks[].definition.digest.sha256` | yes | SHA-256 of the exact definition bytes. Must equal the contract's digest for this check id; every check must be one of the named contract's (R13). |
+| `checks[].definition.digest.sha256` | yes | SHA-256 of the exact definition bytes. R13 refuses a digest other than the contract's for this check id, and a check the named contract does not have. |
 | `checks[].definition.digest.gitBlob` | with `base-revision` | The git blob id of the definition in the base revision. |
 | `checks[].definition.annotations` | yes | Where the definition came from. |
 | `checks[].definition.annotations.source` | yes | `contract` or `base-revision`. Never the tree under test (R14). |
@@ -75,17 +75,17 @@ must read the subject itself. Details: [receipt file](receipt-file.md#known-limi
 | `checks[].outputDigest` | no | `{"sha256": ...}` of the captured output, if it was kept. A verifier given the output checks it (R25). |
 | `nonce` | yes | 32 random bytes, base64url without padding, issued by the plane for this repository and tree, single use (R18). |
 | `plane` | yes | The plane that issued the nonce and the contract. |
-| `plane.id` | yes | The plane's stable id, `urn:uuid:...`. Survives key rotation and address changes. Must be the plane the verifier trusts (R18). |
+| `plane.id` | yes | The plane's stable id, `urn:uuid:...`. Survives key rotation and address changes. The plane the verifier trusts; R18 refuses any other. |
 | `enforcement` | when the contract requires runtime enforcement | Liveness evidence written by the enforcement point itself, which is the issuing gate (R21). |
 | `enforcement.session` | yes, in the block | The id of the agent's work session, restricted characters. The plane mints the session when the work starts and records the start on its own clock; the acceptance repeats the id and that start. |
-| `enforcement.coveredFrom` | yes, in the block | Start of the window the enforcement point was live for. Must be at or before the plane-recorded session start and at or before `startedOn`. |
-| `enforcement.coveredTo` | yes, in the block | End of that window. Must be at or after `finishedOn`, so the session is covered to the end of the check run. |
-| `enforcement.gaps` | yes, in the block | How many gaps in liveness were seen, a JSON integer. Must be 0. |
+| `enforcement.coveredFrom` | yes, in the block | Start of the window the enforcement point was live for: at or before the plane-recorded session start and at or before `startedOn`, or R21 refuses. |
+| `enforcement.coveredTo` | yes, in the block | End of that window: at or after `finishedOn`, so the session is covered to the end of the check run, or R21 refuses. |
+| `enforcement.gaps` | yes, in the block | How many gaps in liveness were seen, a JSON integer: 0, or R21 refuses. |
 | `enforcement.evidenceDigest` | yes, in the block | `{"sha256": ...}` of the liveness evidence. |
 | `source` | at `level-2` | The commit the build server checked out and the run that signed. Absent below level 2. |
 | `source.commit` | at `level-2` | The commit id of the event that started the run, which the certificate names (Source Repository Digest); the subject is its tree (R29). |
-| `source.ref` | at `level-2` | The git ref of that event, for example `refs/pull/7/merge`; it must be the certificate's Source Repository Ref (R29). |
-| `source.run` | at `level-2` | The run: `{"id": "<digits>", "attempt": <integer>}`, the platform's run id and attempt. It must be the run the certificate names and the run the plane bound the nonce to; a partial re-run is refused (R29). |
+| `source.ref` | at `level-2` | The git ref of that event, for example `refs/pull/7/merge`; R29 refuses any ref but the certificate's Source Repository Ref. |
+| `source.run` | at `level-2` | The run: `{"id": "<digits>", "attempt": <integer>}`, the platform's run id and attempt. R29 refuses any run but the one the certificate names and the plane bound the nonce to, and a partial re-run. |
 | `executorClaim` | yes | What the agent said about its own work: `succeeded`, `failed` or `none`. Recorded, never evidence. |
 | `startedOn` | yes | When the first check started. RFC 3339, UTC, `Z` suffix. |
 | `finishedOn` | yes | When the last check finished. |

@@ -8,6 +8,14 @@
       "how": "all rules",
       "description": "early warning, gate key in the developer's account",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-early-warning-sha1.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -39,6 +47,14 @@
       "how": "all rules",
       "description": "early warning, gate key in the developer's account",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-early-warning-sha256.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -70,6 +86,14 @@
       "how": "all rules",
       "description": "level 1, separate-account gate key",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-level-1-sha1.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -101,6 +125,14 @@
       "how": "all rules",
       "description": "level 1, separate-account gate key",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-level-1-sha256.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -132,6 +164,14 @@
       "how": "all rules",
       "description": "level 2, plane-witnessed route",
       "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-plane-witnessed-sha1.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -163,6 +203,14 @@
       "how": "all rules",
       "description": "level 2, plane-witnessed route",
       "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-plane-witnessed-sha256.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -194,6 +242,14 @@
       "how": "all rules",
       "description": "level 2, public-good route (needs the optional Sigstore library)",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-public-good-sha1.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -225,6 +281,14 @@
       "how": "all rules",
       "description": "level 2, public-good route (needs the optional Sigstore library)",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "AR-2",
+        "CF-1",
+        "CF-2",
+        "CF-3",
+        "VF-2"
+      ],
       "receipt": "receipts/pass-public-good-sha256.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -256,6 +320,8 @@
       "how": "all rules",
       "description": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper; structure only, non-normative (its signed timestamp is a placeholder)",
       "normative": false,
+      "route": "github",
+      "requirements": [],
       "receipt": "receipts/incomplete-github-sha1.intoto.jsonl",
       "expect": {
         "verdict": "INCOMPLETE",
@@ -287,6 +353,8 @@
       "how": "all rules",
       "description": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper; structure only, non-normative (its signed timestamp is a placeholder)",
       "normative": false,
+      "route": "github",
+      "requirements": [],
       "receipt": "receipts/incomplete-github-sha256.intoto.jsonl",
       "expect": {
         "verdict": "INCOMPLETE",
@@ -318,6 +386,10 @@
       "how": "R22",
       "description": "the acceptance's verifiedLevels is not the level claimed",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22"
+      ],
       "receipt": "receipts/refuse-acceptance-mismatch-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -351,6 +423,10 @@
       "how": "R22",
       "description": "the acceptance's verifiedLevels is not the level claimed",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22"
+      ],
       "receipt": "receipts/refuse-acceptance-mismatch-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -384,6 +460,10 @@
       "how": "R22",
       "description": "the acceptance line is missing",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22"
+      ],
       "receipt": "receipts/refuse-acceptance-missing-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -417,6 +497,10 @@
       "how": "R22",
       "description": "the acceptance line is missing",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22"
+      ],
       "receipt": "receipts/refuse-acceptance-missing-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -450,6 +534,10 @@
       "how": "R13",
       "description": "a check's definition digest is not the contract's",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13"
+      ],
       "receipt": "receipts/refuse-check-definition-mismatch-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -483,6 +571,10 @@
       "how": "R13",
       "description": "a check's definition digest is not the contract's",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13"
+      ],
       "receipt": "receipts/refuse-check-definition-mismatch-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -516,6 +608,10 @@
       "how": "R13",
       "description": "a result for a check the contract does not have",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13"
+      ],
       "receipt": "receipts/refuse-check-not-in-contract-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -549,6 +645,10 @@
       "how": "R13",
       "description": "a result for a check the contract does not have",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13"
+      ],
       "receipt": "receipts/refuse-check-not-in-contract-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -582,6 +682,10 @@
       "how": "plane",
       "description": "reported by the plane: offline, a definition from the tree under test also fails the completion's schema (STATEMENT_INVALID; see below)",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-check-source-untrusted-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -615,6 +719,10 @@
       "how": "plane",
       "description": "reported by the plane: offline, a definition from the tree under test also fails the completion's schema (STATEMENT_INVALID; see below)",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-check-source-untrusted-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -648,6 +756,10 @@
       "how": "verdict",
       "description": "the completion failed and the plane filed it FAILED",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-3"
+      ],
       "receipt": "receipts/refuse-completion-failed-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -681,6 +793,10 @@
       "how": "verdict",
       "description": "the completion failed and the plane filed it FAILED",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-3"
+      ],
       "receipt": "receipts/refuse-completion-failed-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -714,6 +830,10 @@
       "how": "R23",
       "description": "another receipt for the tree, at the same time, FAILED",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/refuse-conflicting-receipts-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -748,6 +868,10 @@
       "how": "R23",
       "description": "another receipt for the tree, at the same time, FAILED",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/refuse-conflicting-receipts-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -782,6 +906,10 @@
       "how": "R11",
       "description": "the current contract adds a forbidden path",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R11"
+      ],
       "receipt": "receipts/refuse-contract-tightened-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -816,6 +944,10 @@
       "how": "R11",
       "description": "the current contract adds a forbidden path",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R11"
+      ],
       "receipt": "receipts/refuse-contract-tightened-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -850,6 +982,10 @@
       "how": "R10",
       "description": "the contract supplied is not the version the completion names",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R10"
+      ],
       "receipt": "receipts/refuse-contract-unknown-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -883,6 +1019,10 @@
       "how": "R10",
       "description": "the contract supplied is not the version the completion names",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R10"
+      ],
       "receipt": "receipts/refuse-contract-unknown-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -916,6 +1056,11 @@
       "how": "R11, R12",
       "description": "an older version is named and the current text is not supplied",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R11",
+        "R12"
+      ],
       "receipt": "receipts/refuse-contract-unverifiable-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -949,6 +1094,11 @@
       "how": "R11, R12",
       "description": "an older version is named and the current text is not supplied",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R11",
+        "R12"
+      ],
       "receipt": "receipts/refuse-contract-unverifiable-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -982,6 +1132,10 @@
       "how": "R21",
       "description": "the contract requires enforcement and there is no enforcement block",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R21"
+      ],
       "receipt": "receipts/refuse-enforcement-evidence-missing-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1015,6 +1169,10 @@
       "how": "R21",
       "description": "the contract requires enforcement and there is no enforcement block",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R21"
+      ],
       "receipt": "receipts/refuse-enforcement-evidence-missing-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1048,6 +1206,10 @@
       "how": "R21",
       "description": "the enforcement block reports a gap",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R21"
+      ],
       "receipt": "receipts/refuse-enforcement-not-continuous-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1081,6 +1243,10 @@
       "how": "R21",
       "description": "the enforcement block reports a gap",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R21"
+      ],
       "receipt": "receipts/refuse-enforcement-not-continuous-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1114,6 +1280,10 @@
       "how": "R1",
       "description": "the last line ends in CR LF",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1"
+      ],
       "receipt": "receipts/refuse-envelope-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1147,6 +1317,10 @@
       "how": "R1",
       "description": "the last line ends in CR LF",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1"
+      ],
       "receipt": "receipts/refuse-envelope-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1180,6 +1354,10 @@
       "how": "R25",
       "description": "the kept lint output supplied does not match its digest",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R25"
+      ],
       "receipt": "receipts/refuse-evidence-digest-mismatch-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1214,6 +1392,10 @@
       "how": "R25",
       "description": "the kept lint output supplied does not match its digest",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R25"
+      ],
       "receipt": "receipts/refuse-evidence-digest-mismatch-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1248,6 +1430,10 @@
       "how": "plane",
       "description": "reported by the plane: offline, an identifier outside the rule also fails its schema pattern (STATEMENT_INVALID; see below)",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-identifier-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1281,6 +1467,10 @@
       "how": "plane",
       "description": "reported by the plane: offline, an identifier outside the rule also fails its schema pattern (STATEMENT_INVALID; see below)",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-identifier-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1314,6 +1504,10 @@
       "how": "R20",
       "description": "the contract's minimum issuer profile is above the issuer's",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R20"
+      ],
       "receipt": "receipts/refuse-issuer-profile-too-old-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1347,6 +1541,10 @@
       "how": "R20",
       "description": "the contract's minimum issuer profile is above the issuer's",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R20"
+      ],
       "receipt": "receipts/refuse-issuer-profile-too-old-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1380,6 +1578,10 @@
       "how": "R3",
       "description": "the gate key's enrollment had expired at timeVerified",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3"
+      ],
       "receipt": "receipts/refuse-key-expired-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1413,6 +1615,10 @@
       "how": "R3",
       "description": "the gate key's enrollment had expired at timeVerified",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3"
+      ],
       "receipt": "receipts/refuse-key-expired-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1446,6 +1652,12 @@
       "how": "R2",
       "description": "the plane enrolled the small-order identity point as the gate key, and the completion carries the trivial signature it accepts",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "GK-1",
+        "GK-2",
+        "R2"
+      ],
       "receipt": "receipts/refuse-key-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1479,6 +1691,12 @@
       "how": "R2",
       "description": "the plane enrolled the small-order identity point as the gate key, and the completion carries the trivial signature it accepts",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "GK-1",
+        "GK-2",
+        "R2"
+      ],
       "receipt": "receipts/refuse-key-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1512,6 +1730,10 @@
       "how": "R3",
       "description": "the revocation list revokes the gate key before timeVerified",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3"
+      ],
       "receipt": "receipts/refuse-key-revoked-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1545,6 +1767,10 @@
       "how": "R3",
       "description": "the revocation list revokes the gate key before timeVerified",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3"
+      ],
       "receipt": "receipts/refuse-key-revoked-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1578,6 +1804,10 @@
       "how": "plane",
       "description": "reported by the plane: an unsigned old-format receipt is judged by the plane, and its FAILED acceptance carries the code",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-legacy-unsigned-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1611,6 +1841,10 @@
       "how": "plane",
       "description": "reported by the plane: an unsigned old-format receipt is judged by the plane, and its FAILED acceptance carries the code",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-legacy-unsigned-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1644,6 +1878,10 @@
       "how": "R9",
       "description": "an early-warning completion under a contract that needs level-1",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R9"
+      ],
       "receipt": "receipts/refuse-level-insufficient-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1677,6 +1915,10 @@
       "how": "R9",
       "description": "an early-warning completion under a contract that needs level-1",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R9"
+      ],
       "receipt": "receipts/refuse-level-insufficient-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1710,6 +1952,10 @@
       "how": "R8",
       "description": "a level-1 completion from a key with an early-warning ceiling",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R8"
+      ],
       "receipt": "receipts/refuse-level-overclaimed-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1743,6 +1989,10 @@
       "how": "R8",
       "description": "a level-1 completion from a key with an early-warning ceiling",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R8"
+      ],
       "receipt": "receipts/refuse-level-overclaimed-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1776,6 +2026,10 @@
       "how": "R18",
       "description": "the plane accepted more than the nonce's lifetime after issuing it",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R18"
+      ],
       "receipt": "receipts/refuse-nonce-expired-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1809,6 +2063,10 @@
       "how": "R18",
       "description": "the plane accepted more than the nonce's lifetime after issuing it",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R18"
+      ],
       "receipt": "receipts/refuse-nonce-expired-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1842,6 +2100,10 @@
       "how": "plane",
       "description": "reported by the plane: reuse is seen only in the plane's nonce records",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-nonce-reused-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1875,6 +2137,10 @@
       "how": "plane",
       "description": "reported by the plane: reuse is seen only in the plane's nonce records",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-nonce-reused-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1908,6 +2174,10 @@
       "how": "plane",
       "description": "reported by the plane: a nonce it never issued is seen only in its records",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-nonce-unknown-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1941,6 +2211,10 @@
       "how": "plane",
       "description": "reported by the plane: a nonce it never issued is seen only in its records",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-nonce-unknown-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -1974,6 +2248,10 @@
       "how": "R16",
       "description": "a level-1 completion whose checks did not run on a clean copy",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R16"
+      ],
       "receipt": "receipts/refuse-not-clean-copy-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2007,6 +2285,10 @@
       "how": "R16",
       "description": "a level-1 completion whose checks did not run on a clean copy",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R16"
+      ],
       "receipt": "receipts/refuse-not-clean-copy-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2040,6 +2322,11 @@
       "how": "R13, R15",
       "description": "PASSED with no checks under a contract with none",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13",
+        "R15"
+      ],
       "receipt": "receipts/refuse-no-check-results-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2073,6 +2360,11 @@
       "how": "R13, R15",
       "description": "PASSED with no checks under a contract with none",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13",
+        "R15"
+      ],
       "receipt": "receipts/refuse-no-check-results-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2106,6 +2398,10 @@
       "how": "R10",
       "description": "no contract version is supplied",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R10"
+      ],
       "receipt": "receipts/refuse-policy-not-published-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2137,6 +2433,10 @@
       "how": "R10",
       "description": "no contract version is supplied",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R10"
+      ],
       "receipt": "receipts/refuse-policy-not-published-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2168,6 +2468,10 @@
       "how": "plane",
       "description": "reported by the plane: offline, a statement of an unknown type also fails its schema (STATEMENT_INVALID; see below)",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-predicate-unknown-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2201,6 +2505,10 @@
       "how": "plane",
       "description": "reported by the plane: offline, a statement of an unknown type also fails its schema (STATEMENT_INVALID; see below)",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4"
+      ],
       "receipt": "receipts/refuse-predicate-unknown-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2234,6 +2542,10 @@
       "how": "R15",
       "description": "a PASSED completion with an issuer reason code",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R15"
+      ],
       "receipt": "receipts/refuse-reason-codes-inconsistent-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2267,6 +2579,10 @@
       "how": "R15",
       "description": "a PASSED completion with an issuer reason code",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R15"
+      ],
       "receipt": "receipts/refuse-reason-codes-inconsistent-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2300,6 +2616,10 @@
       "how": "R1",
       "description": "an envelope with 17 signature entries",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1"
+      ],
       "receipt": "receipts/refuse-receipt-too-large-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2333,6 +2653,10 @@
       "how": "R1",
       "description": "an envelope with 17 signature entries",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1"
+      ],
       "receipt": "receipts/refuse-receipt-too-large-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2366,6 +2690,10 @@
       "how": "R7",
       "description": "the completion names another repository",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R7"
+      ],
       "receipt": "receipts/refuse-repository-mismatch-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2399,6 +2727,10 @@
       "how": "R7",
       "description": "the completion names another repository",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R7"
+      ],
       "receipt": "receipts/refuse-repository-mismatch-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2432,6 +2764,10 @@
       "how": "R15",
       "description": "a PASSED completion with a FAILED check",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R15"
+      ],
       "receipt": "receipts/refuse-results-contradict-status-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2465,6 +2801,10 @@
       "how": "R15",
       "description": "a PASSED completion with a FAILED check",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R15"
+      ],
       "receipt": "receipts/refuse-results-contradict-status-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2498,6 +2838,10 @@
       "how": "R13",
       "description": "a required check has no result",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13"
+      ],
       "receipt": "receipts/refuse-results-do-not-cover-request-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2531,6 +2875,10 @@
       "how": "R13",
       "description": "a required check has no result",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R13"
+      ],
       "receipt": "receipts/refuse-results-do-not-cover-request-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2564,6 +2912,10 @@
       "how": "R27",
       "description": "plane-witnessed: the build ran on a self-hosted runner",
       "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R27"
+      ],
       "receipt": "receipts/refuse-runner-not-hosted-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2597,6 +2949,10 @@
       "how": "R27",
       "description": "plane-witnessed: the build ran on a self-hosted runner",
       "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R27"
+      ],
       "receipt": "receipts/refuse-runner-not-hosted-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2630,6 +2986,10 @@
       "how": "R29",
       "description": "public-good: the completion's run attempt is not the certificate's",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R29"
+      ],
       "receipt": "receipts/refuse-run-mismatch-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2663,6 +3023,10 @@
       "how": "R29",
       "description": "public-good: the completion's run attempt is not the certificate's",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R29"
+      ],
       "receipt": "receipts/refuse-run-mismatch-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2696,6 +3060,11 @@
       "how": "R2",
       "description": "the completion is signed by the plane's acceptance key, a valid signature by the wrong role",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-1"
+      ],
       "receipt": "receipts/refuse-signature-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2729,6 +3098,11 @@
       "how": "R2",
       "description": "the completion is signed by the plane's acceptance key, a valid signature by the wrong role",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-1"
+      ],
       "receipt": "receipts/refuse-signature-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2762,6 +3136,10 @@
       "how": "R26",
       "description": "public-good: the signing workflow's commit is not one the contract allows",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R26"
+      ],
       "receipt": "receipts/refuse-signer-not-allowed-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2795,6 +3173,10 @@
       "how": "R26",
       "description": "public-good: the signing workflow's commit is not one the contract allows",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R26"
+      ],
       "receipt": "receipts/refuse-signer-not-allowed-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2828,6 +3210,10 @@
       "how": "R30",
       "description": "public-good under a contract that names no route",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R30"
+      ],
       "receipt": "receipts/refuse-signing-route-not-allowed-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2861,6 +3247,10 @@
       "how": "R30",
       "description": "public-good under a contract that names no route",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R30"
+      ],
       "receipt": "receipts/refuse-signing-route-not-allowed-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2894,6 +3284,10 @@
       "how": "R0",
       "description": "the completion's executorClaim is not in its schema's enum",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
       "receipt": "receipts/refuse-statement-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2927,6 +3321,10 @@
       "how": "R0",
       "description": "the completion's executorClaim is not in its schema's enum",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
       "receipt": "receipts/refuse-statement-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2960,6 +3358,11 @@
       "how": "R5",
       "description": "the enrollment's keyId is not the SHA-256 of its key",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R5",
+        "RF-8"
+      ],
       "receipt": "receipts/refuse-subject-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -2993,6 +3396,11 @@
       "how": "R5",
       "description": "the enrollment's keyId is not the SHA-256 of its key",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R5",
+        "RF-8"
+      ],
       "receipt": "receipts/refuse-subject-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3026,6 +3434,11 @@
       "how": "R6",
       "description": "the tree in hand is another tree",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R6",
+        "RF-8"
+      ],
       "receipt": "receipts/refuse-subject-mismatch-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3059,6 +3472,11 @@
       "how": "R6",
       "description": "the tree in hand is another tree",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R6",
+        "RF-8"
+      ],
       "receipt": "receipts/refuse-subject-mismatch-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3092,6 +3510,10 @@
       "how": "R19",
       "description": "the check run finished before it started",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R19"
+      ],
       "receipt": "receipts/refuse-time-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3125,6 +3547,10 @@
       "how": "R19",
       "description": "the check run finished before it started",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R19"
+      ],
       "receipt": "receipts/refuse-time-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3158,6 +3584,10 @@
       "how": "R23",
       "description": "a newer receipt for the tree FAILED",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/refuse-tree-decided-failed-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3192,6 +3622,10 @@
       "how": "R23",
       "description": "a newer receipt for the tree FAILED",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/refuse-tree-decided-failed-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3226,6 +3660,10 @@
       "how": "R28",
       "description": "public-good: the build was triggered by pull_request_target",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R28"
+      ],
       "receipt": "receipts/refuse-trigger-not-allowed-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3259,6 +3697,10 @@
       "how": "R28",
       "description": "public-good: the build was triggered by pull_request_target",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R28"
+      ],
       "receipt": "receipts/refuse-trigger-not-allowed-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3292,6 +3734,10 @@
       "how": "R31",
       "description": "plane-witnessed: the plane witnessed the token after it expired",
       "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R31"
+      ],
       "receipt": "receipts/refuse-witness-mismatch-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3325,6 +3771,10 @@
       "how": "R31",
       "description": "plane-witnessed: the plane witnessed the token after it expired",
       "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R31"
+      ],
       "receipt": "receipts/refuse-witness-mismatch-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3358,6 +3808,11 @@
       "how": "R0, R14",
       "description": "a check definition comes from the tree under test",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "R14"
+      ],
       "receipt": "receipts/offline-check-source-untrusted-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3393,6 +3848,11 @@
       "how": "R0, R14",
       "description": "a check definition comes from the tree under test",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "R14"
+      ],
       "receipt": "receipts/offline-check-source-untrusted-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3428,6 +3888,11 @@
       "how": "R0, R17",
       "description": "an input attestation's address holds characters outside the identifier rule",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "R17"
+      ],
       "receipt": "receipts/offline-identifier-invalid-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3463,6 +3928,11 @@
       "how": "R0, R17",
       "description": "an input attestation's address holds characters outside the identifier rule",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "R17"
+      ],
       "receipt": "receipts/offline-identifier-invalid-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3498,6 +3968,11 @@
       "how": "R0, R4",
       "description": "the completion is an in-toto Statement v0.1",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "R4"
+      ],
       "receipt": "receipts/offline-predicate-unknown-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3533,6 +4008,11 @@
       "how": "R0, R4",
       "description": "the completion is an in-toto Statement v0.1",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "R4"
+      ],
       "receipt": "receipts/offline-predicate-unknown-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3568,6 +4048,12 @@
       "how": "settled",
       "description": "DSSE base64: every envelope in padded URL-safe base64, which DSSE v1.0.2 says a verifier MUST accept",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "R2",
+        "RF-2"
+      ],
       "receipt": "receipts/settled-base64-url-safe-sha1.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -3599,6 +4085,12 @@
       "how": "settled",
       "description": "DSSE base64: every envelope in padded URL-safe base64, which DSSE v1.0.2 says a verifier MUST accept",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "R2",
+        "RF-2"
+      ],
       "receipt": "receipts/settled-base64-url-safe-sha256.intoto.jsonl",
       "expect": {
         "verdict": "ACCEPTED",
@@ -3630,6 +4122,12 @@
       "how": "settled",
       "description": "DSSE base64: every envelope in the standard alphabet without padding, which RFC 4648 does not allow DSSE to omit",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "R2",
+        "RF-2"
+      ],
       "receipt": "receipts/settled-base64-unpadded-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3664,6 +4162,12 @@
       "how": "settled",
       "description": "DSSE base64: every envelope in the standard alphabet without padding, which RFC 4648 does not allow DSSE to omit",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "R2",
+        "RF-2"
+      ],
       "receipt": "receipts/settled-base64-unpadded-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3698,6 +4202,10 @@
       "how": "settled",
       "description": "bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/settled-other-receipt-unsigned-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3732,6 +4240,10 @@
       "how": "settled",
       "description": "bad input against REFUSED: another receipt whose acceptance is not signed by the plane refuses, it is not bad input",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/settled-other-receipt-unsigned-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3766,6 +4278,11 @@
       "how": "settled",
       "description": "a FAILED acceptance's codes are copied into the verdict, sorted",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4",
+        "AR-5"
+      ],
       "receipt": "receipts/settled-failed-codes-sorted-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3800,6 +4317,11 @@
       "how": "settled",
       "description": "a FAILED acceptance's codes are copied into the verdict, sorted",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-4",
+        "AR-5"
+      ],
       "receipt": "receipts/settled-failed-codes-sorted-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3834,6 +4356,11 @@
       "how": "settled",
       "description": "public-good: the certificate's alternative name holds two URIs, not exactly one",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R26",
+        "R7"
+      ],
       "receipt": "receipts/settled-certificate-two-uris-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3868,6 +4395,11 @@
       "how": "settled",
       "description": "public-good: the certificate's alternative name holds two URIs, not exactly one",
       "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "R26",
+        "R7"
+      ],
       "receipt": "receipts/settled-certificate-two-uris-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3902,6 +4434,10 @@
       "how": "settled",
       "description": "the revocation list is dated a second past the verifier's clock plus the five-minute skew",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3"
+      ],
       "receipt": "receipts/settled-revocations-future-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3935,6 +4471,10 @@
       "how": "settled",
       "description": "the revocation list is dated a second past the verifier's clock plus the five-minute skew",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3"
+      ],
       "receipt": "receipts/settled-revocations-future-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -3968,6 +4508,11 @@
       "how": "settled",
       "description": "the revocation list is more than 7 days old at the verifier's clock",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-8",
+        "R3"
+      ],
       "receipt": "receipts/settled-revocations-stale-sha1.intoto.jsonl",
       "expect": {
         "verdict": "PARTIAL",
@@ -3999,6 +4544,11 @@
       "how": "settled",
       "description": "the revocation list is more than 7 days old at the verifier's clock",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-8",
+        "R3"
+      ],
       "receipt": "receipts/settled-revocations-stale-sha256.intoto.jsonl",
       "expect": {
         "verdict": "PARTIAL",
@@ -4030,6 +4580,12 @@
       "how": "settled",
       "description": "the completion's binding type is a list, not a string: a coded refusal, never an internal error",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-1",
+        "R0",
+        "R2"
+      ],
       "receipt": "receipts/settled-binding-type-list-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -4067,6 +4623,12 @@
       "how": "settled",
       "description": "the completion's binding type is a list, not a string: a coded refusal, never an internal error",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-1",
+        "R0",
+        "R2"
+      ],
       "receipt": "receipts/settled-binding-type-list-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -4104,6 +4666,12 @@
       "how": "settled",
       "description": "the completion's binding type is an object, not a string: a coded refusal, never an internal error",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-1",
+        "R0",
+        "R2"
+      ],
       "receipt": "receipts/settled-binding-type-object-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -4141,6 +4709,12 @@
       "how": "settled",
       "description": "the completion's binding type is an object, not a string: a coded refusal, never an internal error",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-1",
+        "R0",
+        "R2"
+      ],
       "receipt": "receipts/settled-binding-type-object-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -4178,6 +4752,10 @@
       "how": "settled",
       "description": "another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/settled-other-receipt-future-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -4212,6 +4790,10 @@
       "how": "settled",
       "description": "another receipt's FAILED acceptance is dated a second past the verifier's clock plus the five-minute skew: refused, and it cannot decide the tree",
       "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R23"
+      ],
       "receipt": "receipts/settled-other-receipt-future-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
@@ -4237,6 +4819,354 @@
         "--revocations": "revocations/current.intoto.jsonl",
         "--now": "2026-12-03T19:00:00Z",
         "--other-receipt": "inputs/settled-other-receipt-future-sha256-other"
+      }
+    },
+    {
+      "id": "settled-no-tree-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "no tree is given: the subject is not compared, nothing refused, so the verdict is not accepted: not checked",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-6",
+        "R6"
+      ],
+      "receipt": "receipts/settled-no-tree-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-no-tree-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "no tree is given: the subject is not compared, nothing refused, so the verdict is not accepted: not checked",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-6",
+        "R6"
+      ],
+      "receipt": "receipts/settled-no-tree-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-partial-asked-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "no tree is given and an offline partial verdict is asked for: partial, never accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-7"
+      ],
+      "receipt": "receipts/settled-partial-asked-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--partial": true
+      }
+    },
+    {
+      "id": "settled-partial-asked-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "no tree is given and an offline partial verdict is asked for: partial, never accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-7"
+      ],
+      "receipt": "receipts/settled-partial-asked-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--partial": true
+      }
+    },
+    {
+      "id": "settled-no-revocations-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "no revocation list is given and nothing else is missing: partial without being asked for",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-8",
+        "R3"
+      ],
+      "receipt": "receipts/settled-no-revocations-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-no-revocations-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "no revocation list is given and nothing else is missing: partial without being asked for",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-8",
+        "R3"
+      ],
+      "receipt": "receipts/settled-no-revocations-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-public-good-no-root-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "public-good without the Sigstore trusted root: the certificate is not verified, so not accepted: not checked",
+      "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "AR-9"
+      ],
+      "receipt": "receipts/settled-public-good-no-root-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-e93279ff05dc97e9.json"
+        ],
+        "--tree": "7b1c4a0f3d5e9b2c8f6a1d4e0b3c5f7a9b1d2e4f",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-public-good-no-root-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "public-good without the Sigstore trusted root: the certificate is not verified, so not accepted: not checked",
+      "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "AR-9"
+      ],
+      "receipt": "receipts/settled-public-good-no-root-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-e93279ff05dc97e9.json"
+        ],
+        "--tree": "71dbabe53cb8c262a4587a34218fa4f188e9c98f6ccd365c5cb7f570c24f1360",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-public-good-no-root-partial-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "public-good without the trusted root, with a partial verdict asked for: still not checked, never partial",
+      "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "AR-9"
+      ],
+      "receipt": "receipts/settled-public-good-no-root-partial-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-e93279ff05dc97e9.json"
+        ],
+        "--tree": "7b1c4a0f3d5e9b2c8f6a1d4e0b3c5f7a9b1d2e4f",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--partial": true
+      }
+    },
+    {
+      "id": "settled-public-good-no-root-partial-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "public-good without the trusted root, with a partial verdict asked for: still not checked, never partial",
+      "normative": true,
+      "route": "public-good",
+      "requirements": [
+        "AR-9"
+      ],
+      "receipt": "receipts/settled-public-good-no-root-partial-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-e93279ff05dc97e9.json"
+        ],
+        "--tree": "71dbabe53cb8c262a4587a34218fa4f188e9c98f6ccd365c5cb7f570c24f1360",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--partial": true
       }
     }
   ]

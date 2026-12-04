@@ -26,10 +26,10 @@ Ed25519 acceptance public key of the plane that issued the list.
 | Field | Required | Meaning |
 |---|---|---|
 | `plane` | yes | The plane that issued the list: an object with its `id`. |
-| `plane.id` | yes | The plane that issued the list; it must be the plane the verifier trusts. |
+| `plane.id` | yes | The plane that issued the list: the plane the verifier trusts, or R3 refuses the list. |
 | `issuedOn` | yes | When the plane issued the list, on its own clock. A list issued before an acceptance's `timeVerified` cannot speak for that moment: R3 is then not checked. A list dated later than the verifier's clock plus five minutes is refused (`TIME_INVALID`), and one older than the maximum age at the verifier's clock is not counted (below). |
 | `revoked` | yes | Every key the plane has revoked, each once, at most 4096. |
-| `revoked[].keyId` | yes | `SHA256:<hex>` of the revoked key's raw public key, as the enrollment and the witness statement name keys. Never the id of a small-order or non-canonical key ([gate key](gate-key-v1.md#keys-that-must-never-be-enrolled)): a list that names one is refused `KEY_INVALID`. |
+| `revoked[].keyId` | yes | `SHA256:<hex>` of the revoked key's raw public key, as the enrollment and the witness statement name keys. Never the id of a small-order or non-canonical key ([gate key](gate-key-v1.md#keys-never-to-be-enrolled)): a list that names one is refused `KEY_INVALID`. |
 | `revoked[].revokedOn` | yes | From when the key no longer counts, no later than `issuedOn`. A plane that learns a key was compromised earlier writes the time of the compromise, so that receipts accepted after it stop counting. |
 | `revoked[].reason` | yes | `compromised`, `retired`, `superseded` or `other`. Informational: every reason revokes. |
 
@@ -43,7 +43,7 @@ expected plane; no key is listed twice; no `revokedOn` is after `issuedOn`; no k
 a small-order or non-canonical key. A list that fails any of these is refused (`KEY_REVOKED`:
 the key's status is unknown; `KEY_INVALID` for a refused key), never ignored.
 
-## How fresh the list must be
+## How fresh the list is
 
 A later list is better evidence than an earlier one: a plane can learn of a compromise only
 after it happened, and when it does it revokes the key from the time of the compromise, which
