@@ -143,8 +143,10 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
     standard output and standard error as they come. The session is killed when
     either passes its cap, when ``timeout`` (or the deadline) passes, and as soon
     as the command has exited."""
-    if deadline is not None:
-        timeout = min(timeout, deadline.left())
+    late = f"no answer within {timeout:g} s"
+    if deadline is not None and deadline.left() < timeout:
+        timeout = deadline.left()
+        late = "stopped: the run's total time ran out"
         if timeout <= 0:
             return Outcome(None, b"", b"", "not run: the run's total time ran out")
     try:
@@ -167,7 +169,7 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         while sel.get_map():
             left = ends - time.monotonic()
             if left <= 0:
-                problem = f"no answer within {timeout:g} s"
+                problem = late
                 _kill_session(proc.pid)
                 killed = True
                 break
@@ -201,7 +203,7 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         # command has what is left of its time to exit before its session ends.
         while not _exited(proc.pid):
             if time.monotonic() >= ends:
-                problem = f"no answer within {timeout:g} s"
+                problem = late
                 break
             time.sleep(0.01)
     _kill_session(proc.pid)

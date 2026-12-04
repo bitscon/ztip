@@ -239,6 +239,7 @@ def test_the_whole_run_has_a_deadline(tmp_path, capsys):
     assert time.monotonic() - began < 6
     assert code == 1 and len(results) == 4
     assert all(r["result"] == "differs" for r in results)
+    assert results[0]["problem"] == "stopped: the run's total time ran out"
     assert results[-1]["problem"] == "not run: the run's total time ran out"
 
 
@@ -298,6 +299,31 @@ def test_a_report_that_is_not_one_strict_object_differs(tmp_path, capsys, report
     assert code == 1, "a bad report is a case that differs, never an internal error"
     assert results[0]["result"] == "differs"
     assert results[0]["problem"].startswith(problem)
+
+
+_OPEN = b'{"verdict":"REFUSED","codes":["A_CODE","B_CODE"]'
+
+
+@pytest.mark.parametrize("out", [
+    _OPEN + b',"n":"\xff"}',
+    _OPEN + b',"n":' + b"9" * 5000 + b"}",
+    _OPEN + b',"n":1e99999}',
+    b"\xef\xbb\xbf" + _OPEN + b"}",
+    _OPEN + b',"n":"\\ud800"}',
+    _OPEN + b"}\x00",
+    b'{"verdict":"REFUSED","codes":[["A_CODE"]]}',
+    b'{"verdict":["REFUSED"],"codes":[]}',
+    b'{"verdict":"REFUSED","codes":"A_CODE"}',
+    b'{"codes":["A_CODE","B_CODE"]}',
+], ids=["not-utf-8", "long-integer", "number-too-large", "byte-order-mark", "lone-surrogate",
+        "nul-after", "codes-nested", "verdict-a-list", "codes-a-text", "no-verdict"])
+def test_a_hostile_report_is_a_problem_and_never_an_exception(out):
+    verdict, codes, problem = conformance.parse_report(out)
+    assert codes is None and problem
+
+
+def test_a_line_feed_after_the_object_is_still_one_object():
+    assert conformance.parse_report(_OPEN + b"}\n") == (VERDICT, CODES, "")
 
 
 def test_the_strict_reader_never_recurses_past_its_limit():

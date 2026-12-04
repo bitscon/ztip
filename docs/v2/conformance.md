@@ -121,8 +121,8 @@ run:
 - when a run passes a cap or its timeout, and as soon as it has exited, the runner kills the
   whole session, so that nothing the implementation started outlives the vector;
 - the whole runner run ends within `--total-timeout` (3600 seconds by default, 86400 seconds
-  at the longest): a vector whose turn comes later is reported as not run, and the runner
-  exits 1;
+  at the longest): a run still going then is stopped and fails its vector, a vector whose
+  turn comes later is reported as not run, and the runner exits 1;
 - `--jobs` runs up to 16 vectors at once.
 
 A process that leaves the session it was started in, by starting a session of its own, is
