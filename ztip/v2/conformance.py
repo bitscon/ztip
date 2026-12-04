@@ -196,6 +196,14 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
                     break
             if problem:
                 break
+    if not problem:
+        # Both streams are closed, and the exit code is part of the answer: the
+        # command has what is left of its time to exit before its session ends.
+        while not _exited(proc.pid):
+            if time.monotonic() >= ends:
+                problem = f"no answer within {timeout:g} s"
+                break
+            time.sleep(0.01)
     _kill_session(proc.pid)
     for stream in (proc.stdout, proc.stderr):
         try:

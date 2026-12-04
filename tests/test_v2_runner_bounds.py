@@ -204,6 +204,34 @@ def test_output_over_the_cap_kills_everything_the_case_started(tmp_path, capsys)
     assert _children_gone(pids)
 
 
+def _closing(seconds: float) -> str:
+    """The right answer, both streams closed, ``seconds`` more of work, then the exit."""
+    return (
+        "import os, time\n"
+        f"os.write(1, {REPORT!r}.encode())\n"
+        "os.close(1)\n"
+        "os.close(2)\n"
+        f"time.sleep({seconds})\n"
+        f"os._exit({EXIT})\n")
+
+
+def test_an_implementation_that_closes_its_output_before_it_exits_is_judged_on_its_exit(
+        tmp_path, capsys):
+    folder, template, _ = _case(tmp_path, _closing(1))
+    code, results = _run(capsys, folder, template, "--timeout", "30")
+    assert results[0]["problem"] == ""
+    assert code == 0 and results[0]["got"]["exitCode"] == EXIT
+
+
+def test_an_implementation_that_closes_its_output_and_stays_is_stopped_at_the_timeout(
+        tmp_path, capsys):
+    folder, template, _ = _case(tmp_path, _closing(CHILD_SECONDS))
+    began = time.monotonic()
+    code, results = _run(capsys, folder, template, "--timeout", "2")
+    assert time.monotonic() - began < CHILD_SECONDS - 5
+    assert code == 1 and results[0]["problem"].startswith("no answer within")
+
+
 def test_the_whole_run_has_a_deadline(tmp_path, capsys):
     folder, template, _ = _case(tmp_path, "import time\ntime.sleep(8)\n", count=4)
     began = time.monotonic()
