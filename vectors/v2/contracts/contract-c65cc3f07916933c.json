@@ -1,0 +1,20 @@
+{
+  "repository": {
+    "name": "example-org/example-repo",
+    "uri": "https://github.com/example-org/example-repo",
+    "id": "100001"
+  },
+  "requiredLevel": "level-1",
+  "checks": [],
+  "forbiddenPaths": [
+    ".github/workflows/**",
+    "ci/**"
+  ],
+  "allowedPaths": [
+    "src/**",
+    "tests/**"
+  ],
+  "requireEnforcement": true,
+  "minIssuerProfile": 1,
+  "nonceLifetimeMinutes": 60
+}

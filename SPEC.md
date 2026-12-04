@@ -1261,6 +1261,7 @@ The full field tables are in the predicate documents above. The rest of ZTIP 2.0
 | The witness statement of the level-2 `plane-witnessed` route | [`docs/v2/witness-v1.md`](docs/v2/witness-v1.md) | `schemas/v2/witness-v1.schema.json` |
 | The plane's signed key revocation list | [`docs/v2/revocations-v1.md`](docs/v2/revocations-v1.md) | `schemas/v2/revocations-v1.schema.json` |
 | The offline verifier `ztip verify-receipt`: inputs, output, exit codes, roles, what each route checks | [`docs/v2/verifier.md`](docs/v2/verifier.md) | |
+| Test vectors: a signed receipt for every passing level and route and for every reason code, both tree sizes | [`vectors/v2/`](vectors/v2/) | |
 | The one identifier character rule | [`docs/v2/identifiers.md`](docs/v2/identifiers.md) | `schemas/v2/identifiers.schema.json` |
 | Contract terms the rules read | [`docs/v2/contract-terms-v1.md`](docs/v2/contract-terms-v1.md) | `schemas/v2/contract-terms-v1.schema.json` |
 | Statement schemas | | `schemas/v2/completion-v1.schema.json`, `schemas/v2/gate-key-v1.schema.json`, `schemas/v2/acceptance-v1.schema.json` |

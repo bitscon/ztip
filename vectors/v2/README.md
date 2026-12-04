@@ -1,0 +1,101 @@
+# ZTIP 2.0 test vectors
+
+TEST ONLY. Every receipt here is signed with published test keys (RFC 8032 section 7.1
+TEST 1 as the gate key, TEST 2 as the plane's acceptance key, TEST 3 as the plane's
+level-2 witness key, TEST 1024 as a stranger's key; the stand-in signing instance's
+keys are derived from labels published in `scripts/v2_mock_sigstore.py`). Never
+enroll or trust any of them.
+
+Written by `scripts/build-v2-vectors.py`; `--check` fails if any file differs.
+`manifest.json` gives each vector's receipt, the exact `ztip verify-receipt` flags
+(paths relative to this folder) and the verdict, reason codes and exit code it must
+give; `tests/test_v2_vectors.py` runs every one through the command. Each vector
+exists for a SHA-1 (40 hex) and a SHA-256 (64 hex) repository.
+
+Certificate-route vectors come from an in-process stand-in for a Sigstore instance
+(`scripts/v2_mock_sigstore.py`), never from a public service: the public-good vectors
+verify only against `trust/public-good-trusted-root.json` here, and need the optional
+Sigstore library (`ztip[sigstore]`). The GitHub-route vectors carry a test-only
+placeholder where a signed timestamp would be: this verifier does not check that
+route, so their verdict is INCOMPLETE.
+
+## Passing receipts
+
+| Vector | Level and route | Verdict |
+|---|---|---|
+| `pass-early-warning-sha1` | early warning, gate key in the developer's account | ACCEPTED |
+| `pass-early-warning-sha256` | early warning, gate key in the developer's account | ACCEPTED |
+| `pass-level-1-sha1` | level 1, separate-account gate key | ACCEPTED |
+| `pass-level-1-sha256` | level 1, separate-account gate key | ACCEPTED |
+| `pass-plane-witnessed-sha1` | level 2, plane-witnessed route | ACCEPTED |
+| `pass-plane-witnessed-sha256` | level 2, plane-witnessed route | ACCEPTED |
+| `pass-public-good-sha1` | level 2, public-good route (needs the optional Sigstore library) | ACCEPTED |
+| `pass-public-good-sha256` | level 2, public-good route (needs the optional Sigstore library) | ACCEPTED |
+| `incomplete-github-sha1` | level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper | INCOMPLETE |
+| `incomplete-github-sha256` | level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper | INCOMPLETE |
+
+## One receipt for every reason code
+
+Each refusal vector gives exactly its one code. "Rule" names the rule that refuses it
+offline; "plane" means the code can only be seen in the plane's own records (or, for
+`PREDICATE_UNKNOWN`, never alone offline), so the vector is a receipt the plane filed
+with a FAILED acceptance carrying that code, and the verifier reports it.
+
+| Reason code | Rule | SHA-1 vector | SHA-256 vector | What is wrong |
+|---|---|---|---|---|
+| `ACCEPTANCE_MISMATCH` | R22 | `refuse-acceptance-mismatch-sha1` | `refuse-acceptance-mismatch-sha256` | the acceptance's verifiedLevels is not the level claimed |
+| `ACCEPTANCE_MISSING` | R22 | `refuse-acceptance-missing-sha1` | `refuse-acceptance-missing-sha256` | the acceptance line is missing |
+| `CHECK_DEFINITION_MISMATCH` | R13 | `refuse-check-definition-mismatch-sha1` | `refuse-check-definition-mismatch-sha256` | a check's definition digest is not the contract's |
+| `CHECK_NOT_IN_CONTRACT` | R13 | `refuse-check-not-in-contract-sha1` | `refuse-check-not-in-contract-sha256` | a result for a check the contract does not have |
+| `CHECK_SOURCE_UNTRUSTED` | plane | `refuse-check-source-untrusted-sha1` | `refuse-check-source-untrusted-sha256` | reported by the plane: offline, a definition from the tree under test also fails the completion's schema (STATEMENT_INVALID; see below) |
+| `COMPLETION_FAILED` | verdict | `refuse-completion-failed-sha1` | `refuse-completion-failed-sha256` | the completion failed and the plane filed it FAILED |
+| `CONFLICTING_RECEIPTS` | R23 | `refuse-conflicting-receipts-sha1` | `refuse-conflicting-receipts-sha256` | another receipt for the tree, at the same time, FAILED |
+| `CONTRACT_TIGHTENED` | R11 | `refuse-contract-tightened-sha1` | `refuse-contract-tightened-sha256` | the current contract adds a forbidden path |
+| `CONTRACT_UNKNOWN` | R10 | `refuse-contract-unknown-sha1` | `refuse-contract-unknown-sha256` | the contract supplied is not the version the completion names |
+| `CONTRACT_UNVERIFIABLE` | R11, R12 | `refuse-contract-unverifiable-sha1` | `refuse-contract-unverifiable-sha256` | an older version is named and the current text is not supplied |
+| `ENFORCEMENT_EVIDENCE_MISSING` | R21 | `refuse-enforcement-evidence-missing-sha1` | `refuse-enforcement-evidence-missing-sha256` | the contract requires enforcement and there is no enforcement block |
+| `ENFORCEMENT_NOT_CONTINUOUS` | R21 | `refuse-enforcement-not-continuous-sha1` | `refuse-enforcement-not-continuous-sha256` | the enforcement block reports a gap |
+| `ENVELOPE_INVALID` | R1 | `refuse-envelope-invalid-sha1` | `refuse-envelope-invalid-sha256` | the last line ends in CR LF |
+| `EVIDENCE_DIGEST_MISMATCH` | R25 | `refuse-evidence-digest-mismatch-sha1` | `refuse-evidence-digest-mismatch-sha256` | the kept lint output supplied does not match its digest |
+| `IDENTIFIER_INVALID` | plane | `refuse-identifier-invalid-sha1` | `refuse-identifier-invalid-sha256` | reported by the plane: offline, an identifier outside the rule also fails its schema pattern (STATEMENT_INVALID; see below) |
+| `ISSUER_PROFILE_TOO_OLD` | R20 | `refuse-issuer-profile-too-old-sha1` | `refuse-issuer-profile-too-old-sha256` | the contract's minimum issuer profile is above the issuer's |
+| `KEY_EXPIRED` | R3 | `refuse-key-expired-sha1` | `refuse-key-expired-sha256` | the gate key's enrollment had expired at timeVerified |
+| `KEY_REVOKED` | R3 | `refuse-key-revoked-sha1` | `refuse-key-revoked-sha256` | the revocation list revokes the gate key before timeVerified |
+| `LEGACY_UNSIGNED` | plane | `refuse-legacy-unsigned-sha1` | `refuse-legacy-unsigned-sha256` | reported by the plane: an unsigned old-format receipt is judged by the plane, and its FAILED acceptance carries the code |
+| `LEVEL_INSUFFICIENT` | R9 | `refuse-level-insufficient-sha1` | `refuse-level-insufficient-sha256` | an early-warning completion under a contract that needs level-1 |
+| `LEVEL_OVERCLAIMED` | R8 | `refuse-level-overclaimed-sha1` | `refuse-level-overclaimed-sha256` | a level-1 completion from a key with an early-warning ceiling |
+| `NONCE_EXPIRED` | R18 | `refuse-nonce-expired-sha1` | `refuse-nonce-expired-sha256` | the plane accepted more than the nonce's lifetime after issuing it |
+| `NONCE_REUSED` | plane | `refuse-nonce-reused-sha1` | `refuse-nonce-reused-sha256` | reported by the plane: reuse is seen only in the plane's nonce records |
+| `NONCE_UNKNOWN` | plane | `refuse-nonce-unknown-sha1` | `refuse-nonce-unknown-sha256` | reported by the plane: a nonce it never issued is seen only in its records |
+| `NOT_CLEAN_COPY` | R16 | `refuse-not-clean-copy-sha1` | `refuse-not-clean-copy-sha256` | a level-1 completion whose checks did not run on a clean copy |
+| `NO_CHECK_RESULTS` | R13, R15 | `refuse-no-check-results-sha1` | `refuse-no-check-results-sha256` | PASSED with no checks under a contract with none |
+| `POLICY_NOT_PUBLISHED` | R10 | `refuse-policy-not-published-sha1` | `refuse-policy-not-published-sha256` | no contract version is supplied |
+| `PREDICATE_UNKNOWN` | plane | `refuse-predicate-unknown-sha1` | `refuse-predicate-unknown-sha256` | reported by the plane: offline, a statement of an unknown type also fails its schema (STATEMENT_INVALID; see below) |
+| `REASON_CODES_INCONSISTENT` | R15 | `refuse-reason-codes-inconsistent-sha1` | `refuse-reason-codes-inconsistent-sha256` | a PASSED completion with an issuer reason code |
+| `RECEIPT_TOO_LARGE` | R1 | `refuse-receipt-too-large-sha1` | `refuse-receipt-too-large-sha256` | an envelope with 17 signature entries |
+| `REPOSITORY_MISMATCH` | R7 | `refuse-repository-mismatch-sha1` | `refuse-repository-mismatch-sha256` | the completion names another repository |
+| `RESULTS_CONTRADICT_STATUS` | R15 | `refuse-results-contradict-status-sha1` | `refuse-results-contradict-status-sha256` | a PASSED completion with a FAILED check |
+| `RESULTS_DO_NOT_COVER_REQUEST` | R13 | `refuse-results-do-not-cover-request-sha1` | `refuse-results-do-not-cover-request-sha256` | a required check has no result |
+| `RUNNER_NOT_HOSTED` | R27 | `refuse-runner-not-hosted-sha1` | `refuse-runner-not-hosted-sha256` | plane-witnessed: the build ran on a self-hosted runner |
+| `RUN_MISMATCH` | R29 | `refuse-run-mismatch-sha1` | `refuse-run-mismatch-sha256` | public-good: the completion's run attempt is not the certificate's |
+| `SIGNATURE_INVALID` | R2 | `refuse-signature-invalid-sha1` | `refuse-signature-invalid-sha256` | the completion is signed by the plane's acceptance key, a valid signature by the wrong role |
+| `SIGNER_NOT_ALLOWED` | R26 | `refuse-signer-not-allowed-sha1` | `refuse-signer-not-allowed-sha256` | public-good: the signing workflow's commit is not one the contract allows |
+| `SIGNING_ROUTE_NOT_ALLOWED` | R30 | `refuse-signing-route-not-allowed-sha1` | `refuse-signing-route-not-allowed-sha256` | public-good under a contract that names no route |
+| `STATEMENT_INVALID` | R0 | `refuse-statement-invalid-sha1` | `refuse-statement-invalid-sha256` | the completion's executorClaim is not in its schema's enum |
+| `SUBJECT_INVALID` | R5 | `refuse-subject-invalid-sha1` | `refuse-subject-invalid-sha256` | the enrollment's keyId is not the SHA-256 of its key |
+| `SUBJECT_MISMATCH` | R6 | `refuse-subject-mismatch-sha1` | `refuse-subject-mismatch-sha256` | the tree in hand is another tree |
+| `TIME_INVALID` | R19 | `refuse-time-invalid-sha1` | `refuse-time-invalid-sha256` | the check run finished before it started |
+| `TREE_DECIDED_FAILED` | R23 | `refuse-tree-decided-failed-sha1` | `refuse-tree-decided-failed-sha256` | a newer receipt for the tree FAILED |
+| `TRIGGER_NOT_ALLOWED` | R28 | `refuse-trigger-not-allowed-sha1` | `refuse-trigger-not-allowed-sha256` | public-good: the build was triggered by pull_request_target |
+| `WITNESS_MISMATCH` | R31 | `refuse-witness-mismatch-sha1` | `refuse-witness-mismatch-sha256` | plane-witnessed: the plane witnessed the token after it expired |
+
+## Detected offline together with STATEMENT_INVALID
+
+These codes are refused offline too, but the statement that earns them always fails
+its schema as well, so the offline vector gives both codes.
+
+| Reason code | Rules | SHA-1 vector | SHA-256 vector | What is wrong |
+|---|---|---|---|---|
+| `CHECK_SOURCE_UNTRUSTED` | R0, R14 | `offline-check-source-untrusted-sha1` | `offline-check-source-untrusted-sha256` | a check definition comes from the tree under test |
+| `IDENTIFIER_INVALID` | R0, R17 | `offline-identifier-invalid-sha1` | `offline-identifier-invalid-sha256` | an input attestation's address holds characters outside the identifier rule |
+| `PREDICATE_UNKNOWN` | R0, R4 | `offline-predicate-unknown-sha1` | `offline-predicate-unknown-sha256` | the completion is an in-toto Statement v0.1 |

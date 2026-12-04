@@ -1,0 +1,689 @@
+#!/usr/bin/env python3
+"""Build the ZTIP 2.0 test vectors in ``vectors/v2/``.
+
+    build-v2-vectors.py           write every vector file
+    build-v2-vectors.py --check   exit 1 if any file under vectors/v2/ differs from
+                                  what this script writes, or is not written by it
+
+A vector is a signed receipt file and the exact ``ztip verify-receipt`` inputs
+that judge it, with the verdict and the reason codes it must give. There is a
+passing receipt for each level and route that can be produced offline, and one
+receipt for every acceptance reason code, each in a SHA-1 and a SHA-256
+repository. ``manifest.json`` lists them; ``README.md`` is the table from each
+reason code to its vectors.
+
+Every refusal vector starts from a passing receipt, changes one thing, and is
+linked and signed again (``scripts/v2_test_signing.py``), so that it refuses for
+exactly its reason. All keys are published test keys (RFC 8032 section 7.1, and
+the stand-in signing instance's labels in ``scripts/v2_mock_sigstore.py``): no
+vector may be trusted anywhere. Certificate-route vectors come from that
+in-process stand-in only; nothing here touches the network.
+
+Signatures are deterministic, so ``--check`` compares bytes.
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import v2_test_signing as S  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+OUT = REPO_ROOT / "vectors" / "v2"
+ZTIP = S.ZTIP
+OTHER_TREE_LABEL = "a tree that is not the subject"
+
+# -- the files every vector shares ------------------------------------------------------------
+
+SHARED = {
+    "keys/plane-acceptance.pem": S.public_pem(S.PLANE),
+    "keys/witness.pem": S.public_pem(S.WITNESS),
+    "trust/public-good-trusted-root.json": S.trusted_root("public-good"),
+    "revocations/current.intoto.jsonl": S.revocation_list(),
+}
+
+
+def contract_name(data: bytes) -> str:
+    return f"contracts/contract-{hashlib.sha256(data).hexdigest()[:16]}.json"
+
+
+# -- building blocks --------------------------------------------------------------------------
+
+def acceptance_failed(case: dict, *codes: str) -> None:
+    """The plane refused: its acceptance says FAILED with ``codes``."""
+    a = case["acceptance"]["predicate"]
+    a["verificationResult"] = "FAILED"
+    a["verifiedLevels"] = ["FAILED"]
+    a[ZTIP + "reasonCodes"] = list(codes)
+
+
+def plane_reported(code: str):
+    def build(fmt):
+        case = S.level1(fmt)
+        acceptance_failed(case, code)
+        return {"case": case}
+    return build
+
+
+def other_acceptance(case: dict, when: str, result: str) -> bytes:
+    """Another receipt for the same tree, accepted or refused by the plane at ``when``."""
+    other = copy.deepcopy(case)
+    other["acceptance"]["predicate"]["timeVerified"] = when
+    if result == "FAILED":
+        acceptance_failed(other, "RESULTS_CONTRADICT_STATUS")
+    return S.assemble(other)
+
+
+def with_contract(case: dict, data: bytes, *, named: bool = True, current: bool = True,
+                  supplied: bool = True) -> None:
+    """Make ``data`` the named and/or current contract version."""
+    digest = hashlib.sha256(data).hexdigest()
+    if named:
+        case["completion"]["predicate"]["contract"]["digest"]["sha256"] = digest
+        case["acceptance"]["predicate"]["policy"]["digest"]["sha256"] = digest
+    if current:
+        case["acceptance"]["predicate"][ZTIP + "currentContract"]["digest"]["sha256"] = digest
+    if supplied:
+        case["contracts"] = case["contracts"] + [data] if data not in case["contracts"] \
+            else case["contracts"]
+
+
+def level1_contract(**changes) -> bytes:
+    return S.contract_bytes("level-1", **changes)
+
+
+# -- the refusal vectors, one per reason code ------------------------------------------------------
+# Each builder returns {"case": ..., optional "receipt", "args", "files"}; "how" says
+# which rule detects it offline, or that the plane reported it.
+
+def v_acceptance_mismatch(fmt):
+    case = S.level1(fmt)
+    case["acceptance"]["predicate"]["verifiedLevels"] = ["ZTIP_COMPLETION_EARLY_WARNING"]
+    return {"case": case}
+
+
+def v_acceptance_missing(fmt):
+    case = S.level1(fmt)
+    data = S.assemble(case)
+    return {"case": case, "receipt": b"".join(line + b"\n" for line in data.split(b"\n")[:2])}
+
+
+def v_check_definition_mismatch(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["checks"][0]["definition"]["digest"]["sha256"] = "ab" * 32
+    return {"case": case}
+
+
+def v_check_not_in_contract(fmt):
+    case = S.level1(fmt)
+    extra = copy.deepcopy(case["completion"]["predicate"]["checks"][0])
+    extra["id"] = "extra-check"
+    case["completion"]["predicate"]["checks"].append(extra)
+    return {"case": case}
+
+
+def v_check_source_untrusted(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["checks"][0]["definition"]["annotations"]["source"] = "tree"
+    return {"case": case}
+
+
+def v_completion_failed(fmt):
+    case = S.level1(fmt)
+    p = case["completion"]["predicate"]
+    p["result"] = "FAILED"
+    p["reasonCodes"] = ["VERIFY_FAILED"]
+    p["checks"][1]["result"] = "FAILED"
+    acceptance_failed(case, "COMPLETION_FAILED")
+    return {"case": case}
+
+
+def v_conflicting_receipts(fmt):
+    case = S.level1(fmt)
+    when = case["acceptance"]["predicate"]["timeVerified"]
+    return {"case": case, "files": {"other": other_acceptance(case, when, "FAILED")},
+            "args": {"--other-receipt": "other"}}
+
+
+def v_contract_tightened(fmt):
+    case = S.level1(fmt)
+    tighter = level1_contract(forbiddenPaths=[".github/workflows/**", "ci/**", "docs/**"])
+    with_contract(case, tighter, named=False, current=True)
+    case["acceptance"]["predicate"][ZTIP + "currentContract"]["number"] = 8
+    return {"case": case}
+
+
+def v_contract_unknown(fmt):
+    case = S.level1(fmt)
+    case["contracts"] = [level1_contract(nonceLifetimeMinutes=90)]
+    return {"case": case}
+
+
+def v_contract_unverifiable(fmt):
+    case = S.level1(fmt)
+    newer = level1_contract(nonceLifetimeMinutes=90)
+    with_contract(case, newer, named=False, current=True, supplied=False)
+    case["acceptance"]["predicate"][ZTIP + "currentContract"]["number"] = 8
+    return {"case": case}
+
+
+def v_enforcement_evidence_missing(fmt):
+    case = S.level1(fmt)
+    del case["completion"]["predicate"]["enforcement"]
+    del case["acceptance"]["predicate"][ZTIP + "session"]
+    return {"case": case}
+
+
+def v_enforcement_not_continuous(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["enforcement"]["gaps"] = 1
+    return {"case": case}
+
+
+def v_envelope_invalid(fmt):
+    case = S.level1(fmt)
+    data = S.assemble(case)
+    return {"case": case, "receipt": data[:-1] + b"\r\n"}
+
+
+def v_evidence_digest_mismatch(fmt):
+    case = S.level1(fmt)
+    kept = b"lint: 0 problems\n"
+    case["completion"]["predicate"]["checks"][1]["outputDigest"] = {
+        "sha256": hashlib.sha256(kept).hexdigest()}
+    return {"case": case, "files": {"lint-output": b"lint: 3 problems\n"},
+            "args": {"--check-output": "lint=lint-output"}}
+
+
+def v_identifier_invalid(fmt):
+    case = S.level1(fmt)
+    case["acceptance"]["predicate"]["inputAttestations"][0]["uri"] = \
+        "https://plane.example/receipts/$(id)/enrollment"
+    return {"case": case}
+
+
+def v_issuer_profile_too_old(fmt):
+    case = S.level1(fmt)
+    data = level1_contract(minIssuerProfile=2)
+    case["contracts"] = []
+    with_contract(case, data)
+    return {"case": case}
+
+
+def v_key_expired(fmt):
+    case = S.level1(fmt)
+    case["enrollment"]["predicate"]["validUntil"] = "2026-12-01T00:00:00Z"
+    return {"case": case}
+
+
+def v_key_revoked(fmt):
+    case = S.level1(fmt)
+    revoked = S.revocation_list(revoked=((S.GATE, "2026-12-02T00:00:00Z", "compromised"),))
+    return {"case": case, "files": {"revocations": revoked},
+            "args": {"--revocations": "revocations"}}
+
+
+def v_level_insufficient(fmt):
+    case = S.level1(fmt, "early-warning")
+    data = level1_contract()
+    case["contracts"] = []
+    with_contract(case, data)
+    return {"case": case}
+
+
+def v_level_overclaimed(fmt):
+    case = S.level1(fmt)
+    case["enrollment"]["predicate"]["ceiling"] = "early-warning"
+    return {"case": case}
+
+
+def v_nonce_expired(fmt):
+    case = S.level1(fmt)
+    case["acceptance"]["predicate"][ZTIP + "nonceIssuedOn"] = "2026-12-03T13:59:00Z"
+    case["completion"]["predicate"]["startedOn"] = "2026-12-03T15:02:11Z"
+    return {"case": case}
+
+
+def v_nonce_unknown(fmt):
+    case = S.level1(fmt)
+    nonce = case["completion"]["predicate"]["nonce"]
+    other = nonce[:-2] + ("AA" if nonce[-2:] != "AA" else "BA")
+    case["completion"]["predicate"]["nonce"] = other
+    case["acceptance"]["predicate"][ZTIP + "nonce"] = other
+    acceptance_failed(case, "NONCE_UNKNOWN")
+    return {"case": case}
+
+
+def v_not_clean_copy(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["assurance"]["cleanCopy"] = False
+    return {"case": case}
+
+
+def v_no_check_results(fmt):
+    case = S.level1(fmt)
+    data = level1_contract(checks=[])
+    case["contracts"] = []
+    with_contract(case, data)
+    case["completion"]["predicate"]["checks"] = []
+    return {"case": case}
+
+
+def v_policy_not_published(fmt):
+    case = S.level1(fmt)
+    case["contracts"] = []
+    return {"case": case}
+
+
+def v_predicate_unknown(fmt):
+    case = S.level1(fmt)
+    acceptance_failed(case, "PREDICATE_UNKNOWN")
+    return {"case": case}
+
+
+def v_reason_codes_inconsistent(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["reasonCodes"] = ["VERIFY_FAILED"]
+    return {"case": case}
+
+
+def v_receipt_too_large(fmt):
+    case = S.level1(fmt)
+    lines = S.assemble(case).split(b"\n")
+    envelope = json.loads(lines[2])
+    good = envelope["signatures"][0]
+    filler = {"sig": base64.b64encode(b"\x00" * 64).decode()}
+    envelope["signatures"] = [good] + [filler] * 16
+    lines[2] = S.compact(envelope)
+    return {"case": case, "receipt": b"\n".join(lines)}
+
+
+def v_repository_mismatch(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["repository"]["name"] = "example-org/other-repo"
+    return {"case": case}
+
+
+def v_results_contradict_status(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["checks"][1]["result"] = "FAILED"
+    return {"case": case}
+
+
+def v_results_do_not_cover_request(fmt):
+    case = S.level1(fmt)
+    del case["completion"]["predicate"]["checks"][1]
+    return {"case": case}
+
+
+def v_runner_not_hosted(fmt):
+    case = S.level2("plane-witnessed", fmt)
+    case["witness"]["predicate"]["claims"]["runnerEnvironment"] = "self-hosted"
+    return {"case": case}
+
+
+def v_run_mismatch(fmt):
+    case = S.level2("public-good", fmt)
+    case["completion"]["predicate"]["source"]["run"]["attempt"] = 2
+    case["acceptance"]["predicate"][ZTIP + "run"]["attempt"] = 2
+    return {"case": case}
+
+
+def v_signature_invalid(fmt):
+    case = S.level1(fmt)
+    return {"case": case, "receipt": S.assemble(case, signers={"completion": (S.PLANE,)})}
+
+
+def v_signer_not_allowed(fmt):
+    case = S.level2("public-good", fmt)
+    case["certificate"]["claims"]["buildSignerDigest"] = "0" * 40
+    return {"case": case}
+
+
+def v_signing_route_not_allowed(fmt):
+    case = S.level2("public-good", fmt)
+    case["contracts"] = []
+    with_contract(case, S.contract_bytes("plane-witnessed"))
+    return {"case": case}
+
+
+def v_statement_invalid(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["executorClaim"] = "maybe"
+    return {"case": case}
+
+
+def v_subject_invalid(fmt):
+    case = S.level1(fmt)
+    case["enrollment"]["predicate"]["key"]["keyId"] = "SHA256:" + "0" * 64
+    return {"case": case}
+
+
+def v_subject_mismatch(fmt):
+    case = S.level1(fmt)
+    return {"case": case, "args": {"--tree": S.label_hex(OTHER_TREE_LABEL, fmt)}}
+
+
+def v_time_invalid(fmt):
+    case = S.level1(fmt)
+    case["completion"]["predicate"]["finishedOn"] = "2026-12-03T15:02:10Z"
+    return {"case": case}
+
+
+def v_tree_decided_failed(fmt):
+    case = S.level1(fmt)
+    return {"case": case,
+            "files": {"other": other_acceptance(case, "2026-12-03T15:04:50Z", "FAILED")},
+            "args": {"--other-receipt": "other"}}
+
+
+def v_trigger_not_allowed(fmt):
+    case = S.level2("public-good", fmt)
+    case["certificate"]["claims"]["buildTrigger"] = "pull_request_target"
+    return {"case": case}
+
+
+def v_witness_mismatch(fmt):
+    case = S.level2("plane-witnessed", fmt)
+    case["witness"]["predicate"]["witnessedOn"] = "2026-12-03T17:39:30Z"
+    return {"case": case}
+
+
+#: Every acceptance reason code, the rule that refuses it here, and how its vector is made.
+REFUSALS = {
+    "ACCEPTANCE_MISMATCH": ("R22", "the acceptance's verifiedLevels is not the level claimed",
+                            v_acceptance_mismatch),
+    "ACCEPTANCE_MISSING": ("R22", "the acceptance line is missing", v_acceptance_missing),
+    "CHECK_DEFINITION_MISMATCH": ("R13", "a check's definition digest is not the contract's",
+                                  v_check_definition_mismatch),
+    "CHECK_NOT_IN_CONTRACT": ("R13", "a result for a check the contract does not have",
+                              v_check_not_in_contract),
+    "CHECK_SOURCE_UNTRUSTED": ("plane", "reported by the plane: offline, a definition from "
+                               "the tree under test also fails the completion's schema "
+                               "(STATEMENT_INVALID; see below)",
+                               plane_reported("CHECK_SOURCE_UNTRUSTED")),
+    "COMPLETION_FAILED": ("verdict", "the completion failed and the plane filed it FAILED",
+                          v_completion_failed),
+    "CONFLICTING_RECEIPTS": ("R23", "another receipt for the tree, at the same time, FAILED",
+                             v_conflicting_receipts),
+    "CONTRACT_TIGHTENED": ("R11", "the current contract adds a forbidden path",
+                           v_contract_tightened),
+    "CONTRACT_UNKNOWN": ("R10", "the contract supplied is not the version the completion names",
+                         v_contract_unknown),
+    "CONTRACT_UNVERIFIABLE": ("R11, R12", "an older version is named and the current text is "
+                              "not supplied", v_contract_unverifiable),
+    "ENFORCEMENT_EVIDENCE_MISSING": ("R21", "the contract requires enforcement and there is no "
+                                     "enforcement block", v_enforcement_evidence_missing),
+    "ENFORCEMENT_NOT_CONTINUOUS": ("R21", "the enforcement block reports a gap",
+                                   v_enforcement_not_continuous),
+    "ENVELOPE_INVALID": ("R1", "the last line ends in CR LF", v_envelope_invalid),
+    "EVIDENCE_DIGEST_MISMATCH": ("R25", "the kept lint output supplied does not match its digest",
+                                 v_evidence_digest_mismatch),
+    "IDENTIFIER_INVALID": ("plane", "reported by the plane: offline, an identifier outside the "
+                           "rule also fails its schema pattern (STATEMENT_INVALID; see below)",
+                           plane_reported("IDENTIFIER_INVALID")),
+    "ISSUER_PROFILE_TOO_OLD": ("R20", "the contract's minimum issuer profile is above the "
+                               "issuer's", v_issuer_profile_too_old),
+    "KEY_EXPIRED": ("R3", "the gate key's enrollment had expired at timeVerified", v_key_expired),
+    "KEY_REVOKED": ("R3", "the revocation list revokes the gate key before timeVerified",
+                    v_key_revoked),
+    "LEGACY_UNSIGNED": ("plane", "reported by the plane: an unsigned old-format receipt is "
+                        "judged by the plane, and its FAILED acceptance carries the code",
+                        plane_reported("LEGACY_UNSIGNED")),
+    "LEVEL_INSUFFICIENT": ("R9", "an early-warning completion under a contract that needs "
+                           "level-1", v_level_insufficient),
+    "LEVEL_OVERCLAIMED": ("R8", "a level-1 completion from a key with an early-warning ceiling",
+                          v_level_overclaimed),
+    "NONCE_EXPIRED": ("R18", "the plane accepted more than the nonce's lifetime after issuing "
+                      "it", v_nonce_expired),
+    "NONCE_REUSED": ("plane", "reported by the plane: reuse is seen only in the plane's nonce "
+                     "records", plane_reported("NONCE_REUSED")),
+    "NONCE_UNKNOWN": ("plane", "reported by the plane: a nonce it never issued is seen only in "
+                      "its records", v_nonce_unknown),
+    "NOT_CLEAN_COPY": ("R16", "a level-1 completion whose checks did not run on a clean copy",
+                       v_not_clean_copy),
+    "NO_CHECK_RESULTS": ("R13, R15", "PASSED with no checks under a contract with none",
+                         v_no_check_results),
+    "POLICY_NOT_PUBLISHED": ("R10", "no contract version is supplied", v_policy_not_published),
+    "PREDICATE_UNKNOWN": ("plane", "reported by the plane: offline, a statement of an unknown "
+                          "type also fails its schema (STATEMENT_INVALID; see below)",
+                          plane_reported("PREDICATE_UNKNOWN")),
+    "REASON_CODES_INCONSISTENT": ("R15", "a PASSED completion with an issuer reason code",
+                                  v_reason_codes_inconsistent),
+    "RECEIPT_TOO_LARGE": ("R1", "an envelope with 17 signature entries", v_receipt_too_large),
+    "REPOSITORY_MISMATCH": ("R7", "the completion names another repository",
+                            v_repository_mismatch),
+    "RESULTS_CONTRADICT_STATUS": ("R15", "a PASSED completion with a FAILED check",
+                                  v_results_contradict_status),
+    "RESULTS_DO_NOT_COVER_REQUEST": ("R13", "a required check has no result",
+                                     v_results_do_not_cover_request),
+    "RUNNER_NOT_HOSTED": ("R27", "plane-witnessed: the build ran on a self-hosted runner",
+                          v_runner_not_hosted),
+    "RUN_MISMATCH": ("R29", "public-good: the completion's run attempt is not the certificate's",
+                     v_run_mismatch),
+    "SIGNATURE_INVALID": ("R2", "the completion is signed by the plane's acceptance key, a "
+                          "valid signature by the wrong role", v_signature_invalid),
+    "SIGNER_NOT_ALLOWED": ("R26", "public-good: the signing workflow's commit is not one the "
+                           "contract allows", v_signer_not_allowed),
+    "SIGNING_ROUTE_NOT_ALLOWED": ("R30", "public-good under a contract that names no route",
+                                  v_signing_route_not_allowed),
+    "STATEMENT_INVALID": ("R0", "the completion's executorClaim is not in its schema's enum",
+                          v_statement_invalid),
+    "SUBJECT_INVALID": ("R5", "the enrollment's keyId is not the SHA-256 of its key",
+                        v_subject_invalid),
+    "SUBJECT_MISMATCH": ("R6", "the tree in hand is another tree", v_subject_mismatch),
+    "TIME_INVALID": ("R19", "the check run finished before it started", v_time_invalid),
+    "TREE_DECIDED_FAILED": ("R23", "a newer receipt for the tree FAILED", v_tree_decided_failed),
+    "TRIGGER_NOT_ALLOWED": ("R28", "public-good: the build was triggered by pull_request_target",
+                            v_trigger_not_allowed),
+    "WITNESS_MISMATCH": ("R31", "plane-witnessed: the plane witnessed the token after it "
+                         "expired", v_witness_mismatch),
+}
+
+def v_predicate_unknown_offline(fmt):
+    case = S.level1(fmt)
+    case["completion"]["_type"] = "https://in-toto.io/Statement/v0.1"
+    return {"case": case}
+
+
+#: Codes whose offline detection always comes with STATEMENT_INVALID, because the
+#: schema (R0) refuses the same statement: a vector each that shows both.
+WITH_SCHEMA = {
+    "CHECK_SOURCE_UNTRUSTED": ("R0, R14", "a check definition comes from the tree under test",
+                               v_check_source_untrusted),
+    "IDENTIFIER_INVALID": ("R0, R17", "an input attestation's address holds characters outside "
+                           "the identifier rule", v_identifier_invalid),
+    "PREDICATE_UNKNOWN": ("R0, R4", "the completion is an in-toto Statement v0.1",
+                          v_predicate_unknown_offline),
+}
+
+PASSES = {
+    "early-warning": "early warning, gate key in the developer's account",
+    "level-1": "level 1, separate-account gate key",
+    "plane-witnessed": "level 2, plane-witnessed route",
+    "public-good": "level 2, public-good route (needs the optional Sigstore library)",
+    "github": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper",
+}
+
+
+# -- assembling the vectors ------------------------------------------------------------------
+
+def base_args(case: dict, files: dict) -> dict:
+    contracts = []
+    for data in case["contracts"]:
+        name = contract_name(data)
+        files[name] = data
+        contracts.append(name)
+    return {
+        "--plane-id": S.PLANE_ID,
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": S.key_id(S.PLANE),
+        "--repository": S.REPO_NAME,
+        "--repository-uri": S.REPO_URI,
+        "--repository-id": S.REPO_ID,
+        "--contract": contracts,
+        "--tree": case["tree"],
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": S.key_id(S.WITNESS),
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": case["now"],
+    }
+
+
+def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt,
+           files: dict) -> dict:
+    case = built["case"]
+    receipt = built.get("receipt", S.assemble(case))
+    files[f"receipts/{vid}.intoto.jsonl"] = receipt
+    args = base_args(case, files)
+    for name, data in built.get("files", {}).items():
+        files[f"inputs/{vid}-{name}"] = data
+    for flag, value in built.get("args", {}).items():
+        if flag in ("--other-receipt", "--revocations") or flag == "--check-output":
+            if flag == "--check-output":
+                check_id, _, name = value.partition("=")
+                value = f"{check_id}=inputs/{vid}-{name}"
+            else:
+                value = f"inputs/{vid}-{value}"
+        args[flag] = value
+    return {"id": vid, "code": code, "format": fmt, "how": how, "description": description,
+            "receipt": f"receipts/{vid}.intoto.jsonl",
+            "expect": {"verdict": verdict, "codes": codes,
+                       "exitCode": {"ACCEPTED": 0, "REFUSED": 1, "INCOMPLETE": 3,
+                                    "PARTIAL": 4}[verdict]},
+            "args": args}
+
+
+def build() -> tuple[dict[str, bytes], list[dict]]:
+    files: dict[str, bytes] = dict(SHARED)
+    vectors = []
+    for name, description in PASSES.items():
+        for fmt in S.FORMATS:
+            verdict = "INCOMPLETE" if name == "github" else "ACCEPTED"
+            vid = f"{'incomplete' if name == 'github' else 'pass'}-{name}-{fmt}"
+            vectors.append(vector(vid, {"case": S.passing(name, fmt)}, code=None,
+                                  verdict=verdict, codes=[], how="all rules",
+                                  description=description, fmt=fmt, files=files))
+    for code, (how, description, builder) in sorted(REFUSALS.items()):
+        for fmt in S.FORMATS:
+            vid = f"refuse-{code.lower().replace('_', '-')}-{fmt}"
+            vectors.append(vector(vid, builder(fmt), code=code, verdict="REFUSED",
+                                  codes=[code], how=how, description=description, fmt=fmt,
+                                  files=files))
+    for code, (how, description, builder) in sorted(WITH_SCHEMA.items()):
+        for fmt in S.FORMATS:
+            vid = f"offline-{code.lower().replace('_', '-')}-{fmt}"
+            vectors.append(vector(vid, builder(fmt), code=code, verdict="REFUSED",
+                                  codes=["STATEMENT_INVALID", code], how=how,
+                                  description=description, fmt=fmt, files=files))
+            vectors[-1]["alsoGives"] = "STATEMENT_INVALID"
+    files["manifest.json"] = (json.dumps({
+        "note": ("TEST ONLY. Every key that signed these files is published; never trust any "
+                 "of them. Paths are relative to this folder; args are the ztip "
+                 "verify-receipt flags (a list value repeats the flag)."),
+        "vectors": vectors,
+    }, indent=2) + "\n").encode()
+    files["README.md"] = readme(vectors).encode()
+    return files, vectors
+
+
+def readme(vectors: list[dict]) -> str:
+    lines = [
+        "# ZTIP 2.0 test vectors",
+        "",
+        "TEST ONLY. Every receipt here is signed with published test keys (RFC 8032 section 7.1",
+        "TEST 1 as the gate key, TEST 2 as the plane's acceptance key, TEST 3 as the plane's",
+        "level-2 witness key, TEST 1024 as a stranger's key; the stand-in signing instance's",
+        "keys are derived from labels published in `scripts/v2_mock_sigstore.py`). Never",
+        "enroll or trust any of them.",
+        "",
+        "Written by `scripts/build-v2-vectors.py`; `--check` fails if any file differs.",
+        "`manifest.json` gives each vector's receipt, the exact `ztip verify-receipt` flags",
+        "(paths relative to this folder) and the verdict, reason codes and exit code it must",
+        "give; `tests/test_v2_vectors.py` runs every one through the command. Each vector",
+        "exists for a SHA-1 (40 hex) and a SHA-256 (64 hex) repository.",
+        "",
+        "Certificate-route vectors come from an in-process stand-in for a Sigstore instance",
+        "(`scripts/v2_mock_sigstore.py`), never from a public service: the public-good vectors",
+        "verify only against `trust/public-good-trusted-root.json` here, and need the optional",
+        "Sigstore library (`ztip[sigstore]`). The GitHub-route vectors carry a test-only",
+        "placeholder where a signed timestamp would be: this verifier does not check that",
+        "route, so their verdict is INCOMPLETE.",
+        "",
+        "## Passing receipts",
+        "",
+        "| Vector | Level and route | Verdict |",
+        "|---|---|---|",
+    ]
+    for v in vectors:
+        if v["code"] is None:
+            lines.append(f"| `{v['id']}` | {v['description']} | {v['expect']['verdict']} |")
+    lines += [
+        "",
+        "## One receipt for every reason code",
+        "",
+        "Each refusal vector gives exactly its one code. \"Rule\" names the rule that refuses it",
+        "offline; \"plane\" means the code can only be seen in the plane's own records (or, for",
+        "`PREDICATE_UNKNOWN`, never alone offline), so the vector is a receipt the plane filed",
+        "with a FAILED acceptance carrying that code, and the verifier reports it.",
+        "",
+        "| Reason code | Rule | SHA-1 vector | SHA-256 vector | What is wrong |",
+        "|---|---|---|---|---|",
+    ]
+    by_code: dict[str, dict] = {}
+    also: dict[str, dict] = {}
+    for v in vectors:
+        if v["code"] is not None:
+            target = also if v.get("alsoGives") else by_code
+            target.setdefault(v["code"], {})[v["format"]] = v
+    for code in sorted(by_code):
+        pair = by_code[code]
+        lines.append(f"| `{code}` | {pair['sha1']['how']} | `{pair['sha1']['id']}` | "
+                     f"`{pair['sha256']['id']}` | {pair['sha1']['description']} |")
+    lines += [
+        "",
+        "## Detected offline together with STATEMENT_INVALID",
+        "",
+        "These codes are refused offline too, but the statement that earns them always fails",
+        "its schema as well, so the offline vector gives both codes.",
+        "",
+        "| Reason code | Rules | SHA-1 vector | SHA-256 vector | What is wrong |",
+        "|---|---|---|---|---|",
+    ]
+    for code in sorted(also):
+        pair = also[code]
+        lines.append(f"| `{code}` | {pair['sha1']['how']} | `{pair['sha1']['id']}` | "
+                     f"`{pair['sha256']['id']}` | {pair['sha1']['description']} |")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str]) -> int:
+    files, _ = build()
+    if "--check" in argv:
+        wanted = {OUT / name: data for name, data in files.items()}
+        present = {p for p in OUT.rglob("*") if p.is_file()} if OUT.exists() else set()
+        stale = sorted(p for p, data in wanted.items()
+                       if not p.exists() or p.read_bytes() != data)
+        extra = sorted(present - set(wanted))
+        for path in stale:
+            print(f"{path.relative_to(REPO_ROOT)} is not current: run scripts/build-v2-vectors.py")
+        for path in extra:
+            print(f"{path.relative_to(REPO_ROOT)} is not written by scripts/build-v2-vectors.py")
+        return 1 if stale or extra else 0
+    for name, data in files.items():
+        path = OUT / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    print(f"wrote {len(files)} files under vectors/v2/")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

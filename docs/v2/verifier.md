@@ -6,7 +6,9 @@ Status: ZTIP 2.0 development draft. Code: [`ztip/v2/command.py`](../../ztip/v2/c
 [`ztip/v2/certificates.py`](../../ztip/v2/certificates.py) (level 2 certificate routes),
 [`ztip/v2/revocations.py`](../../ztip/v2/revocations.py) (the revocation list). Tests:
 [`tests/test_v2_verify_receipt.py`](../../tests/test_v2_verify_receipt.py),
-[`tests/test_v2_signatures.py`](../../tests/test_v2_signatures.py).
+[`tests/test_v2_signatures.py`](../../tests/test_v2_signatures.py). Test vectors, one signed
+receipt for every passing level and route and every reason code with the exact flags that
+judge it: [`vectors/v2/`](../../vectors/v2/).
 
 `ztip verify-receipt` judges one receipt file against the acceptance rules
 ([acceptance rules](acceptance-rules.md)) with the one verdict function. It never uses the

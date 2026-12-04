@@ -1,0 +1,4 @@
+# Signed test data travels byte for byte: every digest and signature in these files
+# covers exact bytes, and one vector holds a CR on purpose. Never convert line endings.
+vectors/** -text
+examples/v2/** -text

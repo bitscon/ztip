@@ -67,7 +67,8 @@ above is the 1.0-draft reader and stays for legacy receipts. See
 
 `ztip verify-receipt` judges a signed receipt offline: it needs no network and writes
 nothing but its report. Its inputs, output and exit codes are in
-[docs/v2/verifier.md](docs/v2/verifier.md).
+[docs/v2/verifier.md](docs/v2/verifier.md); test vectors for every level, route and reason
+code are in [vectors/v2](vectors/v2/).
 
 **Get the verifier from the public package index, pinned by hash, never from the party
 being audited.** A verifier handed over by the control plane, its operator or a link they

@@ -5,6 +5,12 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Test vectors.** `vectors/v2/`, written by `scripts/build-v2-vectors.py` (`--check`):
+  a signed passing receipt for early warning, level 1 and the plane-witnessed and
+  public-good routes, the GitHub route as INCOMPLETE, and one receipt for each of the 45
+  reason codes, each for SHA-1 and SHA-256 trees, with the exact `ztip verify-receipt` flags
+  and the verdict, codes and exit code each must give. Published test keys only;
+  certificate routes from an in-process stand-in, never a public service.
 - **Offline verifier.** `ztip verify-receipt` judges a signed receipt offline under
   explicit trust anchors (the plane's acceptance key pinned by its id, the plane id, the
   judged repository, the contracts, the revocation list) and prints the verdict, level,
