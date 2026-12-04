@@ -214,6 +214,11 @@ REVIEWED = {
         "a JSON object member name from the json module: always a str",
     ("jsonio.py", "_pairs", "seen[key]"):
         "a JSON object member name from the json module: always a str",
+    ("jsonio.py", "_pairs", "folded.add(key.casefold())"):
+        "a JSON object member name, case-folded: always a str",
+    ("model.py", "Level2Terms.allowed_routes", "{self.signing_route}"):
+        "_level2_terms, the one place that builds the terms, refuses a signingRoute "
+        "that is not a string; None returns before this line",
     ("keys.py", "is_unsafe_key", "bytes(raw) in UNSAFE_KEYS"):
         "raw is checked to be bytes in the same expression",
     ("model.py", "ContractTerms.level2_tightenings", "(uri, d) not in allowed"):
@@ -266,6 +271,8 @@ REVIEWED = {
     ("schema.py", "json_equal", "a[k]"): "a JSON object member name: always a str",
     ("schema.py", "json_equal", "b[k]"): "a JSON object member name: always a str",
     ("schema.py", "all_unique", "key in seen"):
+        "_canonical returns a tuple of str, int and float only: always hashable",
+    ("schema.py", "all_unique", "seen.add(key)"):
         "_canonical returns a tuple of str, int and float only: always hashable",
     ("schema.py", "_errors", "name not in value"): "a member name the package's schema requires",
     ("schema.py", "_errors", "name in properties"): "a JSON object member name: always a str",

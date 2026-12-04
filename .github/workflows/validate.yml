@@ -24,14 +24,16 @@ jobs:
         with:
           python-version: '3.12'
 
-      # The only step that uses the network. Every step after it runs offline,
-      # through scripts/ci-offline.sh (a network namespace with no device up).
+      # The only step that uses the network, and it installs nothing but the files
+      # requirements-lock.txt names, each checked against its SHA-256. The package
+      # itself is then built from this checkout with no index at all. Every step
+      # after this one runs offline, through scripts/ci-offline.sh (the network is
+      # blocked inside each Python process; no privilege is used).
       - name: Install dependencies
         run: |
           set -euo pipefail
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
-          python -m pip install .
+          python -m pip install --disable-pip-version-check --require-hashes --no-deps --only-binary=:all: -r requirements-lock.txt
+          python -m pip install --disable-pip-version-check --no-index --no-deps --no-build-isolation .
 
       - name: Validate schema JSON syntax
         run: |

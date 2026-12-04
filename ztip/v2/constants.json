@@ -1,5 +1,5 @@
 {
-  "note": "ZTIP 2.0 constants: every limit, size, time and count the documents in docs/v2 state. The code reads them from here (ztip/v2/limits.py) and scripts/build-conformance-index.py --check holds the documents to them: a document that states a number not in this table, or a number this table does not list for that document, fails. Units: bytes, seconds, minutes, days, count, characters, columns, exit (an exit status). 'documents' lists where each is stated.",
+  "note": "ZTIP 2.0 constants: every limit, size, time and count the documents in docs/v2 state. The code reads them from here (ztip/v2/limits.py). The documents are not yet checked against this table: that check is still to be built. Units: bytes, seconds, minutes, days, count, characters, columns, exit (an exit status).",
   "constants": [
     {"name": "MAX_CHECKS", "value": 256, "unit": "count", "meaning": "checks in one contract version, and results in one completion"},
     {"name": "MAX_PATH_PATTERNS", "value": 256, "unit": "count", "meaning": "patterns in forbiddenPaths and in allowedPaths, each"},
