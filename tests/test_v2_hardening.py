@@ -260,25 +260,29 @@ def test_a_line_with_another_payload_type_is_ignored(signatures_verified, payloa
 
 def test_a_second_completion_cannot_be_smuggled_in_under_another_payload_type(
         signatures_verified):
+    # Since the third review: the hidden completion is read and counted, so the
+    # receipt holds two completions and is refused, never judged on one of them.
     _, completion, _ = statements()
     forged = json.loads(json.dumps(completion))
     forged["predicate"]["result"] = "FAILED"
     forged["predicate"]["reasonCodes"] = ["VERIFY_FAILED"]
     data = PASS + _line(forged, "application/json") + b"\n"
     parsed = parse(data)
-    assert parsed.statement("completion") == completion
-    assert evaluate(inputs(data)).outcome == ACCEPTED
+    assert parsed.statement("completion") is None
+    result = evaluate(inputs(data))
+    assert result.outcome == REFUSED
+    assert {"STATEMENT_INVALID", "ENVELOPE_INVALID"} <= set(result.codes)
 
 
-def test_a_completion_under_another_payload_type_is_no_completion(signatures_verified):
+def test_a_completion_under_another_payload_type_is_refused(signatures_verified):
     enrollment, completion, acceptance = statements()
     lines = [encode(json.dumps(enrollment).encode()),
              _line(completion, "application/json"),
              encode(json.dumps(acceptance).encode())]
     data = b"".join(line + b"\n" for line in lines)
-    assert parse(data).statement("completion") is None
+    assert parse(data).line("completion").envelope_problems
     result = evaluate(inputs(data))
-    assert result.outcome == REFUSED and "STATEMENT_INVALID" in result.codes
+    assert result.outcome == REFUSED and "ENVELOPE_INVALID" in result.codes
 
 
 @pytest.mark.parametrize("payload_type", [

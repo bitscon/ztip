@@ -552,7 +552,7 @@ def acceptance_level2(name: str, case: dict, contract_digest: str, completion_di
             ZTIP + "nonce": nonce_for("level-2 " + name),
             ZTIP + "nonceIssuedOn": _t(case, "0:00"),
             ZTIP + "currentContract": {"number": 1, "digest": {"sha256": contract_digest}},
-            ZTIP + "run": {"id": case["run"], "attempt": 1},
+            ZTIP + "run": {"id": case["run"], "attempt": 1, "commit": case["commit"]},
         },
     }
 

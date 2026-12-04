@@ -5,6 +5,13 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Third review.** R21 refuses an enforcement block from an issuer that is not a gate,
+  so a contract requiring runtime enforcement is unsatisfiable at level 2 for now (target
+  design recorded as future work); every carrier a standard in-toto or Sigstore reader
+  recognises is read and its statements counted, and a statement in anything but the exact
+  carrier is refused; known-kind lines the binding does not use are refused; a session
+  starting after the check run began is refused; the level-2 acceptance records the
+  certificate's commit, so a pull request's receipt verifies without the test-merge commit.
 - **Level 2 protocol.** Contract terms for build-server receipts (`repository.ownerId`;
   `level2` with allowed signing workflows and commits, triggers, hosted runners only and
   the signing route `github`, `plane-witnessed` or `public-good`, the last only when the

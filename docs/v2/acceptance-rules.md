@@ -59,7 +59,7 @@ show consistency, not authenticity.
 Optional inputs: the tree computed from the repository (R6); the contract texts, each as
 the exact bytes the plane serves (R0, R9 to R13, R17, R18, R20, R21, R26 to R30); the
 plane's nonce and session records and its numbered contract history (online); at level 2,
-the commit the tree was resolved from (R29) and, on the `github` and `public-good` routes,
+the commit the tree was resolved from (R29, compared when given) and, on the `github` and `public-good` routes,
 the verified certificate's claims (`CertificateIdentity`: R7, R26 to R30; on the
 `plane-witnessed` route they are read from the witness line); kept check outputs (R25);
 other acceptances for the same tree (R23). A level-2 receipt without the certificate's
@@ -88,8 +88,8 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 
 | Rule | Testable statement | Reason codes | Inputs | Offline |
 |---|---|---|---|---|
-| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt has one completion line and at most one line of each known kind | `STATEMENT_INVALID` | the receipt; the contract texts | same |
-| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; each line is a DSSE envelope with payload type `application/vnd.in-toto+json`, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`; no duplicate member names; a line whose payload type is another media type is ignored, and one that spells the in-toto type another way is refused | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |
+| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt holds one completion and at most one statement of each known kind, counted in every carrier a standard reader recognises ([receipt file](receipt-file.md#carriers-a-verifier-recognises)); a known-kind line the completion's binding does not use is refused (an enrollment line unless the binding is `plane-enrollment`, a witness line unless it is `plane-witnessed`) | `STATEMENT_INVALID` | the receipt; the contract texts | same |
+| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; each line is a DSSE envelope with payload type `application/vnd.in-toto+json`, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`; no duplicate member names; a Sigstore bundle carries only a completion bound by `oidc-certificate`; a line that decodes to no in-toto statement in any carrier is ignored, and an in-toto statement in any carrier but the one exact envelope (or, for a certificate-route completion, the exact bundle) is refused | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |
 | R2 | For each line, at least one signature verifies under a trusted key for that line's role; other signatures on the line are ignored; the `keyid` only narrows the search | `SIGNATURE_INVALID` | every envelope; trusted keys by role | needs the signature verifier |
 | R3 | At the plane's `timeVerified`, the signing key's enrollment was valid (`validFrom` <= time <= `validUntil`, issued no later) and the key was not revoked | `KEY_REVOKED`, `KEY_EXPIRED` | the enrollment; `timeVerified`; a plane-signed revocation list | the validity window is decided (`KEY_EXPIRED`); the rest needs the signature verifier |
 | R4 | Statement type and predicate type are the known v1 values, line by line | `PREDICATE_UNKNOWN` | the statements | same |
@@ -109,7 +109,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R18 | The nonce was issued by the expected plane for this repository and tree, used once, within its lifetime (60 minutes unless the contract raises it, never above 24 hours); reuse and expiry are both reported when both are true | `NONCE_UNKNOWN`, `NONCE_REUSED`, `NONCE_EXPIRED` | the completion and its line digest; the plane's nonce record and time | the nonce equals the acceptance's; the plane's `timeVerified` is within the named contract's lifetime after its `nonceIssuedOn`; not checked without the named contract text |
 | R19 | `startedOn` <= `finishedOn` <= `issuedOn`; the plane's nonce issue time <= `issuedOn` <= the plane's `timeVerified`, with five minutes of skew; a `timeVerified` ahead of the verifier's own clock by more than the skew is refused; without the verifier's clock the rule is not checked, never ok | `TIME_INVALID` | the completion; the plane's nonce issue time and `timeVerified`; the verifier's clock | `nonceIssuedOn` and `timeVerified` from the acceptance |
 | R20 | `issuer.profile` is at least the current contract's minimum | `ISSUER_PROFILE_TOO_OLD` | the completion; the current contract text | as R9 |
-| R21 | If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap; the plane's session record must be the expected plane's and for the judged repository | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record; the repository being judged; the expected plane | the session id and start from the acceptance; refused if the plane named none |
+| R21 | An enforcement block comes only from a gate: a completion that carries one is refused unless its binding is `plane-enrollment`. If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap; the session starts at or before `startedOn`, so a session that starts after the check run began (an empty or negative window) is refused; the plane's session record must be the expected plane's and for the judged repository | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record; the repository being judged; the expected plane | the session id and start from the acceptance; refused if the plane named none |
 | R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line); at level 2 its `.../ztip/run` is the completion's run; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |
 | R22.signature | The acceptance line is signed by the plane acceptance key | `SIGNATURE_INVALID` | line 3's envelope; the plane's public key | needs the signature verifier |
 | R23 | All receipts for one tree and repository are kept; the newest acceptance decides and the answer says "passed after N failures"; a newest `FAILED` is refused; two newest with the same time and different results conflict | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED` | this receipt's acceptance; every other acceptance for the tree | the acceptances the holder has |
@@ -118,7 +118,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R26 | Level 2: the token issuer (.1.8) is GitHub Actions'; the certificate's identity is its Build Signer URI (.1.9); that URI with its Build Signer Digest (.1.10) is a pair the named contract's `level2.signers` lists; the completion's `issuer.id` is that identity; no `level2` block allows no signer | `SIGNER_NOT_ALLOWED` | the completion; the certificate's claims; the named contract text | same; refused without the claims, not checked without the contract text |
 | R27 | Level 2: the Runner Environment (.1.11) is `github-hosted` | `RUNNER_NOT_HOSTED` | the completion; the certificate's claims | same |
 | R28 | Level 2: the Build Trigger (.1.20) is one the named contract's `level2.triggers` allows (by default `pull_request`, `merge_group`, `push`, `workflow_dispatch`; never `pull_request_target` or `workflow_run`) | `TRIGGER_NOT_ALLOWED` | the completion; the certificate's claims; the named contract text | same |
-| R29 | Level 2: the completion's `source.run` is the run in the Run Invocation URI (.1.21), a run of the certificate's own repository, and the run the plane bound the nonce to; `source.ref` is the Source Repository Ref (.1.14); `source.commit` is the Source Repository Digest (.1.13) and the commit the verifier resolved the tree in hand from | `RUN_MISMATCH`, `SUBJECT_MISMATCH` | the completion; the certificate's claims; the plane's nonce record; the commit the tree was resolved from | the acceptance's `.../ztip/run` stands for the nonce record; not checked without the commit |
+| R29 | Level 2: the completion's `source.run` is the run in the Run Invocation URI (.1.21), a run of the certificate's own repository, and the run the plane bound the nonce to; `source.ref` is the Source Repository Ref (.1.14); `source.commit` is the Source Repository Digest (.1.13), and so is the commit the acceptance records with the run (`.../ztip/run` `commit`); a commit the verifier resolved the tree in hand from, when given, is that commit too | `RUN_MISMATCH`, `SUBJECT_MISMATCH` | the completion; the certificate's claims; the acceptance; the plane's nonce record; optionally the commit the tree was resolved from | the acceptance's `.../ztip/run` stands for the nonce record and records the commit, so the auditor's own commit is not needed |
 | R30 | Level 2: the completion names its signing route; the route agrees with the binding (`github` and `public-good` with `oidc-certificate`, `plane-witnessed` with `plane-witnessed`) and with the trust root that verified the identity; the named contract allows it (`level2.signingRoute`, or by default `github` or `plane-witnessed`; `public-good` only when the contract says so) | `SIGNING_ROUTE_NOT_ALLOWED` | the completion; the certificate's claims and the route that verified them; the named contract text | same |
 | R31 | Level 2, `plane-witnessed` route: the witness line's subject and the token's audience are the SHA-256 of the completion's exact payload; the token issuer is GitHub Actions'; the witness is the expected plane; it witnessed while the token was valid, after the completion was issued and no later than the acceptance (with skew) | `WITNESS_MISMATCH` | the completion and its payload digest; the witness line; the expected plane; the acceptance | same |
 
@@ -152,6 +152,55 @@ the completion and witness lines is part of R2, a declared stub until the signat
 verifier exists; until then a level-2 receipt is refused, and without the certificate's
 claims R26 to R30 refuse it too. The numeric repository and owner ids are authoritative,
 and the names are checked as well, because names are what people read.
+
+## Runtime enforcement and level 2
+
+Runtime enforcement evidence is written by a gate: the separate-account service that holds
+the gate key watches the agent's session and records the covered window in the completion it
+signs. Rule R21 refuses an enforcement block from any issuer that is not a gate, that is from
+any completion whose binding is not `plane-enrollment`. A level-2 completion is issued by the
+build server, so it never carries a block R21 accepts.
+
+**A contract with `requireEnforcement` true is therefore unsatisfiable at level 2 for now:**
+every level-2 completion under it is refused with `ENFORCEMENT_EVIDENCE_MISSING`. An operator
+who wants both runtime enforcement and build-server receipts uses two contracts or chooses one.
+
+**Future work: enforcement at level 2.** The target design is a gate-signed enforcement
+statement for the same tree, with its enrollment line, named by the level-2 acceptance and
+judged by R21. Its known problems, which keep it out of this version:
+
+- Trees made by the platform for pull requests and merge queues (the test-merge commit's
+  tree, a merge-queue tree) are never produced in an enforced session: no gate watched an
+  agent make them, so no gate statement can be for that tree.
+- Enforcement is never stronger than the gate's own level. A receipt would carry two levels,
+  the build server's for the checks and the gate's for the session, and every screen and
+  verdict would have to show both, or an early-warning session could pass for a level-2 one.
+- Human and fork commits cannot carry it: a person working without an agent session, or a
+  contributor from a fork, has no gate the plane enrolled.
+
+## The commit at level 2, and pull requests
+
+The certificate names the commit the build ran on (Source Repository Digest, .1.13). For a
+pull request that is the platform's test-merge commit (`refs/pull/N/merge`) and for a merge
+queue the queue's own commit: commits the platform makes and later discards, which a later
+auditor's clone does not hold. A verifier that had to resolve that commit itself could never
+check a pull request's receipt after the fact.
+
+So the plane records it. Before it signs, the plane reads the certificate's commit, resolves
+its tree through its GitHub App, and requires that tree to equal the subject; the acceptance
+then carries the commit with the run (`.../ztip/run` `commit`). R29 requires the completion's
+`source.commit`, the certificate's commit and the acceptance's recorded commit to be one
+commit, and R6 compares the subject with the tree in the auditor's hand. An auditor verifies
+from the receipt, the contract and the trust anchors alone; a commit the auditor does hold
+(`--commit`) is compared too.
+
+**What this gives up.** Offline, the step "this commit's tree is the subject" is the plane's
+word, signed in its acceptance, instead of a computation in the auditor's clone. It is still
+sound: the commit and the tree are each signed by a party the verifier already trusts for
+them (the platform's certificate names the commit, the build identity signed the subject),
+and the link between them is checked online by the plane, which is a trust root for the
+acceptance at every level. What the auditor needs to judge is the tree, and R6 still checks
+that against the code in hand.
 
 ## Stated limits
 

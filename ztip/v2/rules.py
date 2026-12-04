@@ -152,6 +152,7 @@ def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
         enrollment = receipt.statement("enrollment")
         acceptance = receipt.statement("acceptance")
         witness = receipt.statement("witness")
+        problems.extend(_stray_lines(receipt, completion))
     elif completion is None:
         problems.append("no completion")
     for kind, statement in (("completion", completion), ("enrollment", enrollment),
@@ -164,6 +165,21 @@ def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
         shown = "; ".join(problems[:5]) + ("; ..." if len(problems) > 5 else "")
         return _refuse(rule, [C.STATEMENT_INVALID], shown)
     return _ok(rule)
+
+
+def _stray_lines(receipt: Receipt, completion: Any) -> list[str]:
+    """Known-kind lines the completion's binding does not use: an enrollment line
+    only with a ``plane-enrollment`` binding, a witness line only with a
+    ``plane-witnessed`` one. Counted in every carrier."""
+    btype = _get(completion, "predicate", "repository", "binding", "type")
+    problems = []
+    if receipt.count("enrollment") and btype != BINDING_ENROLLMENT:
+        problems.append(f"an enrollment line on a receipt whose binding ({_safe(btype)}) "
+                        "does not use one")
+    if receipt.count("witness") and btype != BINDING_WITNESSED:
+        problems.append(f"a witness line on a receipt whose binding ({_safe(btype)}) "
+                        "does not use one")
+    return problems
 
 
 # -- R1 to R3: the envelope and its signatures ---------------------------------
@@ -207,6 +223,13 @@ def r1_receipt(receipt: Receipt) -> RuleResult:
             if problem:
                 found.append(problem[0])
                 problems.append(f"line {line.number}: {problem[1]}")
+    completion_line = receipt.line("completion")
+    if completion_line is not None and completion_line.bundle is not None and \
+            _get(completion_line.statement, "predicate", "repository", "binding",
+                 "type") != BINDING_CERTIFICATE:
+        found.append(C.ENVELOPE_INVALID)
+        problems.append(f"line {completion_line.number}: a Sigstore bundle carries only a "
+                        "completion signed on a certificate route")
     if not receipt.lines and not problems:
         found.append(C.ENVELOPE_INVALID)
         problems.append("no lines")
@@ -916,6 +939,13 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
     verdict prints it: a short window proves little.
     """
     rule = "R21"
+    p = _get(completion, "predicate")
+    if isinstance(p, Mapping) and "enforcement" in p and \
+            _get(p, "repository", "binding", "type") != BINDING_ENROLLMENT:
+        return _refuse(rule, [C.ENFORCEMENT_EVIDENCE_MISSING],
+                       "runtime enforcement evidence comes only from a gate (a completion "
+                       "bound by plane enrollment); this issuer is not a gate, so its "
+                       "enforcement block is refused")
     named = contracts.find(_contract_digest(completion)) \
         if isinstance(contracts, ContractHistory) else None
     if named is None or named.terms is None:
@@ -923,7 +953,6 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
     if not named.terms.require_enforcement:
         return _ok(rule, "the named contract does not require runtime enforcement",
                    {"window": None})
-    p = _get(completion, "predicate")
     block = _get(p, "enforcement")
     if not isinstance(block, Mapping) or not isinstance(_get(block, "evidenceDigest", "sha256"),
                                                          str):
@@ -960,15 +989,20 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
     continuous = (
         None not in (covered_from, covered_to, started, finished)
         and isinstance(session_start, datetime) and _aware(session_start)
+        and session_start <= started
         and covered_from <= session_start and covered_from <= started
         and covered_to >= finished
         and _is_int(gaps) and gaps == 0
         and not (isinstance(reasons, list) and C.ENFORCEMENT_NOT_CONTINUOUS in reasons)
     )
     if not continuous:
-        return _refuse(rule, [C.ENFORCEMENT_NOT_CONTINUOUS],
-                       "enforcement evidence does not cover the session from its start to the "
-                       "end of the check run without a gap")
+        detail = ("the work session the plane recorded starts after the check run began, so "
+                  "the covered window would be empty or negative"
+                  if isinstance(session_start, datetime) and _aware(session_start)
+                  and started is not None and session_start > started else
+                  "enforcement evidence does not cover the session from its start to the "
+                  "end of the check run without a gap")
+        return _refuse(rule, [C.ENFORCEMENT_NOT_CONTINUOUS], detail)
     return _ok(rule, "enforcement covered the session to the end of the check run",
                {"window": (session_start, finished)})
 
@@ -1356,10 +1390,16 @@ def r29_run(completion: Any, *, certificate: CertificateIdentity | None = None,
     run the plane bound the nonce to: its nonce record online, the acceptance's
     ``.../ztip/run`` offline. A partial re-run keeps the first attempt's nonce and
     is refused. ``source.ref`` is the certificate's Source Repository Ref (.1.14):
-    ``RUN_MISMATCH``. ``source.commit`` is its Source Repository Digest (.1.13),
-    and the commit the verifier resolved the tree in hand from (``commit``) is that
-    commit: ``SUBJECT_MISMATCH``. Without ``commit``, or with neither nonce record
-    nor acceptance, the rule is not checked. Holds trivially below level 2.
+    ``RUN_MISMATCH``. ``source.commit`` is its Source Repository Digest (.1.13), and
+    so is the commit the acceptance records with the run (``.../ztip/run``
+    ``commit``): the plane resolved that commit's tree and found it equal to the
+    subject before it signed. ``SUBJECT_MISMATCH`` otherwise. That is what lets an
+    auditor verify from the receipt, the contract and the trust anchors alone: for
+    a pull request the certificate's commit is the platform's test-merge commit,
+    which a later clone does not hold. A ``commit`` the verifier resolved the tree
+    in hand from is compared too, when given. With neither nonce record nor
+    acceptance the run is not checked, and with neither acceptance nor ``commit``
+    the commit is not. Holds trivially below level 2.
     """
     rule = "R29"
     if not _level_2(completion):
@@ -1392,8 +1432,14 @@ def r29_run(completion: Any, *, certificate: CertificateIdentity | None = None,
     if source != certificate.source_digest or certificate.source_digest is None:
         found.append(C.SUBJECT_MISMATCH)
         problems.append("the completion's commit is not the certificate's")
+    if acceptance is not None:
+        recorded = _get(acceptance, "predicate", RUN_EXTENSION, "commit")
+        if not isinstance(recorded, str) or recorded != certificate.source_digest:
+            found.append(C.SUBJECT_MISMATCH)
+            problems.append("the acceptance does not record the certificate's commit")
     if commit is None:
-        unchecked.append("the commit the tree in hand was resolved from")
+        if acceptance is None:
+            unchecked.append("the commit the tree in hand was resolved from")
     elif commit != certificate.source_digest:
         found.append(C.SUBJECT_MISMATCH)
         problems.append("the tree in hand is not the tree of the certificate's commit")

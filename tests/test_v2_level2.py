@@ -316,14 +316,17 @@ def test_two_witness_lines_are_refused():
 
 @pytest.mark.parametrize("media_type", ["application/vnd.dev.sigstore.bundle+json;version=0.2",
                                         "application/vnd.example+json"])
-def test_a_bundle_of_another_media_type_is_ignored(media_type):
+def test_a_bundle_of_another_media_type_holding_a_completion_is_counted(media_type):
+    # The third review's ruling: every carrier a standard reader recognises is read
+    # and its statements counted, so a second completion in a bundle of another
+    # media type is two completions, never an ignored line.
     data = receipt_bytes("github")
     outer = json.loads(parse(data).line("completion").raw)
     outer["mediaType"] = media_type
     extra = json.dumps(outer, separators=(",", ":")).encode()
     receipt = parse(data + extra + b"\n")
-    assert receipt.lines[-1].kind is None and receipt.lines[-1].foreign
-    assert receipt.kind_problems == ()
+    assert receipt.lines[-1].kinds == ("completion",)
+    assert "2 completion lines: at most one is allowed" in receipt.kind_problems
 
 
 # -- the certificate rules, one by one ----------------------------------------------------
@@ -439,7 +442,10 @@ def test_r29_a_run_or_source_that_does_not_agree_is_refused(label, change, code)
 
 def test_r29_the_verifiers_commit_must_be_the_certificates():
     refused_with(r29(commit="b" * 40), "SUBJECT_MISMATCH")
-    assert r29(commit=None).status == rules.NOT_CHECKED
+    # Offline the acceptance records the certificate's commit, so the auditor's own
+    # commit is not needed; with neither, the commit is not checked.
+    ok(r29(commit=None))
+    assert r29(commit=None, acceptance=None).status == rules.NOT_CHECKED
 
 
 def test_r29_the_run_must_be_the_one_the_nonce_was_bound_to():

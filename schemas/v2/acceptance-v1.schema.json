@@ -140,7 +140,14 @@
             "digest": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
           }
         },
-        "https://zerotrustintelligence.io/ztip/run": {"$ref": "common.schema.json#/$defs/run"},
+        "https://zerotrustintelligence.io/ztip/run": {
+          "description": "Level 2: the build run the plane bound the nonce to, and the commit the certificate names (Source Repository Digest), whose tree the plane resolved and found equal to the subject.",
+          "$ref": "common.schema.json#/$defs/run",
+          "required": ["id", "attempt", "commit"],
+          "properties": {
+            "commit": {"$ref": "common.schema.json#/$defs/gitObjectHex"}
+          }
+        },
         "https://zerotrustintelligence.io/ztip/session": {
           "type": "object",
           "required": ["id", "startedOn"],

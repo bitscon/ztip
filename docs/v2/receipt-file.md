@@ -32,24 +32,52 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
   as it reads any other line; the line digest is still the SHA-256 of the whole line. The
   in-toto bundle format says each line SHOULD be an envelope; ZTIP departs from that here
   because the certificate must travel with the signature and the Sigstore bundle is the
-  form Sigstore clients write and verify. A plain in-toto reader ignores such a line, as it
-  must ignore lines it does not recognise. A bundle of another media type, or one without
-  a `dsseEnvelope`, is ignored.
-- **Unknown lines are ignored.** A line whose statement has another predicate type is
-  ignored, so that later profiles can add lines. It must still be a valid envelope whose
-  payload is one strict JSON statement with a `predicateType` string (R0, R1).
-- **Lines of other media types are ignored.** A line whose envelope `payloadType` is not
-  `application/vnd.in-toto+json` is ignored, as the in-toto bundle rule says of lines a
-  consumer does not recognise: its payload is never read, so it can never count as an
-  enrollment, a completion or an acceptance, and a statement placed inside it cannot stand
-  in for, or sit beside, the receipt's own. The line must still be one strict JSON object
-  with a `payloadType` string. A `payloadType` that is the in-toto type spelled another way
-  (other letter case, surrounding space, a parameter such as `; charset=utf-8`) is refused
-  (`ENVELOPE_INVALID`, R1): a reader comparing media types loosely would read that line,
-  and two readers must never find different statements in the same file.
-- **Two lines of one known type are refused** (`STATEMENT_INVALID`, R0). A receipt holds
-  at most one enrollment, exactly one completion, at most one witness and at most one
-  acceptance; a verifier never chooses between two.
+  form Sigstore clients write and verify. A bundle carries only a completion bound by
+  `oidc-certificate` (R1).
+- **Unknown lines are ignored.** A line whose statement, in the exact envelope, has another
+  predicate type is ignored, so that later profiles can add lines. It must still be a valid
+  envelope whose payload is one strict JSON statement with a `predicateType` string (R0, R1).
+- **Every carrier is read, and its statements counted.** A verifier recognises every carrier
+  a standard in-toto or Sigstore reader would recognise (listed below) and counts the
+  statements inside, whatever the wrapper: a statement whose predicate type is a known ZTIP
+  kind counts toward "at most one of each kind", and an in-toto statement in any carrier but
+  the one exact form is refused (`ENVELOPE_INVALID`, R1), never ignored, because another
+  reader would count it. Only a line that cannot be decoded into any in-toto statement, by
+  any of those carriers, is ignored; it must still be one strict JSON object.
+- **Two statements of one known kind are refused** (`STATEMENT_INVALID`, R0), in one line or
+  in two. A receipt holds at most one enrollment, exactly one completion, at most one witness
+  and at most one acceptance; a verifier never chooses between two.
+- **Known-kind lines the binding does not use are refused** (`STATEMENT_INVALID`, R0): an
+  enrollment line unless the completion's binding is `plane-enrollment`, a witness line
+  unless it is `plane-witnessed`. So a level-2 receipt carries no enrollment line, a
+  certificate-route receipt no witness line, and a level-1 or early-warning receipt no
+  witness line.
+
+## Carriers a verifier recognises
+
+The exact forms ZTIP writes, and the only ones it accepts:
+
+| Carrier | Accepted for |
+|---|---|
+| A DSSE envelope whose `payloadType` is exactly `application/vnd.in-toto+json`, with a payload in plain standard (or URL-safe) base64 holding one strict JSON statement | every line |
+| A Sigstore bundle of media type exactly `application/vnd.dev.sigstore.bundle.v0.3+json` whose `dsseEnvelope` is such an envelope | a completion bound by `oidc-certificate` only |
+
+Everything else below is recognised, read and counted, and refused when it holds an in-toto
+statement. "An in-toto statement" here is any JSON object with a `predicateType` string,
+since in-toto tells consumers to rely on `predicateType` and not on media types; a predicate
+type in another letter case, or with white space around it, counts as the kind it spells.
+
+| Carrier a standard reader recognises | Why a reader would read it |
+|---|---|
+| A DSSE envelope with the predicate-specific in-toto type `application/vnd.in-toto.<predicate>+json` | in-toto's envelope specification allows it beside `application/vnd.in-toto+json` |
+| A DSSE envelope with the in-toto type in another letter case, with white space around it, or with a parameter (`; charset=utf-8`) | media types are compared case-insensitively, and many readers trim or drop parameters |
+| A DSSE envelope with any other `payloadType` (`application/json`, `text/plain`, ...) whose payload decodes to a statement | in-toto tells consumers to rely on `predicateType`, not on the media type |
+| A payload in URL-safe base64, without padding, or with white space or line breaks in it | DSSE allows either alphabet, and lenient decoders skip white space and missing padding |
+| A payload that is JSON a lenient reader takes (a byte order mark, duplicate member names) | most JSON readers accept both |
+| A Sigstore bundle of an older or other spelling: `application/vnd.dev.sigstore.bundle+json;version=0.1`, `application/vnd.dev.sigstore.bundle+json;version=0.2`, `application/vnd.dev.sigstore.bundle+json;version=0.3`, the v0.3 type in another letter case, with spaces, or any other media type, whenever it has a `dsseEnvelope` | Sigstore's bundle format requires clients to accept the three older spellings, and a reader that looks for `dsseEnvelope` reads any of them |
+| A bare statement: a line that is itself an in-toto statement, not an envelope | a reader that looks for `predicateType` reads it |
+| A line with more than one of the above (envelope members beside a `dsseEnvelope`, or beside statement members) | each part is read: the line is refused, and every statement in it counts |
+| A line that is not strict JSON (duplicate member names, a lone surrogate) but that a lenient JSON reader reads | the line is refused (R1), and a statement a lenient reader would find in it still counts |
 
 ## Strict JSON
 

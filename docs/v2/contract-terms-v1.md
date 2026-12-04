@@ -31,7 +31,7 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `checks[].definition` | yes | | `{"sha256": ...}` of the exact bytes of the check's definition. |
 | `forbiddenPaths` | no | none | Path patterns (below) the change may not touch, at most 256. Adding one tightens the contract (R11). |
 | `allowedPaths` | no | no allow-list | When present, the only path patterns (below) the change may touch, at most 256. Removing or rewording one, or introducing the list, tightens the contract (R11). |
-| `requireEnforcement` | no | `false` | When true, the completion must carry continuous runtime-enforcement evidence (R21). Switching it on tightens the contract (R11). |
+| `requireEnforcement` | no | `false` | When true, the completion must carry continuous runtime-enforcement evidence (R21), which only a gate can write: a contract that sets it is unsatisfiable at level 2 for now, since a level-2 completion comes from the build server, not a gate, and R21 refuses any enforcement block from an issuer that is not a gate ([acceptance rules](acceptance-rules.md#runtime-enforcement-and-level-2)). Switching it on tightens the contract (R11). |
 | `minIssuerProfile` | no | 1 | The lowest `issuer.profile` accepted (R20). |
 | `nonceLifetimeMinutes` | no | 60 | How long a nonce stays valid, up to 1440 (24 hours) for long check runs (R18). |
 | `level2` | for level 2 | no level-2 completion is allowed | What a level-2 completion's signing identity must be ([below](#level-2)). |

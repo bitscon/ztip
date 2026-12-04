@@ -24,16 +24,17 @@ envelope per line.
   completion's envelope: the certificate and its log entry or signed timestamp
   must travel with the signature, and that is the form every Sigstore client
   writes. The envelope inside is read like any other line; the line digest is
-  still the SHA-256 of the whole line. A bundle of another media type, or one
-  without a ``dsseEnvelope``, is ignored. (The in-toto bundle format says each
-  line SHOULD be an envelope; a plain in-toto reader ignores such a line.)
-* A line whose envelope has a payload type other than in-toto's is ignored, as
-  the in-toto bundle rule says of lines a consumer does not recognise: its
-  payload is never read, so it can never count as an enrollment, a completion
-  or an acceptance. A payload type that is in-toto's in another spelling (other
-  case, surrounding space, a parameter) is refused instead: a reader that
-  compares media types loosely would count that line, and two readers must
-  never see different statements in one file.
+  still the SHA-256 of the whole line.
+* Every carrier a standard in-toto or Sigstore reader recognises is read, and the
+  statements inside are counted whatever their wrapper (``docs/v2/receipt-file.md``,
+  "Carriers a verifier recognises"): a DSSE envelope with any payload type, the
+  in-toto type in another spelling or the predicate-specific in-toto type
+  included; a Sigstore bundle of any media type; a bare statement; a payload in
+  URL-safe or unpadded base64, or with white space in it; a predicate type in
+  another letter case. A statement whose predicate type is a known ZTIP kind
+  counts toward "two of one kind" (R0), and a statement found in anything but
+  the one exact carrier is refused (R1). Only a line that cannot be decoded into
+  any in-toto statement is ignored (``foreign``).
 
 Nothing here verifies a signature. :func:`parse` never raises on the content of
 the file; every problem is recorded for rules R0 and R1 to report.
@@ -79,7 +80,9 @@ class Line:
     ``foreign`` is true for a line ZTIP ignores without reading its payload: an
     envelope whose payload type is not in-toto's, or a bundle of another media
     type. ``bundle`` is the whole Sigstore bundle when the line is one (its
-    ``dsseEnvelope`` is ``envelope``), for the signature verifier.
+    ``dsseEnvelope`` is ``envelope``), for the signature verifier. ``kinds`` lists
+    the known kind of every statement found in the line, whatever carried it, so
+    that a statement hidden in a look-alike carrier still counts.
     ``envelope_problems`` are for R1, ``statement_problems`` for R0.
     """
 
@@ -93,6 +96,7 @@ class Line:
     statement_problems: tuple[str, ...]
     foreign: bool = False
     bundle: Any = None
+    kinds: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -106,10 +110,15 @@ class Receipt:
     kind_problems: tuple[str, ...]
     size_problems: tuple[str, ...] = ()
 
+    def count(self, kind: str) -> int:
+        """How many statements of ``kind`` the file holds, in any carrier."""
+        return sum(line.kinds.count(kind) for line in self.lines)
+
     def line(self, kind: str) -> Line | None:
-        """The one line of ``kind``, or None when there is none or more than one."""
+        """The one line of ``kind``, or None when there is none or more than one
+        statement of that kind anywhere in the file."""
         found = [line for line in self.lines if line.kind == kind]
-        return found[0] if len(found) == 1 else None
+        return found[0] if len(found) == 1 and self.count(kind) == 1 else None
 
     def statement(self, kind: str) -> Any:
         line = self.line(kind)
@@ -160,8 +169,8 @@ def parse(data: Any) -> Receipt:
         lines.append(_read_line(number, raw))
     kinds: dict[str, int] = {}
     for line in lines:
-        if line.kind is not None:
-            kinds[line.kind] = kinds.get(line.kind, 0) + 1
+        for kind in line.kinds:
+            kinds[kind] = kinds.get(kind, 0) + 1
     kind_problems = [f"{count} {kind} lines: at most one is allowed"
                      for kind, count in sorted(kinds.items()) if count > 1]
     if "completion" not in kinds:
@@ -172,55 +181,193 @@ def parse(data: Any) -> Receipt:
 def _read_line(number: int, raw: bytes) -> Line:
     digest = line_digest(raw)
     try:
-        envelope = jsonio.loads(raw)
+        obj = jsonio.loads(raw)
     except jsonio.JSONFormatError as exc:
+        kinds = _loose_kinds(raw)
         return Line(number, raw, digest, None, None, None,
-                    (f"line {number} is not one strict JSON object: {exc}",), ())
-    if not isinstance(envelope, dict):
-        return Line(number, raw, digest, envelope, None, None,
+                    (f"line {number} is not one strict JSON object: {exc}",), (),
+                    kinds=kinds)
+    if not isinstance(obj, dict):
+        return Line(number, raw, digest, obj, None, None,
                     (f"line {number} is not a JSON object",), ())
-    bundle = None
-    if "mediaType" in envelope and "payloadType" not in envelope:
-        if envelope.get("mediaType") != SIGSTORE_BUNDLE_MEDIA_TYPE \
-                or not isinstance(envelope.get("dsseEnvelope"), dict):
-            return Line(number, raw, digest, envelope, None, None, (), (), foreign=True)
-        bundle, envelope = envelope, envelope["dsseEnvelope"]
+    carriers = _carriers(obj)
+    if not carriers:
+        return Line(number, raw, digest, obj, None, None,
+                    (f"line {number} has no payloadType string: not a DSSE envelope",), ())
+    found = [c for c in carriers if c.statement is not None]
+    kinds = tuple(k for k in (_kind_of(c.statement) for c in found) if k is not None)
+    if not found:
+        # Nothing in the line decodes to an in-toto statement.
+        only = carriers[0]
+        if len(carriers) == 1 and only.label == "envelope" and only.payload_type == PAYLOAD_TYPE:
+            return Line(number, raw, digest, only.envelope, None, None, (),
+                        (f"line {number}: {only.problem}",))
+        if len(carriers) == 1 and only.label == "envelope" \
+                and not isinstance(only.payload_type, str):
+            return Line(number, raw, digest, only.envelope, None, None,
+                        (f"line {number} has no payloadType string: not a DSSE envelope",), ())
+        bundle = obj if any(c.label == "bundle" for c in carriers) else None
+        envelope = carriers[0].envelope
+        return Line(number, raw, digest, envelope, None, None, (), (), foreign=True,
+                    bundle=bundle)
+    envelope_problems = []
+    statement_problems = []
+    if len(carriers) > 1 or len(found) > 1:
+        envelope_problems.append(
+            f"line {number} carries more than one envelope, bundle or statement: "
+            + ", ".join(c.label for c in carriers))
+    first = found[0]
+    kind = _kind_of(first.statement) if len(found) == 1 else None
+    if len(found) == 1:
+        if first.label == "statement":
+            envelope_problems.append(f"line {number} is a bare statement, not a DSSE envelope")
+        elif first.label == "bundle" and first.media_type != SIGSTORE_BUNDLE_MEDIA_TYPE:
+            envelope_problems.append(
+                f"line {number}: a Sigstore bundle of media type "
+                f"{_show(first.media_type)}; only {SIGSTORE_BUNDLE_MEDIA_TYPE} is read")
+        elif first.label == "bundle" and kind != "completion":
+            envelope_problems.append(
+                f"line {number}: a Sigstore bundle carries only a completion")
+        if first.label in ("envelope", "bundle"):
+            if first.payload_type != PAYLOAD_TYPE:
+                envelope_problems.append(
+                    f"line {number}: payloadType {_show(first.payload_type)} carries an "
+                    f"in-toto statement; only {PAYLOAD_TYPE} exactly is read, and a statement "
+                    "in any other is refused, never ignored")
+            elif not first.strict_base64:
+                envelope_problems.append(
+                    f"line {number}: the payload is not plain standard or URL-safe base64")
+            elif not first.strict_json:
+                statement_problems.append(
+                    f"line {number}: the payload is not one strict JSON statement: "
+                    f"{first.problem}")
+        if kind is None and (envelope_problems or statement_problems):
+            envelope_problems.append(
+                f"line {number}: an in-toto statement in a carrier other than the exact one "
+                "is refused, whatever its predicate type")
+    statement = first.statement if len(found) == 1 else None
+    if kind is None and not envelope_problems and not statement_problems:
+        # An in-toto statement of a kind ZTIP does not know, in the exact carrier:
+        # ignored, so that later profiles can add lines.
+        pass
+    bundle = obj if first.label == "bundle" else None
+    envelope = first.envelope if first.label != "statement" else obj
+    return Line(number, raw, digest, envelope, statement, kind, tuple(envelope_problems),
+                tuple(statement_problems), False, bundle, kinds)
+
+
+@dataclass(frozen=True)
+class _Carrier:
+    """One way a line can carry a statement, and what came out of it."""
+
+    label: str                      # "envelope", "bundle" or "statement"
+    envelope: Any = None
+    payload_type: Any = None
+    media_type: Any = None
+    statement: Any = None           # a dict with a predicateType string, or None
+    strict_base64: bool = False
+    strict_json: bool = False
+    problem: str = ""
+
+
+def _carriers(obj: dict) -> list[_Carrier]:
+    """Every carrier a standard in-toto or Sigstore reader would find in a line."""
+    found = []
+    if "dsseEnvelope" in obj:
+        inner = obj["dsseEnvelope"]
+        if isinstance(inner, dict):
+            carrier = _read_envelope(inner, "bundle")
+            found.append(_Carrier("bundle", inner, carrier.payload_type, obj.get("mediaType"),
+                                  carrier.statement, carrier.strict_base64,
+                                  carrier.strict_json, carrier.problem))
+    if any(k in obj for k in ("payloadType", "payload", "signatures")):
+        found.append(_read_envelope(obj, "envelope"))
+    if isinstance(obj.get("predicateType"), str):
+        found.append(_Carrier("statement", obj, statement=obj, strict_base64=True,
+                              strict_json=True))
+    return found
+
+
+def _read_envelope(envelope: dict, label: str) -> _Carrier:
     payload_type = envelope.get("payloadType")
-
-    def line(statement: Any, kind: str | None, envelope_problems: tuple = (),
-             statement_problems: tuple = (), foreign: bool = False) -> Line:
-        return Line(number, raw, digest, envelope, statement, kind, envelope_problems,
-                    statement_problems, foreign, bundle)
-
-    if not isinstance(payload_type, str):
-        return line(None, None, (f"line {number} has no payloadType string: not a DSSE "
-                                 "envelope",))
-    if payload_type != PAYLOAD_TYPE:
-        if is_variant_of_in_toto(payload_type):
-            return line(None, None, (
-                f"line {number}: payloadType {json.dumps(payload_type[:80])} is the in-toto "
-                f"type spelled another way; only {PAYLOAD_TYPE} exactly is read",))
-        return line(None, None, foreign=True)
-    payload = decode_base64(envelope.get("payload"))
-    if payload is None:
-        return line(None, None, (), (f"line {number}: the payload is not base64",))
+    payload = envelope.get("payload")
+    data = decode_base64(payload)
+    strict_base64 = data is not None
+    if data is None:
+        data = _loose_base64(payload)
+    if data is None:
+        return _Carrier(label, envelope, payload_type, problem="the payload is not base64")
     try:
-        statement = jsonio.loads(payload)
+        statement = jsonio.loads(data)
+        strict_json, problem = True, ""
     except jsonio.JSONFormatError as exc:
-        return line(None, None, (), (
-            f"line {number}: the payload is not one strict JSON statement: {exc}",))
+        statement, strict_json, problem = _loose_json(data), False, str(exc)
+    if not (isinstance(statement, dict) and isinstance(statement.get("predicateType"), str)):
+        return _Carrier(label, envelope, payload_type, strict_base64=strict_base64,
+                        strict_json=strict_json,
+                        problem=problem or "the payload is not a statement with a predicate "
+                                           "type")
+    return _Carrier(label, envelope, payload_type, statement=statement,
+                    strict_base64=strict_base64, strict_json=strict_json, problem=problem)
+
+
+#: The known predicate types, compared as a loose reader would: case folded and
+#: without surrounding white space.
+_LOOSE_KIND = {name.casefold(): kind for name, kind in KIND_OF.items()}
+
+
+def _kind_of(statement: Any) -> str | None:
+    """The ZTIP kind of a statement, by its predicate type. A predicate type that
+    a loose reader would take for a known one (other letter case, surrounding
+    white space) counts as that kind; R0 and R4 refuse the spelling."""
     predicate_type = statement.get("predicateType") if isinstance(statement, dict) else None
     if not isinstance(predicate_type, str):
-        return line(statement, None, (), (
-            f"line {number}: the payload is not a statement with a predicate type",))
-    return line(statement, KIND_OF.get(predicate_type))
+        return None
+    return KIND_OF.get(predicate_type) or _LOOSE_KIND.get(predicate_type.strip().casefold())
 
 
-def is_variant_of_in_toto(payload_type: str) -> bool:
-    """True for a payload type that is not exactly in-toto's but that a reader
-    comparing media types loosely (case, spaces, parameters) would take for it."""
-    return (payload_type != PAYLOAD_TYPE
-            and payload_type.split(";", 1)[0].strip().lower() == PAYLOAD_TYPE)
+def _loose_base64(value: Any) -> bytes | None:
+    """Base64 as a lenient reader takes it: either alphabet, with or without
+    padding, white space ignored."""
+    if not isinstance(value, str):
+        return None
+    text = "".join(value.split())
+    if not text or not re.fullmatch(r"[A-Za-z0-9+/_-]*={0,2}", text):
+        return None
+    text = text.rstrip("=").replace("-", "+").replace("_", "/")
+    if len(text) % 4 == 1:
+        return None
+    try:
+        return base64.b64decode(text + "=" * (-len(text) % 4), validate=True) or None
+    except (binascii.Error, ValueError):
+        return None
+
+
+def _loose_json(data: bytes) -> Any:
+    """JSON as a lenient reader takes it (a byte order mark skipped, duplicate
+    names last-wins). Only used to find statements that must be counted."""
+    try:
+        return json.loads(data.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        return None
+
+
+def _loose_kinds(raw: bytes) -> tuple[str, ...]:
+    """The known kinds a lenient reader would find in a line that is not strict JSON."""
+    obj = _loose_json(raw)
+    if not isinstance(obj, dict):
+        return ()
+    kinds = []
+    for carrier in _carriers(obj):
+        kind = _kind_of(carrier.statement)
+        if kind is not None:
+            kinds.append(kind)
+    return tuple(kinds)
+
+
+def _show(value: Any) -> str:
+    text = value if isinstance(value, str) else repr(value)
+    return json.dumps(text[:80])
 
 
 _B64 = re.compile(r"[A-Za-z0-9+/]*={0,2}|[A-Za-z0-9_-]*={0,2}")

@@ -47,7 +47,8 @@
     },
     "https://zerotrustintelligence.io/ztip/run": {
       "id": "300003",
-      "attempt": 1
+      "attempt": 1,
+      "commit": "4e1a0c2b9d8f7e6a5b4c3d2e1f0a9b8c7d6e5f4a"
     }
   }
 }
