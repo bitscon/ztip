@@ -46,7 +46,8 @@ R12, AR-10); it witnesses level-2 builds on the `plane-witnessed` route as R31 r
 and it serves a signed revocation list that R3 accepts. Every receipt a plane files with a
 `PASSED` acceptance passes the reference verifier under that plane's trust anchors, and
 every normative refusal vector names a receipt a conforming plane would have filed
-`FAILED` with that code.
+`FAILED` with that code. `ztip conformance --mode plane` runs the enrollment and acceptance
+duties above through a harness; `--mode issuer` runs the issuer's.
 
 **As a verifier**: it gives, for every normative vector, the verdict, the reason codes in
 their order and the exit code the manifest names, and for a vector marked `display` a text
@@ -62,24 +63,46 @@ named as the proof, after the unbroken copy passed the same vectors.
 
 ### What the mutant suite shows
 
-| Breakage of the reference | Vectors the runner fails on |
-|---|---|
-| a member name given twice in one object is kept | `settled-member-duplicate-*` |
-| member names equal after case folding are kept | `settled-member-case-folded-*` |
-| nesting 65 deep is read | `settled-depth-one-past-*` (`settled-depth-at-limit-*` holds the other side: 64 deep is read) |
-| only the first signature entry of a line is tried | `settled-second-signature-*` |
-| the text report shows values as they came | `settled-hostile-display-*` |
-| the current contract is taken to be the last one listed | `settled-current-contract-listed-first-*` |
-| the verdict does not add its own `COMPLETION_FAILED` | `settled-completion-failed-own-code-*` |
-| every code a plane's `FAILED` acceptance lists is copied | `settled-plane-codes-filtered-*` |
+Every breakage this document names, the vectors the runner fails on when the reference has
+it, and the identifiers it shows. `scripts/v2-mutants.py` runs these and every further
+mutant of the suite (each rule switched off, and more), and exits 0 only when the runner
+failed on every proof of every mutant.
 
-Not shown yet: no vector fails when the comparison of the payload the Sigstore library
-verified with the envelope's payload is switched off. The script lists that breakage as
-open and exits 1 while it is.
+<!-- generated: mutant table -->
+| Breakage of the reference | Mutant | Vectors the runner fails on | Shows |
+|---|---|---|---|
+| a member name given twice in one object is kept (the last one wins) | `keep-duplicate-members` | `settled-member-duplicate-*` | `RF-3` |
+| member names that are equal after case folding are kept side by side | `no-case-folding` | `settled-member-case-folded-kelvin-*` | `RF-4` |
+| nesting one level past the limit is read | `depth-limit-65` | `settled-depth-one-past-*` | `RF-6` |
+| only the first signature entry of a line is tried | `first-signature-only` | `settled-second-signature-*` | `RF-7` |
+| only the last signature entry of a line is tried | `last-signature-only` | `settled-first-signature-*` | `RF-7` |
+| the text report shows values as they came | `unescaped-display` | `settled-hostile-display-*` | `VF-1` |
+| the payload the Sigstore library verified is not compared with the one the rules read | `certificate-payload-check-off` | `settled-certificate-payload-other-*` | `VF-3` |
+| the current contract is taken to be the last one the caller listed | `current-contract-last-listed` | `settled-current-contract-listed-first-*` | `AR-10` |
+| the verdict does not add COMPLETION_FAILED for a failed completion itself | `no-own-completion-failed` | `settled-completion-failed-own-code-*` | `AR-3` |
+| every code the plane's FAILED acceptance lists is copied into the verdict | `plane-codes-unfiltered` | `settled-plane-codes-filtered-*` | `AR-4` |
+| the verdict's codes are given in the order they were found, not sorted | `unsorted-codes` | `settled-failed-codes-sorted-*` | `AR-5` |
+| a number that does not round-trip to a finite value (1e400) is read | `non-finite-numbers-read` | `settled-number-not-finite-*` | `RF-5` |
+| asking for a partial verdict turns a full pass into PARTIAL | `partial-turns-pass-into-partial` | `settled-partial-full-pass-*` | `AR-11` |
+| member names in another letter case or snake_case are not seen as carrier members, so a statement under them is ignored | `lookalike-carriers-ignored` | `settled-lookalike-envelope-members-*`, `settled-lookalike-bundle-member-*`, `settled-lookalike-hidden-bundle-*`, `settled-lookalike-hidden-predicate-type-*` | `RF-9` |
+| small-order and non-canonical Ed25519 keys are loaded like any other | `small-order-keys-loaded` | `refuse-key-invalid-*` | `GK-2` |
+| a REFUSED verdict exits 0 | `exit-zero-on-refused` | `refuse-subject-mismatch-*` | `VF-2` |
+<!-- end of generated: mutant table -->
 
-The list of every identifier as one of "shown by vectors", "shown by the plane or issuer
-harness" or "not testable from outside" is not written yet. Until it is, the rows above
-are all this document claims a runner pass shows.
+### What a pass shows, identifier by identifier
+
+Each identifier is one of: shown by vectors (a mutant the runner kills names it, and its
+proof vectors name it too), shown by the plane or issuer harness (the cases are named; see
+[roles other than the verifier](docs/v2/conformance.md#roles-other-than-the-verifier)), or
+not testable from outside (the reason is given). A verifier pass shows the first kind only;
+a plane or issuer pass shows the cases of its mode. `scripts/build-conformance-index.py
+--check` fails when this list is not what the index gives, when an identifier shown by
+vectors has no mutant, and when a mutant's proofs do not name what it shows.
+
+<!-- generated: identifier list -->
+| Identifier | Document | Shown by | Evidence |
+|---|---|---|---|
+<!-- end of generated: identifier list -->
 
 ### Which vectors are normative
 

@@ -649,9 +649,11 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
     ``repository`` (the repository being judged) is a required input. The
     completion's repository and every contract text in hand must name it, with
     its address, and wherever a contract text carries a numeric repository id it
-    must equal the judged repository's, at every level (a judged repository
-    given without an id does not match a contract that has one). At level 2 the
-    contract must carry the id and the owner id. Early warning and level 1: ``repository.binding`` names line 1
+    must equal the judged repository's, at every level. Below level 2 the judged
+    id is optional: given without one, the contract's id is not compared and the
+    report says "repository not checked" by id; at level 2 a judged repository
+    given without an id is refused. At level 2 the contract must carry the id and
+    the owner id. Early warning and level 1: ``repository.binding`` names line 1
     by digest, line 1 lists the repository, was enrolled by the expected plane
     (``plane_id``), and the issuer is the enrolled gate. Level 2 (binding
     ``oidc-certificate`` or ``plane-witnessed``): the certificate's repository
@@ -678,7 +680,10 @@ def r7_repository_binding(completion: Any, *, repository: JudgedRepository | Non
             continue
         if terms.repository_name != repository.name or terms.repository_uri != repository.uri:
             problems.append(f"contract {_safe(version.digest)[:12]} is for another repository")
-        elif terms.repository_id is not None and terms.repository_id != repository.id:
+        elif terms.repository_id is not None and terms.repository_id != repository.id \
+                and (repository.id is not None or level == LEVEL_2):
+            # Below level 2 the judged id is optional: when it is not given, the
+            # contract's id is not compared (the report says so).
             problems.append("the contract's repository id is not the judged repository's id")
         elif level == LEVEL_2 and (terms.repository_id is None
                                    or terms.repository_owner_id is None):

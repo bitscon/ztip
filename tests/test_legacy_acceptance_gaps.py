@@ -2,8 +2,8 @@
 
 ``ztip.chain.verify_bundle`` checks that a 1.0-draft bundle is internally
 consistent. It was never an acceptance verifier, and each bundle below verifies
-clean today although no honest control plane should accept it. The cases come
-from a review of the 1.0-draft verifier.
+clean today although no honest control plane should accept it. The cases are
+what the 1.0-draft verifier let through.
 
 These tests pin today's behaviour on purpose. The legacy reader stays as it is
 so that old receipts read the same way during the changeover; it is not being

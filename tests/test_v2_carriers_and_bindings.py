@@ -1,4 +1,5 @@
-"""The third protocol review's findings, each pinned by a test.
+"""Carriers, bindings, enforcement evidence and the level-2 commit, each pinned by
+a test.
 
 * R21 refuses an enforcement block from an issuer that is not a gate: only a
   completion bound by plane enrollment can carry one. A contract that requires

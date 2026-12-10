@@ -5,7 +5,7 @@ can be any JSON type. Used as the key of a ``dict`` or ``set`` lookup, a list or
 an object raises ``TypeError`` (it cannot be hashed), and a receipt would reach
 the verifier's internal-error path instead of a verdict. Every such lookup goes
 through :func:`member` or :func:`lookup`, which never hash anything but a string.
-``tests/test_v2_review5.py`` checks the whole package for lookups that do not.
+``tests/test_v2_lookups_and_output_failures.py`` checks the whole package for lookups that do not.
 """
 
 from __future__ import annotations

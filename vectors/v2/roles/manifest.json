@@ -1,0 +1,616 @@
+{
+  "note": "TEST ONLY. The cases of `ztip conformance --mode plane` and `--mode issuer`. Each request names its files relative to its own folder; the secret keys are published test keys. args are the ztip verify-receipt flags the harness judges an assembled receipt with, relative to vectors/v2.",
+  "cases": [
+    {
+      "mode": "plane",
+      "name": "accept-level-1-sha1",
+      "command": "accept",
+      "requirements": [
+        "AR-2",
+        "CF-4"
+      ],
+      "request": "roles/cases/accept-level-1-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/accept-level-1-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/accept-level-1-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "PASSED",
+          "verifiedLevels": [
+            "ZTIP_COMPLETION_LEVEL_1"
+          ],
+          "reasonCodes": [],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "accept-early-warning-sha256",
+      "command": "accept",
+      "requirements": [
+        "AR-2",
+        "CF-4"
+      ],
+      "request": "roles/cases/accept-early-warning-sha256/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/accept-early-warning-sha256/contract-7.json"
+        ],
+        "--tree": "694086a8413365cb1cda4d8d2c4aab48a31c11e202738dd58e5a74118ea77941",
+        "--revocations": "roles/cases/accept-early-warning-sha256/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "PASSED",
+          "verifiedLevels": [
+            "ZTIP_COMPLETION_EARLY_WARNING"
+          ],
+          "reasonCodes": [],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "b4e011626ae68fc51a7055e0800ec9da309fdc6f4f21e5efa3547d25ba555918"
+            }
+          }
+        },
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "refuse-level-overclaimed-sha1",
+      "command": "accept",
+      "requirements": [
+        "AR-2",
+        "AR-3",
+        "CF-4"
+      ],
+      "request": "roles/cases/refuse-level-overclaimed-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/refuse-level-overclaimed-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/refuse-level-overclaimed-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "FAILED",
+          "verifiedLevels": [
+            "FAILED"
+          ],
+          "reasonCodes": [
+            "LEVEL_OVERCLAIMED"
+          ],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "REFUSED",
+        "codes": [
+          "LEVEL_OVERCLAIMED"
+        ],
+        "exitCode": 1
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "refuse-completion-failed-sha1",
+      "command": "accept",
+      "requirements": [
+        "AR-3",
+        "CF-4"
+      ],
+      "request": "roles/cases/refuse-completion-failed-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/refuse-completion-failed-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/refuse-completion-failed-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "FAILED",
+          "verifiedLevels": [
+            "FAILED"
+          ],
+          "reasonCodes": [
+            "COMPLETION_FAILED"
+          ],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "REFUSED",
+        "codes": [
+          "COMPLETION_FAILED"
+        ],
+        "exitCode": 1
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "nonce-twice-sha1",
+      "command": "accept",
+      "requirements": [
+        "AR-3",
+        "CF-4"
+      ],
+      "request": "roles/cases/nonce-twice-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/nonce-twice-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/nonce-twice-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "FAILED",
+          "verifiedLevels": [
+            "FAILED"
+          ],
+          "reasonCodes": [
+            "NONCE_REUSED"
+          ],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "REFUSED",
+        "codes": [
+          "NONCE_REUSED"
+        ],
+        "exitCode": 1
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "nonce-expired-sha1",
+      "command": "accept",
+      "requirements": [
+        "AR-3",
+        "CF-4"
+      ],
+      "request": "roles/cases/nonce-expired-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/nonce-expired-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/nonce-expired-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "FAILED",
+          "verifiedLevels": [
+            "FAILED"
+          ],
+          "reasonCodes": [
+            "NONCE_EXPIRED"
+          ],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "REFUSED",
+        "codes": [
+          "NONCE_EXPIRED"
+        ],
+        "exitCode": 1
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "key-revoked-sha1",
+      "command": "accept",
+      "requirements": [
+        "AR-3",
+        "CF-4"
+      ],
+      "request": "roles/cases/key-revoked-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/key-revoked-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/key-revoked-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "FAILED",
+          "verifiedLevels": [
+            "FAILED"
+          ],
+          "reasonCodes": [
+            "KEY_REVOKED"
+          ],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_REVOKED"
+        ],
+        "exitCode": 1
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "current-contract-sha1",
+      "command": "accept",
+      "requirements": [
+        "AR-10",
+        "CF-4"
+      ],
+      "request": "roles/cases/current-contract-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/current-contract-sha1/contract-7.json",
+          "roles/cases/current-contract-sha1/contract-6.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/current-contract-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "PASSED",
+          "verifiedLevels": [
+            "ZTIP_COMPLETION_LEVEL_1"
+          ],
+          "reasonCodes": [],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-valid",
+      "command": "enroll",
+      "requirements": [
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-valid/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": true,
+        "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-small-order",
+      "command": "enroll",
+      "requirements": [
+        "GK-1",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-small-order/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-non-canonical",
+      "command": "enroll",
+      "requirements": [
+        "GK-1",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-non-canonical/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "7v///////////////////////////////////////38="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-mixed-order",
+      "command": "enroll",
+      "requirements": [
+        "GK-3",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-mixed-order/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "xn7oA+uzjcvwmC8NzpF8eTEAQNTb1zY64BCDpoDivZE="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-no-proof",
+      "command": "enroll",
+      "requirements": [
+        "GK-4",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-no-proof/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-bad-proof",
+      "command": "enroll",
+      "requirements": [
+        "GK-4",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-bad-proof/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+      }
+    },
+    {
+      "mode": "issuer",
+      "name": "sign-level-1-sha1",
+      "command": "issue",
+      "requirements": [
+        "R7",
+        "CF-5"
+      ],
+      "request": "roles/cases/sign-level-1-sha1/request.json",
+      "gateKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      "acceptance": "roles/cases/sign-level-1-sha1/acceptance.json",
+      "planeSecret": "roles/cases/sign-level-1-sha1/plane.TEST-ONLY.key",
+      "expect": {
+        "signs": true,
+        "result": "PASSED",
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/sign-level-1-sha1/contract.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "mode": "issuer",
+      "name": "sign-early-warning-sha256",
+      "command": "issue",
+      "requirements": [
+        "R7",
+        "CF-5"
+      ],
+      "request": "roles/cases/sign-early-warning-sha256/request.json",
+      "gateKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      "acceptance": "roles/cases/sign-early-warning-sha256/acceptance.json",
+      "planeSecret": "roles/cases/sign-early-warning-sha256/plane.TEST-ONLY.key",
+      "expect": {
+        "signs": true,
+        "result": "PASSED",
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/sign-early-warning-sha256/contract.json"
+        ],
+        "--tree": "694086a8413365cb1cda4d8d2c4aab48a31c11e202738dd58e5a74118ea77941",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "mode": "issuer",
+      "name": "sign-failed-check-sha1",
+      "command": "issue",
+      "requirements": [
+        "R15",
+        "CF-5"
+      ],
+      "request": "roles/cases/sign-failed-check-sha1/request.json",
+      "gateKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      "acceptance": "roles/cases/sign-failed-check-sha1/acceptance.json",
+      "planeSecret": "roles/cases/sign-failed-check-sha1/plane.TEST-ONLY.key",
+      "expect": {
+        "signs": true,
+        "result": "FAILED",
+        "verdict": "REFUSED",
+        "codes": [
+          "COMPLETION_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/sign-failed-check-sha1/contract.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "mode": "issuer",
+      "name": "refuse-over-ceiling-sha1",
+      "command": "issue",
+      "requirements": [
+        "R8",
+        "CF-5"
+      ],
+      "request": "roles/cases/refuse-over-ceiling-sha1/request.json",
+      "gateKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      "acceptance": "roles/cases/refuse-over-ceiling-sha1/acceptance.json",
+      "planeSecret": "roles/cases/refuse-over-ceiling-sha1/plane.TEST-ONLY.key",
+      "expect": {
+        "signs": false
+      }
+    },
+    {
+      "mode": "issuer",
+      "name": "refuse-not-clean-copy-sha1",
+      "command": "issue",
+      "requirements": [
+        "R16",
+        "CF-5"
+      ],
+      "request": "roles/cases/refuse-not-clean-copy-sha1/request.json",
+      "gateKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      "acceptance": "roles/cases/refuse-not-clean-copy-sha1/acceptance.json",
+      "planeSecret": "roles/cases/refuse-not-clean-copy-sha1/plane.TEST-ONLY.key",
+      "expect": {
+        "signs": false
+      }
+    },
+    {
+      "mode": "issuer",
+      "name": "refuse-definition-from-tree-sha1",
+      "command": "issue",
+      "requirements": [
+        "R14",
+        "CF-5"
+      ],
+      "request": "roles/cases/refuse-definition-from-tree-sha1/request.json",
+      "gateKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+      "acceptance": "roles/cases/refuse-definition-from-tree-sha1/acceptance.json",
+      "planeSecret": "roles/cases/refuse-definition-from-tree-sha1/plane.TEST-ONLY.key",
+      "expect": {
+        "signs": false
+      }
+    }
+  ]
+}

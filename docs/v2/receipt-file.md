@@ -80,6 +80,16 @@ type in another letter case, or with white space around it, counts as the kind i
 | A bare statement: a line that is itself an in-toto statement, not an envelope | a reader that looks for `predicateType` reads it |
 | A line with more than one of the above (envelope members beside a `dsseEnvelope`, or beside statement members) | each part is read: the line is refused, and every statement in it counts |
 | A line that is not strict JSON (duplicate member names, a lone surrogate) but that a lenient JSON reader reads | the line is refused (R1), and a statement a lenient reader would find in it still counts |
+| A line, a bundle's envelope or a decoded statement with a look-alike member name (below) | readers that compare member names without letter case, or that also take snake_case names as protocol buffer readers do, read it as the member it looks like |
+
+A member name that equals `dsseEnvelope`, `payload`, `payloadType`, `signatures` or
+`predicateType` once letter case and underscores are set aside, but is not spelled exactly
+so (`PayloadType`, `DsseEnvelope`, `dsse_envelope`, `payload_type`, `predicate_type`), is a
+look-alike. A verifier MUST refuse a line that holds a look-alike member name, in the line
+itself, in a bundle's envelope or in a decoded statement, with `ENVELOPE_INVALID` whatever
+else the line holds, and MUST count every statement a reader of look-alike names would find
+in it toward "two of one kind" (R0, R1). [RF-9] So no statement can hide under another
+spelling: vectors `settled-lookalike-*`.
 
 ## Base64
 

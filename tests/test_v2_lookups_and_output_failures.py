@@ -1,4 +1,5 @@
-"""The fifth review of the verifier, and the two rulings that came with it.
+"""Lookups keyed only by strings, padding, output failures, future-dated
+acceptances and mixed-order keys.
 
 * No receipt reaches the internal-error path: a value read from an input is
   never the key of a dictionary or set lookup unless it is a string. The binding
@@ -38,7 +39,7 @@ sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 import _lookup_guard  # noqa: E402
 from _v2_signed import S, judge  # noqa: E402
-from test_v2_review4 import Files, assert_safe_text, deadline, run  # noqa: E402
+from test_v2_report_and_input_safety import Files, assert_safe_text, deadline, run  # noqa: E402
 from ztip.v2 import command, display, rules, verify  # noqa: E402
 from ztip.v2 import codes as C  # noqa: E402
 
@@ -54,7 +55,7 @@ NOT_STRINGS = (["plane-enrollment"], {"type": "plane-enrollment"}, [[]], {}, [],
 CONTAINERS = ([], {}, [[]], {"a": {}})
 
 
-# -- MEDIUM: a receipt can never reach the internal-error path ---------------------------------
+# -- a receipt can never reach the internal-error path ---------------------------------
 
 @pytest.mark.requirement("AR-1", "R0")
 @pytest.mark.parametrize("value", NOT_STRINGS, ids=repr)
@@ -178,8 +179,10 @@ def test_every_other_acceptance_node_set_to_another_type_never_raises():
 # used (see tests/_lookup_guard.py) is listed here with the reason its key is a
 # string, or of a type the package made itself. A new lookup keyed by a value read
 # from an input fails this test until it goes through ztip.v2.guard (member,
-# lookup) or a reviewer adds it here with a reason.
+# lookup) or it is added here with a reason.
 OWN = "the key is a value of the package's own making, never read from an input"
+CONSTANT = "the key is a constant string of the package"
+PROC = "a process id the watcher parsed with int() from /proc, never read from an input"
 REVIEWED = {
     ("conformance.py", "run_bounded", "got[stream]"): OWN,
     ("conformance.py", "run_bounded", "caps[stream]"): OWN,
@@ -187,6 +190,22 @@ REVIEWED = {
     ("conformance.py", "run_bounded", "got[proc.stdout]"): OWN,
     ("conformance.py", "run_bounded", "got[proc.stderr]"): OWN,
     ("conformance.py", "display_problem", "lines[-1]"): OWN,
+    ("conformance.py", "_kill_session", "f.read().rsplit(b')', 1)[-1]"): OWN,
+    ("roles.py", "_accept", "p.get(ZTIP + 'currentContract')"): CONSTANT,
+    ("roles.py", "_accept", "p.get(ZTIP + 'reasonCodes')"): CONSTANT,
+    ("roles.py", "_sign", "secret_file.read_text('ascii').split()[-1]"): OWN,
+    ("receipt.py", "_loose", "out[name]"):
+        "a member name of an object the JSON reader built: always a str",
+    ("receipt.py", "_distinct", "statement not in found"):
+        "found is a list: membership compares by equality and hashes nothing",
+    ("watcher.py", "_table", "data.rsplit(b')', 1)[-1]"): OWN,
+    ("watcher.py", "_table", "table[int(name)]"): PROC,
+    ("watcher.py", "_descendants", "children.setdefault(parent, [])"): PROC,
+    ("watcher.py", "_descendants", "children.get(frontier.pop(), ())"): PROC,
+    ("watcher.py", "_descendants", "pid not in found"): PROC,
+    ("watcher.py", "_descendants", "found[pid]"): PROC,
+    ("watcher.py", "_descendants", "table[pid]"): PROC,
+    ("watcher.py", "kill_all", "pid not in escaped"): PROC,
     ("certificates.py", "_claims_of", "oid[len(_FULCIO):] in _EXTENSIONS"):
         "an OID's dotted string from the cryptography library: always a str",
     ("certificates.py", "_claims_of", "_EXTENSIONS[oid[len(_FULCIO):]]"):
@@ -311,7 +330,7 @@ def test_every_lookup_keyed_by_a_value_read_from_an_input_goes_through_the_guard
 
 
 @pytest.mark.parametrize("source", [
-    # the fifth review's finding, as it was written
+    # the binding-type lookup that once raised, as it was written
     "def r2(btype, kind):\n"
     "    role = ROLE_OF_COMPLETION.get(btype) if kind == 'completion' else ROLE_OF_LINE.get(kind)\n",
     "def f(statement):\n    level = _get(statement, 'level')\n    return LEVEL_RANK[level]\n",
@@ -350,7 +369,7 @@ def test_the_guard_never_hashes_anything_but_a_string():
     assert member("a", table) and lookup(table, "a") == 1
 
 
-# -- LOW: no behaviour depends on a docstring or an assert -------------------------------------
+# -- no behaviour depends on a docstring or an assert -------------------------------------
 
 def _python_files():
     return sorted(PACKAGE.rglob("*.py"))
@@ -419,7 +438,7 @@ def test_the_command_tests_pass_under_python_OO():
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-2000:]
 
 
-# -- LOW: padding cannot put a verdict word at the start of a terminal row ---------------------
+# -- padding cannot put a verdict word at the start of a terminal row ---------------------
 
 @pytest.mark.parametrize("value, shown", [
     ("a b", "a b"),
@@ -492,7 +511,7 @@ def _value(node, path):
 
 
 def _report(case):
-    from test_v2_review4 import _report as report_of
+    from test_v2_report_and_input_safety import _report as report_of
     report, _, _ = report_of(case)
     return report
 
@@ -508,7 +527,7 @@ def test_the_report_is_folded_within_79_columns_and_goes_on_marked(tmp_path):
     assert lines[-1] in VERDICT_WORDS
 
 
-# -- LOW: an output failure exits 5, never 0 -----------------------------------------------------
+# -- an output failure exits 5, never 0 -----------------------------------------------------
 
 class _Broken(io.StringIO):
     def __init__(self, exc, on):
@@ -639,7 +658,7 @@ def test_output_failures_are_documented():
     assert "python -OO" in doc
 
 
-# -- RULING: a future-dated acceptance is refused wherever it appears --------------------------
+# -- a future-dated acceptance is refused wherever it appears --------------------------
 
 CLOCK = datetime(2026, 12, 3, 19, 0, 0, tzinfo=timezone.utc)
 SKEW = timedelta(minutes=5)
@@ -701,7 +720,7 @@ def test_r23_lists_time_invalid_in_the_rule_table_and_the_document():
     assert "`TIME_INVALID`" in row and "can never decide" in row
 
 
-# -- RULING: mixed-order keys, a stated limit and the issuer's duty ----------------------------
+# -- mixed-order keys, a stated limit and the issuer's duty ----------------------------
 
 @pytest.mark.requirement("GK-5")
 def test_the_documents_state_the_mixed_order_limit_and_the_issuers_duty():

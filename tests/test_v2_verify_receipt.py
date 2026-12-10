@@ -174,7 +174,7 @@ def test_a_missing_required_flag_exits_2(level1):
 
 
 def test_an_other_receipt_not_signed_by_the_plane_is_refused(tmp_path, level1):
-    """Fourth review: the other receipts are about the tree's history, not about
+    """The other receipts are about the tree's history, not about
     the auditor's own inputs, so one that cannot count refuses (exit 1)."""
     case = S.level1()
     other = level1.write("other.jsonl", S.assemble(case, signers={"acceptance": (S.GATE,)}))

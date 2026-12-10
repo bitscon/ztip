@@ -1,4 +1,4 @@
-"""Hardening after the second review: each test pins one finding.
+"""Hardening of the verifier: each test pins one property.
 
 * The plane's session record must name the judged repository and the expected
   plane (R21).
@@ -142,12 +142,17 @@ def test_r7_level_1_with_the_contracts_id_holds():
     assert _r7(REPO).ok
 
 
-@pytest.mark.parametrize("judged_id", ["999999", None])
-def test_r7_level_1_refuses_an_id_other_than_the_contracts(judged_id):
-    result = _r7(REPO._replace(id=judged_id))
+def test_r7_level_1_refuses_an_id_other_than_the_contracts():
+    result = _r7(REPO._replace(id="999999"))
     assert result.status == rules.REFUSED
     assert result.codes == ("REPOSITORY_MISMATCH",)
     assert "id" in result.detail
+
+
+def test_r7_level_1_without_a_judged_id_does_not_compare_the_contracts():
+    """Below level 2 the judged id is optional: without it the contract's id is not
+    compared, and the report says the repository was not checked by its id."""
+    assert _r7(REPO._replace(id=None)).ok
 
 
 def test_r7_level_1_a_contract_without_an_id_compares_none():
@@ -268,7 +273,7 @@ def test_a_line_with_another_payload_type_is_ignored(signatures_verified, payloa
 
 def test_a_second_completion_cannot_be_smuggled_in_under_another_payload_type(
         signatures_verified):
-    # Since the third review: the hidden completion is read and counted, so the
+    # The hidden completion is read and counted, so the
     # receipt holds two completions and is refused, never judged on one of them.
     _, completion, _ = statements()
     forged = json.loads(json.dumps(completion))

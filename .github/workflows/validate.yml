@@ -69,8 +69,8 @@ jobs:
       - name: The verifier's tests under python -OO
         run: >
           scripts/ci-offline.sh python -OO -m pytest -p no:cacheprovider
-          tests/test_v2_verify_receipt.py tests/test_v2_vectors.py tests/test_v2_review4.py
-          tests/test_v2_review5.py tests/test_v2_conformance.py
+          tests/test_v2_verify_receipt.py tests/test_v2_vectors.py tests/test_v2_report_and_input_safety.py
+          tests/test_v2_lookups_and_output_failures.py tests/test_v2_conformance.py
 
       - name: The reference verifier as an implementation under test
         run: >

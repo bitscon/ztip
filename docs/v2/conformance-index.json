@@ -1,11 +1,11 @@
 {
-  "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, and the vectors and tests that prove it.",
+  "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 62,
+    "statements": 66,
     "rules": 33,
-    "keywords": 29,
-    "vectors": 152,
-    "tests": 194
+    "keywords": 33,
+    "vectors": 178,
+    "tests": 196
   },
   "statements": [
     {
@@ -24,11 +24,17 @@
         "settled-binding-type-object-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_reading_a_hostile_certificate_never_raises",
-        "tests/test_v2_review5.py::test_a_binding_type_that_is_not_a_string_is_a_coded_refusal",
-        "tests/test_v2_review5.py::test_every_contract_and_revocation_list_node_set_to_another_type_never_raises",
-        "tests/test_v2_review5.py::test_every_statement_node_set_to_a_list_or_an_object_never_raises"
-      ]
+        "tests/test_v2_lookups_and_output_failures.py::test_a_binding_type_that_is_not_a_string_is_a_coded_refusal",
+        "tests/test_v2_lookups_and_output_failures.py::test_every_contract_and_revocation_list_node_set_to_another_type_never_raises",
+        "tests/test_v2_lookups_and_output_failures.py::test_every_statement_node_set_to_a_list_or_an_object_never_raises",
+        "tests/test_v2_report_and_input_safety.py::test_reading_a_hostile_certificate_never_raises"
+      ],
+      "mutants": [
+        "unguarded-lookups"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-2",
@@ -49,13 +55,27 @@
         "pass-plane-witnessed-sha1",
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
-        "pass-public-good-sha256"
+        "pass-public-good-sha256",
+        "refuse-level-overclaimed-sha1",
+        "refuse-level-overclaimed-sha256",
+        "refuse-subject-mismatch-sha1",
+        "refuse-subject-mismatch-sha256"
       ],
       "tests": [
         "tests/test_v2_conformance.py::test_a_receipt_is_accepted_on_every_offline_route_when_everything_holds",
         "tests/test_v2_verdict.py::test_a_passed_completion_whose_acceptance_failed_is_refused",
         "tests/test_v2_verdict.py::test_there_is_no_public_way_to_accept_a_subset_of_results"
-      ]
+      ],
+      "mutants": [
+        "accepted-when-both-say-passed"
+      ],
+      "harness": [
+        "plane:accept-early-warning-sha256",
+        "plane:accept-level-1-sha1",
+        "plane:refuse-level-overclaimed-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-3",
@@ -76,7 +96,19 @@
       ],
       "tests": [
         "tests/test_v2_verdict.py::test_the_worked_refusal_is_refused"
-      ]
+      ],
+      "mutants": [
+        "no-own-completion-failed"
+      ],
+      "harness": [
+        "plane:key-revoked-sha1",
+        "plane:nonce-expired-sha1",
+        "plane:nonce-twice-sha1",
+        "plane:refuse-completion-failed-sha1",
+        "plane:refuse-level-overclaimed-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-4",
@@ -106,8 +138,14 @@
         "settled-plane-codes-filtered-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_the_verdict_codes_are_sorted_and_include_the_plane_codes"
-      ]
+        "tests/test_v2_report_and_input_safety.py::test_the_verdict_codes_are_sorted_and_include_the_plane_codes"
+      ],
+      "mutants": [
+        "plane-codes-unfiltered"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-5",
@@ -123,8 +161,14 @@
         "settled-failed-codes-sorted-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_the_verdict_codes_are_sorted_and_include_the_plane_codes"
-      ]
+        "tests/test_v2_report_and_input_safety.py::test_the_verdict_codes_are_sorted_and_include_the_plane_codes"
+      ],
+      "mutants": [
+        "unsorted-codes"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-6",
@@ -141,7 +185,13 @@
       ],
       "tests": [
         "tests/test_v2_verdict.py::test_a_rule_not_checked_makes_the_verdict_incomplete"
-      ]
+      ],
+      "mutants": [
+        "unchecked-is-accepted"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-7",
@@ -158,7 +208,34 @@
       ],
       "tests": [
         "tests/test_v2_verdict.py::test_an_offline_partial_verdict_is_named_partial_never_accepted"
-      ]
+      ],
+      "mutants": [
+        "partial-ignored"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
+      "id": "AR-11",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#the-verdict",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [],
+      "text": "Asking for a partial verdict changes only how an otherwise incomplete verdict is reported: when nothing refused and nothing was left unchecked, the verdict MUST stay **accepted**, also when a partial verdict was asked for.",
+      "sha256": "317eee83af078b55fa1ff3965100b168541902ab03aaa10544c45fe01aa610cd",
+      "vectors": [
+        "settled-partial-full-pass-sha1",
+        "settled-partial-full-pass-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "partial-turns-pass-into-partial"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-8",
@@ -178,7 +255,13 @@
       "tests": [
         "tests/test_v2_signatures.py::test_partial_for_revocation_alone_and_incomplete_when_more_is_missing",
         "tests/test_v2_signatures.py::test_without_a_revocation_list_the_verdict_is_partial_never_accepted"
-      ]
+      ],
+      "mutants": [
+        "revocation-only-incomplete"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-9",
@@ -198,7 +281,13 @@
       "tests": [
         "tests/test_v2_signatures.py::test_public_good_without_a_trust_root_is_incomplete",
         "tests/test_v2_signatures.py::test_the_github_route_stays_incomplete_when_a_partial_verdict_is_asked_for"
-      ]
+      ],
+      "mutants": [
+        "unverified-certificate-partial"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R0",
@@ -225,15 +314,29 @@
         "settled-binding-type-list-sha1",
         "settled-binding-type-list-sha256",
         "settled-binding-type-object-sha1",
-        "settled-binding-type-object-sha256"
+        "settled-binding-type-object-sha256",
+        "settled-lookalike-bundle-member-sha1",
+        "settled-lookalike-bundle-member-sha256",
+        "settled-lookalike-envelope-members-sha1",
+        "settled-lookalike-envelope-members-sha256",
+        "settled-lookalike-hidden-bundle-sha1",
+        "settled-lookalike-hidden-bundle-sha256",
+        "settled-lookalike-hidden-predicate-type-sha1",
+        "settled-lookalike-hidden-predicate-type-sha256"
       ],
       "tests": [
-        "tests/test_v2_review5.py::test_a_binding_type_that_is_not_a_string_is_a_coded_refusal",
+        "tests/test_v2_lookups_and_output_failures.py::test_a_binding_type_that_is_not_a_string_is_a_coded_refusal",
         "tests/test_v2_rules.py::test_r0_refuses_a_contract_text_that_is_not_valid_contract_terms",
         "tests/test_v2_rules.py::test_r0_refuses_what_the_rules_used_to_take_on_trust",
         "tests/test_v2_rules.py::test_r0_the_worked_statements_and_contract_are_valid",
         "tests/test_v2_rules.py::test_r0_without_a_completion_is_refused"
-      ]
+      ],
+      "mutants": [
+        "rule-R0-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R1",
@@ -257,13 +360,27 @@
         "settled-base64-unpadded-sha1",
         "settled-base64-unpadded-sha256",
         "settled-base64-url-safe-sha1",
-        "settled-base64-url-safe-sha256"
+        "settled-base64-url-safe-sha256",
+        "settled-lookalike-bundle-member-sha1",
+        "settled-lookalike-bundle-member-sha256",
+        "settled-lookalike-envelope-members-sha1",
+        "settled-lookalike-envelope-members-sha256",
+        "settled-lookalike-hidden-bundle-sha1",
+        "settled-lookalike-hidden-bundle-sha256",
+        "settled-lookalike-hidden-predicate-type-sha1",
+        "settled-lookalike-hidden-predicate-type-sha256"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r1_a_dsse_envelope_with_the_in_toto_payload_type_passes",
         "tests/test_v2_rules.py::test_r1_a_non_object_is_envelope_invalid",
         "tests/test_v2_rules.py::test_r1_anything_else_is_envelope_invalid"
-      ]
+      ],
+      "mutants": [
+        "rule-R1-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R2",
@@ -292,17 +409,25 @@
         "settled-binding-type-list-sha256",
         "settled-binding-type-object-sha1",
         "settled-binding-type-object-sha256",
+        "settled-first-signature-sha1",
+        "settled-first-signature-sha256",
         "settled-second-signature-sha1",
         "settled-second-signature-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_a_non_canonical_gate_key_is_refused_key_invalid",
-        "tests/test_v2_review4.py::test_an_enrolled_small_order_gate_key_is_refused_key_invalid",
+        "tests/test_v2_report_and_input_safety.py::test_a_non_canonical_gate_key_is_refused_key_invalid",
+        "tests/test_v2_report_and_input_safety.py::test_an_enrolled_small_order_gate_key_is_refused_key_invalid",
         "tests/test_v2_rules.py::test_signature_rules_refuse_without_trust_anchors",
         "tests/test_v2_signatures.py::test_a_changed_byte_in_a_signed_payload_is_refused",
         "tests/test_v2_signatures.py::test_level_1_wrong_role_is_refused",
         "tests/test_v2_signatures.py::test_plane_witnessed_wrong_role_is_refused"
-      ]
+      ],
+      "mutants": [
+        "rule-R2-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R3",
@@ -333,11 +458,17 @@
         "settled-revocations-stale-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_a_revocation_list_naming_an_unsafe_key_is_refused_key_invalid",
+        "tests/test_v2_report_and_input_safety.py::test_a_revocation_list_naming_an_unsafe_key_is_refused_key_invalid",
         "tests/test_v2_rules.py::test_r3_never_uses_a_time_the_gate_wrote",
         "tests/test_v2_rules.py::test_r3_the_key_is_judged_at_the_planes_time_verified",
         "tests/test_v2_rules.py::test_r3_without_a_revocation_list_is_not_checked_never_ok"
-      ]
+      ],
+      "mutants": [
+        "rule-R3-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R4",
@@ -360,7 +491,13 @@
         "tests/test_v2_rules.py::test_r4_an_enrollment_line_with_the_completion_type_is_refused",
         "tests/test_v2_rules.py::test_r4_known_types_pass",
         "tests/test_v2_rules.py::test_r4_unknown_types_are_refused"
-      ]
+      ],
+      "mutants": [
+        "rule-R4-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R5",
@@ -387,7 +524,13 @@
         "tests/test_v2_rules.py::test_r5_an_enrollment_whose_subject_is_not_its_key_is_refused",
         "tests/test_v2_rules.py::test_r5_extra_digest_algorithms_are_ignored_as_in_toto_says",
         "tests/test_v2_rules.py::test_r5_one_sha1_tree_with_object_format_sha1_passes"
-      ]
+      ],
+      "mutants": [
+        "rule-R5-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R6",
@@ -413,7 +556,13 @@
         "tests/test_v2_rules.py::test_r6_case_does_not_launder_a_tree",
         "tests/test_v2_rules.py::test_r6_the_tree_in_hand_matches",
         "tests/test_v2_rules.py::test_r6_without_a_tree_in_hand_nothing_is_claimed"
-      ]
+      ],
+      "mutants": [
+        "rule-R6-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R7",
@@ -426,13 +575,17 @@
       "codes": [
         "REPOSITORY_MISMATCH"
       ],
-      "text": "| R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address, and wherever a contract text carries a numeric repository id it equals the judged repository's, at every level (a level-2 contract without one is refused); at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2 (binding `oidc-certificate` or `plane-witnessed`), the certificate's repository address and numeric id are the judged repository's, its owner id is the contract's `repository.ownerId` (a level-2 contract without it is refused), and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier or the witness line |",
-      "sha256": "4269a3df507c062d2d1790670eca9b75748f480f244bb666df67be5dcce4810d",
+      "text": "| R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address, and wherever a contract text carries a numeric repository id it equals the judged repository's, at every level (a level-2 contract without one is refused), except that below level 2 the judged repository's id is optional and, when it is not given, the contract's id is not compared; at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2 (binding `oidc-certificate` or `plane-witnessed`), the certificate's repository address and numeric id are the judged repository's, its owner id is the contract's `repository.ownerId` (a level-2 contract without it is refused), and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier or the witness line |",
+      "sha256": "34d25672dff09804b6cf42244da5b720f4d2c22789721c06daa136cd406894b7",
       "vectors": [
         "refuse-repository-mismatch-sha1",
         "refuse-repository-mismatch-sha256",
         "settled-certificate-two-uris-sha1",
-        "settled-certificate-two-uris-sha256"
+        "settled-certificate-two-uris-sha256",
+        "settled-level-1-no-repository-id-sha1",
+        "settled-level-1-no-repository-id-sha256",
+        "settled-level-2-no-repository-id-sha1",
+        "settled-level-2-no-repository-id-sha256"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r7_a_contract_for_another_repository_is_refused",
@@ -444,7 +597,16 @@
         "tests/test_v2_rules.py::test_r7_level_2_needs_the_owner_id_in_the_contract",
         "tests/test_v2_rules.py::test_r7_level_2_repository_from_the_certificate_passes",
         "tests/test_v2_rules.py::test_r7_level_2_without_certificate_claims_needs_the_verifier"
-      ]
+      ],
+      "mutants": [
+        "rule-R7-off"
+      ],
+      "harness": [
+        "issuer:sign-early-warning-sha256",
+        "issuer:sign-level-1-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R8",
@@ -472,7 +634,15 @@
         "tests/test_v2_rules.py::test_r8_level_1_signed_by_an_early_warning_key_is_overclaimed",
         "tests/test_v2_rules.py::test_r8_level_1_under_a_level_1_ceiling_passes",
         "tests/test_v2_rules.py::test_r8_level_2_with_a_certificate_binding_passes"
-      ]
+      ],
+      "mutants": [
+        "rule-R8-off"
+      ],
+      "harness": [
+        "issuer:refuse-over-ceiling-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R9",
@@ -498,7 +668,13 @@
         "tests/test_v2_rules.py::test_r9_new_contracts_default_to_level_1",
         "tests/test_v2_rules.py::test_r9_uses_the_current_contract_not_the_one_the_gate_named",
         "tests/test_v2_rules.py::test_r9_without_the_planes_word_on_which_version_is_current_is_not_checked"
-      ]
+      ],
+      "mutants": [
+        "rule-R9-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R10",
@@ -524,7 +700,13 @@
         "tests/test_v2_rules.py::test_r10_a_published_digest_passes",
         "tests/test_v2_rules.py::test_r10_an_unknown_digest",
         "tests/test_v2_rules.py::test_r10_no_published_contract"
-      ]
+      ],
+      "mutants": [
+        "rule-R10-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R11",
@@ -554,7 +736,13 @@
         "tests/test_v2_rules.py::test_r11_the_current_contract_needs_no_comparison",
         "tests/test_v2_rules.py::test_r11_the_order_the_caller_lists_versions_in_does_not_decide",
         "tests/test_v2_rules.py::test_r11_tightening_turns_an_older_receipt_red"
-      ]
+      ],
+      "mutants": [
+        "rule-R11-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R12",
@@ -578,7 +766,11 @@
         "tests/test_v2_rules.py::test_r12_an_older_contract_without_its_text_fails_closed",
         "tests/test_v2_rules.py::test_r12_the_current_contract_is_verifiable",
         "tests/test_v2_rules.py::test_r12_without_the_current_text_fails_closed"
-      ]
+      ],
+      "mutants": [],
+      "harness": [],
+      "reason": "R11 refuses the same receipts with the same code before R12 is reached, so no vector tells an implementation that skips R12 from one that runs it",
+      "shownBy": "not testable"
     },
     {
       "id": "R13",
@@ -615,7 +807,13 @@
         "tests/test_v2_rules.py::test_r13_only_an_unrelated_check_answered",
         "tests/test_v2_rules.py::test_r13_same_id_different_definition",
         "tests/test_v2_rules.py::test_r13_without_the_named_contract_text_nothing_is_claimed"
-      ]
+      ],
+      "mutants": [
+        "rule-R13-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R14",
@@ -638,7 +836,15 @@
         "tests/test_v2_rules.py::test_r14_a_definition_from_anywhere_else_is_untrusted",
         "tests/test_v2_rules.py::test_r14_a_definition_from_the_base_revision_passes",
         "tests/test_v2_rules.py::test_r14_definitions_from_the_contract_pass"
-      ]
+      ],
+      "mutants": [
+        "rule-R14-off"
+      ],
+      "harness": [
+        "issuer:refuse-definition-from-tree-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R15",
@@ -672,7 +878,15 @@
         "tests/test_v2_rules.py::test_r15_a_pass_with_no_checks",
         "tests/test_v2_rules.py::test_r15_an_unknown_result",
         "tests/test_v2_rules.py::test_r15_reason_codes_must_be_issuer_codes"
-      ]
+      ],
+      "mutants": [
+        "rule-R15-off"
+      ],
+      "harness": [
+        "issuer:sign-failed-check-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R16",
@@ -695,7 +909,15 @@
         "tests/test_v2_rules.py::test_r16_early_warning_may_run_in_the_working_folder",
         "tests/test_v2_rules.py::test_r16_level_1_and_2_need_clean_copy_true",
         "tests/test_v2_rules.py::test_r16_level_1_on_a_clean_copy"
-      ]
+      ],
+      "mutants": [
+        "rule-R16-off"
+      ],
+      "harness": [
+        "issuer:refuse-not-clean-copy-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R17",
@@ -718,7 +940,13 @@
         "tests/test_v2_rules.py::test_r17_an_enrolled_repository_outside_the_rule_is_refused",
         "tests/test_v2_rules.py::test_r17_an_identifier_outside_the_rule_is_refused",
         "tests/test_v2_rules.py::test_r17_the_example_identifiers_pass"
-      ]
+      ],
+      "mutants": [
+        "rule-R17-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R18",
@@ -753,7 +981,13 @@
         "tests/test_v2_rules.py::test_r18_resubmitting_the_same_completion_is_not_reuse",
         "tests/test_v2_rules.py::test_r18_reused_and_expired_reports_both",
         "tests/test_v2_rules.py::test_r18_the_lifetime_may_be_raised_up_to_a_day"
-      ]
+      ],
+      "mutants": [
+        "rule-R18-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R19",
@@ -777,7 +1011,13 @@
         "tests/test_v2_rules.py::test_r19_times_out_of_order_or_outside_the_planes_times",
         "tests/test_v2_rules.py::test_r19_within_five_minutes_of_skew_is_allowed",
         "tests/test_v2_rules.py::test_r19_without_the_planes_times_only_the_order_is_checked"
-      ]
+      ],
+      "mutants": [
+        "rule-R19-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R20",
@@ -800,7 +1040,13 @@
         "tests/test_v2_rules.py::test_r20_a_profile_that_is_not_a_json_integer_is_refused",
         "tests/test_v2_rules.py::test_r20_profile_below_the_minimum",
         "tests/test_v2_rules.py::test_r20_profile_meets_the_minimum"
-      ]
+      ],
+      "mutants": [
+        "rule-R20-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R21",
@@ -833,7 +1079,13 @@
         "tests/test_v2_rules.py::test_r21_the_worked_contract_requires_enforcement",
         "tests/test_v2_rules.py::test_r21_without_any_plane_record_of_the_session_is_not_checked",
         "tests/test_v2_rules.py::test_r21_work_before_the_session_started_is_not_covered"
-      ]
+      ],
+      "mutants": [
+        "rule-R21-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R22",
@@ -863,7 +1115,13 @@
         "tests/test_v2_rules.py::test_r22_no_completion_is_refused",
         "tests/test_v2_rules.py::test_r22_the_refusal_example_is_a_matching_failed_summary",
         "tests/test_v2_rules.py::test_r22_without_the_completion_digest_it_is_not_checked"
-      ]
+      ],
+      "mutants": [
+        "rule-R22-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R22.signature",
@@ -882,7 +1140,11 @@
       "tests": [
         "tests/test_v2_rules.py::test_signature_rules_refuse_without_trust_anchors",
         "tests/test_v2_signatures.py::test_level_1_wrong_role_is_refused"
-      ]
+      ],
+      "mutants": [],
+      "harness": [],
+      "reason": "R2 checks the acceptance line's signatures under the plane acceptance key first and refuses the same receipts with the same code",
+      "shownBy": "not testable"
     },
     {
       "id": "R23",
@@ -912,7 +1174,7 @@
         "settled-other-receipt-unsigned-sha256"
       ],
       "tests": [
-        "tests/test_v2_review5.py::test_another_acceptance_dated_in_the_future_is_refused_and_never_decides",
+        "tests/test_v2_lookups_and_output_failures.py::test_another_acceptance_dated_in_the_future_is_refused_and_never_decides",
         "tests/test_v2_rules.py::test_r23_a_newer_failed_acceptance_decides_the_tree_failed",
         "tests/test_v2_rules.py::test_r23_a_newer_failure_overrides_an_older_pass",
         "tests/test_v2_rules.py::test_r23_a_receipt_whose_own_acceptance_failed_is_decided_failed",
@@ -921,7 +1183,13 @@
         "tests/test_v2_rules.py::test_r23_the_newest_acceptance_decides_and_failures_are_counted",
         "tests/test_v2_rules.py::test_r23_two_newest_with_different_results_conflict",
         "tests/test_v2_rules.py::test_r23_without_an_acceptance_nothing_is_decided"
-      ]
+      ],
+      "mutants": [
+        "rule-R23-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R24",
@@ -943,7 +1211,11 @@
         "tests/test_v2_rules.py::test_r24_a_stored_legacy_pass_counts_during_the_grace",
         "tests/test_v2_rules.py::test_r24_a_stored_legacy_pass_stops_counting_after_the_grace",
         "tests/test_v2_rules.py::test_r24_no_grace_means_no_legacy_receipt_counts"
-      ]
+      ],
+      "mutants": [],
+      "harness": [],
+      "reason": "whether a receipt in the old format was newly shipped is not in the receipt; the verifier is told it, so no vector can carry it",
+      "shownBy": "not testable"
     },
     {
       "id": "R25",
@@ -969,7 +1241,13 @@
         "tests/test_v2_rules.py::test_r25_an_output_for_a_check_that_was_not_run",
         "tests/test_v2_rules.py::test_r25_an_output_that_does_not_match",
         "tests/test_v2_rules.py::test_r25_when_no_check_kept_an_output_it_says_so"
-      ]
+      ],
+      "mutants": [
+        "rule-R25-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R26",
@@ -990,7 +1268,13 @@
         "settled-certificate-two-uris-sha1",
         "settled-certificate-two-uris-sha256"
       ],
-      "tests": []
+      "tests": [],
+      "mutants": [
+        "rule-R26-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R27",
@@ -1009,7 +1293,13 @@
         "refuse-runner-not-hosted-sha1",
         "refuse-runner-not-hosted-sha256"
       ],
-      "tests": []
+      "tests": [],
+      "mutants": [
+        "rule-R27-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R28",
@@ -1028,7 +1318,13 @@
         "refuse-trigger-not-allowed-sha1",
         "refuse-trigger-not-allowed-sha256"
       ],
-      "tests": []
+      "tests": [],
+      "mutants": [
+        "rule-R28-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R29",
@@ -1048,7 +1344,13 @@
         "refuse-run-mismatch-sha1",
         "refuse-run-mismatch-sha256"
       ],
-      "tests": []
+      "tests": [],
+      "mutants": [
+        "rule-R29-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R30",
@@ -1067,7 +1369,13 @@
         "refuse-signing-route-not-allowed-sha1",
         "refuse-signing-route-not-allowed-sha256"
       ],
-      "tests": []
+      "tests": [],
+      "mutants": [
+        "rule-R30-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "R31",
@@ -1086,7 +1394,13 @@
         "refuse-witness-mismatch-sha1",
         "refuse-witness-mismatch-sha256"
       ],
-      "tests": []
+      "tests": [],
+      "mutants": [
+        "rule-R31-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "AR-10",
@@ -1097,10 +1411,21 @@
       "codes": [],
       "text": "A verifier MUST NOT take which contract version is current from the order a caller lists versions in.",
       "sha256": "ec19b17c1cf8effc4189812b8e2aec42a5bf72b051723cb1eea1f6a9d0dbb776",
-      "vectors": [],
+      "vectors": [
+        "settled-current-contract-listed-first-sha1",
+        "settled-current-contract-listed-first-sha256"
+      ],
       "tests": [
         "tests/test_v2_rules.py::test_r11_the_order_the_caller_lists_versions_in_does_not_decide"
-      ]
+      ],
+      "mutants": [
+        "current-contract-last-listed"
+      ],
+      "harness": [
+        "plane:current-contract-sha1"
+      ],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "CF-1",
@@ -1119,12 +1444,20 @@
         "pass-plane-witnessed-sha1",
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
-        "pass-public-good-sha256"
+        "pass-public-good-sha256",
+        "settled-current-contract-listed-first-sha1",
+        "settled-current-contract-listed-first-sha256"
       ],
       "tests": [
         "tests/test_v2_conformance.py::test_a_copy_with_one_rule_broken_is_caught",
         "tests/test_v2_conformance.py::test_the_reference_is_the_first_implementation_and_passes_every_normative_vector"
-      ]
+      ],
+      "mutants": [
+        "contract-flag-once"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "CF-2",
@@ -1149,7 +1482,13 @@
         "tests/test_v2_conformance.py::test_a_copy_with_one_rule_broken_is_caught",
         "tests/test_v2_conformance.py::test_an_implementation_that_breaks_the_contract_differs",
         "tests/test_v2_conformance.py::test_the_reference_is_the_first_implementation_and_passes_every_normative_vector"
-      ]
+      ],
+      "mutants": [
+        "json-codes-renamed"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "CF-3",
@@ -1174,7 +1513,73 @@
         "tests/test_v2_conformance.py::test_a_copy_with_one_rule_broken_is_caught",
         "tests/test_v2_conformance.py::test_an_implementation_that_breaks_the_contract_differs",
         "tests/test_v2_conformance.py::test_the_reference_is_the_first_implementation_and_passes_every_normative_vector"
-      ]
+      ],
+      "mutants": [
+        "accepted-exits-3"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
+      "id": "CF-4",
+      "document": "docs/v2/conformance.md",
+      "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [],
+      "text": "To be testable as a plane, an implementation MUST take the commands `accept` and `enroll` with `--request`, sign with the test key the request names, and answer as follows.",
+      "sha256": "f6220a7198d605e888d5ab95c216545d110ff6600d54e2311449686afac201a5",
+      "vectors": [],
+      "tests": [
+        "tests/test_v2_roles.py::test_a_faulty_double_fails_the_cases_of_its_fault",
+        "tests/test_v2_roles.py::test_the_double_passes_every_case_of_its_mode"
+      ],
+      "mutants": [],
+      "harness": [
+        "plane:accept-early-warning-sha256",
+        "plane:accept-level-1-sha1",
+        "plane:current-contract-sha1",
+        "plane:enroll-bad-proof",
+        "plane:enroll-mixed-order",
+        "plane:enroll-no-proof",
+        "plane:enroll-non-canonical",
+        "plane:enroll-small-order",
+        "plane:enroll-valid",
+        "plane:key-revoked-sha1",
+        "plane:nonce-expired-sha1",
+        "plane:nonce-twice-sha1",
+        "plane:refuse-completion-failed-sha1",
+        "plane:refuse-level-overclaimed-sha1"
+      ],
+      "reason": "",
+      "shownBy": "harness"
+    },
+    {
+      "id": "CF-5",
+      "document": "docs/v2/conformance.md",
+      "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [],
+      "text": "To be testable as an issuer, an implementation MUST take the command `issue` with `--request`, and either print one line, its completion signed with the gate key the request names, or refuse with exit 1 and one JSON object with `refused`.",
+      "sha256": "ddbe96db18d8dca6c79a23d3c4faac07d5053a9bd88f959a024ecfc2740d8aee",
+      "vectors": [],
+      "tests": [
+        "tests/test_v2_roles.py::test_a_faulty_double_fails_the_cases_of_its_fault",
+        "tests/test_v2_roles.py::test_the_double_passes_every_case_of_its_mode"
+      ],
+      "mutants": [],
+      "harness": [
+        "issuer:refuse-definition-from-tree-sha1",
+        "issuer:refuse-not-clean-copy-sha1",
+        "issuer:refuse-over-ceiling-sha1",
+        "issuer:sign-early-warning-sha256",
+        "issuer:sign-failed-check-sha1",
+        "issuer:sign-level-1-sha1"
+      ],
+      "reason": "",
+      "shownBy": "harness"
     },
     {
       "id": "GK-1",
@@ -1185,13 +1590,19 @@
       "codes": [],
       "text": "A plane MUST NOT enroll a small-order or non-canonical Ed25519 public key.",
       "sha256": "fa9957e32adac33d169ce957ba3fb54a038cc4ed5e316b99fa1714ac8b31d464",
-      "vectors": [
-        "refuse-key-invalid-sha1",
-        "refuse-key-invalid-sha256"
-      ],
+      "vectors": [],
       "tests": [
-        "tests/test_v2_conformance.py::test_the_reference_tooling_never_enrolls_a_small_order_or_non_canonical_key"
-      ]
+        "tests/test_v2_conformance.py::test_the_reference_tooling_never_enrolls_a_small_order_or_non_canonical_key",
+        "tests/test_v2_roles.py::test_a_faulty_double_fails_the_cases_of_its_fault",
+        "tests/test_v2_roles.py::test_the_double_passes_every_case_of_its_mode"
+      ],
+      "mutants": [],
+      "harness": [
+        "plane:enroll-non-canonical",
+        "plane:enroll-small-order"
+      ],
+      "reason": "",
+      "shownBy": "harness"
     },
     {
       "id": "GK-2",
@@ -1207,13 +1618,19 @@
         "refuse-key-invalid-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_a_non_canonical_gate_key_is_refused_key_invalid",
-        "tests/test_v2_review4.py::test_a_revocation_list_naming_an_unsafe_key_is_refused_key_invalid",
-        "tests/test_v2_review4.py::test_an_anchor_file_with_a_small_order_key_is_bad_input",
-        "tests/test_v2_review4.py::test_an_enrolled_small_order_gate_key_is_refused_key_invalid",
-        "tests/test_v2_review4.py::test_the_small_order_table_is_exactly_the_eight_points_of_small_order",
-        "tests/test_v2_review4.py::test_unsafe_keys_include_every_non_canonical_encoding"
-      ]
+        "tests/test_v2_report_and_input_safety.py::test_a_non_canonical_gate_key_is_refused_key_invalid",
+        "tests/test_v2_report_and_input_safety.py::test_a_revocation_list_naming_an_unsafe_key_is_refused_key_invalid",
+        "tests/test_v2_report_and_input_safety.py::test_an_anchor_file_with_a_small_order_key_is_bad_input",
+        "tests/test_v2_report_and_input_safety.py::test_an_enrolled_small_order_gate_key_is_refused_key_invalid",
+        "tests/test_v2_report_and_input_safety.py::test_the_small_order_table_is_exactly_the_eight_points_of_small_order",
+        "tests/test_v2_report_and_input_safety.py::test_unsafe_keys_include_every_non_canonical_encoding"
+      ],
+      "mutants": [
+        "small-order-keys-loaded"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "GK-3",
@@ -1226,8 +1643,16 @@
       "sha256": "68e576a30ef86d889f9b0d75a993b92d2f28662c402c1d4c176cf560d0af1cb4",
       "vectors": [],
       "tests": [
-        "tests/test_v2_conformance.py::test_every_key_the_reference_tooling_enrolls_is_in_the_prime_order_subgroup"
-      ]
+        "tests/test_v2_conformance.py::test_every_key_the_reference_tooling_enrolls_is_in_the_prime_order_subgroup",
+        "tests/test_v2_roles.py::test_a_faulty_double_fails_the_cases_of_its_fault",
+        "tests/test_v2_roles.py::test_the_double_passes_every_case_of_its_mode"
+      ],
+      "mutants": [],
+      "harness": [
+        "plane:enroll-mixed-order"
+      ],
+      "reason": "",
+      "shownBy": "harness"
     },
     {
       "id": "GK-4",
@@ -1240,8 +1665,17 @@
       "sha256": "ac85b48e36de305051a04a8f0fb5a9f1e1fd2d85ae2483c59b16e45b86fe0f01",
       "vectors": [],
       "tests": [
-        "tests/test_v2_conformance.py::test_proof_of_possession_is_a_plane_duty_no_receipt_shows"
-      ]
+        "tests/test_v2_conformance.py::test_proof_of_possession_is_a_plane_duty_no_receipt_shows",
+        "tests/test_v2_roles.py::test_a_faulty_double_fails_the_cases_of_its_fault",
+        "tests/test_v2_roles.py::test_the_double_passes_every_case_of_its_mode"
+      ],
+      "mutants": [],
+      "harness": [
+        "plane:enroll-bad-proof",
+        "plane:enroll-no-proof"
+      ],
+      "reason": "",
+      "shownBy": "harness"
     },
     {
       "id": "GK-5",
@@ -1254,8 +1688,12 @@
       "sha256": "37a6cb9179a751243df0b5d233080a8d84c4b437bfa01f8201ae476283a02b73",
       "vectors": [],
       "tests": [
-        "tests/test_v2_review5.py::test_the_documents_state_the_mixed_order_limit_and_the_issuers_duty"
-      ]
+        "tests/test_v2_lookups_and_output_failures.py::test_the_documents_state_the_mixed_order_limit_and_the_issuers_duty"
+      ],
+      "mutants": [],
+      "harness": [],
+      "reason": "a mixed-order key cannot be told from an honest one by any table, and the statement binds only a verifier whose library tests subgroup membership",
+      "shownBy": "not testable"
     },
     {
       "id": "RF-1",
@@ -1268,12 +1706,52 @@
       "sha256": "35445f5465dd0caa14fea55a844735df3fd6d7b85b117d3b2931e4b6caf74c51",
       "vectors": [
         "refuse-signature-invalid-sha1",
-        "refuse-signature-invalid-sha256"
+        "refuse-signature-invalid-sha256",
+        "settled-line-escape-kept-sha1",
+        "settled-line-escape-kept-sha256"
       ],
       "tests": [
         "tests/test_v2_receipt_file.py::test_a_line_digest_is_sha256_of_its_exact_bytes_without_the_lf",
         "tests/test_v2_signatures.py::test_a_changed_byte_in_a_signed_payload_is_refused"
-      ]
+      ],
+      "mutants": [
+        "line-digest-of-rewritten-line"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
+      "id": "RF-9",
+      "document": "docs/v2/receipt-file.md",
+      "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
+      "kind": "MUST",
+      "rules": [
+        "R0",
+        "R1"
+      ],
+      "codes": [
+        "ENVELOPE_INVALID"
+      ],
+      "text": "A verifier MUST refuse a line that holds a look-alike member name, in the line itself, in a bundle's envelope or in a decoded statement, with `ENVELOPE_INVALID` whatever else the line holds, and MUST count every statement a reader of look-alike names would find in it toward \"two of one kind\" (R0, R1).",
+      "sha256": "e94c900cbc295282402ddd67bea415ef40b241d168921af104ba884bd6d9ab96",
+      "vectors": [
+        "settled-lookalike-bundle-member-sha1",
+        "settled-lookalike-bundle-member-sha256",
+        "settled-lookalike-envelope-members-sha1",
+        "settled-lookalike-envelope-members-sha256",
+        "settled-lookalike-hidden-bundle-sha1",
+        "settled-lookalike-hidden-bundle-sha256",
+        "settled-lookalike-hidden-predicate-type-sha1",
+        "settled-lookalike-hidden-predicate-type-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "lookalike-carriers-ignored"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "RF-2",
@@ -1295,8 +1773,14 @@
         "settled-base64-url-safe-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_dsse_base64_standard_or_url_safe_padded_and_canonical"
-      ]
+        "tests/test_v2_report_and_input_safety.py::test_dsse_base64_standard_or_url_safe_padded_and_canonical"
+      ],
+      "mutants": [
+        "url-safe-base64-refused"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "RF-3",
@@ -1315,7 +1799,13 @@
         "tests/test_v2_receipt_file.py::test_duplicate_member_names_are_refused",
         "tests/test_v2_verdict.py::test_a_duplicate_member_name_in_a_statement_is_refused",
         "tests/test_v2_verdict.py::test_a_duplicate_member_name_in_an_envelope_is_refused"
-      ]
+      ],
+      "mutants": [
+        "keep-duplicate-members"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "RF-4",
@@ -1327,12 +1817,20 @@
       "text": "A verifier MUST refuse two member names in one object that are equal after case folding (`\"result\"` and `\"Result\"`, `\"k\"` and the Kelvin sign).",
       "sha256": "9c06cbc2fb0943330d53dbd8c7383493e3c0624ab9079d6866a9918679ea85a8",
       "vectors": [
+        "settled-member-case-folded-kelvin-sha1",
+        "settled-member-case-folded-kelvin-sha256",
         "settled-member-case-folded-sha1",
         "settled-member-case-folded-sha256"
       ],
       "tests": [
         "tests/test_v2_hardening.py::test_member_names_equal_after_case_folding_are_refused"
-      ]
+      ],
+      "mutants": [
+        "no-case-folding"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "RF-5",
@@ -1343,10 +1841,19 @@
       "codes": [],
       "text": "A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which common parsers read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493).",
       "sha256": "8aa2d0e5c1f4d20929d6ecf886b0eb86a7252d49c0ecd631e68bae985987d290",
-      "vectors": [],
+      "vectors": [
+        "settled-number-not-finite-sha1",
+        "settled-number-not-finite-sha256"
+      ],
       "tests": [
         "tests/test_v2_hardening.py::test_a_number_that_does_not_round_trip_to_a_finite_value_is_refused"
-      ]
+      ],
+      "mutants": [
+        "non-finite-numbers-read"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "RF-6",
@@ -1365,7 +1872,13 @@
       ],
       "tests": [
         "tests/test_v2_hardening.py::test_the_depth_limit_is_exact_on_both_sides"
-      ]
+      ],
+      "mutants": [
+        "depth-limit-65"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "RF-7",
@@ -1379,13 +1892,22 @@
       "text": "A ZTIP verifier MUST NOT use the `keyid` to decide anything, and MUST try every signature entry, at most `MAX_SIGNATURES`, against the role's key (R2).",
       "sha256": "e70e5f8aee4fd6863a28526afe43a20183f47dd1001b8a11cf2d9124c41805de",
       "vectors": [
+        "settled-first-signature-sha1",
+        "settled-first-signature-sha256",
         "settled-second-signature-sha1",
         "settled-second-signature-sha256"
       ],
       "tests": [
         "tests/test_v2_signatures.py::test_only_the_first_signature_entries_up_to_the_cap_are_tried",
         "tests/test_v2_signatures.py::test_the_keyid_decides_nothing"
-      ]
+      ],
+      "mutants": [
+        "first-signature-only",
+        "last-signature-only"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "RF-8",
@@ -1405,7 +1927,13 @@
         "refuse-subject-mismatch-sha1",
         "refuse-subject-mismatch-sha256"
       ],
-      "tests": []
+      "tests": [],
+      "mutants": [
+        "rule-R5-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "VF-1",
@@ -1421,12 +1949,18 @@
         "settled-hostile-display-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_every_certificate_claim_set_to_hostile_text_never_forges_the_report",
-        "tests/test_v2_review4.py::test_every_contract_string_set_to_hostile_text_never_forges_the_report",
-        "tests/test_v2_review4.py::test_every_revocation_list_string_set_to_hostile_text_never_forges_the_report",
-        "tests/test_v2_review4.py::test_every_statement_string_set_to_hostile_text_never_forges_the_report",
-        "tests/test_v2_review5.py::test_padding_in_any_field_never_starts_a_terminal_row_with_a_verdict_word"
-      ]
+        "tests/test_v2_lookups_and_output_failures.py::test_padding_in_any_field_never_starts_a_terminal_row_with_a_verdict_word",
+        "tests/test_v2_report_and_input_safety.py::test_every_certificate_claim_set_to_hostile_text_never_forges_the_report",
+        "tests/test_v2_report_and_input_safety.py::test_every_contract_string_set_to_hostile_text_never_forges_the_report",
+        "tests/test_v2_report_and_input_safety.py::test_every_revocation_list_string_set_to_hostile_text_never_forges_the_report",
+        "tests/test_v2_report_and_input_safety.py::test_every_statement_string_set_to_hostile_text_never_forges_the_report"
+      ],
+      "mutants": [
+        "unescaped-display"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "VF-2",
@@ -1445,13 +1979,21 @@
         "pass-plane-witnessed-sha1",
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
-        "pass-public-good-sha256"
+        "pass-public-good-sha256",
+        "refuse-subject-mismatch-sha1",
+        "refuse-subject-mismatch-sha256"
       ],
       "tests": [
-        "tests/test_v2_review4.py::test_exit_0_only_with_the_verdict_accepted",
-        "tests/test_v2_review4.py::test_help_and_version_exit_2_wherever_they_are",
-        "tests/test_v2_review5.py::test_every_output_failure_exits_5"
-      ]
+        "tests/test_v2_lookups_and_output_failures.py::test_every_output_failure_exits_5",
+        "tests/test_v2_report_and_input_safety.py::test_exit_0_only_with_the_verdict_accepted",
+        "tests/test_v2_report_and_input_safety.py::test_help_and_version_exit_2_wherever_they_are"
+      ],
+      "mutants": [
+        "exit-zero-on-refused"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     },
     {
       "id": "VF-3",
@@ -1462,10 +2004,1086 @@
       "codes": [],
       "text": "A verifier MUST apply ZTIP's rules to the very certificate and the very payload bytes the Sigstore library verified, never to a second reading of the bundle.",
       "sha256": "c32b41adafb1498230eb7830b00beccc1c9303e1a3e07065db43d019b94d6eb0",
-      "vectors": [],
+      "vectors": [
+        "settled-certificate-payload-other-sha1",
+        "settled-certificate-payload-other-sha256"
+      ],
       "tests": [
         "tests/test_v2_conformance.py::test_the_rules_judge_only_the_payload_the_sigstore_library_verified"
-      ]
+      ],
+      "mutants": [
+        "certificate-payload-check-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
     }
-  ]
+  ],
+  "requirementLanguage": {
+    "words": [
+      "never",
+      "always",
+      "only",
+      "required",
+      "requires",
+      "require",
+      "cannot",
+      "may not",
+      "has to",
+      "have to",
+      "needs to",
+      "need to",
+      "forbidden",
+      "not allowed"
+    ],
+    "matched": [
+      {
+        "id": "AR-2",
+        "location": "docs/v2/acceptance-rules.md#the-verdict",
+        "text": "A verifier MUST report a receipt as **accepted** only when every rule held, the completion's `result` is `PASSED`, the acceptance's `verificationResult` is `PASSED`, and R23 decided `PASSED` (the newest acceptance for the tree passed)."
+      },
+      {
+        "id": "AR-7",
+        "location": "docs/v2/acceptance-rules.md#the-verdict",
+        "text": "A caller that asks for an offline partial verdict MUST get **partial: not checked ...** (`PARTIAL`) instead: a different, named outcome, never the word accepted."
+      },
+      {
+        "id": "AR-11",
+        "location": "docs/v2/acceptance-rules.md#the-verdict",
+        "text": "Asking for a partial verdict changes only how an otherwise incomplete verdict is reported: when nothing refused and nothing was left unchecked, the verdict MUST stay **accepted**, also when a partial verdict was asked for."
+      },
+      {
+        "id": "AR-8",
+        "location": "docs/v2/acceptance-rules.md#the-verdict",
+        "text": "When revocation is the only thing not checked, the verdict MUST be **partial** without being asked for, never accepted."
+      },
+      {
+        "id": "R1",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "[receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; each line is a DSSE envelope with payload type `application/vnd.in-toto+json`, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`; no duplicate member names; a Sigstore bundle carries only a completion bound by `oidc-certificate`; a line that decodes to no in-toto statement in any carrier is ignored, and an in-toto statement in any carrier but the one exact envelope (or, for a certificate-route completion, the exact bundle) is refused | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |"
+      },
+      {
+        "id": "R2",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R2 | For each line, at least one signature verifies under the key of that line's role (enrollment and acceptance: the plane's acceptance key; witness: the plane's witness key; completion: the gate key the verified enrollment names, the witness key, or on a certificate route the Sigstore bundle verified by the Sigstore library); a valid signature by another role is refused; other signatures on the line are ignored; the `keyid` is never read; a gate key that is a small-order or non-canonical Ed25519 key is refused and never used | `SIGNATURE_INVALID`, `KEY_INVALID` | every line; the trust anchors; Sigstore trust roots by route | same; the `github` route is not checked (needs the timestamp-capable helper), and `public-good` is not checked without the library or its root: both keep the verdict not accepted |"
+      },
+      {
+        "id": "R3",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R3 | At the plane's `timeVerified`, the gate key's enrollment was valid (`validFrom` <= time <= `validUntil`, issued no later), and neither the gate key nor (on the `plane-witnessed` route) the witness key was revoked at or before it, by the plane-signed revocation list; a list that cannot be used is refused (`KEY_REVOKED`), one naming a small-order or non-canonical key too (`KEY_INVALID`), and one dated later than the verifier's clock plus the skew (`TIME_INVALID`) | `KEY_REVOKED`, `KEY_EXPIRED`, `KEY_INVALID`, `TIME_INVALID` | the enrollment; `timeVerified`; the revocation list; the trust anchors; the verifier's clock; the maximum age of a list (default 7 days) | without the list, without the clock, with one issued before `timeVerified`, or with one older than the maximum age at the verifier's clock, revocation is not checked and the verdict is at best partial; a revocation in any authentic list is final |"
+      },
+      {
+        "id": "R8",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R8 | The level claimed is not above the key's ceiling; a ceiling of `level-1` holds only with a `PASSED` posture; an enrolled key never reaches `level-2` | `LEVEL_OVERCLAIMED` | the completion; the enrollment | same |"
+      },
+      {
+        "id": "R9",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R9 | The level is at least what the current contract requires for a merge; a contract that does not say requires `level-1`; `early-warning` is enough only when the contract says so itself | `LEVEL_INSUFFICIENT` | the completion; the current contract text | current = the acceptance's `currentContract`; not checked without its text |"
+      },
+      {
+        "id": "R11",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R11 | An older contract version passes only if the current one does not tighten it: a check added or redefined, a forbidden path added, an allowed path removed or reworded, an allow-list introduced, runtime enforcement switched on, the repository's address or id changed, or a member the rule does not know (at the top level, in the repository block, in a check or in a check's definition) | `CONTRACT_TIGHTENED`, `CONTRACT_UNVERIFIABLE` | the completion; the contract versions with texts; which version is current | current = the acceptance's `currentContract`; an older version named while the current text is not in hand is refused (`CONTRACT_UNVERIFIABLE`); without `currentContract`, not checked |"
+      },
+      {
+        "id": "R12",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R12 | When an older version is named and its text or the current text is not in hand, R11 cannot be decided and fails closed | `CONTRACT_UNVERIFIABLE` | the completion; the contract versions; which version is current | as R11 |"
+      },
+      {
+        "id": "R17",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second half binds implementations) |"
+      },
+      {
+        "id": "R18",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R18 | The nonce was issued by the expected plane for this repository and tree, used once, within its lifetime (60 minutes unless the contract raises it, never above 24 hours); reuse and expiry are both reported when both are true | `NONCE_UNKNOWN`, `NONCE_REUSED`, `NONCE_EXPIRED` | the completion and its line digest; the plane's nonce record and time | the nonce equals the acceptance's; the plane's `timeVerified` is within the named contract's lifetime after its `nonceIssuedOn`; not checked without the named contract text, or without both the acceptance and the plane's record (R22 refuses a missing acceptance) |"
+      },
+      {
+        "id": "R19",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R19 | `startedOn` <= `finishedOn` <= `issuedOn`; the plane's nonce issue time <= `issuedOn` <= the plane's `timeVerified`, with five minutes of skew; a `timeVerified` ahead of the verifier's own clock by more than the skew is refused; without the verifier's clock the rule is not checked, never ok | `TIME_INVALID` | the completion; the plane's nonce issue time and `timeVerified`; the verifier's clock | `nonceIssuedOn` and `timeVerified` from the acceptance |"
+      },
+      {
+        "id": "R21",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R21 | An enforcement block comes only from a gate: a completion that carries one is refused unless its binding is `plane-enrollment`."
+      },
+      {
+        "id": "R21",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap; the session starts at or before `startedOn`, so a session that starts after the check run began (an empty or negative window) is refused; the plane's session record is the expected plane's and for the judged repository | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record; the repository being judged; the expected plane | the session id and start from the acceptance; refused if the plane named none |"
+      },
+      {
+        "id": "R22",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line); at level 2 its `.../ztip/run` is the completion's run; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |"
+      },
+      {
+        "id": "R23",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R23 | All receipts for one tree and repository are kept; the newest acceptance decides and the answer says \"passed after N failures\"; an acceptance newer than this receipt's that is `FAILED` is refused; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; two newest with the same time and different results conflict; another receipt the verifier was given that cannot count refuses: over the receipt cap, or without an acceptance line signed by the plane's acceptance key; an acceptance, this receipt's or any other, whose `timeVerified` is later than the verifier's clock plus the five minutes of skew is refused `TIME_INVALID` and can never decide which result is newest; without the verifier's clock, a history of more than one acceptance is not checked | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`, `TIME_INVALID` | this receipt's acceptance; every other acceptance for the tree, or the other receipt files; the verifier's clock | the receipts the holder has |"
+      },
+      {
+        "id": "R24",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R24 | An unsigned receipt in the old format counts only during the changeover grace; a newly shipped one never counts | `LEGACY_UNSIGNED` | whether the receipt is legacy and newly shipped; the end of the grace; the current time | a ZTIP 2.0 receipt file is never legacy |"
+      },
+      {
+        "id": "R28",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R28 | Level 2: the Build Trigger (.1.20) is one the named contract's `level2.triggers` allows (by default `pull_request`, `merge_group`, `push`, `workflow_dispatch`; never `pull_request_target` or `workflow_run`) | `TRIGGER_NOT_ALLOWED` | the completion; the certificate's claims; the named contract text | same |"
+      },
+      {
+        "id": "R30",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R30 | Level 2: the completion names its signing route; the route agrees with the binding (`github` and `public-good` with `oidc-certificate`, `plane-witnessed` with `plane-witnessed`) and with the trust root that verified the identity; the named contract allows it (`level2.signingRoute`, or by default `github` or `plane-witnessed`; `public-good` only when the contract says so) | `SIGNING_ROUTE_NOT_ALLOWED` | the completion; the certificate's claims and the route that verified them; the named contract text | same |"
+      },
+      {
+        "id": "GK-3",
+        "location": "docs/v2/gate-key-v1.md#keys-never-to-be-enrolled",
+        "text": "So an enrolling plane MUST generate or accept only keys in the prime-order subgroup."
+      },
+      {
+        "id": "GK-4",
+        "location": "docs/v2/gate-key-v1.md#keys-never-to-be-enrolled",
+        "text": "An enrolling plane MUST require proof of possession at enrollment (a signature by the key over the plane's enrollment challenge)."
+      },
+      {
+        "id": "RF-5",
+        "location": "docs/v2/receipt-file.md#strict-json",
+        "text": "A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which common parsers read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493)."
+      },
+      {
+        "id": "VF-3",
+        "location": "docs/v2/verifier.md#the-certificates-claims",
+        "text": "A verifier MUST apply ZTIP's rules to the very certificate and the very payload bytes the Sigstore library verified, never to a second reading of the bundle."
+      }
+    ],
+    "leftOut": [
+      {
+        "location": "docs/v2/acceptance-rules.md#the-verdict",
+        "text": "Every verdict also carries the **covered window**: from the session start the plane recorded to the end of the check run (`finishedOn`), printed with its length, when the contract requires runtime enforcement and R21 held.",
+        "sha256": "743dcb684e950f3cf4b7083574c573082f355e777d846fec13dae755d98223c5"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-verdict",
+        "text": "A plane-only finding such as `NONCE_REUSED` reaches the auditor that way.",
+        "sha256": "fbd312aa29202e76f77d0700f2264f3722b25fbc8888e2f0fcd368968d71a813"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#required-inputs",
+        "text": "| Input | Why it is required |",
+        "sha256": "c01495de97f490090196876d28bced1c72d1793094b6c078c4016e542fa98a33"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#required-inputs",
+        "text": "| The receipt file's exact bytes | Line digests are computed by the verifier, never taken from anyone ([receipt file](receipt-file.md)). |",
+        "sha256": "de79cca2a1596f324ede60a0fcf9ac4b122872cd32e8c5510775a2d1d98d9d20"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#required-inputs",
+        "text": "| The verifier's own clock | Without it a `timeVerified` in the future cannot be ruled out, so R19 is not checked and the verdict cannot be accepted. |",
+        "sha256": "a595cf055e0400c1290da3bfb90f793d15ae9910cb517eb288fce0379ebaa87d"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#times",
+        "text": "Every time is RFC 3339 in UTC with a `Z` suffix and ASCII digits, with at most six fraction digits (microseconds): a seventh digit is refused, never truncated.",
+        "sha256": "71526f4eb0abf23f6dd81abda10392b36abaafaa17d26402a522c622a1ea526f"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#times",
+        "text": "The gate's times are never taken on their own word:",
+        "sha256": "4e929b26ac7f7acdfab59994954ddf5a53f7372757ec0a64c99a8d6114e1c56d"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#times",
+        "text": "R19 refuses a completion whose `issuedOn` falls outside the plane's nonce issue time and the plane's `timeVerified`, each with five minutes of clock skew, and the signing key's enrollment is judged at the plane's `timeVerified`, never at a time the gate wrote (R3).",
+        "sha256": "a093d5cbe699d88adb2ea9e4384cadcb40d2a09971ad13be62b63194978b0a5c"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#which-contract-version-a-rule-reads",
+        "text": "Without either, R9, R11, R12 and R20 are not checked, and the verdict cannot be accepted.",
+        "sha256": "095044e730adac9a8959b200a69ea2296705076fe46c003a6572881a46519c6a"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#level-2-the-signing-identity",
+        "text": "Reading is not trusting: the claims count only because the verdict is accepted only when R2 verified the same bundle (certificate chain to the route's trust root, signed certificate timestamp, log entry, signature), or the witness key's signatures on the completion and witness lines.",
+        "sha256": "6d87ed6123c8ec96cc4ced7af58bead3f6a5e661c6baa09ba566c5fc8be9cb94"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#level-2-the-signing-identity",
+        "text": "On the `github` route R2 is not checked until a timestamp-capable helper exists, so its receipts are judged on their claims and never accepted.",
+        "sha256": "5cf32d3710e753662e67e1e7436e550644a9e4872af4d98283c67b9fb870a4d7"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#runtime-enforcement-and-level-2",
+        "text": "A level-2 completion is issued by the build server, so it never carries a block R21 accepts.",
+        "sha256": "e4aebdf13362e9854e4d9a0371ea345f9b0737302be1f4565c3e57b08c863a09"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#runtime-enforcement-and-level-2",
+        "text": "Trees made by the platform for pull requests and merge queues (the test-merge commit's tree, a merge-queue tree) are never produced in an enforced session: no gate watched an agent make them, so no gate statement can be for that tree.",
+        "sha256": "81e7001b7293ab4ad4eeaddcaef5e7abae61c70126f1b7273cc92a2f51ee0f39"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#runtime-enforcement-and-level-2",
+        "text": "Enforcement is never stronger than the gate's own level.",
+        "sha256": "d6ea8534650afa79cb28d4423b5e6114b47ef8516f74bb15552634d91a951629"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#runtime-enforcement-and-level-2",
+        "text": "A receipt would carry two levels, the build server's for the checks and the gate's for the session, and every screen and verdict would have to show both, or an early-warning session could pass for a level-2 one.",
+        "sha256": "31ea192d014f6883e43b70d7df7abba5dd3923042b82e5ec2be545c0a784d2a7"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#runtime-enforcement-and-level-2",
+        "text": "Human and fork commits cannot carry it: a person working without an agent session, or a contributor from a fork, has no gate the plane enrolled.",
+        "sha256": "4d15f0fe18ec98531f94d56c71eb3ea80a73482be4d23ff9fa205b600280eabb"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-commit-at-level-2-and-pull-requests",
+        "text": "A verifier that had to resolve that commit itself could never check a pull request's receipt after the fact.",
+        "sha256": "be7b3af445c483ccddebc1308126a48e4bdd3921cafeb800f6b1263acfa868dc"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-commit-at-level-2-and-pull-requests",
+        "text": "Before it signs, the plane reads the certificate's commit, resolves its tree through its GitHub App, and requires that tree to equal the subject; the acceptance then carries the commit with the run (`.../ztip/run` `commit`).",
+        "sha256": "272cb8cb4ff112f696e99b73a6cff5b3b8e91793e0247651467f751b1a93a5b7"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-commit-at-level-2-and-pull-requests",
+        "text": "R29 requires the completion's `source.commit`, the certificate's commit and the acceptance's recorded commit to be one commit, and R6 compares the subject with the tree in the auditor's hand.",
+        "sha256": "4dc4d9e10a8a3044bd6a6aa0f00a542cc26d9c4179f80a664cbeb09775771d7c"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-commit-at-level-2-and-pull-requests",
+        "text": "What the auditor needs to judge is the tree, and R6 still checks that against the code in hand.",
+        "sha256": "b01c251c3fbe2404caed034de354eb3d53c34a489b2a6bcb56fd951a8b94409c"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "**A short window.** No rule sets a shortest session: a session opened one second before the checks ran is accepted, because the rules cannot tell a quick fix from work done elsewhere and brought in.",
+        "sha256": "cb244036b0994c90b8c58885663b1b942bd312eb560e8e125767911d886b192c"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "**Paths.** No rule proves that a change touched only the allowed paths or none of the forbidden ones: the completion does not list changed paths.",
+        "sha256": "f844b7ac2b64ce6c4d604e998f71aaa800736ade047cba5cec198ad9ed817eff"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "The path lists matter to the acceptance rules only when the contract changes (R11).",
+        "sha256": "ce16ebb7132c263c4481fd3cedf8e55998f2a690a706b7abaa8ee27750df0473"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "**Receipts never shown.** R23 orders the acceptances it is given; a failure that was never submitted, or that the holder does not have, cannot be seen.",
+        "sha256": "8c16e14d40c50e1bc23bd842686fb7ba414e04bd5ca71876fc53b3fd375de65b"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "**Level 2 trusts GitHub and the signing instance.** The rules show that a certificate's claims match the contract; they cannot show that GitHub issued an honest token, and a trust root snapshot does not show revocations since it was taken.",
+        "sha256": "2aba0ef84ef60d1abf3c084d921cc0a15e8d4f293e5a286339a26c5687bbec19"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "**The default route.** Under a contract that names no route, a verifier accepts both `github` and `plane-witnessed`: it cannot tell whether GitHub's own instance was available to the organisation.",
+        "sha256": "6e6c9e0b1545034435f3b55cbd17360d771fccf35581b87d59582631f0af7d7f"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#what-the-rules-replace",
+        "text": "The 1.0-draft reader (`ztip.chain`) checks that a bundle is internally consistent and was never an acceptance verifier.",
+        "sha256": "c9cf955dab4b95bb3c073a51680853a317b3b04c525721158b12d02576c5d7e6"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#what-the-rules-replace",
+        "text": "Its known gaps, pinned as they are in [`tests/test_legacy_acceptance_gaps.py`](../../tests/test_legacy_acceptance_gaps.py), are closed here: a pass answering no required check (R13); a pass with a failed check (R15); two different receipts for one tree (R23); evidence that does not match its digest (R25); a receipt outside its time window (R18, R19); a receipt naming records that are not there or actors other than the bound ones (R7, R22); members outside the seal (DSSE signs exact bytes, R2).",
+        "sha256": "2edd281cd129778046d319c31e576019bd693201d2f98c72b13390a6effe7e1c"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#acceptance-ztip-profile-v1-of-the-slsa-verification-summary",
+        "text": "Informative only: this document carries no identifiers of its own.",
+        "sha256": "35c06b3847639a9470c432669c1b991e8c7e2c1ba5115625e93fc881db79e51b"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#acceptance-ztip-profile-v1-of-the-slsa-verification-summary",
+        "text": "What it requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
+        "sha256": "4b40ec4d4db1748e927daa61caf0583c671c8a8cd932be3b5bf0c1510bd0cf20"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#purpose",
+        "text": "As SLSA requires, a consumer accepts only specific signer and verifier pairs: here, the plane's acceptance key and the plane id in `verifier.id`.",
+        "sha256": "d17c500797c61a4c3f9443d2b639d0e887d05c2b10e683524e309147121e50d1"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "| Field | Required | ZTIP value |",
+        "sha256": "f1b1a19d852b04ed0e4709b0048e8416f080c19370ed9ddeffe7dfc093829fd7"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "The newest acceptance for a tree decides (R23); the key's enrollment is judged at this time (R3); the completion's `issuedOn` may not be later, beyond the skew (R19). |",
+        "sha256": "e1289d13939bd302381a0573a72a9a7a9f5a683d5b8a54a74b3b0411f5dd6f9c"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "Never the gate's word. |",
+        "sha256": "c8e55cddfa4e3d40eb656d49ea15e0154765b2b79fa162ea2592e6c712645490"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "| `inputAttestations[].name` | yes | `enrollment` (line 1, present at early warning and level 1), `completion` (line 2, always) or `witness` (the witness line, on the level-2 `plane-witnessed` route). |",
+        "sha256": "be94189100e4e0c14d8c5a21c5cbc4b24ccf29c950a58a6cb23bde283bb240d5"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "| `verificationResult` | yes | `PASSED` only if every acceptance rule held and the completion said `PASSED`; otherwise `FAILED`. |",
+        "sha256": "bb79b3cb0b4a6e9f95e932092f050dab4aca54f3cfb841d13b3b3d7265845a5e"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "| `https://zerotrustintelligence.io/ztip/reasonCodes` | yes | The acceptance reason codes of every rule that refused, from the acceptance vocabulary only.",
+        "sha256": "e0d8eba9f86aaed38058744ade9476c04e447cdfa5c8a3a42c662f1057d2da02"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#predicate-ztip-completion-v1",
+        "text": "Informative only: this document carries no identifiers of its own.",
+        "sha256": "35c06b3847639a9470c432669c1b991e8c7e2c1ba5115625e93fc881db79e51b"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#predicate-ztip-completion-v1",
+        "text": "What it requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
+        "sha256": "4b40ec4d4db1748e927daa61caf0583c671c8a8cd932be3b5bf0c1510bd0cf20"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#purpose",
+        "text": "It is signed by the party that ran the checks, never by the agent whose work is being checked:",
+        "sha256": "784d401fb86133f456800f35d5f1470f5aa78346a56413d3e0c7ff2685d52494"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#purpose",
+        "text": "| `level-1` | the gate key, held by a gate service under a separate account the agent cannot read |",
+        "sha256": "8a38248db2bc94979524751d76eb08c79a38ce80c359f8131a86a0c7f35e62e6"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#subject",
+        "text": "Other digest algorithms in the subject's digest set are ignored, as in-toto requires of consumers; a subject without a valid `gitTree` is refused.",
+        "sha256": "b042df2678ef31da3e5bfb93607c20ec137fd40da9690f4d541736fae3617702"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#subject",
+        "text": "The repository lives in one place only, the predicate's `repository.name`.",
+        "sha256": "5dc7bef4c48a474a91d70a07e38be5b4df81d73c496883a34c66cd3a17cbdb4b"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#subject",
+        "text": "**Known limit with common tools.** The in-toto Go library validates a `gitTree` digest as 20 bytes (40 hex, SHA-1), so its `Validate` fails on a SHA-256 tree subject although the specification allows it; and some Sigstore clients accept only SHA-2 or SHA-3 digest names in a subject, so they refuse one named only by `gitTree`.",
+        "sha256": "cd75d94043a834d115218499f9041b7bf25db2c9d38118b8536ae39112eec1a0"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "| Field | Required | Meaning |",
+        "sha256": "aa6b14464937a6d2e508c4c8d1537c8891a3e126711383411000c5970d083f75"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "Never above the signing key's ceiling (R8). |",
+        "sha256": "7b7c9acc5fbbf9ef27006acd18187d3f8ca02cb5935d09891d7e1dfa6fd246da"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "| `assurance.cleanCopy` | yes | True only if every check ran on a fresh copy of exactly the subject tree.",
+        "sha256": "35d3e0634265c84e633a5e52af02355fd9ad7f366d6d1961089de6dbfe635e3a"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "Copied from the binding, never typed by the issuer. |",
+        "sha256": "b8309ec4f356bded293fe005eb7604e445fb9d3e7d20f1a5fc7f5365e500b18d"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "Never the tree under test (R14). |",
+        "sha256": "6e682937fc38feca2e7232659b0595de6459e9674c0690884c9836cc19928f6d"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "| `enforcement` | when the contract requires runtime enforcement | Liveness evidence written by the enforcement point itself, which is the issuing gate (R21). |",
+        "sha256": "37da8bf357a14385a25174f8723da581fe69422095479fab3fce596026a249bc"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "Recorded, never evidence. |",
+        "sha256": "eb31d6eb7eb0089c83a95f74d78ddfcae017c226064ecc1a3f9ba0c4419e8fcd"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "The gate's clock is never trusted on its own. |",
+        "sha256": "d9696442a66e2047547537d718adebce6d3e5f89f41c111ae2c5f435384aeed9"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "Unknown fields are ignored, as the in-toto framework requires.",
+        "sha256": "24d7690246f4c86d7d0dc14c5bfb76b073bacc80ea1a7d5ca823c89af003e7e5"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "Times are RFC 3339 in UTC with a `Z` suffix and ASCII digits; at most six fraction digits (more is refused, never truncated); no leap second.",
+        "sha256": "744bd4d4e4eb71a6d3ca528e9db935531db741f12f6b67b3a451822a7ed3d542"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "**The work window and its limit.** When the contract requires runtime enforcement, the receipt covers the agent's work session from the moment the plane minted it to the end of the check run.",
+        "sha256": "35a2a7d27a97d3e07d77403bcf1be2e1a89bb3c1997294c1d5afd765eeb32d9c"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#fields",
+        "text": "Work done before the session started is not covered by any receipt: the plane cannot speak for a time before it knew of the session.",
+        "sha256": "271f94f4faf7760a58ddef9ae07b43751fa0750a7dca5df0565703d42d67d041"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#level-2-completions-the-build-server-issues",
+        "text": "A level-2 completion is issued by a trusted reusable workflow on GitHub's hosted runners, never by the agent or a developer's machine.",
+        "sha256": "5dabc274f2fa9bea6f8a1a2dd7d0b2f57c6e73d8247f8eab2ac8f587a1d1fb99"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#issuer-reason-codes",
+        "text": "| `VERIFY_FAILED` | A required check ran and did not pass. |",
+        "sha256": "270f0e1be9df3c4d7196bf9f9973ae74ce87841e95a9fe1f019059db6e98cf7e"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#issuer-reason-codes",
+        "text": "| `VERIFY_UNAVAILABLE` | A required check could not be run at all. |",
+        "sha256": "40d277ce89680bf9c2e1d6702b85f4ba46e47c846320879d41a9fefa995aedba"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#issuer-reason-codes",
+        "text": "| `COMPLETION_UNVERIFIED` | A required check was satisfied only by the executor's word. |",
+        "sha256": "b4b5bfc1b990aefae6047425fc9e1b850e1c2569c3971768ed4493f55480904d"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#issuer-reason-codes",
+        "text": "| `CONTRACT_UNENFORCEABLE` | The contract asks for something this issuer cannot enforce. |",
+        "sha256": "30f93591e07fc26069989b2dc9060cef78d1966c69464331508532fdb8412004"
+      },
+      {
+        "location": "docs/v2/completion-v1.md#worked-examples",
+        "text": "Only the git trees and nonces are made up.",
+        "sha256": "716716d7fc2944c7dd809bc7ba6c2415a6c54020b3dd4168bb3de97d786bea14"
+      },
+      {
+        "location": "docs/v2/conformance.md#key-words-and-identifiers",
+        "text": "The key words \"MUST\", \"MUST NOT\", \"REQUIRED\", \"SHALL\", \"SHALL NOT\", \"SHOULD\", \"SHOULD NOT\", \"RECOMMENDED\", \"NOT RECOMMENDED\", \"MAY\" and \"OPTIONAL\" in the documents of `docs/v2` are to be interpreted as described in BCP 14 (RFC 2119, RFC 8174) when, and only when, they appear in all capitals, as shown here.",
+        "sha256": "3d578589d7fff1f18fcba71024031fb071e72f46c72a60d4ecf5bf6d00e24870"
+      },
+      {
+        "location": "docs/v2/conformance.md#key-words-and-identifiers",
+        "text": "The same words in lower case do not appear in these documents at all, so a reader never has to guess whether a sentence is normative.",
+        "sha256": "ee8c6ab0aea9284190ea92088736547a96645999814b44da8d77252b6c658241"
+      },
+      {
+        "location": "docs/v2/conformance.md#key-words-and-identifiers",
+        "text": "every sentence holding one of those key words in capitals (other than \"MAY\" and \"OPTIONAL\", which allow and do not require).",
+        "sha256": "0d16454d97553575969bc9a62969eedc34b7eea3762282f61f6569b26a4ec9eb"
+      },
+      {
+        "location": "docs/v2/conformance.md#key-words-and-identifiers",
+        "text": "Its identifier is written right after it in square brackets, `[XX-n]`: two letters for the document (`RF` receipt file, `CO` completion, `AC` acceptance, `AR` acceptance rules, `CT` contract terms, `GK` gate key, `WI` witness, `RV` revocations, `ID` identifiers, `VF` verifier, `CF` this document) and a number that is never reused;",
+        "sha256": "5214e06c061447c9247aa6e72c08077a3af7915ee441f8b6c5843a2cd19b0487"
+      },
+      {
+        "location": "docs/v2/conformance.md#the-index-and-its-check",
+        "text": "a document in `docs/v2` carries no identifier and does not say in its first lines that it is informative only;",
+        "sha256": "4fff7c25838c3b4822606f1043272f3f2763d4e7602b818287fdb83e6b4f7354"
+      },
+      {
+        "location": "docs/v2/conformance.md#the-index-and-its-check",
+        "text": "The repository's workflow runs it that way; inside the test suite every named vector is run through the reference verifier, and every named test has to exist in the suite.",
+        "sha256": "e65697cca6a5a59056af2660b4b84d4c101dd66ef869e5a765fcad5ac8bcffcb"
+      },
+      {
+        "location": "docs/v2/conformance.md#the-runner-testing-another-implementation",
+        "text": "ztip conformance --implementation \"my-verifier verify\" [--vectors vectors/v2] \\ [--route ROUTE ...] [--only VECTOR ...] [--jobs N] [--timeout SECONDS] \\ [--total-timeout SECONDS] [--json]",
+        "sha256": "2526d996ad2fc4b64ec6633eaf70a34a4fca826d968e75efd9bae16a2168ffde"
+      },
+      {
+        "location": "docs/v2/conformance.md#the-runner-testing-another-implementation",
+        "text": "It prints one line per vector (expected, got, `pass` or `DIFF`) and a summary, and exits 0 only when every vector it ran passed and it ran at least one; 1 when any differs; 2 for bad input (no implementation, no manifest, an unknown route); 5 for an internal error.",
+        "sha256": "a77371d65f92268f5cb05394ec3eadc8aa02d16ddae8f9f8d6b0e3550c92f303"
+      },
+      {
+        "location": "docs/v2/conformance.md#the-runner-testing-another-implementation",
+        "text": "The implementation is given as a command template, split like a shell command line but never run by a shell.",
+        "sha256": "78215f8748517ec51f87e0ee8b83e9581fb9f3ba4c2e3f16ecbed444297f004c"
+      },
+      {
+        "location": "docs/v2/conformance.md#bounds",
+        "text": "Where there is no `/proc` or no child subreaper (outside Linux), the watcher kills only the run's process group and cannot see a process that left it.",
+        "sha256": "c4a81a472909d36d64e5e4d7e9eb09551aaeddcb039c9d618484d1be070adae5"
+      },
+      {
+        "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
+        "text": "The harness requires the acceptance to verify under the plane's key, its decision to be the case's, and the receipt the case's lines and that acceptance make to get the case's verdict.",
+        "sha256": "21b5af53bf4ef6d36940949fa619baf7d8187a1cdece4a7c42f5b77e57b83bd7"
+      },
+      {
+        "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
+        "text": "The harness requires a signed completion to verify under the gate key, carry the case's result, and make, with the case's enrollment and an acceptance the harness signs with the plane's test key, a receipt that gets the case's verdict; a wrong binding to the enrollment fails there (R7).",
+        "sha256": "ddc3844db4c84d3ed58183ca037e91dbe3e684b14d01b7f0d799349c9caa8c0b"
+      },
+      {
+        "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
+        "text": "The `github` vectors are structure only and non-normative, so the runner never runs them.",
+        "sha256": "7f140d2cfecc78c4dba9ca141fcb55250e7d0c0ee40dad793307a3328744af6d"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "Informative only: this document carries no identifiers of its own.",
+        "sha256": "35c06b3847639a9470c432669c1b991e8c7e2c1ba5115625e93fc881db79e51b"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "What it requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
+        "sha256": "4b40ec4d4db1748e927daa61caf0583c671c8a8cd932be3b5bf0c1510bd0cf20"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "| Member | Required | Default | Meaning |",
+        "sha256": "821a7924692df364cd2456a0fa1449341dfaeaac9d479ebd82c53b44b8ad3e30"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "Required for level 2:",
+        "sha256": "3fcc08783c87c7198c50bbfd98c48f5d9d4368a8e85e13314529262864ad4ca5"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "Required for level 2:",
+        "sha256": "3fcc08783c87c7198c50bbfd98c48f5d9d4368a8e85e13314529262864ad4ca5"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "An early-warning receipt lets a change merge only when the contract says `early-warning` here, in so many words.",
+        "sha256": "27dc533f49223bf431288a3dfd041b3cf3a1f026dbc44e74ece7e6ec92c088b5"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "| `forbiddenPaths` | no | none | Path patterns (below) the change may not touch, at most 256.",
+        "sha256": "d7a7800c1e66f901999f9d83eb6809fa942f7dffb0e8c112ad492426f03d68b2"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "| `allowedPaths` | no | no allow-list | When present, the only path patterns (below) the change may touch, at most 256.",
+        "sha256": "32662d975765e72a8b464f52c58b344f985955f9a2729fee88fa5787bc95deca"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "| `requireEnforcement` | no | `false` | When true, R21 refuses a completion without continuous runtime-enforcement evidence, which only a gate can write: a contract that sets it is unsatisfiable at level 2 for now, since a level-2 completion comes from the build server, not a gate, and R21 refuses any enforcement block from an issuer that is not a gate ([acceptance rules](acceptance-rules.md#runtime-enforcement-and-level-2)).",
+        "sha256": "db6dfb2805249f494d8371c9b39c208aff0d0f21684312bc5af8fe654d3bb3e1"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "| `level2.triggers` | no | all four | The events a level-2 run may be triggered by: any of `pull_request`, `merge_group`, `push`, `workflow_dispatch` (R28). `pull_request_target` and `workflow_run` can never be listed. |",
+        "sha256": "c81c73c12af2e59446968f597fd1ce3876d2473091ed73f948baef3c8bcabaa9"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "| `level2.runnerEnvironment` | no | `github-hosted` | Always `github-hosted`: self-hosted runners cannot reach level 2 (R27). |",
+        "sha256": "a5a7584b207420e3c9ec576a1ab50496a86b59acfd66334f49ca23b65c2ba377"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#ztip-contract-terms-v1",
+        "text": "Any other member is allowed in the document, but a current version that carries one counts as tightening every older version: a rule that does not know what a member means cannot tell whether it loosens or tightens, so it fails closed.",
+        "sha256": "9da55d6b8a112128d566eaf61434d3c9418250d6ea3d25b7cf844065529aa480"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#which-statements-carry-a-repository-id",
+        "text": "| Contract terms `repository.id` | optional; when present, R7 refuses a judged repository with another id | required (R7) |",
+        "sha256": "18071dd056da180b0c2ba2b56d491f677e43ddb13fee5c27c9cc193e8ad8085a"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#which-statements-carry-a-repository-id",
+        "text": "| Gate-key enrollment | carries none: it lists repository names only | not used (no enrollment line) |",
+        "sha256": "8341ddf4a8fc9155a6ec5b1316769c488a1f7409682a85e03301aa4305c9590c"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#level-2",
+        "text": "The repository's numeric id and owner id (`repository.id`, `repository.ownerId`) are required at level 2: they survive renames, and R7 refuses a certificate that carries other ones.",
+        "sha256": "6ed5af0da7e18a40164039778cfa09b21c8ba510e0005f27813d215c4e777811"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#level-2",
+        "text": "A verifier cannot tell whether GitHub's instance was available, so under the default it accepts either of those two and never `public-good`. `public-good` is accepted only when the contract says so, in `level2.signingRoute`, in words; a contract that names a route accepts only that route.",
+        "sha256": "5e9bc8b2e59808b317b1b31b0b86f60067ec29edea7def9a32e1f0ced5a23966"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#path-patterns",
+        "text": "A pattern is one or more segments joined by `/`: no leading `/`, no empty segment, no segment made of dots only (`.`, `..`), no leading `-`.",
+        "sha256": "0429574cf7133f3f0263f802db437f60531769c7da4a3b1c1fac431caa000f05"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#path-patterns",
+        "text": "A segment uses ASCII letters, digits, `.`, `_`, `-`, `*` and `?` only (the `pathPattern` rule of [identifiers](identifiers.md)).",
+        "sha256": "f2e262fb82c95523ae490147b610a7f6ef4cb08ef2c9b74e5f4c96b66cd95b26"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#path-patterns",
+        "text": "`*` matches any run of characters within one segment (never `/`); `?` matches exactly one character other than `/`; a segment that is exactly `**` matches zero or more whole segments.",
+        "sha256": "e69ebb739fdf502af05d7aa1f18040b8065907cfae11896588d19f02f6c720a9"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#path-patterns",
+        "text": "A path is allowed when there is no allow-list or it matches at least one allowed pattern, and it matches no forbidden pattern.",
+        "sha256": "b64e779dcf742b6179b803e2e9d0f8343b020dbbb6143370aedc440087c28827"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#path-patterns",
+        "text": "No acceptance rule proves that a change honoured these lists: the completion does not list the paths a change touched, so a verifier cannot check them from a receipt.",
+        "sha256": "38dab6e4ada52e6bbf13080838d924869113b81131c1fec3630fd68c6a4d3338"
+      },
+      {
+        "location": "docs/v2/contract-terms-v1.md#path-patterns",
+        "text": "In the acceptance rules they matter only when the contract changes (R11).",
+        "sha256": "2a86b3c6f3b23c10253768b89dd297ac4933e855a30c5c522530d0d8d41c3005"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#fields",
+        "text": "| Field | Required | Meaning |",
+        "sha256": "aa6b14464937a6d2e508c4c8d1537c8891a3e126711383411000c5970d083f75"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#fields",
+        "text": "Never a small-order or non-canonical encoding (below). |",
+        "sha256": "29a497dabc70866a1e9365346583c3d049ac441313242b544c5f3075dc9db245"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#fields",
+        "text": "A `keyid` in a DSSE envelope only narrows the search for a key; it never decides. |",
+        "sha256": "688f6859c79c097491babc24a5baebc92dc186760c82af64782743d10333fed3"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#fields",
+        "text": "An enrolled key never reaches `level-2`. |",
+        "sha256": "5883480a21b3d68d236a30d19785761ce7d4314500ac262539bbe941fa9fa2cc"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#fields",
+        "text": "Judged at the plane's `timeVerified`, never at a time the gate wrote: outside the window the key is refused `KEY_EXPIRED` (R3). |",
+        "sha256": "18be8db9078c9e934cc373cf6e1f8f52e8461abf4ed8665738f7f77aee7493d9"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#keys-never-to-be-enrolled",
+        "text": "A plane-signed enrollment that names one is refused `KEY_INVALID` (R2) and the key is never used; a revocation list that names one by its id is refused `KEY_INVALID` (R3); as a verifier's own trust-anchor file it is bad input.",
+        "sha256": "9a834d9505c443e76a5a61ed93bffa30cbc14bce18a1c596dbac4bc1bdde2728"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#keys-never-to-be-enrolled",
+        "text": "A table cannot catch a mixed-order key: an honest key plus a small-order component, whose encoding is canonical and not one of the eight.",
+        "sha256": "0b652d501c7400e7b02459cade6503405fa68ea10bbdb8d854ac3df1a7acf55e"
+      },
+      {
+        "location": "docs/v2/gate-key-v1.md#worked-example",
+        "text": "Its public key is the published test-vector key from RFC 8032 section 7.1, TEST 1, which also signs the worked completions: a test-only value, never to be enrolled anywhere.",
+        "sha256": "9c87dc8cbe81dee311f709c2b753495167afff9dde464183a475fdd2fc8d1f91"
+      },
+      {
+        "location": "docs/v2/identifiers.md#ztip-20-identifiers",
+        "text": "Informative only: this document carries no identifiers of its own.",
+        "sha256": "35c06b3847639a9470c432669c1b991e8c7e2c1ba5115625e93fc881db79e51b"
+      },
+      {
+        "location": "docs/v2/identifiers.md#ztip-20-identifiers",
+        "text": "What it requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
+        "sha256": "4b40ec4d4db1748e927daa61caf0583c671c8a8cd932be3b5bf0c1510bd0cf20"
+      },
+      {
+        "location": "docs/v2/identifiers.md#ztip-20-identifiers",
+        "text": "| Repository | segments joined by `/`; a segment is ASCII letters, digits, `.` `_` `-`, starts with a letter, a digit or `.` (so `org/.github` and `user/.dotfiles` are valid), and is never made of dots only (`.`, `..`, `...` are refused); no empty segment | 1 to 256 | `repositoryName` |",
+        "sha256": "5e637277625d73540a80b48bf3edc72ef66ae5e038020b692cc7d91c1cfc8b92"
+      },
+      {
+        "location": "docs/v2/identifiers.md#ztip-20-identifiers",
+        "text": "| Git ref: a level-2 completion's `source.ref`, a witness's `sourceRepositoryRef` | `refs/` then segments of ASCII letters, digits, `.` `_` `-` joined by `/`; no segment empty, made of dots only or starting with `-` (a branch with other characters cannot reach level 2) | 1 to 255 | `gitRef` |",
+        "sha256": "22d8d55a093cd9a9ab7fc9c850124b7f736d99c3956873da14b0b2cd86795b4f"
+      },
+      {
+        "location": "docs/v2/identifiers.md#every-identifier-field",
+        "text": "Rule R17 checks every one of them; the schemas use the same kinds; a table test sets each field to each of `$ ( ) ; & '` and requires both R17 and the schema to refuse it, and another test requires the table and the schemas to list the same fields.",
+        "sha256": "4dd10004006273ce73c394e10a7697439a91cf63d5979b46ede69d953a85d0e9"
+      },
+      {
+        "location": "docs/v2/identifiers.md#one-definition-for-the-protocol-and-the-product",
+        "text": "Identifiers are compared and displayed, never placed inside a command.",
+        "sha256": "0f7ad293fd2d0d251ed4abe051437c24242bedd2b174080b165da1ed6f1da78c"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#lines",
+        "text": "**Lines are found by predicate type, never by position.** Line 1, 2 and 3 in this document are names, not places: the enrollment is the line whose statement has predicate type `https://zerotrustintelligence.io/ztip/gate-key/v1`, the completion `.../ztip/completion/v1`, the acceptance `https://slsa.dev/verification_summary/v1`, and at level 2 on the `plane-witnessed` route the witness `.../ztip/witness/v1` ([witness](witness-v1.md)), signed by the plane's level-2 witness key.",
+        "sha256": "c759be10a575f3fd78969d202e978dd7a63ef29872e20a41128e4afa0ab8c4c7"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#lines",
+        "text": "A bundle carries only a completion bound by `oidc-certificate` (R1).",
+        "sha256": "9c015ab65ea8091c56a15b6173b33d2fec0dd8fefbf8dd489ef49e067f02807b"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#lines",
+        "text": "**Every carrier is read, and its statements counted.** A verifier recognises every carrier a standard in-toto or Sigstore reader would recognise (listed below) and counts the statements inside, whatever the wrapper: a statement whose predicate type is a known ZTIP kind counts toward \"at most one of each kind\", and an in-toto statement in any carrier but the one exact form is refused (`ENVELOPE_INVALID`, R1), never ignored, because another reader would count it.",
+        "sha256": "63184d0b3cc77fef4b4b96e932c9e228aa30d18f6ddd60224c293fc813838bd9"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#lines",
+        "text": "Only a line that cannot be decoded into any in-toto statement, by any of those carriers, is ignored; R1 still refuses it unless it is one strict JSON object.",
+        "sha256": "49577db73aeb9d98bf12f2bdbc6c74f3d33281f700542da008ddaac5070fcb63"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#lines",
+        "text": "A receipt holds at most one enrollment, exactly one completion, at most one witness and at most one acceptance; a verifier never chooses between two.",
+        "sha256": "c6f04e030b463fbc979f0dc5bf8a20eefd85415a20b2ca09f4c759961f5e4d9c"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
+        "text": "The exact forms ZTIP writes, and the only ones it accepts:",
+        "sha256": "8fcdad868945b5d88a2474ec90041fdf8ca454b5e17567d106290bfc160a6f20"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
+        "text": "| A Sigstore bundle of media type exactly `application/vnd.dev.sigstore.bundle.v0.3+json` whose `dsseEnvelope` is such an envelope | a completion bound by `oidc-certificate` only |",
+        "sha256": "0702622901d2c8e959276a1b8354f79c2fbefd283e8b93feb44f6ee8a57e2744"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
+        "text": "| A Sigstore bundle of an older or other spelling: `application/vnd.dev.sigstore.bundle+json;version=0.1`, `application/vnd.dev.sigstore.bundle+json;version=0.2`, `application/vnd.dev.sigstore.bundle+json;version=0.3`, the v0.3 type in another letter case, with spaces, or any other media type, whenever it has a `dsseEnvelope` | Sigstore's bundle format requires clients to accept the three older spellings, and a reader that looks for `dsseEnvelope` reads any of them |",
+        "sha256": "65f01cd2320cae7b9bc31e81f5e297da77641926bd1e1afc514315287d82bf71"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#base64",
+        "text": "\"Either standard or URL-safe base64 encodings are allowed. Signers may use either, and verifiers MUST accept either.\" Its Base64 is RFC 4648, whose section 3.2 requires the `=` padding unless the referring specification says otherwise, and DSSE does not.",
+        "sha256": "a1266ae242b05d0d1307bf99d579621f81ea8f5624798a0fc08d8b5cbda6fde8"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#base64",
+        "text": "in one alphabet, standard (`A-Z a-z 0-9 + /`) or URL-safe (`A-Z a-z 0-9 - _`), never both;",
+        "sha256": "21dbd4cb7d7f78e2fe16d4dc2a9b504ae2a7406f818e4d2c9e396178375d0e30"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#size-limits",
+        "text": "The byte and line caps are applied before any JSON is parsed: an oversized receipt is refused with `RECEIPT_TOO_LARGE` (R1) and a line over the cap is never read.",
+        "sha256": "6b2fed2fd865759b87b3f6e4722fb3a7d33399f08f9ed7ec75251c66c359f6ea"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#known-limits-with-common-tools",
+        "text": "And some Sigstore clients accept only SHA-2 or SHA-3 digest names in a statement's subject, so they refuse a subject named only by `gitTree`.",
+        "sha256": "0a4819fa132693c3fe38d04096045052bc7e298bbb8ad816eaab27df71baed9c"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#known-limits-with-common-tools",
+        "text": "A level-2 signer names every service address explicitly, turns uploads off, and uses the public-good addresses only when the contract's route is `public-good`.",
+        "sha256": "e271d7d1537f75a4b55d81961d45dc1c6cd753ef3b3720a7fb66404c16ab9d2e"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#known-limits-with-common-tools",
+        "text": "**One cannot verify a bundle that has a signed timestamp and no log entry.** GitHub's own signing instance keeps no transparency log; its bundles carry a signed timestamp instead.",
+        "sha256": "b2716a4934dfaff2bb448df73bf593db127b2808db529c42023f51f423884ed6"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#known-limits-with-common-tools",
+        "text": "A verifier library that requires exactly one log entry refuses every such bundle, so the `github` route needs a library that accepts a signed timestamp from a trusted timestamp authority in place of a log entry (one widely used library was shown to; another was not).",
+        "sha256": "ab714dace1b8e71d9a2d9cc88728646cc9c9e9cc2e55c52dafb775fc8512ef64"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#worked-examples",
+        "text": "On the certificate routes the completion line is a Sigstore bundle whose certificate is a test-only placeholder, since examples have no certificate authority: what a signature verifier would read from the certificate is in `examples/v2/certificates/`, the explicit input the level-2 rules take.",
+        "sha256": "49a579fe958bfbed69c80195662906f54587391e2b41818e9a00102ea611dbc4"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#worked-examples",
+        "text": "Only the git trees, commits, run ids, signing-workflow commit and nonces are made up.",
+        "sha256": "8b71f4361529781514663bbaf26d73d26ca6d2bc70054e64a77a5338ffe0b1de"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#worked-examples",
+        "text": "The signatures are real Ed25519 signatures made with the published test-vector keys of RFC 8032 section 7.1 (TEST 1 as the gate key, TEST 2 as the plane's acceptance key, TEST 3 as the plane's level-2 witness key, TEST 1024 standing in for a certificate's short-lived key): test-only values, never to be enrolled or trusted anywhere. `scripts/build-v2-examples.py` writes all of these files and a test fails if any of them differs from what it writes.",
+        "sha256": "174ace10a03f8f24cbf0349a61452eea465a83472d6cd62f8e874c23c8713d88"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#predicate-ztip-key-revocation-list-v1",
+        "text": "Informative only: this document carries no identifiers of its own.",
+        "sha256": "35c06b3847639a9470c432669c1b991e8c7e2c1ba5115625e93fc881db79e51b"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#predicate-ztip-key-revocation-list-v1",
+        "text": "What it requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
+        "sha256": "4b40ec4d4db1748e927daa61caf0583c671c8a8cd932be3b5bf0c1510bd0cf20"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#fields",
+        "text": "| Field | Required | Meaning |",
+        "sha256": "aa6b14464937a6d2e508c4c8d1537c8891a3e126711383411000c5970d083f75"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#fields",
+        "text": "A list issued before an acceptance's `timeVerified` cannot speak for that moment:",
+        "sha256": "b37805914cd07d6b16dfa25a501f17fbb7d50bb0941a8f41c68e614b641b8693"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#fields",
+        "text": "Never the id of a small-order or non-canonical key ([gate key](gate-key-v1.md#keys-never-to-be-enrolled)): a list that names one is refused `KEY_INVALID`. |",
+        "sha256": "f3d4203c2ecd75c6303e03341926b2189f4d923b4eac8a5f0cde053e9c1e89f5"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#what-a-verifier-checks-before-it-believes-an-entry",
+        "text": "The file is at most 1 MiB and exactly one LF-terminated line; the line is one strict JSON object; the envelope's `payloadType` is exactly `application/vnd.in-toto+json`; at least one signature verifies under the plane's acceptance key (the trust anchor, never a key the list names); the statement matches the schema; its subject is that key; its `plane.id` is the expected plane; no key is listed twice; no `revokedOn` is after `issuedOn`; no key it names is a small-order or non-canonical key.",
+        "sha256": "5d84d82b3d171e5abc71dd13282e7db543a66da1c964fdebf2d034d53a1e543e"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#what-a-verifier-checks-before-it-believes-an-entry",
+        "text": "A list that fails any of these is refused (`KEY_REVOKED`: the key's status is unknown; `KEY_INVALID` for a refused key), never ignored.",
+        "sha256": "0122a45813bc0fe0108a9a05b6801cf7bf93e283f7ddafc316bb82371891a8a3"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#how-fresh-the-list-is",
+        "text": "A later list is better evidence than an earlier one: a plane can learn of a compromise only after it happened, and when it does it revokes the key from the time of the compromise, which may be before an acceptance it already signed.",
+        "sha256": "1516f71596572db026f135c40f70489c4a5cbaedf1a6013daa91c24b26f33eea"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#how-fresh-the-list-is",
+        "text": "A list issued one second after an acceptance says only that nothing was known against the key one second later; a list issued today can name a compromise discovered after the acceptance.",
+        "sha256": "204279e0528aa5a9b7700ee3685aeb1d36f67acfeee1d72ceafa5bd23a89696a"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#how-fresh-the-list-is",
+        "text": "So the verifier measures the list against its own clock, not only against the acceptance:",
+        "sha256": "f1134d65e97aaa67944164325532e2ff1134770f6a695e412c715bb6ba2352c0"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#how-fresh-the-list-is",
+        "text": "The report always prints the list's issue time and its age at the verifier's clock (`revocationList` in the JSON).",
+        "sha256": "2227ff66a20d12c1b9d91034af097ca94944cb9413e7208c205ac6489878f8d8"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#how-fresh-the-list-is",
+        "text": "A plane serves a fresh list at least daily, so that an auditor with the default maximum always has one.",
+        "sha256": "8eb4118aadc769dfd249f5983c4cccc55d12788f17505bc929377f7618a5e08c"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#how-fresh-the-list-is",
+        "text": "Without a list the verifier says \"revocation not checked\" and the verdict is `PARTIAL`, never `ACCEPTED`.",
+        "sha256": "994058f1628ae2e709553bfa9f336aa28142ad58d85444329882bb8832181fe7"
+      },
+      {
+        "location": "docs/v2/revocations-v1.md#how-fresh-the-list-is",
+        "text": "On a certificate route no plane-enrolled key signed the completion, but the list is still required and read, so that \"revocation not checked\" means the same on every route.",
+        "sha256": "35f4c966b6406e0c4386ea7d0f0e5522ac8ad67cbb6e775c9c547443feb54ca8"
+      },
+      {
+        "location": "docs/v2/verifier.md#ztip-20-offline-receipt-verifier",
+        "text": "It never uses the network and writes nothing but its report to standard output (errors to standard error).",
+        "sha256": "20a2500de641e17dd47ebec1c767268cdbf8a5dd9675d671644c32b2b7fa256a"
+      },
+      {
+        "location": "docs/v2/verifier.md#ztip-20-offline-receipt-verifier",
+        "text": "Install it from the public package index pinned by hash, never from the party being audited (README, \"Verifying a ZTIP 2.0 receipt\").",
+        "sha256": "b9170b5fa6de60e4da20b7fdc237428dc09e15e9e8b2781153dcab9bb28216fd"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "| Flag | Required | What |",
+        "sha256": "027ead7270a7dc4084511dcf4fe0555d26c6391e7a9a9c2cb6525b5ec105c289"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |",
+        "sha256": "489abb7355b59a6c44dde7ccea161e34d77cbbbd2d3175e18341353ff1eb7ea4"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "The command never runs git. |",
+        "sha256": "9a09ab469b91e5ad78dc816ce50301cbd2dc3b9d58e262df929fcd6f81e836f8"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "Each one counts only when its acceptance line is signed by the plane's acceptance key; one that is not, or that is over the receipt size cap, refuses the verdict (`SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`). |",
+        "sha256": "097109baae2c97a12477697928af14844f0df04639c9a13d20892da5fcb73e89"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "It changes only how an otherwise incomplete verdict is reported: what was not given is listed and a verdict that would be `INCOMPLETE` is `PARTIAL` instead.",
+        "sha256": "da3850e2fd94ba003275fb3eeaafd1db6ef81a679c0e6d8ba00c0566af0e15fb"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "| `-h`, `--help`, `--version` | no | Print the help or the version and exit 2: there is no verdict, and 0 means `ACCEPTED` only. |",
+        "sha256": "d01fa9af0fd4e60446f43a8cba4ae4a062cab48e8a347eca4b18f17f9aa5112d"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "Every flag is spelled out: no abbreviation is accepted (`--part` is not `--partial`), a single-valued flag given twice is bad input (even with the same value: a second `--plane-key` never replaces the first), and an unknown flag or a second receipt is bad input.",
+        "sha256": "6f3a9e6df635995586ad703bb47fbdc11572eb519b5a0e892c9573ac9aa9fb5f"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "Only `--contract`, `--check-output` and `--other-receipt` repeat.",
+        "sha256": "740a919aaf62eb56b80f2cc7de7ce07ffe76753d01a4a74439e223f2fed774fd"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "It is opened without blocking and read only up to its cap plus one byte: a FIFO, a socket, a directory, a device, a dangling or looping link is bad input, and nothing waits for a writer.",
+        "sha256": "06cbbd98acd9495544d9b6c06744ccaf83311eaa4813756ddc104ace235c982d"
+      },
+      {
+        "location": "docs/v2/verifier.md#output",
+        "text": "**Take the verdict from the exit code, or from `verdict` in the `--json` output, never by searching the text.** The text is for people.",
+        "sha256": "b110986fd70d683598579e9a9ab290cfcfef92a790a72657946edab87bd948d9"
+      },
+      {
+        "location": "docs/v2/verifier.md#output",
+        "text": "In order: the receipt file name; the level (`early-warning`, `level-1` or `level-2`, and anything else as `unknown \"<value>\"`); the signing route; on a certificate route whose certificate was not verified, `certificate claims read, certificate NOT verified`; the plane; which key or certificate signed each line; one line per rule (`ok`, `REFUSED [codes]`, `not checked`, or on such a route `claims read, certificate NOT verified` for R7 and R26 to R30, never `ok`); the covered enforcement window (\"enforcement covered ... to ... (33 min 38 s)\", or that the contract does not require it); the revocation list's age (\"list issued ..., N days old (...) at the verifier's clock (maximum 7 days)\", or that no list was given); NOT CHECKED: every rule that was not checked, with why, then what no receipt shows at that level and route; a summary line; and last, alone on its line, the verdict: exactly `ACCEPTED`, `REFUSED`, `INCOMPLETE` or `PARTIAL`.",
+        "sha256": "66c382a3dfe7dfab1df24a566b2091eb94858bce4f41a8aadbbaf45431e7c62b"
+      },
+      {
+        "location": "docs/v2/verifier.md#output",
+        "text": "Every printed value is cut so that what is printed, the mark included, is at most 64 characters, well under a terminal row, and a cut value ends `...[cut]` (an escape is never split); the JSON output carries every value whole.",
+        "sha256": "9383ee2c47429cfb1dcce3e23ceb366d10ee2f1bbb17edbc1cba6f71de722deb"
+      },
+      {
+        "location": "docs/v2/verifier.md#output",
+        "text": "So a terminal at least 80 columns wide never wraps a row, no value can place a word at the start of a row, and no line but the last begins with a verdict word.",
+        "sha256": "59d925a684f4db518d61b979cdae326c0de21e621a0583cef51c6e655686c8dd"
+      },
+      {
+        "location": "docs/v2/verifier.md#exit-codes",
+        "text": "| 2 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 2 |",
+        "sha256": "ca5bf8ec31cce4b480c0fb6763ee0796b4f24d03a90a2c4ac3eb0339538c6b1f"
+      },
+      {
+        "location": "docs/v2/verifier.md#exit-codes",
+        "text": "| 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |",
+        "sha256": "9a450222474d8698b4107c90abbc91c85a81178ba4481bf13c27680eaf732bb8"
+      },
+      {
+        "location": "docs/v2/verifier.md#exit-codes",
+        "text": "| 4 | `PARTIAL` | only the revocation list was left out or too old, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |",
+        "sha256": "7e42b83aeea43b568466b86d917bcafbd65167e200d45ae6cfee5fec5be22f06"
+      },
+      {
+        "location": "docs/v2/verifier.md#exit-codes",
+        "text": "Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120 |",
+        "sha256": "5890d5986210f6f55ba2feec7f6dbe9891e4cdc1bfebf390fc18ccfb73852422"
+      },
+      {
+        "location": "docs/v2/verifier.md#exit-codes",
+        "text": "A failure to write standard error never changes the exit code. `-h`, `--help` and `--version` print plain text to standard output even under `--json` (and exit 2); every other exit under `--json` prints one JSON object.",
+        "sha256": "0c39823ba19c1c30dc9664b2d1b583e3680a4ec40c4444c60f398f5189ba4117"
+      },
+      {
+        "location": "docs/v2/verifier.md#signatures-and-roles",
+        "text": "A line is valid for its role when at least one of its signatures verifies under the role's key; other signatures are ignored; the `keyid` is never read.",
+        "sha256": "3f4fc6334890a05f813ac66d4ec2a5408e2d0da9f0a1da4dca4755045b5c2ad8"
+      },
+      {
+        "location": "docs/v2/verifier.md#signatures-and-roles",
+        "text": "| completion, binding `plane-enrollment` (early warning, level 1) | the gate key the verified enrollment names, never one of the plane's own keys (R2 refuses it) |",
+        "sha256": "4859f4e48290eba016e3a4d43aeca451fcda4e6539db915bd618de89fd77c686"
+      },
+      {
+        "location": "docs/v2/verifier.md#signatures-and-roles",
+        "text": "A small-order or non-canonical Ed25519 public key ([`ztip/v2/keys.py`](../../ztip/v2/keys.py): the eight small-order encodings and every non-canonical one) is refused wherever a key is loaded or named: as a trust-anchor file it is bad input; as the gate key a plane-signed enrollment names it is `KEY_INVALID` (R2), and the key is never used; a revocation list that names one by its id is refused `KEY_INVALID` (R3).",
+        "sha256": "644bede8df75dcfb214afe6e40bf01859e5e0534575e46afce3425780669c5df"
+      },
+      {
+        "location": "docs/v2/verifier.md#signatures-and-roles",
+        "text": "With such a key enrolled, the signature made of the identity point and 32 zero bytes verifies for any message, and the Ed25519 library accepts the key, so a verifier refuses it and an issuer never enrolls one ([gate key](gate-key-v1.md#keys-never-to-be-enrolled), GK-1 and GK-2).",
+        "sha256": "2693b77c277b174573b1fcf8e9df8a011dda182c319ff1296933a8d7112fd097"
+      },
+      {
+        "location": "docs/v2/verifier.md#what-each-route-checks-and-what-it-does-not",
+        "text": "| `github` | The certificate's claims are read and judged by the rules, and printed as \"claims read, certificate NOT verified\", never as `ok` or \"signed\"; nothing about the bundle is verified | The certificate chain and the signed timestamp:",
+        "sha256": "6420d0d7fac9d23bc6c82633bc3b67fdfae1a4fe47cc0ede1a312f62545d4416"
+      },
+      {
+        "location": "docs/v2/verifier.md#what-each-route-checks-and-what-it-does-not",
+        "text": "GitHub's own instance writes timestamp-only bundles, which the Python Sigstore library cannot verify, and this package does not verify certificates or timestamps itself.",
+        "sha256": "9ee4740cd7ba93cfee71b873c8808f7c53813c5ec3a6570a654c8301638187cf"
+      },
+      {
+        "location": "docs/v2/verifier.md#what-each-route-checks-and-what-it-does-not",
+        "text": "On every route the verdict also never shows whether the checks test anything useful, failed receipts never submitted to the plane, or merges that bypassed the plane's check.",
+        "sha256": "e4dcf27643a34992a6ac2bca444c15dfc28d3bc225b5cd6e6d73663c3d5c0c7d"
+      },
+      {
+        "location": "docs/v2/verifier.md#the-certificates-claims",
+        "text": "The verifier reads it with the `cryptography` package; any exception the library raises on it (a duplicate extension, a general-name type it does not support such as `x400Address` or `ediPartyName`, malformed DER, anything) means \"no readable certificate\", which R7 and R26 to R30 refuse with their codes, never a crash.",
+        "sha256": "a17a15adf57a8620709a9d037c90f22f8b4dcbe0fadb00abdadd283361a62775"
+      },
+      {
+        "location": "docs/v2/verifier.md#the-certificates-claims",
+        "text": "The Sigstore library's verification policy pins the issuer only (`OIDCIssuerV2` with GitHub Actions' token issuer).",
+        "sha256": "573c1629442291ae16075c56ac72240ba94ef8dc3c8297e084a15d8c56ee3847"
+      },
+      {
+        "location": "docs/v2/verifier.md#known-limits",
+        "text": "The public-good vectors have so far been verified by one Sigstore library only (the Python `sigstore` package, `>=4.6,<5`), and only against the in-process stand-in's trusted root (`scripts/v2_mock_sigstore.py`).",
+        "sha256": "1071d8a9784b257fe7e2fec729b1821d12fc740b8b19a21463bdd64204725a33"
+      },
+      {
+        "location": "docs/v2/verifier.md#known-limits",
+        "text": "The GitHub-route vectors are structure only and non-normative: their signed timestamp is a placeholder ([vectors](../../vectors/v2/README.md)).",
+        "sha256": "d394de282aed1ba69f9ce2ce1ec149f993abb71dd229685eccfe461089bd81e3"
+      },
+      {
+        "location": "docs/v2/verifier.md#known-limits",
+        "text": "A key that is an honest key plus a small-order component has a valid encoding that is neither one of the eight small-order encodings nor non-canonical, so a table cannot catch it, and this reference holds no curve arithmetic to test subgroup membership.",
+        "sha256": "70724ff5779fccd77d925275ed39a59396ff3548ee10a837032befb0baf67aaa"
+      },
+      {
+        "location": "docs/v2/verifier.md#known-limits",
+        "text": "Defence rests on the issuer's duty ([gate key](gate-key-v1.md#keys-never-to-be-enrolled)): an enrolling plane generates or accepts only keys in the prime-order subgroup and requires proof of possession at enrollment (GK-3, GK-4).",
+        "sha256": "e3d003737369f21fea5553ed0bd70b8ae27463534d5c46337d68b1258d998ab0"
+      },
+      {
+        "location": "docs/v2/verifier.md#known-limits",
+        "text": "A terminal narrower than 80 columns wraps rows of the text report; the verdict is still the exit code or `verdict` in the JSON, never a search of the text.",
+        "sha256": "e3633e820b51292f7e29329b181d3fae4d2e2d86b0f6e740b91c7cac6868863e"
+      },
+      {
+        "location": "docs/v2/witness-v1.md#predicate-ztip-witness-v1",
+        "text": "Informative only: this document carries no identifiers of its own.",
+        "sha256": "35c06b3847639a9470c432669c1b991e8c7e2c1ba5115625e93fc881db79e51b"
+      },
+      {
+        "location": "docs/v2/witness-v1.md#predicate-ztip-witness-v1",
+        "text": "What it requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
+        "sha256": "4b40ec4d4db1748e927daa61caf0583c671c8a8cd932be3b5bf0c1510bd0cf20"
+      },
+      {
+        "location": "docs/v2/witness-v1.md#purpose",
+        "text": "Only then does it sign the completion with its separate level-2 witness key, and it records what it checked in this witness statement, signed with the same key.",
+        "sha256": "0e422caf4f964b9cb317ff4ca9c0dfe7e04ddb34ff594850cb2b2d588980930c"
+      },
+      {
+        "location": "docs/v2/witness-v1.md#fields",
+        "text": "| Field | Required | Meaning |",
+        "sha256": "aa6b14464937a6d2e508c4c8d1537c8891a3e126711383411000c5970d083f75"
+      },
+      {
+        "location": "docs/v2/witness-v1.md#fields",
+        "text": "| `claims.runnerEnvironment` | yes | `github-hosted` or `self-hosted`; only `github-hosted` is accepted (R27). |",
+        "sha256": "81f2e166863d617bceebb7a1969597360ce96c77f9147be942a4192414653f1a"
+      },
+      {
+        "location": "docs/v2/witness-v1.md#fields",
+        "text": "Unknown fields are ignored, as the in-toto framework requires.",
+        "sha256": "24d7690246f4c86d7d0dc14c5bfb76b073bacc80ea1a7d5ca823c89af003e7e5"
+      },
+      {
+        "location": "docs/v2/witness-v1.md#worked-example",
+        "text": "Its subject and audience are computed from the completion's payload, and its token digest from a test-only stand-in for a token in `examples/v2/material/`.",
+        "sha256": "b21ed1d32e28eed4bd8491b3a2af61cfa06b26e40aa4526d036fa7a3859af6af"
+      }
+    ]
+  }
 }

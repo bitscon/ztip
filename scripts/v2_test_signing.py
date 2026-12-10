@@ -21,6 +21,7 @@ This module lives in ``scripts/`` and is never part of the ``ztip`` package.
 from __future__ import annotations
 
 import base64
+import binascii
 import copy
 import datetime as dt
 import hashlib
@@ -262,11 +263,16 @@ _SERIALS = {"public-good": 7_000_001, "github": 8_000_001}
 
 
 def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
-             extra_lines: tuple = (), encoding: str = "standard") -> bytes:
+             extra_lines: tuple = (), encoding: str = "standard",
+             lenient_payload: bool = False, edit: dict | None = None) -> bytes:
     """The receipt file for ``case``: every digest linked (unless ``link`` is
     false), every line signed by its role's key, or by the keys ``signers`` names
     for a line kind (``completion`` may also be ``"certificate"``), each
-    envelope's base64 in ``encoding`` (see :func:`b64`)."""
+    envelope's base64 in ``encoding`` (see :func:`b64`). With ``lenient_payload``
+    a certificate-route bundle carries its payload as :func:`lenient_payload`
+    gives it: the rules read one payload and the certificate signs another. ``edit``
+    maps a line kind to a function of its bytes, applied as soon as the line is
+    written, before any digest of it is taken."""
     signers = signers or {}
     lines: dict[str, bytes] = {}
     completion = copy.deepcopy(case["completion"])
@@ -282,11 +288,14 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
     payload = render(completion)
     btype = binding.get("type")
     if btype == "oidc-certificate" and signers.get("completion", "certificate") == "certificate":
-        lines["completion"] = compact(certificate_bundle(case, payload))
+        lines["completion"] = compact(certificate_bundle(case, payload,
+                                                         lenient=lenient_payload))
     else:
         default = (GATE,) if btype == "plane-enrollment" else (WITNESS,)
         lines["completion"] = compact(envelope(payload, *signers.get("completion", default),
                                                encoding=encoding))
+    if edit and "completion" in edit:
+        lines["completion"] = edit["completion"](lines["completion"])
     if case["witness"] is not None:
         witness = copy.deepcopy(case["witness"])
         if link:
@@ -323,7 +332,37 @@ def _member(doc, *path):
     return doc
 
 
-def certificate_bundle(case: dict, payload: bytes) -> dict:
+def lenient_payload(payload: bytes) -> tuple[bytes, str, bytes]:
+    """TEST ONLY: ``(read, text, signed)`` for a bundle whose payload means two things.
+
+    ``text`` is the padded URL-safe base64 of ``read`` (``payload`` with leading and
+    trailing spaces, which JSON allows, added until the text holds a ``-`` or ``_``
+    and still decodes when those are dropped). DSSE
+    readers that accept either alphabet decode it to ``read``; a reader that decodes
+    the standard alphabet leniently, dropping every other character (Python's
+    ``base64.b64decode`` by default), decodes it to ``signed``. The certificate
+    signs ``signed``: the Sigstore library verifies a payload other than the one
+    the rules read."""
+    for pad in range(3 * 64):
+        read = b" " * (pad % 3) + payload + b" " * (pad // 3)
+        text = base64.urlsafe_b64encode(read).decode("ascii")
+        if "-" not in text and "_" not in text:
+            continue
+        try:
+            signed = base64.b64decode(text)
+        except (binascii.Error, ValueError):
+            continue
+        if signed != read:
+            return read, text, signed
+    raise ValueError("no payload with two readings found")
+
+
+def certificate_bundle(case: dict, payload: bytes, *, lenient: bool = False) -> dict:
+    if lenient:
+        _, text, signed = lenient_payload(payload)
+        bundle = certificate_bundle(case, signed)
+        bundle["dsseEnvelope"]["payload"] = text
+        return bundle
     route = case["route"]
     certificate = case["certificate"]
     claims = dict(certificate["claims"])

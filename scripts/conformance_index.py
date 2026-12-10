@@ -33,7 +33,16 @@ checks everything below in ``--check`` mode:
 * every rule and reason code in the code is in the documents, and the reverse:
   the rule table's ids and codes against ``ztip.v2.rules.RULES``, the acceptance
   vocabulary against ``ztip.v2.codes``, the issuer vocabulary against the table in
-  ``completion-v1.md``.
+  ``completion-v1.md``;
+* every identifier has one label (:func:`label`): shown by vectors, by the plane or
+  issuer harness, or not testable (:data:`NOT_TESTABLE`, with the reason); one shown by
+  vectors has a mutant that names it, whose proofs name it too (:func:`drift_problems`);
+* every document carries identifiers or says it is informative only
+  (:func:`document_problems`); every sentence with requirement language is listed in
+  the index (:func:`requirement_language`);
+* every number in the documents is the constants table's (:func:`number_problems`);
+* the identifier list and the mutant table of CONFORMANCE.md are what the index and
+  the mutant suite give (:func:`generated_problems`).
 """
 
 from __future__ import annotations
@@ -44,6 +53,7 @@ import json
 import re
 import sys
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -501,6 +511,409 @@ def refusal_problems(package: Path = PACKAGE) -> list[Problem]:
 
 # -- the index ---------------------------------------------------------------------------
 
+
+# --- numbers in the documents ------------------------------------------------
+
+#: The constants table, and the document whose ZTIP 2.0 part is read with docs/v2.
+CONSTANTS = PACKAGE / "constants.json"
+CONFORMANCE_MD = REPO_ROOT / "CONFORMANCE.md"
+#: Where the ZTIP 2.0 part of CONFORMANCE.md ends.
+LEGACY = re.compile(r"^## Legacy\b", re.M)
+
+NUMBER_WORDS = {
+    "zero": 0, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
+    "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+    "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+    "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000,
+    "million": 1000000, "twice": 2, "dozen": 12,
+}
+#: Frequency words: a number of seconds.
+FREQUENCY_WORDS = {"hourly": 3600, "daily": 86400, "weekly": 604800, "monthly": 2592000,
+                   "yearly": 31536000, "annually": 31536000}
+#: Units a document may write after a number, in the table's base units.
+DOC_UNITS = {
+    "byte": ("bytes", 1), "bytes": ("bytes", 1), "KiB": ("bytes", 1024),
+    "MiB": ("bytes", 1 << 20), "GiB": ("bytes", 1 << 30),
+    "second": ("seconds", 1), "seconds": ("seconds", 1), "minute": ("seconds", 60),
+    "minutes": ("seconds", 60), "hour": ("seconds", 3600), "hours": ("seconds", 3600),
+    "day": ("seconds", 86400), "days": ("seconds", 86400), "week": ("seconds", 604800),
+    "weeks": ("seconds", 604800),
+}
+#: The table's units, in the same base units.
+TABLE_UNITS = {"bytes": ("bytes", 1), "seconds": ("seconds", 1),
+               "minutes": ("seconds", 60), "days": ("seconds", 86400)}
+_WORD = r"(?:" + "|".join(sorted(NUMBER_WORDS, key=len, reverse=True)) + r")"
+_DIGITS = (r"2\^\d+(?: - 1)?|\d{1,3}(?: \d{3})+(?![\w])|\d(?:[\d,]*\d)?(?:\.\d+)?(?![\w])")
+#: One number as a document writes it. "one" and "once" are not read: they are
+#: how English says "a" and "a single time", in every other sentence.
+NUMBER = re.compile(r"(?<![\w.^-])(?:" + _DIGITS + r")|\b(?:" + _WORD + r"(?:-" + _WORD +
+                    r")?|" + "|".join(FREQUENCY_WORDS) + r")\b", re.I)
+_UNIT = r"(?:[ -](?P<unit>" + "|".join(sorted(DOC_UNITS, key=len, reverse=True)) + r")\b)?"
+_SLOT = (r"(?P<number>(?:" + _DIGITS + r")|\b(?i:" + _WORD + r"(?:-" + _WORD + r")?)\b)" + _UNIT +
+         r"|(?P<frequency>\b(?i:" + "|".join(FREQUENCY_WORDS) + r")\b)")
+#: Small counts written as words ("two lines", "pad bits are zero") are read only
+#: as a bound: right after one of the words of BOUND.
+SMALL_WORDS = {"zero", "two", "three", "four", "twice"}
+BOUND = re.compile(r"\b(?:at most|at least|exactly|up to|no more than|no fewer than|more than|"
+                   r"fewer than|within|every|only|maximum of|minimum of)\s+$", re.I)
+#: Numbers that are not quantities: masked before the numbers are read.
+NOT_A_QUANTITY = [re.compile(p) for p in (
+    r"\b(?:R\d+(?:\.signature)?|[A-Z]{2}-\d+)\b",        # rule ids and identifiers
+    r"\b(?:RFC|BCP|FIPS|SP|IEEE) ?\d+(?:-\d+)?\b",       # other specifications
+    r"\b[Ss]ections? \d+(?:\.\d+)*",                     # their sections
+    r"\bv?\d+\.\d+(?:\.\d+)*(?:-draft)?\b", r"\bv\d+\b",  # versions
+    r"\b(?:SHA-?\d+|sha\d+|Ed25519|X25519|X\.509|UTF-8|ISO 8601|base64|PKCS ?#?\d+|"
+    r"Curve25519|P-256|x509)\b",                         # names of algorithms and formats
+    r"\b[Ll]evels? [012](?: (?:and|or) [012])?\b",       # conformance levels
+    r"\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z)?\b",              # dates and times
+    r"\b[0-9a-f]{8,}\b", r"(?:\b\d+)?\.1\.\d+\b",         # digests and OIDs
+    r"\bTEST \d+\b",                                     # test names of RFC 8032
+    r"\b[Ll]ines? \d+(?:(?:, \d+)* and \d+)?\b",         # line positions
+    r"\b1, 2, \.\.\.",                                   # a counting example
+    r"\bJSON Schema \d{4}-\d{2}\b", r"\b\d+\.x\b",        # versions of other things
+    r"[<>]=?\d+(?:\.\d+)*",                             # version bounds of a library
+    r"2\^255 - 19\b", r"\b[xy] = \d+\b",                 # curve arithmetic
+    r"\(\d+ min \d+ s\)",                               # a duration in an example report line
+)]
+
+
+def _number(text: str):
+    """The value of one number as written, or None."""
+    text = text.lower()
+    if text.startswith("2^"):
+        power = int(text[2:].split()[0])
+        return (1 << power) - (1 if text.endswith("- 1") else 0)
+    if text[0].isdigit():
+        digits = text.replace(" ", "").replace(",", "")
+        return int(digits) if "." not in digits else Fraction(digits)
+    total = 0
+    for word in text.split("-"):
+        total += NUMBER_WORDS[word]
+    return total
+
+
+def _slot_value(match: re.Match, unit_override: str | None):
+    """(value, base unit or None) of a filled slot."""
+    if match.group("frequency"):
+        return FREQUENCY_WORDS[match.group("frequency").lower()], "seconds"
+    value = _number(match.group("number"))
+    unit = unit_override or match.group("unit")
+    if unit:
+        base, factor = DOC_UNITS[unit]
+        return Fraction(value) * factor, base
+    return Fraction(value), None
+
+
+def _template(text: str) -> re.Pattern:
+    before, _, after = text.partition("{}")
+    part = lambda s: r"\s+".join(re.escape(w) for w in s.split(" "))  # noqa: E731
+    return re.compile(part(before) + r"(?:" + _SLOT + r")" + part(after))
+
+
+def _table_entries(table: Path) -> list[dict]:
+    data = json.loads(table.read_text("utf-8"))
+    return list(data["constants"]) + list(data.get("figures", []))
+
+
+def _number_units(docs: Path, conformance: Path):
+    """(document name, line, text) of every unit read for numbers."""
+    for path in sorted(docs.glob("*.md")):
+        for _, _, text, line in units(path):
+            yield path.name, line, text
+    legacy = LEGACY.search(conformance.read_text("utf-8"))
+    end = conformance.read_text("utf-8")[:legacy.start()].count("\n") + 1 if legacy else None
+    for _, _, text, line in units(conformance):
+        if end is None or line < end:
+            yield conformance.name, line, text
+
+
+def _masked(text: str) -> str:
+    blank = lambda m: " " * len(m.group(0))  # noqa: E731
+    text = CODE_SPAN.sub(blank, text)
+    text = re.sub(r"\]\([^)]*\)", blank, text)
+    for pattern in NOT_A_QUANTITY:
+        text = pattern.sub(blank, text)
+    return text
+
+
+def number_problems(docs: Path = DOCS, conformance: Path | None = None,
+                    table: Path | None = None) -> list[Problem]:
+    """Every number in docs/v2 and in the ZTIP 2.0 part of CONFORMANCE.md is a value
+    of the constants table, stated where the table says it is, and equal to it.
+
+    Each table entry (``constants`` and ``figures``) lists under ``stated`` the
+    places the documents give it: a text with ``{}`` where the number stands,
+    optionally ``{"text": ..., "unit": ...}`` when the unit is written apart from
+    the number. Every place must be found and must hold the table's value, after
+    turning KiB, MiB, minutes, hours, days and frequency words ("daily") into the
+    table's unit; every number in the documents must be at one of these places or
+    be one of the non-quantities above (identifiers, versions, dates, ...). "one" and
+    "once" are not read, and the small count words of SMALL_WORDS only as a bound."""
+    conformance = conformance or CONFORMANCE_MD
+    table = table or CONSTANTS
+    problems: list[Problem] = []
+    read = list(_number_units(docs, conformance))
+    tokens = {}
+    for name, line, text in read:
+        masked = _masked(text)
+        for m in NUMBER.finditer(masked):
+            if m.group(0).lower() in SMALL_WORDS and not BOUND.search(masked[:m.start()]):
+                continue
+            tokens[(name, line, m.start())] = (m.group(0), text)
+    claimed = set()
+    for entry in _table_entries(table):
+        base = TABLE_UNITS.get(entry["unit"])
+        for stated in entry.get("stated", []):
+            if isinstance(stated, str):
+                stated = {"text": stated}
+            pattern, found = _template(stated["text"]), False
+            for name, line, text in read:
+                if stated.get("in") and stated["in"] != name:
+                    continue
+                for m in pattern.finditer(text):
+                    found = True
+                    start, end = m.span("number") if m.group("number") else m.span("frequency")
+                    claimed.update(k for k in tokens if k[0] == name and k[1] == line and
+                                   start <= k[2] < end)
+                    value, unit = _slot_value(m, stated.get("unit"))
+                    if unit is not None:
+                        if base is None or base[0] != unit:
+                            problems.append(Problem(f"{name}:{line}", f"gives {entry['name']} "
+                                                    f"in {unit}, but its unit is {entry['unit']}"))
+                            continue
+                        value = value / base[1]
+                    if value != entry["value"]:
+                        written = text[start:m.end()].strip()
+                        problems.append(Problem(f"{name}:{line}", f"says {written!r} for "
+                                                f"{entry['name']}, but constants.json holds "
+                                                f"{entry['value']} {entry['unit']}"))
+            if not found:
+                problems.append(Problem(f"constants.json {entry['name']}", "stated at "
+                                        f"{stated['text']!r}, which is in no document"))
+    for key, (token, text) in sorted(tokens.items()):
+        if key not in claimed:
+            near = " ".join(text[max(0, key[2] - 40):key[2] + len(token) + 20].split())
+            problems.append(Problem(f"{key[0]}:{key[1]}", f"the number {token!r} is not a "
+                                    f"value of constants.json (... {near} ...)"))
+    return problems
+
+
+
+# --- what a runner pass shows, identifier by identifier -----------------------
+
+MUTANTS_SCRIPT = REPO_ROOT / "scripts" / "v2-mutants.py"
+ROLES_MANIFEST = REPO_ROOT / "vectors" / "v2" / "roles" / "manifest.json"
+LABELS = ("vectors", "harness", "not testable")
+#: Identifiers no run of an implementation can show, each with the reason.
+NOT_TESTABLE = {
+    "R12": ("R11 refuses the same receipts with the same code before R12 is reached, so no "
+            "vector tells an implementation that skips R12 from one that runs it"),
+    "R22.signature": ("R2 checks the acceptance line's signatures under the plane acceptance "
+                      "key first and refuses the same receipts with the same code"),
+    "R24": ("whether a receipt in the old format was newly shipped is not in the receipt; "
+            "the verifier is told it, so no vector can carry it"),
+    "GK-5": ("a mixed-order key cannot be told from an honest one by any table, and the "
+             "statement binds only a verifier whose library tests subgroup membership"),
+}
+
+
+def load_mutants(path: Path | None = None):
+    """The mutant suite's module (``scripts/v2-mutants.py``)."""
+    import importlib.util
+    path = path or MUTANTS_SCRIPT
+    spec = importlib.util.spec_from_file_location("v2_mutants_for_index", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def role_requirements(manifest: Path | None = None) -> dict[str, list[str]]:
+    """Identifier -> the plane and issuer harness cases that name it."""
+    manifest = manifest or ROLES_MANIFEST
+    if not manifest.exists():
+        return {}
+    named: dict[str, list[str]] = {}
+    for case in json.loads(manifest.read_text("utf-8"))["cases"]:
+        for ident in case.get("requirements", []):
+            named.setdefault(ident, []).append(f"{case['mode']}:{case['name']}")
+    return named
+
+
+def label(entries: list[dict], mutants, harness: dict) -> list[Problem]:
+    """Give every index entry exactly one label and its evidence, in place."""
+    problems = []
+    shown: dict[str, list[str]] = {}
+    for mutant in mutants:
+        for ident in mutant.shows:
+            shown.setdefault(ident, []).append(mutant.name)
+    for e in entries:
+        e["mutants"] = sorted(shown.get(e["id"], []))
+        e["harness"] = sorted(harness.get(e["id"], []))
+        e["reason"] = NOT_TESTABLE.get(e["id"], "")
+        if e["reason"]:
+            e["shownBy"] = "not testable"
+        elif e["vectors"]:
+            e["shownBy"] = "vectors"
+        elif e["harness"]:
+            e["shownBy"] = "harness"
+        else:
+            e["shownBy"] = None
+            problems.append(Problem(e["id"], "no vector, no plane or issuer harness case and no "
+                                             "reason it is not testable"))
+    return problems
+
+
+def drift_problems(statements: list[dict], mutants) -> list[Problem]:
+    """An identifier shown by vectors needs a mutant the runner kills that names it,
+    and every mutant's proof vectors must name what the mutant says it shows."""
+    problems = []
+    vectors = {s["id"]: set(s["vectors"]) for s in statements}
+    names = {}
+    for mutant in mutants:
+        for ident in mutant.shows:
+            names.setdefault(ident, []).append(mutant.name)
+            if ident not in vectors:
+                problems.append(Problem(f"mutant {mutant.name}", f"shows {ident}, which does "
+                                                                  "not exist"))
+                continue
+            missing = [v for v in mutant.killed_by if v not in vectors[ident]]
+            if missing:
+                problems.append(Problem(f"mutant {mutant.name}", f"shows {ident}, but its "
+                                        f"proof {', '.join(missing)} does not name it"))
+    for s in statements:
+        if s.get("shownBy") == "vectors" and not names.get(s["id"]):
+            problems.append(Problem(s["id"], "is marked shown by vectors, but no mutant the "
+                                             "runner kills names it"))
+    return problems
+
+
+#: A document without identifiers says so in its first lines.
+INFORMATIVE = re.compile(r"^Informative only\b", re.M)
+INFORMATIVE_LINES = 12
+
+
+def document_problems(docs: Path = DOCS) -> list[Problem]:
+    """Every document in docs/v2 carries identifiers or says it is informative only."""
+    problems = []
+    for path in sorted(docs.glob("*.md")):
+        text = path.read_text("utf-8")
+        has = bool(TAG.search(text)) or any(RULE_ROW.match(l) for l in text.split("\n"))
+        says = bool(INFORMATIVE.search("\n".join(text.split("\n")[:INFORMATIVE_LINES])))
+        if not has and not says:
+            problems.append(Problem(path.name, "carries no identifier and does not say in its "
+                                               "first lines that it is informative only"))
+        elif has and says:
+            problems.append(Problem(path.name, "carries identifiers and says it is informative "
+                                               "only"))
+    return problems
+
+
+#: Words that state a requirement without a BCP 14 key word. Every sentence holding
+#: one is listed in the index: as part of an identified statement, or left out.
+REQUIREMENT_WORDS = ("never", "always", "only", "required", "requires", "require", "cannot",
+                     "may not", "has to", "have to", "needs to", "need to", "forbidden",
+                     "not allowed")
+REQUIREMENT = re.compile(r"\b(?:" + "|".join(REQUIREMENT_WORDS) + r")\b", re.I)
+
+
+def requirement_language(docs: Path = DOCS) -> dict:
+    """Every sentence of docs/v2 holding requirement words, identified or left out."""
+    matched, left = [], []
+    for path in sorted(docs.glob("*.md")):
+        for section, kind, text, line in units(path):
+            if kind == "heading":
+                continue
+            rule = RULE_ROW.match(text) if kind == "row" else None
+            for body, tags in sentences(text):
+                visible = _visible(body)
+                if not REQUIREMENT.search(visible):
+                    continue
+                body = _normal(body)
+                where = f"docs/v2/{path.name}#{section}"
+                ids = [t for t in tags if t != "<inside>"] or ([rule.group(1)] if rule else [])
+                if ids:
+                    matched.append({"id": ids[0], "location": where, "text": body})
+                else:
+                    left.append({"location": where, "text": body,
+                                 "sha256": hashlib.sha256(body.encode("utf-8")).hexdigest()})
+    return {"words": list(REQUIREMENT_WORDS), "matched": matched, "leftOut": left}
+
+
+def _star(vectors) -> list[str]:
+    """``settled-x-sha1`` and ``settled-x-sha256`` written once, as ``settled-x-*``."""
+    out = []
+    for v in vectors:
+        stem = re.sub(r"-sha(?:1|256)$", "-*", v)
+        if stem not in out:
+            out.append(stem)
+    return out
+
+
+def identifier_table(index: dict) -> str:
+    """The per-identifier list CONFORMANCE.md holds, as the index gives it."""
+    rows = ["| Identifier | Document | Shown by | Evidence |", "|---|---|---|---|"]
+    for s in index["statements"]:
+        document = s["document"].rsplit("/", 1)[-1]
+        if s["shownBy"] == "vectors":
+            evidence = "mutants " + ", ".join(f"`{m}`" for m in s["mutants"])
+        elif s["shownBy"] == "harness":
+            evidence = "cases " + ", ".join(f"`{c}`" for c in s["harness"])
+        else:
+            evidence = s["reason"]
+        rows.append(f"| `{s['id']}` | [{document}]({s['location']}) | {s['shownBy']} | "
+                    f"{evidence} |")
+    return "\n".join(rows) + "\n"
+
+
+def mutant_table(module) -> str:
+    """The breakages CONFORMANCE.md names, each with its proof and what it shows."""
+    by_name = {m.name: m for m in module.MUTANTS}
+    rows = ["| Breakage of the reference | Mutant | Vectors the runner fails on | Shows |",
+            "|---|---|---|---|"]
+    for name in module.NAMED:
+        m = by_name[name]
+        rows.append(f"| {m.what} | `{m.name}` | " +
+                    ", ".join(f"`{v}`" for v in _star(m.killed_by)) + " | " +
+                    ", ".join(f"`{i}`" for i in m.shows) + " |")
+    return "\n".join(rows) + "\n"
+
+
+GENERATED = re.compile(r"(<!-- generated: (?P<name>[a-z ]+) -->\n)(?P<body>.*?)"
+                       r"(<!-- end of generated: (?P=name) -->)", re.S)
+
+
+def generated_parts(index: dict, module=None) -> dict[str, str]:
+    module = module or load_mutants()
+    return {"identifier list": identifier_table(index), "mutant table": mutant_table(module)}
+
+
+def write_generated(index: dict, path: Path | None = None) -> str:
+    """CONFORMANCE.md with its generated parts written from the index and the mutants."""
+    path = path or CONFORMANCE_MD
+    parts = generated_parts(index)
+    text = path.read_text("utf-8")
+    found = {m.group("name") for m in GENERATED.finditer(text)}
+    if found != set(parts):
+        raise ValueError(f"{path.name}: generated parts {sorted(found)}, expected "
+                         f"{sorted(parts)}")
+    return GENERATED.sub(lambda m: m.group(1) + parts[m.group("name")] + m.group(4), text)
+
+
+def generated_problems(index: dict, path: Path | None = None) -> list[Problem]:
+    path = path or CONFORMANCE_MD
+    try:
+        current = write_generated(index, path)
+    except ValueError as error:
+        return [Problem(path.name, str(error))]
+    if current != path.read_text("utf-8"):
+        return [Problem(path.name, "its identifier list or mutant table is not what the "
+                                   "index and scripts/v2-mutants.py give: run "
+                                   "scripts/build-conformance-index.py")]
+    return []
+
+
 def vocabulary() -> set[str]:
     sys.path.insert(0, str(REPO_ROOT))
     from ztip.v2 import codes as C
@@ -512,6 +925,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     statements, problems = extract(docs, vocabulary())
     problems += code_problems(statements, docs)
     problems += refusal_problems()
+    problems += number_problems(docs, CONFORMANCE_MD, CONSTANTS)
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)
     ids = {s.id for s in statements}
@@ -550,13 +964,19 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
             "vectors": sorted(set(proof["vectors"])),
             "tests": sorted(set(proof["tests"])),
         })
+    module = load_mutants()
+    problems += label(entries, module.MUTANTS, role_requirements())
+    problems += drift_problems(entries, module.MUTANTS)
+    problems += document_problems(docs)
     index = {
         "note": ("ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py "
                  "from docs/v2, the requirement markers of the tests and "
                  "vectors/v2/manifest.json; never edit it by hand. Each entry is one "
                  "normative statement: its identifier, where it is, the rules and reason "
-                 "codes it names, the SHA-256 of its text, and the vectors and tests that "
-                 "prove it."),
+                 "codes it names, the SHA-256 of its text, the vectors and tests that "
+                 "prove it, and what a runner pass shows of it (shownBy, mutants, harness, "
+                 "reason). requirementLanguage lists every sentence with requirement words, "
+                 "identified or left out."),
         "counts": {
             "statements": len(entries),
             "rules": sum(1 for e in entries if e["kind"] == "rule"),
@@ -565,6 +985,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
             "tests": len({t for e in entries for t in e["tests"]}),
         },
         "statements": entries,
+        "requirementLanguage": requirement_language(docs),
     }
     return index, problems
 
@@ -574,7 +995,14 @@ def render(index: dict) -> bytes:
 
 
 def changed_sentences(old: dict, new: dict) -> list[str]:
-    """Identifiers whose sentence changed since ``old`` was written."""
+    """Identifiers whose sentence changed since ``old`` was written, then the sentences
+    with requirement language left out of the statements that were added or removed
+    (``docs/v2/x.md#section: added "..."``)."""
     before = {e["id"]: e["sha256"] for e in old.get("statements", [])}
-    return sorted(e["id"] for e in new["statements"]
-                  if e["id"] in before and before[e["id"]] != e["sha256"])
+    changed = sorted(e["id"] for e in new["statements"]
+                     if e["id"] in before and before[e["id"]] != e["sha256"])
+    was = {(e["location"], e["text"]) for e in old.get("requirementLanguage", {}).get("leftOut", [])}
+    now = {(e["location"], e["text"]) for e in new.get("requirementLanguage", {}).get("leftOut", [])}
+    for how, items in (("removed", was - now), ("added", now - was)):
+        changed += [f'{where}: {how} "{text}"' for where, text in sorted(items)]
+    return changed

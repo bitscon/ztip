@@ -93,17 +93,23 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(f"warning: {problem}")
         CI.INDEX.write_bytes(data)
-        print(f"wrote {CI.INDEX.relative_to(CI.REPO_ROOT)}: {index['counts']}")
+        CI.CONFORMANCE_MD.write_text(CI.write_generated(index), "utf-8")
+        print(f"wrote {CI.INDEX.relative_to(CI.REPO_ROOT)}: {index['counts']}, and the "
+              "identifier list and mutant table of CONFORMANCE.md")
         return 0
-    failures = [str(p) for p in problems]
+    failures = [str(p) for p in problems + CI.generated_problems(index)]
     if not CI.INDEX.exists():
         failures.append(f"{CI.INDEX.relative_to(CI.REPO_ROOT)} does not exist: run "
                         "scripts/build-conformance-index.py")
     elif CI.INDEX.read_bytes() != data:
         old = json.loads(CI.INDEX.read_text("utf-8"))
         for ident in CI.changed_sentences(old, index):
-            failures.append(f"normative sentence {ident} changed: write the index again and "
-                            "review the tests and vectors that prove it")
+            if ident.startswith("docs/"):
+                failures.append(f"requirement language at {ident}: write the index again "
+                                "and decide whether the sentence needs an identifier")
+            else:
+                failures.append(f"normative sentence {ident} changed: write the index again "
+                                "and review the tests and vectors that prove it")
         failures.append(f"{CI.INDEX.relative_to(CI.REPO_ROOT)} is not current: run "
                         "scripts/build-conformance-index.py")
     if arguments.junit is not None:

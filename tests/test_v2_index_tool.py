@@ -1,4 +1,4 @@
-"""Fix wave 4: the index tool's arguments, the offline wrapper and the workflow."""
+"""The index tool's arguments, the offline wrapper and the workflow."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ sys.path.insert(0, str(SCRIPTS))
 def _index_tool(monkeypatch, tmp_path):
     """The index tool with its index file moved to a scratch folder and a cheap build."""
     spec = importlib.util.spec_from_file_location(
-        "build_conformance_index_fw4", SCRIPTS / "build-conformance-index.py")
+        "build_conformance_index_tool", SCRIPTS / "build-conformance-index.py")
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
     target = tmp_path / "docs" / "v2" / "conformance-index.json"

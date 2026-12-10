@@ -2,7 +2,8 @@
 
     ztip conformance --implementation TEMPLATE [--mode verifier|plane|issuer]
                      [--vectors DIR] [--route ROUTE ...] [--only VECTOR ...]
-                     [--jobs N] [--timeout SECONDS] [--total-timeout SECONDS] [--json]
+                     [--jobs N] [--timeout SECONDS] [--total-timeout SECONDS]
+                     [--list] [--json]
 
 Verifier mode (the default): for every normative vector in the manifest of
 ``DIR`` (default ``vectors/v2``) the runner starts the implementation once with
@@ -10,9 +11,9 @@ the receipt and the ``ztip verify-receipt`` flags the manifest gives (every path
 absolute) and ``--json``, and compares the verdict, the reason codes in their
 order and the exit code with what the manifest expects. For a vector marked
 ``display`` it also runs the implementation without ``--json`` and holds its
-text report to the display contract. Plane and issuer modes are named for the
-other two roles; their harness (``ztip.v2.roles``) is not part of this package
-yet, and until it is the runner refuses those modes as bad input. The template
+text report to the display contract. Plane and issuer modes run the role cases
+of ``DIR/roles`` through the harness in ``ztip.v2.roles``. ``--list`` prints the
+vectors or cases that would run and runs none. The template
 is split like a shell command line and
 never run by a shell; the word ``{args}`` in it marks where the arguments go,
 and without it they go at the end. The contracts an implementation offers to be
@@ -30,7 +31,6 @@ differed; 2 bad input; 5 internal error.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import selectors
@@ -81,6 +81,11 @@ DEFAULT_TIMEOUT = float(RUNNER_DEFAULT_TIMEOUT_SECONDS)
 DEFAULT_TOTAL = float(RUNNER_DEFAULT_TOTAL_SECONDS)
 MAX_JOBS = RUNNER_MAX_JOBS
 _CHUNK = 64 * 1024
+#: The process watcher each run starts first (``ztip/v2/watcher.py``).
+WATCHER = Path(__file__).with_name("watcher.py")
+#: How long the watcher has to kill what a stopped run started before its session
+#: is killed from outside.
+STOP_GRACE = 10.0
 
 
 class BadInput(Exception):
@@ -121,10 +126,61 @@ class Deadline:
 
 
 def _kill_session(pid: int) -> None:
+    """Kill the process group ``pid`` leads and every process still in its session:
+    the backstop behind the watcher."""
     try:
         os.killpg(pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError, OSError):
         pass
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat", "rb") as f:
+                fields = f.read().rsplit(b")", 1)[-1].split()
+            if int(fields[3]) == pid and int(name) != os.getpid():
+                os.kill(int(name), signal.SIGKILL)
+        except (OSError, IndexError, ValueError):
+            continue
+
+
+def _stop_run(proc: subprocess.Popen) -> None:
+    """Ask the run's watcher to kill everything the run started (it is their
+    subreaper, so it also finds what left the group or the session), give it
+    STOP_GRACE seconds, then kill its session from outside."""
+    try:
+        os.kill(proc.pid, signal.SIGTERM)
+    except OSError:
+        pass
+    ends = time.monotonic() + STOP_GRACE
+    while not _exited(proc.pid) and time.monotonic() < ends:
+        time.sleep(0.01)
+    _kill_session(proc.pid)
+
+
+def _status(fd: int) -> dict:
+    """What the watcher wrote: one small JSON object, or {} when it wrote nothing."""
+    data = b""
+    try:
+        os.set_blocking(fd, False)
+        while len(data) < 65536:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            data += chunk
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+    try:
+        value = json.loads(data.decode("ascii")) if data else {}
+    except (ValueError, UnicodeDecodeError):
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def _exited(pid: int) -> bool:
@@ -139,23 +195,30 @@ def _exited(pid: int) -> bool:
 def run_bounded(command: list[str], *, cwd: Path, timeout: float,
                 max_stdout: int = MAX_STDOUT, max_stderr: int = MAX_STDERR,
                 deadline: Deadline | None = None) -> Outcome:
-    """Run ``command`` in a session of its own with no standard input, reading its
-    standard output and standard error as they come. The session is killed when
-    either passes its cap, when ``timeout`` (or the deadline) passes, and as soon
-    as the command has exited."""
+    """Run ``command`` under the process watcher, in a session of its own with no
+    standard input, reading its standard output and standard error as they come.
+    Everything the run started is killed when either stream passes its cap, when
+    ``timeout`` (or the deadline) passes, and as soon as the command has exited;
+    a process that left the run's process group or session and was still running
+    then fails the run."""
     late = f"no answer within {timeout:g} s"
     if deadline is not None and deadline.left() < timeout:
         timeout = deadline.left()
         late = "stopped: the run's total time ran out"
         if timeout <= 0:
             return Outcome(None, b"", b"", "not run: the run's total time ran out")
+    status_r, status_w = os.pipe()
     try:
-        proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen([sys.executable, "-I", "-S", str(WATCHER), str(status_w),
+                                 *command], cwd=cwd, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                start_new_session=True, close_fds=True)
+                                start_new_session=True, close_fds=True, pass_fds=(status_w,))
     except OSError as exc:
+        os.close(status_r)
+        os.close(status_w)
         return Outcome(None, b"", b"", "the implementation could not be started: "
                                        f"{exc.strerror or exc}")
+    os.close(status_w)
     ends = time.monotonic() + timeout
     caps = {proc.stdout: max_stdout, proc.stderr: max_stderr}
     names = {proc.stdout: "standard output", proc.stderr: "standard error"}
@@ -170,12 +233,12 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
             left = ends - time.monotonic()
             if left <= 0:
                 problem = late
-                _kill_session(proc.pid)
+                _stop_run(proc)
                 killed = True
                 break
             if not killed and _exited(proc.pid):
-                # It has exited: whatever it left running goes with it, and the
-                # pipes then close.
+                # The watcher has exited, so the command has, and the watcher has
+                # killed whatever it left running; the pipes then close.
                 _kill_session(proc.pid)
                 killed = True
             for key, _ in sel.select(timeout=min(left, 0.2)):
@@ -192,7 +255,7 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
                 buffer += data[:max(room, 0)]
                 if len(data) > room:
                     problem = f"{names[stream]} over {caps[stream]} bytes"
-                    _kill_session(proc.pid)
+                    _stop_run(proc)
                     killed = True
                     sel.unregister(stream)
                     break
@@ -213,9 +276,19 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         except OSError:
             pass
     try:
-        code = proc.wait(timeout=10)
+        proc.wait(timeout=10)
     except subprocess.TimeoutExpired:   # cannot happen after SIGKILL; never wait forever
-        code = None
+        pass
+    status = _status(status_r)
+    code = status.get("code")
+    if not problem:
+        if isinstance(status.get("error"), str):
+            problem = "the implementation could not be started: " + status["error"][:200]
+        elif status.get("escaped"):
+            problem = (f"{len(status['escaped'])} process(es) it started left the run's "
+                       "process group or session and were still running: killed")
+        elif not isinstance(code, int) or isinstance(code, bool):
+            problem = "the run's process watcher gave no exit status"
     return Outcome(None if problem else code, bytes(got[proc.stdout]),
                    bytes(got[proc.stderr]), problem)
 
@@ -406,7 +479,7 @@ def as_json(results: list[Result], routes: list[str], mode: str = "verifier") ->
         "passed": sum(1 for r in results if r.passed),
         "ran": len(results),
         "routes": routes,
-        "results": [{"vector": r.vector, "route": r.route, "result":
+        "results": [{"case": r.vector, "vector": r.vector, "route": r.route, "result":
                      "pass" if r.passed else "differs", "expected": triple(r.expected),
                      "got": triple(r.got), "problem": r.problem} for r in results],
     }
@@ -440,6 +513,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help=f"the longest one run may take (default {DEFAULT_TIMEOUT:g})")
     p.add_argument("--total-timeout", type=float, default=DEFAULT_TOTAL, metavar="SECONDS",
                    help=f"the longest the whole run may take (default {DEFAULT_TOTAL:g})")
+    p.add_argument("--list", action="store_true",
+                   help="print the vectors or cases that would run, and run none")
     p.add_argument("--json", action="store_true", help="print the results as JSON")
     return p
 
@@ -450,6 +525,18 @@ def _out(text: str) -> None:
         raise OSError("there is no standard output")
     stream.write(text)
     stream.flush()
+
+
+def _listed(mode: str, names: list[str], as_json: bool) -> int:
+    """``--list``: the cases that would run, none run."""
+    if not names:
+        raise BadInput("no case matched")
+    if as_json:
+        _out(json.dumps({"mode": mode, "results": [{"case": n, "result": "listed"}
+                                                    for n in names]}, indent=2) + "\n")
+    else:
+        _out("".join(n + "\n" for n in names))
+    return EXIT_PASSED
 
 
 def main(argv: list[str]) -> int:
@@ -468,15 +555,18 @@ def main(argv: list[str]) -> int:
         folder = Path(args.vectors).resolve()
         if args.mode == "verifier":
             routes = args.route or [r for r in ROUTES if r != "github"]
+            if args.list:
+                return _listed(args.mode, [v["id"] for v in select(
+                    folder, routes=args.route, only=args.only)], args.json)
             results = run(template, folder, routes=args.route, only=args.only, jobs=args.jobs,
                           timeout=args.timeout, total=args.total_timeout)
             what = "normative vectors"
         else:
-            if importlib.util.find_spec(f"{__package__}.roles") is None:
-                raise BadInput(f"--mode {args.mode}: this package has no harness for "
-                               "that role; only verifier mode can be run")
             from . import roles
             routes = ["gate-key"]
+            if args.list:
+                return _listed(args.mode, [c["name"] for c in roles.select(
+                    args.mode, folder, args.only)], args.json)
             results = roles.run_mode(args.mode, template, folder, only=args.only,
                                      jobs=args.jobs, timeout=args.timeout,
                                      total=args.total_timeout)

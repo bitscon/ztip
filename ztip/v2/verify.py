@@ -158,6 +158,11 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
         if claims_unverified:
             limits.append("the signing certificate: its claims were read and judged, but the "
                           "certificate, its chain and its timestamp were NOT verified")
+    if isinstance(repository, JudgedRepository) and repository.id is None \
+            and level != LEVEL_2:
+        limits.append("repository not checked by its numeric id: no --repository-id was "
+                      "given, so the contract's repository id was not compared (optional "
+                      "below level 2)")
     time_verified = R._get(acceptance, "predicate", "timeVerified")
     issued = (by_id["R3"].facts or {}).get("revocationList")
     revocation = None

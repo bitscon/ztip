@@ -4,6 +4,9 @@ Predicate type: `https://slsa.dev/verification_summary/v1` (SLSA v1.2), filled a
 profile says. No new predicate type.
 Schema: [`schemas/v2/acceptance-v1.schema.json`](../../schemas/v2/acceptance-v1.schema.json).
 Status: ZTIP 2.0 development draft.
+Informative only: this document carries no identifiers of its own. What it requires is
+held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the
+statements of [the receipt file](receipt-file.md), which name what it defines.
 
 ## Purpose
 

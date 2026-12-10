@@ -34,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v2_test_signing as S  # noqa: E402
+import v2_role_cases as ROLES  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT = REPO_ROOT / "vectors" / "v2"
@@ -518,7 +519,7 @@ WITH_SCHEMA = {
                           v_predicate_unknown_offline),
 }
 
-# -- vectors for the settled ambiguities and the fourth review's rulings -------------------
+# -- vectors for the settled ambiguities and rulings ---------------------------------------
 
 def s_base64(encoding: str):
     def build(fmt):
@@ -585,7 +586,7 @@ def s_args(make, args: dict):
     return build
 
 
-# -- vectors at a limit, one past it, and for hostile input (the sixth review) -----------------
+# -- vectors at a limit, one past it, and for hostile input -----------------------------------
 # Each changes only the envelope around the signed payload, so what is signed stays good and
 # the vector shows the one point it names.
 
@@ -624,6 +625,77 @@ def h_second_signature(fmt):
     case = S.level1(fmt)
     return {"case": case, "receipt": S.assemble(
         case, signers={"acceptance": (S.STRANGER, S.PLANE)})}
+
+
+def h_first_signature(fmt):
+    """The mirror of h_second_signature: the plane's signature first, a stranger's second."""
+    case = S.level1(fmt)
+    return {"case": case, "receipt": S.assemble(
+        case, signers={"acceptance": (S.PLANE, S.STRANGER)})}
+
+
+def h_line_escape_kept(fmt):
+    """The completion line writes one character of its keyid as a JSON escape: a line
+    digest over the exact bytes matches the acceptance's, one over the line written
+    again does not."""
+    case = S.level1(fmt)
+
+    def escape(line: bytes) -> bytes:
+        if line.count(b'"keyid":"SHA256:') != 1:
+            raise SystemExit("the completion line has no single keyid to escape")
+        return line.replace(b'"keyid":"SHA256:', b'"keyid":"SHA256\\u003a')
+    return {"case": case, "receipt": S.assemble(case, edit={"completion": escape})}
+
+
+def h_payload_other(fmt):
+    """The bundle's payload text has URL-safe characters only because the software
+    version label holds tildes, which version labels allow (identifiers.md)."""
+    case = S.level2("public-good", fmt)
+    case["completion"]["predicate"]["issuer"]["software"] = {"example-signer": "2.0.1~~~~"}
+    return {"case": case, "receipt": S.assemble(case, lenient_payload=True)}
+
+
+#: What a passing receipt with one more line hiding a FAILED acceptance under look-alike
+#: member names gives: the line is refused, and the acceptance it hides counts, so the
+#: receipt holds two acceptances and neither is read.
+LOOKALIKE_CODES = ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID", "STATEMENT_INVALID"]
+
+#: A statement of a predicate type ZTIP does not know: in the exact carrier it is ignored.
+FOREIGN_STATEMENT = {"_type": "https://in-toto.io/Statement/v1",
+                     "subject": [{"digest": {"sha256": "0" * 64}}],
+                     "predicateType": "https://in-toto.io/attestation/test-result/v0.1",
+                     "predicate": {"result": "PASSED"}}
+
+
+def _failed_acceptance(case: dict) -> dict:
+    acceptance = copy.deepcopy(case["acceptance"])
+    acceptance["predicate"]["verificationResult"] = "FAILED"
+    acceptance["predicate"][ZTIP + "reasonCodes"] = ["COMPLETION_FAILED"]
+    return acceptance
+
+
+def h_lookalike(form: str):
+    """A receipt that passes, and one more line holding a FAILED acceptance signed by the
+    plane under member names in another letter case or snake_case (``form``)."""
+    def build(fmt):
+        case = S.level1(fmt)
+        receipt = S.assemble(case)
+        hidden = _failed_acceptance(case)
+        env = S.envelope(S.render(hidden), S.PLANE)
+        foreign = S.envelope(S.render(FOREIGN_STATEMENT), S.PLANE)
+        if form == "envelope-members":
+            line = {"PayloadType": env["payloadType"], "Payload": env["payload"],
+                    "Signatures": env["signatures"]}
+        elif form == "bundle-member":
+            line = {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+                    "DsseEnvelope": env}
+        elif form == "hidden-bundle":
+            line = dict(foreign, dsse_envelope=env)
+        else:
+            line = dict(foreign, _type=hidden["_type"], subject=hidden["subject"],
+                        predicate_type=hidden["predicateType"], predicate=hidden["predicate"])
+        return {"case": case, "receipt": receipt + S.compact(line) + b"\n"}
+    return build
 
 
 def h_hostile_display(fmt):
@@ -721,6 +793,11 @@ SETTLED = {
                            "case folding: refused",
                            h_raw_member('"PAYLOADTYPE":"' + S.PAYLOAD_TYPE + '"'),
                            "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-4"]),
+    "member-case-folded-kelvin": ("a line whose object gives the member names k and the "
+                                  "Kelvin sign (written as a JSON escape), equal after case "
+                                  "folding and not carrier names: refused",
+                                  h_raw_member('"k":1,"\\u212a":2'), "REFUSED",
+                                  ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-4"]),
     "depth-at-limit": ("a line nested exactly 64 arrays and objects deep, the limit: read",
                        h_raw_member(_nested(DEPTH_LIMIT - 1)), "ACCEPTED", [], ["RF-6"]),
     "depth-one-past": ("a line nested 65 arrays and objects deep, one past the limit: refused",
@@ -738,7 +815,54 @@ SETTLED = {
     "current-contract-listed-first": ("two contract versions are given and the current one "
                                       "is listed first: which is current comes from the "
                                       "plane's signed acceptance, never from the order",
-                                      h_current_listed_first, "ACCEPTED", [], []),
+                                      h_current_listed_first, "ACCEPTED", [],
+                                      ["AR-10", "CF-1"]),
+    "first-signature": ("the acceptance line carries two signatures and only the first is "
+                        "the plane's: a valid first signature is enough", h_first_signature,
+                        "ACCEPTED", [], ["R2", "RF-7"]),
+    "certificate-payload-other": ("public-good: the bundle's payload is URL-safe base64 that a "
+                                  "lenient decoder reads as other bytes, and the certificate "
+                                  "signs those: the payload the Sigstore library verified is "
+                                  "not the one the rules read", h_payload_other, "REFUSED",
+                                  ["SIGNATURE_INVALID"], ["VF-3"]),
+    "line-escape-kept": ("the completion line writes a character of its keyid as a JSON "
+                         "escape: every line digest is over the exact bytes, never over the "
+                         "line written again", h_line_escape_kept, "ACCEPTED", [], ["RF-1"]),
+    "partial-full-pass": ("every input is given and an offline partial verdict is asked for: "
+                          "nothing is unchecked, so still accepted, never partial",
+                          s_args(S.level1, {"--partial": True}), "ACCEPTED", [], ["AR-11"]),
+    "level-1-no-repository-id": ("level 1 without the repository's numeric id: optional below "
+                                 "level 2, the contract's id is not compared, accepted",
+                                 s_args(S.level1, {"--repository-id": None}), "ACCEPTED", [],
+                                 ["R7"]),
+    "level-2-no-repository-id": ("level 2 without the repository's numeric id: required at "
+                                 "level 2, refused",
+                                 s_args(lambda fmt: S.level2("public-good", fmt),
+                                        {"--repository-id": None}), "REFUSED",
+                                 ["REPOSITORY_MISMATCH"], ["R7"]),
+    "number-not-finite": ("a line holding the number 1e400, which common parsers read as "
+                          "infinity: not one strict JSON object, refused",
+                          h_raw_member('"n":1e400'), "REFUSED",
+                          ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-5"]),
+    "lookalike-envelope-members": ("one more line, a FAILED acceptance in an envelope whose "
+                                   "members are spelled PayloadType, Payload and Signatures: "
+                                   "counted and refused, never ignored",
+                                   h_lookalike("envelope-members"), "REFUSED", LOOKALIKE_CODES,
+                                   ["RF-9", "R0", "R1"]),
+    "lookalike-bundle-member": ("one more line, a FAILED acceptance in a bundle whose envelope "
+                                "member is spelled DsseEnvelope: counted and refused",
+                                h_lookalike("bundle-member"), "REFUSED", LOOKALIKE_CODES,
+                                ["RF-9", "R0", "R1"]),
+    "lookalike-hidden-bundle": ("one more line, an envelope of a predicate type ZTIP ignores "
+                                "that also holds a FAILED acceptance under dsse_envelope: "
+                                "counted and refused, never ignored",
+                                h_lookalike("hidden-bundle"), "REFUSED", LOOKALIKE_CODES,
+                                ["RF-9", "R0", "R1"]),
+    "lookalike-hidden-predicate-type": ("one more line, an envelope of a predicate type ZTIP "
+                                        "ignores whose members also make a FAILED acceptance "
+                                        "under predicate_type: counted and refused",
+                                        h_lookalike("hidden-predicate-type"), "REFUSED",
+                                        LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
     "completion-failed-own-code": ("the completion failed and the plane's acceptance names "
                                    "another code only: the verdict still carries "
                                    "COMPLETION_FAILED, which is the verifier's own",
@@ -776,9 +900,10 @@ PASS_PROVES = ["AR-2", "CF-1", "CF-2", "CF-3", "VF-2"]
 HOW_PROVES = {"plane": ["AR-4"], "verdict": ["AR-3"]}
 #: What a refusal vector of one code proves beyond its rules.
 CODE_PROVES = {
-    "KEY_INVALID": ["GK-1", "GK-2"],
+    "KEY_INVALID": ["GK-2"],
+    "LEVEL_OVERCLAIMED": ["AR-2"],
     "SUBJECT_INVALID": ["RF-8"],
-    "SUBJECT_MISMATCH": ["RF-8"],
+    "SUBJECT_MISMATCH": ["AR-2", "RF-8", "VF-2"],
     "SIGNATURE_INVALID": ["RF-1"],
 }
 
@@ -878,6 +1003,8 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
                                   verdict=verdict, codes=codes, how="settled",
                                   description=description, fmt=fmt, files=files,
                                   requirements=proves))
+    files.update(ROLES.build(v_level_overclaimed, v_completion_failed, v_nonce_expired,
+                             h_current_listed_first)[1])
     files["manifest.json"] = (json.dumps({
         "note": ("TEST ONLY. Every key that signed these files is published; never trust any "
                  "of them. Paths are relative to this folder; args are the ztip "

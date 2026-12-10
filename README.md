@@ -96,7 +96,8 @@ ztip verify-receipt receipt-1813be90.intoto.jsonl \
 
 Exit codes: 0 accepted and nothing else, 1 refused, 2 bad input (also after `-h`, `--help`
 or `--version`), 3 incomplete (something that must be checked was not), 4 partial (only the
-revocation list, or what `--partial` allowed, was left out), 5 internal error (no verdict).
+revocation list, or what `--partial` allowed, was left out; with nothing left out the verdict
+stays accepted), 5 internal error (no verdict).
 Take the verdict from the exit code or from `verdict` in the `--json` output, never by
 searching the text.
 

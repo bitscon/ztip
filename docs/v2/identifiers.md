@@ -1,6 +1,9 @@
 # ZTIP 2.0 identifiers
 
 Status: ZTIP 2.0 development draft.
+Informative only: this document carries no identifiers of its own. What it requires is
+held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the
+statements of [the receipt file](receipt-file.md), which name what it defines.
 
 One character rule for every identifier a gate or a plane chooses and every later reader
 displays, logs or compares. It is defined once, in

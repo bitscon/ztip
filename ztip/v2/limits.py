@@ -1,12 +1,14 @@
 """Limits, sizes, times and counts of ZTIP 2.0, read from ONE table.
 
 The table is ``ztip/v2/constants.json``: every limit, size, time and count that a
-document in ``docs/v2`` states, each with its unit and the documents that state
-it. This module reads it and gives each entry as a module constant of the same
-name; the rest of the package imports them from here and never writes the
-number again. No tool holds the documents to the table yet: a document that
-states a number the table does not hold, or another number than the table's,
-is not caught by any check today.
+document in ``docs/v2`` states, each with its unit and the places the documents
+state it (``stated``). This module reads the ``constants`` and gives each as a
+module constant of the same name; the rest of the package imports them from here
+and never writes the number again. ``scripts/build-conformance-index.py --check``
+holds the documents to the table: a stated place that is missing or holds another
+value fails it, and so does any number in ``docs/v2`` the table does not hold
+(``tests/test_v2_document_numbers.py``). The table's ``figures`` are numbers the
+documents give that the code does not use; this module does not read them.
 
 Everything a verifier reads before it checks a signature is chosen by whoever
 handed it the file, so nothing in a receipt or a contract may be unbounded. The

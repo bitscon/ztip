@@ -1,4 +1,4 @@
-"""Fix wave 4: the structural lookup test sees every form that hashes a key.
+"""The structural lookup test sees every form that hashes a key.
 
 Each form :data:`_lookup_guard.FORMS` names is planted here unguarded, keyed by a
 value read from an input, and must be found; the guarded twin of each must pass.

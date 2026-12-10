@@ -1,5 +1,5 @@
-"""The fourth review of the verifier: three stated properties that failed, the
-low findings and the ambiguities it settled.
+"""The text report, hostile input and exit codes: three stated properties of the
+verifier, smaller ones, and the ambiguities the documents settle.
 
 * The text report cannot be forged by anything a receipt, contract, list,
   certificate or file name controls: one output function escapes every value,

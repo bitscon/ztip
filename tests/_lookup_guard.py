@@ -37,7 +37,7 @@ Not covered: a set or key builder whose argument is not a display (``set(values)
 ``{v for v in values}``, ``dict.fromkeys(values)``) and a dictionary display
 (``{key: 1}``). Their keys are not written where the builder is called, so each
 needs a review of where the elements come from; the runtime type test (every
-JSON type at every member, tests/test_v2_review5.py) is what covers them.
+JSON type at every member, tests/test_v2_lookups_and_output_failures.py) is what covers them.
 
 Every other site is listed with the function it is in and its source text; the
 test holds a reviewed register of them, each with the reason its key is a
@@ -56,7 +56,7 @@ STORE_METHODS = ("add", "discard")
 SET_BUILDERS = ("set", "frozenset")
 #: ``dict.fromkeys(keys)`` hashes every element of its first argument.
 KEY_BUILDER_METHODS = ("fromkeys",)
-#: Every form of lookup :func:`lookups` sees. tests/test_v2_fw4_lookup_guard.py
+#: Every form of lookup :func:`lookups` sees. tests/test_v2_lookup_guard_forms.py
 #: plants each one, unguarded, and requires that it is found.
 FORMS = (
     "method",            # X.get(key), X.setdefault(key, ...), X.pop(key)

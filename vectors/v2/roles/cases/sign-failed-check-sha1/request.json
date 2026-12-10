@@ -1,0 +1,90 @@
+{
+  "command": "issue",
+  "draft": {
+    "_type": "https://in-toto.io/Statement/v1",
+    "predicate": {
+      "assurance": {
+        "cleanCopy": true,
+        "level": null
+      },
+      "checks": [
+        {
+          "definition": {
+            "annotations": {
+              "source": "contract"
+            },
+            "digest": {
+              "sha256": "0a185a7d60d0334412223f0d7100736b115b69cb7788d1adc9c77df700113d0b"
+            }
+          },
+          "id": "unit-tests",
+          "result": "PASSED"
+        },
+        {
+          "definition": {
+            "annotations": {
+              "source": "contract"
+            },
+            "digest": {
+              "sha256": "8fe06cff69593eeb70810ec5e1bf6cae790e05387c50ad50b5b34d0916051f37"
+            }
+          },
+          "id": "lint",
+          "result": "FAILED"
+        }
+      ],
+      "contract": {
+        "digest": {
+          "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+        },
+        "version": "v7"
+      },
+      "enforcement": {
+        "coveredFrom": "2026-12-03T14:31:02Z",
+        "coveredTo": "2026-12-03T15:04:41Z",
+        "evidenceDigest": {
+          "sha256": "2697070b1de2ce09ad334e7500be865a6ee1c5f4d8adb9f778bfa128c20eeb34"
+        },
+        "gaps": 0,
+        "session": "sess-0193"
+      },
+      "executorClaim": "succeeded",
+      "finishedOn": "2026-12-03T15:04:40Z",
+      "issuedOn": "2026-12-03T15:04:41Z",
+      "issuer": {
+        "id": "zti-gate:gate-01",
+        "profile": 1,
+        "software": {
+          "example-gate": "1.4.2"
+        }
+      },
+      "nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I",
+      "objectFormat": "sha1",
+      "plane": {
+        "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
+      },
+      "reasonCodes": null,
+      "repository": {
+        "binding": {
+          "digest": null,
+          "type": "plane-enrollment"
+        },
+        "name": "example-org/example-repo"
+      },
+      "result": null,
+      "startedOn": "2026-12-03T15:02:11Z"
+    },
+    "predicateType": "https://zerotrustintelligence.io/ztip/completion/v1",
+    "subject": [
+      {
+        "digest": {
+          "gitTree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d"
+        }
+      }
+    ]
+  },
+  "enrollment": "enrollment.intoto.jsonl",
+  "keyId": "SHA256:21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
+  "level": "level-1",
+  "signingKey": "gate.TEST-ONLY.key"
+}

@@ -9,7 +9,7 @@ Status: ZTIP 2.0 development draft. Code: [`ztip/v2/command.py`](../../ztip/v2/c
 [`ztip/v2/keys.py`](../../ztip/v2/keys.py) (keys a verifier refuses). Tests:
 [`tests/test_v2_verify_receipt.py`](../../tests/test_v2_verify_receipt.py),
 [`tests/test_v2_signatures.py`](../../tests/test_v2_signatures.py),
-[`tests/test_v2_review4.py`](../../tests/test_v2_review4.py). Test vectors, one signed
+[`tests/test_v2_report_and_input_safety.py`](../../tests/test_v2_report_and_input_safety.py). Test vectors, one signed
 receipt for every passing level and route and every reason code with the exact flags that
 judge it: [`vectors/v2/`](../../vectors/v2/).
 
@@ -26,7 +26,7 @@ Install it from the public package index pinned by hash, never from the party be
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
 | `--plane-id` | yes | The plane the verifier trusts (`urn:uuid:...`). |
 | `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). |
-| `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. |
+| `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). Vectors `settled-level-1-no-repository-id-*` and `settled-level-2-no-repository-id-*`. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
 | `--commit HEX` | no | Level 2: a commit you hold whose tree is the tree being judged. Optional: the acceptance records the certificate's commit ([acceptance rules](acceptance-rules.md#the-commit-at-level-2-and-pull-requests)). |
@@ -37,7 +37,7 @@ Install it from the public package index pinned by hash, never from the party be
 | `--check-output ID=FILE` | no, repeatable | A kept check output to compare with its digest (R25). |
 | `--other-receipt FILE` | no, repeatable | Other receipts for the same tree and repository (R23). Each one counts only when its acceptance line is signed by the plane's acceptance key; one that is not, or that is over the receipt size cap, refuses the verdict (`SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`). |
 | `--now TIME` | no | The verifier's clock, RFC 3339 UTC. Default: this machine's clock. |
-| `--partial` | no | Ask for an offline partial verdict: what was not given is listed and the verdict is `PARTIAL`, never `ACCEPTED`. |
+| `--partial` | no | Ask for an offline partial verdict. It changes only how an otherwise incomplete verdict is reported: what was not given is listed and a verdict that would be `INCOMPLETE` is `PARTIAL` instead. A receipt with nothing refused and nothing unchecked is still `ACCEPTED` (exit 0); a certificate that could not be verified stays `INCOMPLETE` (AR-9, AR-11; vector `settled-partial-full-pass-*`). |
 | `--json` | no | Print the report as JSON. Every exit prints one JSON object then: the report, or `{"verdict": "BAD_INPUT", ...}` (exit 2) or `{"verdict": "INTERNAL_ERROR", ...}` (exit 5). |
 | `--debug` | no | On an internal error, print the traceback to standard error. |
 | `-h`, `--help`, `--version` | no | Print the help or the version and exit 2: there is no verdict, and 0 means `ACCEPTED` only. |
@@ -122,7 +122,7 @@ exit code 0 means `ACCEPTED` and nothing else, ever.
 | 1 | `REFUSED` | a rule refused, or the issuer or the plane said `FAILED` |
 | 2 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 2 |
 | 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |
-| 4 | `PARTIAL` | only the revocation list was left out or too old, or anything else when `--partial` was given |
+| 4 | `PARTIAL` | only the revocation list was left out or too old, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |
 | 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120 |
 
 No behaviour of the command depends on a docstring or an `assert`: it gives the same

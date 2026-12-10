@@ -37,6 +37,15 @@ envelope per line.
   counts toward "two of one kind" (R0), and a statement found in anything but
   the one exact carrier is refused (R1). Only a line that cannot be decoded into
   any in-toto statement is ignored (``foreign``).
+* A member name that equals ``dsseEnvelope``, ``payload``, ``payloadType``,
+  ``signatures`` or ``predicateType`` once letter case and underscores are set
+  aside, but is not spelled exactly so (``PayloadType``, ``dsse_envelope``,
+  ``predicate_type``), is a look-alike: readers that ignore letter case or accept
+  snake_case names read it as the carrier member it looks like. A line that holds
+  one, in the line, in a bundle's envelope or in a decoded statement, is refused
+  (R1, ``ENVELOPE_INVALID``), whatever else it holds, and every statement such a
+  reader would find in it counts toward "two of one kind" (R0). So no statement
+  can hide under another spelling (``docs/v2/receipt-file.md``, RF-9).
 
 Nothing here verifies a signature. :func:`parse` never raises on the content of
 the file; every problem is recorded for rules R0 and R1 to report.
@@ -53,6 +62,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import jsonio
+from .guard import lookup, member
 from .limits import MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES
 from .statements import (
     ACCEPTANCE_PREDICATE,
@@ -193,6 +203,16 @@ def _read_line(number: int, raw: bytes) -> Line:
         return Line(number, raw, digest, obj, None, None,
                     (f"line {number} is not a JSON object",), ())
     carriers = _carriers(obj)
+    lookalikes = _lookalike_names(obj, carriers)
+    if lookalikes:
+        # Refused whatever else the line holds; every statement a loose reader
+        # would find in it still counts toward "two of one kind".
+        kinds = tuple(k for k in (_kind_of(s) for s in _distinct(carriers))
+                      if k is not None)
+        return Line(number, raw, digest, obj, None, None,
+                    (f"line {number}: member name {', '.join(_show(n) for n in lookalikes)} "
+                     "looks like a carrier member in another letter case or snake_case; a "
+                     "statement under it counts, and the line is refused",), (), kinds=kinds)
     if not carriers:
         return Line(number, raw, digest, obj, None, None,
                     (f"line {number} has no payloadType string: not a DSSE envelope",), ())
@@ -271,10 +291,57 @@ class _Carrier:
     strict_base64: bool = False
     strict_json: bool = False
     problem: str = ""
+    #: Look-alike member names inside: in the envelope or in the decoded statement.
+    lookalikes: tuple[str, ...] = ()
+    #: The statement as a reader that ignores letter case and underscores in member
+    #: names reads it, when that differs from ``statement``.
+    loose_statement: Any = None
+
+    def statements(self) -> tuple:
+        """Every statement a reader could find in this carrier."""
+        return tuple(s for s in (self.statement, self.loose_statement) if s is not None)
+
+
+#: The member names that make a carrier or a statement. A name that equals one of
+#: them once letter case and underscores are set aside, but is not spelled exactly
+#: so, is a look-alike (RF-9).
+CARRIER_MEMBERS = ("dsseEnvelope", "payload", "payloadType", "signatures", "predicateType")
+_FOLDED_MEMBERS = {name.casefold(): name for name in CARRIER_MEMBERS}
+_ENVELOPE_MEMBERS = ("payloadType", "payload", "signatures")
+
+
+def _looks_like(name: Any) -> str | None:
+    """The carrier member ``name`` looks like when it is a look-alike, else None."""
+    if not isinstance(name, str):
+        return None
+    exact = lookup(_FOLDED_MEMBERS, name.replace("_", "").casefold())
+    return exact if exact is not None and exact != name else None
+
+
+def _loose(obj: Any) -> Any:
+    """``obj`` as a reader that ignores letter case and underscores in member names
+    reads it: each look-alike under the name it looks like, the exact name winning."""
+    if not isinstance(obj, dict):
+        return obj
+    out = {}
+    for key, value in obj.items():
+        name = _looks_like(key) or key
+        if not member(name, out) or name == key:
+            out[name] = value
+    return out
+
+
+def _lookalike_names(obj: dict, carriers: list) -> list[str]:
+    names = [key for key in obj if _looks_like(key) is not None]
+    for carrier in carriers:
+        names.extend(n for n in carrier.lookalikes if not member(n, names))
+    return names
 
 
 def _carriers(obj: dict) -> list[_Carrier]:
-    """Every carrier a standard in-toto or Sigstore reader would find in a line."""
+    """Every carrier a standard in-toto or Sigstore reader would find in a line,
+    including the ones a reader that ignores letter case and underscores in member
+    names would find under look-alike names (label ``look-alike``)."""
     found = []
     if "dsseEnvelope" in obj:
         inner = obj["dsseEnvelope"]
@@ -282,16 +349,52 @@ def _carriers(obj: dict) -> list[_Carrier]:
             carrier = _read_envelope(inner, "bundle")
             found.append(_Carrier("bundle", inner, carrier.payload_type, obj.get("mediaType"),
                                   carrier.statement, carrier.strict_base64,
-                                  carrier.strict_json, carrier.problem))
-    if any(k in obj for k in ("payloadType", "payload", "signatures")):
+                                  carrier.strict_json, carrier.problem, carrier.lookalikes,
+                                  carrier.loose_statement))
+    if any(k in obj for k in _ENVELOPE_MEMBERS):
         found.append(_read_envelope(obj, "envelope"))
     if isinstance(obj.get("predicateType"), str):
         found.append(_Carrier("statement", obj, statement=obj, strict_base64=True,
-                              strict_json=True))
+                              strict_json=True, lookalikes=tuple(
+                                  k for k in obj if _looks_like(k) is not None),
+                              loose_statement=_loose_statement(obj)))
+    if any(_looks_like(k) is not None for k in obj):
+        loose = _loose(obj)
+        inner = loose.get("dsseEnvelope")
+        if isinstance(inner, dict) and inner is not obj.get("dsseEnvelope"):
+            found.append(_read_envelope(_loose(inner), "look-alike"))
+        if any(member(_looks_like(k), _ENVELOPE_MEMBERS) for k in obj):
+            found.append(_read_envelope(
+                {k: loose[k] for k in _ENVELOPE_MEMBERS if k in loose}, "look-alike"))
+        if any(_looks_like(k) == "predicateType" for k in obj) \
+                and isinstance(loose.get("predicateType"), str):
+            found.append(_Carrier("look-alike", obj, statement=loose, strict_base64=True,
+                                  strict_json=True))
     return found
 
 
+def _loose_statement(statement: Any) -> Any:
+    """The statement as a loose reader takes it, when look-alike names change it."""
+    if not isinstance(statement, dict) or not any(_looks_like(k) for k in statement):
+        return None
+    loose = _loose(statement)
+    return loose if isinstance(loose.get("predicateType"), str) else None
+
+
 def _read_envelope(envelope: dict, label: str) -> _Carrier:
+    inside = tuple(k for k in envelope if _looks_like(k) is not None)
+    if inside:
+        envelope = _loose(envelope)
+    carrier = _read_envelope_as_is(envelope, label)
+    found = inside + tuple(k for k in (carrier.statement or {}) if _looks_like(k) is not None)
+    if not found:
+        return carrier
+    return _Carrier(carrier.label, carrier.envelope, carrier.payload_type, carrier.media_type,
+                    carrier.statement, carrier.strict_base64, carrier.strict_json,
+                    carrier.problem, found, _loose_statement(carrier.statement))
+
+
+def _read_envelope_as_is(envelope: dict, label: str) -> _Carrier:
     payload_type = envelope.get("payloadType")
     payload = envelope.get("payload")
     data = decode_base64(payload)
@@ -361,11 +464,22 @@ def _loose_kinds(raw: bytes) -> tuple[str, ...]:
     if not isinstance(obj, dict):
         return ()
     kinds = []
-    for carrier in _carriers(obj):
-        kind = _kind_of(carrier.statement)
+    for statement in _distinct(_carriers(obj)):
+        kind = _kind_of(statement)
         if kind is not None:
             kinds.append(kind)
     return tuple(kinds)
+
+
+def _distinct(carriers: list) -> list:
+    """Every statement the carriers hold, each once: two readings of one line that
+    find the same statement find one statement."""
+    found: list = []
+    for carrier in carriers:
+        for statement in carrier.statements():
+            if statement not in found:
+                found.append(statement)
+    return found
 
 
 def _show(value: Any) -> str:

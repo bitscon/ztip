@@ -1,0 +1,105 @@
+"""Every number in docs/v2 and in the ZTIP 2.0 part of CONFORMANCE.md is the
+constants table's (ztip/v2/constants.json), or says why it is not a quantity.
+
+Each case below changes one number in a copy of the documents (or the table
+alone) and requires the check to fail at that place; the unchanged copy passes.
+Numbers written as words and frequency words ("daily") are numbers too.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import conformance_index as CI  # noqa: E402
+
+
+@pytest.fixture
+def copy(tmp_path):
+    shutil.copytree(REPO_ROOT / "docs" / "v2", tmp_path / "docs" / "v2")
+    shutil.copy(REPO_ROOT / "CONFORMANCE.md", tmp_path / "CONFORMANCE.md")
+    shutil.copy(REPO_ROOT / "ztip" / "v2" / "constants.json", tmp_path / "constants.json")
+    return tmp_path
+
+
+def _problems(root: Path) -> list:
+    return CI.number_problems(docs=root / "docs" / "v2", conformance=root / "CONFORMANCE.md",
+                              table=root / "constants.json")
+
+
+def _edit(path: Path, old: str, new: str) -> None:
+    text = path.read_text("utf-8")
+    assert text.count(old) == 1, f"{old!r} is not in {path.name} exactly once"
+    path.write_text(text.replace(old, new), "utf-8")
+
+
+def test_the_documents_as_they_are_agree_with_the_table(copy):
+    assert [str(p) for p in _problems(copy)] == []
+
+
+CHANGES = [
+    ("docs/v2/revocations-v1.md", "each once, at most 4096.", "each once, at most 8192."),
+    ("docs/v2/receipt-file.md", "| `MAX_REVOKED_KEYS` | 4096 |", "| `MAX_REVOKED_KEYS` | 8192 |"),
+    ("docs/v2/acceptance-rules.md", "each with five minutes of clock skew",
+     "each with fifty minutes of clock skew"),
+    ("docs/v2/revocations-v1.md", "The file is at most 1 MiB", "The file is at most 2 MiB"),
+    ("docs/v2/contract-terms-v1.md", "A contract text is at most 1 MiB",
+     "A contract text is at most 2 MiB"),
+    ("docs/v2/revocations-v1.md", "a fresh list at least daily", "a fresh list at least weekly"),
+    ("docs/v2/revocations-v1.md", "plus the five-minute skew", "plus the ten-minute skew"),
+    ("docs/v2/receipt-file.md", "| `MAX_CONTRACT_BYTES` | 1 048 576 |",
+     "| `MAX_CONTRACT_BYTES` | 2 097 152 |"),
+    ("docs/v2/conformance.md", "60 seconds by default", "90 seconds by default"),
+    ("CONFORMANCE.md", "exits 0, 1, 3 or 4 for", "exits 0, 1, 3 or 6 for"),
+]
+
+
+@pytest.mark.parametrize("name,old,new", CHANGES)
+def test_a_changed_number_in_a_document_fails_the_check(copy, name, old, new):
+    _edit(copy / name, old, new)
+    problems = _problems(copy)
+    assert problems, f"changing {old!r} to {new!r} passed the check"
+    assert any(Path(name).name in str(p) for p in problems)
+
+
+def test_a_value_changed_in_the_table_alone_fails_the_check(copy):
+    table = json.loads((copy / "constants.json").read_text("utf-8"))
+    for entry in table["constants"]:
+        if entry["name"] == "MAX_REVOKED_KEYS":
+            entry["value"] = 8192
+    (copy / "constants.json").write_text(json.dumps(table), "utf-8")
+    problems = _problems(copy)
+    assert any("MAX_REVOKED_KEYS" in str(p) for p in problems)
+
+
+def test_a_new_number_the_table_does_not_hold_fails_the_check(copy):
+    path = copy / "docs" / "v2" / "revocations-v1.md"
+    path.write_text(path.read_text("utf-8") + "\nA list is fetched at most 77 times.\n", "utf-8")
+    assert any("77" in str(p) for p in _problems(copy))
+
+
+def test_a_new_number_written_as_a_word_fails_the_check(copy):
+    path = copy / "docs" / "v2" / "witness-v1.md"
+    path.write_text(path.read_text("utf-8") + "\nA token is kept for nineteen days.\n", "utf-8")
+    assert any("nineteen" in str(p) for p in _problems(copy))
+
+
+def test_the_legacy_part_of_conformance_md_is_not_read(copy):
+    path = copy / "CONFORMANCE.md"
+    path.write_text(path.read_text("utf-8") + "\nAt most 12345 legacy envelopes.\n", "utf-8")
+    assert [str(p) for p in _problems(copy)] == []
+
+
+def test_the_check_runs_in_the_index_check(copy, monkeypatch):
+    """--check reports number problems: build() returns them with the others."""
+    _edit(copy / "docs" / "v2" / "revocations-v1.md", "each once, at most 4096.",
+          "each once, at most 8192.")
+    monkeypatch.setattr(CI, "CONSTANTS", copy / "constants.json")
+    monkeypatch.setattr(CI, "CONFORMANCE_MD", copy / "CONFORMANCE.md")
+    _, problems = CI.build(docs=copy / "docs" / "v2")
+    assert any("8192" in str(p) for p in problems)

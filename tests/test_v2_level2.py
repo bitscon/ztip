@@ -317,7 +317,7 @@ def test_two_witness_lines_are_refused():
 @pytest.mark.parametrize("media_type", ["application/vnd.dev.sigstore.bundle+json;version=0.2",
                                         "application/vnd.example+json"])
 def test_a_bundle_of_another_media_type_holding_a_completion_is_counted(media_type):
-    # The third review's ruling: every carrier a standard reader recognises is read
+    # Every carrier a standard reader recognises is read
     # and its statements counted, so a second completion in a bundle of another
     # media type is two completions, never an ignored line.
     data = receipt_bytes("github")

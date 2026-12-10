@@ -6,6 +6,9 @@ Version: 1.0.0. Additions that old readers can ignore keep `/v1`; any breaking c
 Schema: [`schemas/v2/revocations-v1.schema.json`](../../schemas/v2/revocations-v1.schema.json).
 Code: [`ztip/v2/revocations.py`](../../ztip/v2/revocations.py).
 Status: ZTIP 2.0 development draft.
+Informative only: this document carries no identifiers of its own. What it requires is
+held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the
+statements of [the receipt file](receipt-file.md), which name what it defines.
 
 ## Purpose
 

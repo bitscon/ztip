@@ -34,8 +34,14 @@ refuses points at the rule, and the rule is the statement.
 
 [`conformance-index.json`](conformance-index.json) holds one entry per statement: its
 identifier, the document and section, its kind (`rule`, or the strongest key word), the
-rules and reason codes it names, its text, the SHA-256 of that text, and the vectors and
-tests that prove it. It is written by `scripts/build-conformance-index.py` from three
+rules and reason codes it names, its text, the SHA-256 of that text, the vectors and
+tests that prove it, and what a runner pass shows of it (`shownBy`): `vectors` with the
+mutants that show it, `harness` with the plane or issuer cases, or `not testable` with the
+reason. It also lists every sentence of `docs/v2` that holds requirement language without
+a key word in capitals (`requirementLanguage`: the words "never", "always", "only",
+"required", "requires", "require", "cannot", "may not", "has to", "have to", "needs to",
+"need to", "forbidden", "not allowed"), each as part of an identified statement or left
+out, so a reworded one changes the index. It is written by `scripts/build-conformance-index.py` from three
 sources: the documents; the tests, each of which names the identifiers it proves with
 `@pytest.mark.requirement("ID", ...)`; and the vector manifest, where each vector names its
 identifiers in `requirements`. Nobody edits the index by hand.
@@ -52,6 +58,24 @@ workflow, fails when:
   table's ids and each rule's codes against the code's rule table, the acceptance codes
   against the code's vocabulary, and the issuer codes against the table in
   [completion](completion-v1.md#issuer-reason-codes);
+- an identifier has no label: no vector, no plane or issuer case, and no reason it is not
+  testable; an identifier shown by vectors has no mutant in `scripts/v2-mutants.py` that
+  names it, or a mutant's proof vectors do not name what it says it shows;
+- a document in `docs/v2` carries no identifier and does not say in its first lines that
+  it is informative only;
+- the identifier list or the mutant table of [CONFORMANCE.md](../../CONFORMANCE.md) is not
+  what the index and the mutant suite give (both are written with the index);
+- a number in `docs/v2`, or in the ZTIP 2.0 part of [CONFORMANCE.md](../../CONFORMANCE.md),
+  is not a value of the constants table [`ztip/v2/constants.json`](../../ztip/v2/constants.json)
+  or differs from it. Each entry of the table lists under `stated` the places the documents
+  give it; a place that is missing or holds another value fails, after KiB, MiB, minutes,
+  hours, days and frequency words (`daily`, `weekly`) are turned into the table's unit, and
+  so does any number at no listed place. Numbers written as words count. Not read as
+  numbers: identifiers, rule ids, versions, dates, digests, the names of algorithms and of
+  other specifications, the word "one", and the small count words "two" to "four" unless
+  they bound something (`at most two`). The table's `constants` are what the code uses; its
+  `figures` are the other numbers the documents give (examples, sizes of real files, other
+  systems' limits);
 - the index is not what the three sources say. A changed normative sentence changes its
   SHA-256, so it fails here until the index is written again, and the diff shows which
   identifier changed and which tests and vectors prove it.
@@ -109,32 +133,81 @@ line begins with a verdict word; and the exit code is the one the verdict maps t
 
 ### Bounds
 
-The vectors need no network. The runner gives each run a fresh process in a session of its
-own, the vectors folder as its working folder and no standard input, and it bounds every
-run:
+The vectors need no network. The runner starts each run under a process watcher
+([`ztip/v2/watcher.py`](../../ztip/v2/watcher.py)): a small process, the leader of a new
+session, with the vectors folder as its working folder and no standard input, that starts
+the implementation as its child. On Linux the watcher makes itself a child subreaper, so
+every process the implementation starts stays its descendant, also when its parent ends or
+it leaves the process group or the session. The runner bounds every run:
 
 - it reads standard output and standard error as they come and keeps no more than 4194304
   bytes of standard output and 1048576 bytes of standard error; a run that writes more fails
   its vector at that point;
 - a run that has not ended within the timeout (`--timeout`, 60 seconds by default, 3600
   seconds at the longest) fails its vector;
-- when a run passes a cap or its timeout, and as soon as it has exited, the runner kills the
-  whole session, so that nothing the implementation started outlives the vector;
+- when the implementation exits, or when the runner stops a run (a cap, a timeout), the
+  watcher kills every descendant it still has, again until none is left, and the runner
+  then kills every process whose session is the run's session. Nothing the implementation
+  started outlives its vector;
+- a vector fails when the watcher found a process still running that had left the run's
+  process group or session ("N process(es) it started left the run's process group or
+  session and were still running: killed"). A child still running in the run's own process
+  group is killed and does not fail the vector;
 - the whole runner run ends within `--total-timeout` (3600 seconds by default, 86400 seconds
   at the longest): a run still going then is stopped and fails its vector, a vector whose
   turn comes later is reported as not run, and the runner exits 1;
 - `--jobs` runs up to 16 vectors at once.
 
-A process that leaves the session it was started in, by starting a session of its own, is
-outside what the runner can kill. The runner does not confine an implementation under test:
-whoever runs one they do not trust confines it by other means.
+What this does not reach: a process the implementation has another program start for it
+(a service manager, a job scheduler, a remote shell) is not its descendant and is neither
+killed nor seen. Where there is no `/proc` or no child subreaper (outside Linux), the
+watcher kills only the run's process group and cannot see a process that left it. The
+runner does not confine an implementation under test: whoever runs one they do not trust
+confines it by other means. These bounds are shown with forking stand-ins in
+`tests/test_v2_runner_session.py`.
 
 ### Roles other than the verifier
 
-`--mode` names the role under test. `verifier` is the default and the one mode that can be
-run. `plane` and `issuer` are named, and the runner refuses them as bad input (exit 2):
-this package has no harness for those roles yet. A runner pass shows nothing about an
-issuer or a plane.
+`--mode` names the role under test: `verifier` (the default), `plane` or `issuer`. Plane
+and issuer modes run the cases of [`vectors/v2/roles`](../../vectors/v2/roles/manifest.json)
+through the harness in [`ztip/v2/roles.py`](../../ztip/v2/roles.py), with the same bounds as
+verifier mode. Each case is a folder with a request, `request.json`, whose paths are
+relative to its own folder; the runner starts the implementation as `TEMPLATE COMMAND
+--request REQUEST` and judges what it prints, using this package's verifier as the judge.
+`--list` prints the cases (or, in verifier mode, the vectors) that would run and runs none.
+
+To be testable as a plane, an implementation MUST take the commands `accept` and
+`enroll` with `--request`, sign with the test key the request names, and answer as
+follows. [CF-4] For `accept` it prints one line, its signed acceptance: the request's draft
+with `verificationResult`, `verifiedLevels`, the reason codes, the current contract and the
+digests of the lines it accepts filled in from the receipt lines, the contract versions
+(one marked current), its nonce records and the revocation list the request gives. The
+harness requires the acceptance to verify under the plane's key, its decision to be the
+case's, and the receipt the case's lines and that acceptance make to get the case's
+verdict. For `enroll` it prints its signed enrollment line, or refuses: exit 1 and one JSON
+object with `refused`. The cases enroll an honest key with a proof of possession, and offer
+a small-order key, a non-canonical encoding and a mixed-order key (GK-1, GK-3), and a key
+with no proof or a wrong one (GK-4); they ask it to accept passing receipts, receipts it
+is to sign `FAILED` with the right codes (AR-2, AR-3), a nonce used twice and one expired,
+a revoked key, and a current contract that is not the last one listed (AR-10).
+
+To be testable as an issuer, an implementation MUST take the command `issue` with
+`--request`, and either print one line, its completion signed with the gate key the request
+names, or refuse with exit 1 and one JSON object with `refused`. [CF-5] The request gives
+its enrollment line, the level asked for and a draft completion whose checks have run. The
+cases ask it to sign passing work at early warning and level 1 and work with a failed
+check (R15), and to refuse work above its key's ceiling (R8), work not on a clean copy at
+level 1 (R16) and check definitions taken from the tree under test (R14). The harness
+requires a signed completion to verify under the gate key, carry the case's result, and make, with the
+case's enrollment and an acceptance the harness signs with the plane's test key, a receipt
+that gets the case's verdict; a wrong binding to the enrollment fails there (R7).
+
+The test doubles in `scripts/role-doubles` (marked TEST DOUBLE: they are not a plane or a
+gate) pass every case of their mode, and each fault they can be told to have fails the
+cases of the duty it breaks (`tests/test_v2_roles.py`). A plane or issuer pass shows the
+duties its cases name and nothing more: an issuer's enforcement of the work itself, a
+plane's storage and serving of contract versions and of revocation lists, and the
+`plane-witnessed` witness are not run.
 
 A route is the way a receipt's completion was signed: `gate-key` (early warning and level
 1), `plane-witnessed`, `public-good` and `github`. An implementation that does not implement

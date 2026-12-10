@@ -28,6 +28,7 @@ Exit codes. 0 means ACCEPTED and nothing else, ever:
                       given, or a route this verifier cannot check yet)
   4   PARTIAL         only what may be left out offline was not checked: the
                       revocation list, or anything else when --partial was given
+                      (a full pass is not changed by --partial)
   5   internal error  the verifier failed, or its report could not be written
                       or flushed to standard output (a full device, a closed
                       pipe, a closed stream); no verdict (--debug shows why)
@@ -203,8 +204,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the verifier's clock, RFC 3339 UTC (default: this machine's clock)",
                    **once)
     p.add_argument("--partial", action=OnceSwitch,
-                   help="accept an offline partial verdict: what was not given is listed and "
-                        "the verdict is PARTIAL, never ACCEPTED")
+                   help="accept an offline partial verdict: what was not given is listed, "
+                        "and an otherwise incomplete verdict is reported as partial; a full "
+                        "pass is not changed")
     p.add_argument("--json", action=OnceSwitch, help="print the report as JSON")
     p.add_argument("--debug", action=OnceSwitch,
                    help="on an internal error, print the traceback to standard error")

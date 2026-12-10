@@ -15,7 +15,7 @@ This is a fixed table of encodings, not curve arithmetic:
   Chalkias, Garillot and Nikolaenko, "Taming the many EdDSAs" (SSR 2020, IACR
   ePrint 2020/1244), and the blocklist of libsodium's ``ge25519_has_small_order``
   (``crypto_core/ed25519/ref10/ed25519_ref10.c``; that list also carries some of
-  the non-canonical encodings below). ``tests/test_v2_review4.py`` checks every
+  the non-canonical encodings below). ``tests/test_v2_report_and_input_safety.py`` checks every
   entry against the test-only RFC 8032 arithmetic in the scripts folder (never
   part of this package): each decodes, re-encodes to itself, and has order 1,
   2, 4 or 8.

@@ -19,7 +19,7 @@ have), ``COMPLETION_FAILED`` (the completion itself says ``FAILED``),
 and ``RECEIPT_TOO_LARGE`` (R1, a receipt over a size cap of ``ztip.v2.limits``,
 refused before it is parsed).
 
-``KEY_INVALID`` came with the fourth review (R2, R3): an enrolled gate key, or a
+``KEY_INVALID`` (R2, R3): an enrolled gate key, or a
 key a revocation list names, that is a small-order or non-canonical Ed25519 key
 (``ztip.v2.keys``), which an issuer must never enroll.
 

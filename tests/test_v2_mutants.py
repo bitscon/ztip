@@ -59,6 +59,28 @@ def test_a_breakage_the_vectors_cannot_see_is_reported_as_a_survivor(scratch):
     assert len(problems) == 1 and "harmless survives" in problems[0]
 
 
-@pytest.mark.xfail(strict=True, reason="a named breakage has no vector that shows it yet")
 def test_no_named_breakage_is_open():
     assert M.OPEN == ()
+
+
+#: The breakages of the reference that CONFORMANCE.md names: each must be a mutant.
+SIXTEEN = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
+           "first-signature-only", "last-signature-only", "unescaped-display",
+           "certificate-payload-check-off", "current-contract-last-listed",
+           "no-own-completion-failed", "plane-codes-unfiltered", "unsorted-codes",
+           "non-finite-numbers-read", "partial-turns-pass-into-partial",
+           "lookalike-carriers-ignored", "small-order-keys-loaded", "exit-zero-on-refused")
+
+
+def test_every_named_breakage_is_a_mutant_with_a_proof():
+    names = {m.name for m in M.MUTANTS}
+    assert len(SIXTEEN) == 16
+    assert [n for n in SIXTEEN if n not in names] == []
+    assert set(SIXTEEN) == set(M.NAMED)
+
+
+def test_every_mutant_says_which_identifiers_it_shows():
+    known = {s["id"] for s in M.index_statements()}
+    for mutant in M.MUTANTS:
+        assert mutant.shows, mutant.name
+        assert set(mutant.shows) <= known, mutant.name

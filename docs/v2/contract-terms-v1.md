@@ -1,6 +1,9 @@
 # ZTIP contract terms v1
 
 Status: ZTIP 2.0 development draft.
+Informative only: this document carries no identifiers of its own. What it requires is
+held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the
+statements of [the receipt file](receipt-file.md), which name what it defines.
 Schema: [`schemas/v2/contract-terms-v1.schema.json`](../../schemas/v2/contract-terms-v1.schema.json).
 Code: `ContractTerms` in [`ztip/v2/model.py`](../../ztip/v2/model.py).
 
