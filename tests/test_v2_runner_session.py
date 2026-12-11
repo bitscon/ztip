@@ -169,3 +169,24 @@ def test_children_that_stay_in_the_group_are_killed_and_do_not_fail_the_vector(t
     code, results = _run(capsys, folder, template, "30")
     assert code == 0 and results[0]["result"] == "pass"
     assert _gone(pids, 3)
+
+
+#: The stand-in answers, then kills (or stops) its parent, the run's process watcher.
+ATTACK = (f"sys.stdout.write({REPORT!r})\nsys.stdout.flush()\n"
+          "os.kill(os.getppid(), signal.SIGNAL)\ntime.sleep(0.2)\n"
+          f"os._exit({EXIT})\n")
+
+
+@pytest.mark.parametrize("sig", ["SIGKILL", "SIGSTOP"])
+def test_a_process_that_left_its_session_dies_when_the_watcher_is_killed_or_stopped(
+        tmp_path, capsys, pids, sig):
+    """The runner is itself a child subreaper: when the implementation kills or stops its
+    watcher, what the implementation started is the runner's to find and kill."""
+    body = _standin(pids, "os.setsid()", ATTACK.replace("SIGNAL", sig))
+    folder, template = _case(tmp_path, body.replace("import os, sys, time",
+                                                    "import os, signal, sys, time"))
+    began = time.monotonic()
+    code, results = _run(capsys, folder, template, "6")
+    assert code == 1 and results[0]["result"] == "differs"
+    assert time.monotonic() - began < CHILD_SECONDS - 10
+    assert _gone(pids, 1)

@@ -586,6 +586,14 @@ def s_args(make, args: dict):
     return build
 
 
+def s_limits(builder, lines: list):
+    """``builder``, and the lines the report's ``limits`` list must hold (each begins an
+    entry); the runner holds an implementation to them."""
+    def build(fmt):
+        return dict(builder(fmt), limits=list(lines))
+    return build
+
+
 # -- vectors at a limit, one past it, and for hostile input -----------------------------------
 # Each changes only the envelope around the signed payload, so what is signed stays good and
 # the vector shows the one point it names.
@@ -656,9 +664,33 @@ def h_payload_other(fmt):
 
 
 #: What a passing receipt with one more line hiding a FAILED acceptance under look-alike
-#: member names gives: the line is refused, and the acceptance it hides counts, so the
-#: receipt holds two acceptances and neither is read.
-LOOKALIKE_CODES = ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID", "STATEMENT_INVALID"]
+#: member names gives: the line is refused (R1), and the acceptance it hides counts, so the
+#: receipt holds two acceptances (R0) and has no single reading: no other rule is run
+#: (RF-11).
+LOOKALIKE_CODES = ["ENVELOPE_INVALID", "STATEMENT_INVALID"]
+
+#: What a passing receipt with one more line hiding a FAILED completion gives: the line is
+#: refused (R1), the completion it hides counts, so the receipt holds two completions (R0),
+#: and no other rule is run (RF-11).
+HIDDEN_COMPLETION_CODES = ["ENVELOPE_INVALID", "STATEMENT_INVALID"]
+
+
+def h_line_again(number: int):
+    """A receipt that passes, with its line ``number`` written again at the end: two
+    statements of one kind, so the receipt has no single reading (RF-11)."""
+    def build(fmt):
+        case = S.level1(fmt)
+        receipt = S.assemble(case)
+        return {"case": case, "receipt": receipt + receipt.split(b"\n")[number - 1] + b"\n"}
+    return build
+
+
+def h_extra_line(text: str):
+    """A receipt that passes, and one more line: ``text``, a strict JSON object."""
+    def build(fmt):
+        case = S.level1(fmt)
+        return {"case": case, "receipt": S.assemble(case) + text.encode("ascii") + b"\n"}
+    return build
 
 #: A statement of a predicate type ZTIP does not know: in the exact carrier it is ignored.
 FOREIGN_STATEMENT = {"_type": "https://in-toto.io/Statement/v1",
@@ -674,9 +706,63 @@ def _failed_acceptance(case: dict) -> dict:
     return acceptance
 
 
+#: Characters the vectors write as JSON escapes (the files stay ASCII).
+LONG_S = "\u017f"
+KELVIN = "\u212a"
+FULL_WIDTH_PAYLOAD_TYPE = "".join(chr(0xFEE0 + ord(c)) for c in "payloadType")
+FULL_WIDTH_DSSE_ENVELOPE = "".join(chr(0xFEE0 + ord(c)) for c in "dsseEnvelope")
+
+
+def _failed_completion(case: dict) -> dict:
+    completion = copy.deepcopy(case["completion"])
+    completion["predicate"]["result"] = "FAILED"
+    completion["predicate"]["reasonCodes"] = ["VERIFY_FAILED"]
+    return completion
+
+
+def _renamed(statement: dict, name: str) -> dict:
+    """``statement`` with its predicateType member spelled ``name``, in the same place."""
+    return {(name if key == "predicateType" else key): value
+            for key, value in statement.items()}
+
+
+def h_lookalike_statement(form: str, name: str):
+    """A receipt that passes, and one more line holding a FAILED completion signed by the
+    gate whose decoded statement spells predicateType only as the look-alike ``name``:
+    in an exact v0.3 bundle (``bundle``), in an envelope of payload type application/json
+    (``other-payload-type``) or in the exact in-toto envelope (``envelope``). Only a
+    reader of look-alike names finds that statement."""
+    def build(fmt):
+        case = S.level1(fmt)
+        receipt = S.assemble(case)
+        hidden = _renamed(_failed_completion(case), name)
+        if form == "other-payload-type":
+            line = S.envelope(S.render(hidden), S.GATE, payload_type="application/json")
+        else:
+            line = S.envelope(S.render(hidden), S.GATE)
+            if form == "bundle":
+                line = {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+                        "dsseEnvelope": line}
+        return {"case": case, "receipt": receipt + S.compact(line) + b"\n"}
+    return build
+
+
+def h_lookalike_kelvin(fmt):
+    """The mirror of the look-alike vectors: a statement of a kind ZTIP does not know, in
+    the exact envelope, with one more member whose name starts with the Kelvin sign. It
+    folds to k, and no carrier name has a k, so the line is an unknown line, ignored."""
+    case = S.level1(fmt)
+    other = dict(FOREIGN_STATEMENT)
+    other[KELVIN + "ind"] = "not a carrier name"
+    line = S.envelope(S.render(other), S.PLANE)
+    return {"case": case, "receipt": S.assemble(case) + S.compact(line) + b"\n"}
+
+
 def h_lookalike(form: str):
     """A receipt that passes, and one more line holding a FAILED acceptance signed by the
-    plane under member names in another letter case or snake_case (``form``)."""
+    plane under member names in another letter case, snake_case, or a spelling that
+    Unicode case folding or compatibility normalisation (NFKC) makes a carrier name
+    (``form``)."""
     def build(fmt):
         case = S.level1(fmt)
         receipt = S.assemble(case)
@@ -686,6 +772,26 @@ def h_lookalike(form: str):
         if form == "envelope-members":
             line = {"PayloadType": env["payloadType"], "Payload": env["payload"],
                     "Signatures": env["signatures"]}
+        elif form == "long-s-signatures":
+            line = {"payloadType": env["payloadType"], "payload": env["payload"],
+                    LONG_S + "ignatures": env["signatures"]}
+        elif form == "upper-snake-members":
+            line = {"PAYLOAD_TYPE": env["payloadType"], "PAYLOAD": env["payload"],
+                    "SIGNATURES": env["signatures"]}
+        elif form == "double-underscore":
+            line = {"payload__type": env["payloadType"], "payload": env["payload"],
+                    "signatures": env["signatures"]}
+        elif form == "full-width-member":
+            line = {FULL_WIDTH_PAYLOAD_TYPE: env["payloadType"], "payload": env["payload"],
+                    "signatures": env["signatures"]}
+        elif form == "full-width-bundle-member":
+            line = {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+                    FULL_WIDTH_DSSE_ENVELOPE: env}
+        elif form == "long-s-bundle-member":
+            line = {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+                    "d" + LONG_S + LONG_S + "eEnvelope": env}
+        elif form == "bare-statement":
+            line = _renamed(hidden, "PredicateType")
         elif form == "bundle-member":
             line = {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
                     "DsseEnvelope": env}
@@ -833,8 +939,15 @@ SETTLED = {
                           s_args(S.level1, {"--partial": True}), "ACCEPTED", [], ["AR-11"]),
     "level-1-no-repository-id": ("level 1 without the repository's numeric id: optional below "
                                  "level 2, the contract's id is not compared, accepted",
-                                 s_args(S.level1, {"--repository-id": None}), "ACCEPTED", [],
+                                 s_limits(s_args(S.level1, {"--repository-id": None}),
+                                          ["repository not checked by its numeric id"]),
+                                 "ACCEPTED", [],
                                  ["R7"]),
+    "level-1-wrong-repository-id": ("level 1 with a numeric repository id other than the "
+                                    "contract's: when the id is given it is compared at "
+                                    "every level, refused",
+                                    s_args(S.level1, {"--repository-id": "100002"}),
+                                    "REFUSED", ["REPOSITORY_MISMATCH"], ["R7"]),
     "level-2-no-repository-id": ("level 2 without the repository's numeric id: required at "
                                  "level 2, refused",
                                  s_args(lambda fmt: S.level2("public-good", fmt),
@@ -863,6 +976,92 @@ SETTLED = {
                                         "under predicate_type: counted and refused",
                                         h_lookalike("hidden-predicate-type"), "REFUSED",
                                         LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-statement-in-bundle": ("one more line, an exact v0.3 bundle whose envelope's "
+                                      "statement is a FAILED completion spelling its "
+                                      "predicate type predicate_type: counted and refused",
+                                      h_lookalike_statement("bundle", "predicate_type"),
+                                      "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-statement-in-bundle-upper-case": ("one more line, an exact v0.3 bundle whose "
+                                                 "envelope's statement is a FAILED completion "
+                                                 "spelling its predicate type PREDICATETYPE: "
+                                                 "counted and refused",
+                                                 h_lookalike_statement("bundle",
+                                                                       "PREDICATETYPE"),
+                                                 "REFUSED", HIDDEN_COMPLETION_CODES,
+                                                 ["RF-9", "R0", "R1"]),
+    "lookalike-statement-other-payload-type": ("one more line, an envelope of payload type "
+                                               "application/json whose statement is a FAILED "
+                                               "completion spelling its predicate type "
+                                               "PredicateType: counted and refused",
+                                               h_lookalike_statement("other-payload-type",
+                                                                     "PredicateType"),
+                                               "REFUSED", HIDDEN_COMPLETION_CODES,
+                                               ["RF-9", "R0", "R1"]),
+    "lookalike-statement-in-envelope": ("one more line, the exact in-toto envelope whose "
+                                        "statement is a FAILED completion spelling its "
+                                        "predicate type predicate_type: counted and refused",
+                                        h_lookalike_statement("envelope", "predicate_type"),
+                                        "REFUSED", HIDDEN_COMPLETION_CODES,
+                                        ["RF-9", "R0", "R1"]),
+    "lookalike-long-s-bundle-member": ("one more line, a FAILED acceptance in a bundle whose "
+                                       "envelope member is spelled with two long s letters "
+                                       "(written as JSON escapes), which Unicode case folding "
+                                       "makes dsseEnvelope: counted and refused",
+                                       h_lookalike("long-s-bundle-member"), "REFUSED",
+                                       LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-long-s-signatures": ("one more line, a FAILED acceptance in an envelope whose "
+                                    "signatures member alone is spelled with a long s: "
+                                    "counted and refused",
+                                    h_lookalike("long-s-signatures"), "REFUSED",
+                                    LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-upper-snake-members": ("one more line, a FAILED acceptance in an envelope whose "
+                                      "members are spelled PAYLOAD_TYPE, PAYLOAD and "
+                                      "SIGNATURES: counted and refused",
+                                      h_lookalike("upper-snake-members"), "REFUSED",
+                                      LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-double-underscore": ("one more line, a FAILED acceptance in an envelope whose "
+                                    "payload type member is spelled payload__type: counted "
+                                    "and refused", h_lookalike("double-underscore"),
+                                    "REFUSED", LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-full-width-member": ("one more line, a FAILED acceptance in an envelope whose "
+                                    "payload type member is spelled in full-width letters "
+                                    "(written as JSON escapes), which compatibility "
+                                    "normalisation makes payloadType: counted and refused",
+                                    h_lookalike("full-width-member"), "REFUSED",
+                                    LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-full-width-bundle-member": ("one more line, a FAILED acceptance in a bundle whose "
+                                           "envelope member is spelled in full-width letters "
+                                           "(written as JSON escapes): only compatibility "
+                                           "normalisation makes it dsseEnvelope; counted and "
+                                           "refused", h_lookalike("full-width-bundle-member"),
+                                           "REFUSED", LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+    "lookalike-bare-statement": ("one more line, a bare FAILED acceptance spelling its "
+                                 "predicate type PredicateType: counted and refused",
+                                 h_lookalike("bare-statement"), "REFUSED", LOOKALIKE_CODES,
+                                 ["RF-9", "R0", "R1"]),
+    "lookalike-kelvin-sign-not-a-carrier": ("one more line, an unknown statement in the exact "
+                                            "envelope with a member spelled with the Kelvin "
+                                            "sign (written as a JSON escape): it folds to k, "
+                                            "no carrier name has one, so the line is ignored",
+                                            h_lookalike_kelvin, "ACCEPTED", [], ["RF-9"]),
+    "two-completions": ("the completion line written twice: two completions, so the receipt "
+                        "has no single reading, and no rule but R0 and R1 is run",
+                        h_line_again(2), "REFUSED", ["STATEMENT_INVALID"], ["RF-11", "R0"]),
+    "two-enrollments": ("the enrollment line written twice: two enrollments, so the receipt "
+                        "has no single reading, and no rule but R0 and R1 is run",
+                        h_line_again(1), "REFUSED", ["STATEMENT_INVALID"], ["RF-11", "R0"]),
+    "no-carrier-object": ("one more line, a strict JSON object with no carrier member: "
+                          "refused, never ignored", h_extra_line('{"hello":1}'), "REFUSED",
+                          ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "no-carrier-empty-object": ("one more line, the empty JSON object: refused, never ignored",
+                                h_extra_line("{}"), "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "no-carrier-hyphenated-names": ("one more line whose member names are hyphenated "
+                                    "(dsse-envelope, predicate-type): no reader takes them "
+                                    "for carrier members, so the line has no carrier and is "
+                                    "refused, never ignored",
+                                    h_extra_line('{"dsse-envelope":{"payload-type":"x"},'
+                                                 '"predicate-type":"x"}'),
+                                    "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
     "completion-failed-own-code": ("the completion failed and the plane's acceptance names "
                                    "another code only: the verdict still carries "
                                    "COMPLETION_FAILED, which is the verifier's own",
@@ -967,6 +1166,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
             "args": args}
     if built.get("display") is True:   # the runner also holds the text report to its contract
         entry["display"] = True
+    if built.get("limits"):             # lines the report's limits list must hold
+        entry["expect"]["limits"] = list(built["limits"])
     return entry
 
 

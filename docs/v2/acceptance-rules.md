@@ -8,7 +8,9 @@ same rules and codes; [`tests/test_v2_verdict.py`](../../tests/test_v2_verdict.p
 verdict.
 
 The plane runs every rule before it signs an acceptance summary. A verifier holding a
-receipt runs every rule too. Each rule is a pure function over parsed statements and
+receipt runs every rule too, except on a receipt with no single reading (no completion, or
+two statements of one known kind), where only R0 and R1 run and the others are reported not
+run ([receipt file](receipt-file.md#lines)). Each rule is a pure function over parsed statements and
 explicit inputs; none reads a clock, a file or the network. No rule raises on any JSON
 value: an attacker chooses the shape of what reaches a verifier. A verifier MUST refuse a
 malformed statement, contract text or revocation list with a reason code and MUST NOT fail
@@ -181,7 +183,8 @@ build server, so it never carries a block R21 accepts.
 
 **A contract with `requireEnforcement` true is therefore unsatisfiable at level 2 for now:**
 every level-2 completion under it is refused with `ENFORCEMENT_EVIDENCE_MISSING`. An operator
-who wants both runtime enforcement and build-server receipts uses two contracts or chooses one.
+who wants both runtime enforcement and build-server receipts uses a contract for each or
+chooses one.
 
 **Future work: enforcement at level 2.** The target design is a gate-signed enforcement
 statement for the same tree, with its enrollment line, named by the level-2 acceptance and
@@ -190,8 +193,8 @@ judged by R21. Its known problems, which keep it out of this version:
 - Trees made by the platform for pull requests and merge queues (the test-merge commit's
   tree, a merge-queue tree) are never produced in an enforced session: no gate watched an
   agent make them, so no gate statement can be for that tree.
-- Enforcement is never stronger than the gate's own level. A receipt would carry two levels,
-  the build server's for the checks and the gate's for the session, and every screen and
+- Enforcement is never stronger than the gate's own level. A receipt would carry a level for
+  each, the build server's for the checks and the gate's for the session, and every screen and
   verdict would have to show both, or an early-warning session could pass for a level-2 one.
 - Human and fork commits cannot carry it: a person working without an agent session, or a
   contributor from a fork, has no gate the plane enrolled.
@@ -254,7 +257,7 @@ The 1.0-draft reader (`ztip.chain`) checks that a bundle is internally consisten
 never an acceptance verifier. Its known gaps, pinned as they are in
 [`tests/test_legacy_acceptance_gaps.py`](../../tests/test_legacy_acceptance_gaps.py), are
 closed here: a pass answering no required check (R13); a pass with a failed check (R15);
-two different receipts for one tree (R23); evidence that does not match its digest (R25); a
+different receipts for one tree (R23); evidence that does not match its digest (R25); a
 receipt outside its time window (R18, R19); a receipt naming records that are not there or
 actors other than the bound ones (R7, R22); members outside the seal (DSSE signs exact
 bytes, R2). Authorization records leave the receipt: inside it, their job is done by R7, R18

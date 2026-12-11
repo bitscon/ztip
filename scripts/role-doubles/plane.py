@@ -13,6 +13,7 @@ signed enrollment line otherwise. It signs with the published test key it is giv
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -25,7 +26,8 @@ import common as C
 import edwards
 
 FAULTS = ("sign-everything-passed", "nonce-reusable", "enroll-any-key", "no-proof-check",
-          "current-contract-last", "no-own-completion-failed")
+          "current-contract-last", "no-own-completion-failed", "enroll-widened",
+          "enroll-longer-validity")
 LEVELS = {"early-warning": "ZTIP_COMPLETION_EARLY_WARNING",
           "level-1": "ZTIP_COMPLETION_LEVEL_1"}
 
@@ -107,7 +109,16 @@ def enroll(request: dict, base: Path, fault: str | None) -> int:
         if proof is None or not edwards.verify(public, base64.b64decode(proof),
                                                request["challenge"].encode()):
             return C.refuse("PROOF_OF_POSSESSION_MISSING")
-    print(C.signed_line(request["draft"], C.secret(base / request["signingKey"])))
+    draft = copy.deepcopy(request["draft"])
+    if fault == "enroll-widened":
+        # A ceiling and repositories the request did not ask for, which the enrollment
+        # schema does not allow either.
+        draft["predicate"]["ceiling"] = "level-2"
+        draft["predicate"]["repositories"] = ["*"]
+    elif fault == "enroll-longer-validity":
+        # Schema-valid, but a validity window other than the request's.
+        draft["predicate"]["validUntil"] = "2027-05-19T09:00:00Z"
+    print(C.signed_line(draft, C.secret(base / request["signingKey"])))
     return 0
 
 

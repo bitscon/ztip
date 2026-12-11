@@ -64,19 +64,23 @@ def test_no_named_breakage_is_open():
 
 
 #: The breakages of the reference that CONFORMANCE.md names: each must be a mutant.
-SIXTEEN = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
-           "first-signature-only", "last-signature-only", "unescaped-display",
-           "certificate-payload-check-off", "current-contract-last-listed",
-           "no-own-completion-failed", "plane-codes-unfiltered", "unsorted-codes",
-           "non-finite-numbers-read", "partial-turns-pass-into-partial",
-           "lookalike-carriers-ignored", "small-order-keys-loaded", "exit-zero-on-refused")
+NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
+         "first-signature-only", "last-signature-only", "unescaped-display",
+         "certificate-payload-check-off", "current-contract-last-listed",
+         "no-own-completion-failed", "plane-codes-unfiltered", "unsorted-codes",
+         "non-finite-numbers-read", "partial-turns-pass-into-partial",
+         "lookalike-carriers-ignored", "small-order-keys-loaded", "exit-zero-on-refused",
+         "decoded-statement-names-unchecked", "lookalike-ascii-lower-only",
+         "lookalike-no-compatibility-normalisation", "loose-statement-not-counted",
+         "judged-id-ignored-below-level-2", "limits-line-dropped", "no-carrier-line-ignored",
+         "every-rule-runs-without-one-reading")
 
 
 def test_every_named_breakage_is_a_mutant_with_a_proof():
     names = {m.name for m in M.MUTANTS}
-    assert len(SIXTEEN) == 16
-    assert [n for n in SIXTEEN if n not in names] == []
-    assert set(SIXTEEN) == set(M.NAMED)
+    assert len(NAMED) == 24
+    assert [n for n in NAMED if n not in names] == []
+    assert set(NAMED) == set(M.NAMED)
 
 
 def test_every_mutant_says_which_identifiers_it_shows():

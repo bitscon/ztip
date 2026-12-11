@@ -5,6 +5,15 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Look-alike names, lines with no carrier, one reading.** Member names are compared
+  after compatibility normalisation (NFKC) and full Unicode case folding, without
+  underscores, wherever they are: in the line, in a bundle's envelope, and in a statement
+  decoded from any envelope, whether or not it also has an exact `predicateType` (RF-9). A
+  strict JSON object with no carrier is refused (RF-10). A receipt with no completion, or
+  two statements of one known kind, is refused by R0 and R1 alone; no other rule runs on it
+  (RF-11). The conformance runner checks the `limits` lines a vector names, judges a
+  plane's enrollment against the schema and the request's draft, and is itself a child
+  subreaper, so a process survives neither its vector nor a killed watcher.
 - **Conformance suite.** Every normative statement in `docs/v2` has an identifier (BCP 14
   key words in capitals only; the numbered rules under their rule ids), and
   `docs/v2/conformance-index.json` maps each to its location, rules, reason codes, the
@@ -14,7 +23,7 @@ reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until
   conformance` runs another implementation over every normative vector. `CONFORMANCE.md`
   says what it means to conform as an issuer, a plane and a verifier (the 1.0-draft part
   stays, marked legacy). The workflow pins its actions by commit and runs offline.
-- **Fifth review (verifier).** No receipt reaches the internal-error path: every lookup
+- **Verifier: no internal error from a receipt.** No receipt reaches the internal-error path: every lookup
   keyed by a value read from an input goes through one guard, and a structural test finds
   any that does not; no behaviour depends on a docstring or an assert (`python -OO` runs
   the command's tests and every vector); runs of spaces are shown, every printed value is
@@ -22,7 +31,7 @@ reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until
   exits 5; an acceptance dated after the verifier's clock plus the skew is refused
   (`TIME_INVALID`, R23) and never decides; mixed-order keys are a stated limit and an
   issuer duty (prime-order keys, proof of possession at enrollment).
-- **Fourth review (verifier).** Nothing a receipt, contract, list, certificate or file
+- **Verifier: hostile input and exit codes.** Nothing a receipt, contract, list, certificate or file
   name controls reaches the terminal unescaped (one output function; the verdict is the
   last line, alone); a hostile certificate is a coded refusal, and any unexpected error is
   the fixed internal-error result (exit 5, JSON under `--json`, traceback only with
@@ -45,13 +54,13 @@ reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until
   explicit trust anchors (the plane's acceptance key pinned by its id, the plane id, the
   judged repository, the contracts, the revocation list) and prints the verdict, level,
   route, covered window, every rule and everything not checked, or JSON; exit codes 0 to 4
-  (0 to 5 since the fourth review).
+  (0 to 5 once the internal-error exit was added).
   The signature rules R2, R3 and R22.signature are real: Ed25519 over DSSE with the
   `cryptography` package (the one runtime dependency), roles per line, multi-signature
   envelopes; a plane-signed revocation list (`.../ztip/revocations/v1`); the level-2
   public-good route verified by the optional Sigstore library (`ztip[sigstore]`); the
   GitHub route reported as not checked until a timestamp-capable helper exists.
-- **Third review.** R21 refuses an enforcement block from an issuer that is not a gate,
+- **Carriers, bindings and enforcement.** R21 refuses an enforcement block from an issuer that is not a gate,
   so a contract requiring runtime enforcement is unsatisfiable at level 2 for now (target
   design recorded as future work); every carrier a standard in-toto or Sigstore reader
   recognises is read and its statements counted, and a statement in anything but the exact

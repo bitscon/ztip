@@ -103,3 +103,38 @@ def test_the_check_runs_in_the_index_check(copy, monkeypatch):
     monkeypatch.setattr(CI, "CONFORMANCE_MD", copy / "CONFORMANCE.md")
     _, problems = CI.build(docs=copy / "docs" / "v2")
     assert any("8192" in str(p) for p in problems)
+
+
+#: Number forms the check reads besides plain digits and number words: long numbers
+#: that are not digests, decimals that are not versions, ordinals, small count words
+#: before a counted noun, and numbers in code spans.
+ADDED = [
+    ("A receipt is at most 16777216 bytes.", "16777216"),
+    ("A receipt is at most 10000000 lines.", "10000000"),
+    ("A list is at most 1.5 MiB.", "1.5"),
+    ("A list is at most 9.0 lines.", "9.0"),
+    ("The 65th level of nesting is read.", "65th"),
+    ("Run it with `--jobs 17` at most.", "17"),
+    ("Three statements are read in one line.", "Three"),
+]
+
+
+@pytest.mark.parametrize("sentence,token", ADDED)
+def test_an_added_number_in_another_form_fails_the_check(copy, sentence, token):
+    path = copy / "docs" / "v2" / "witness-v1.md"
+    path.write_text(path.read_text("utf-8") + "\n" + sentence + "\n", "utf-8")
+    assert any(repr(token) in str(p) for p in _problems(copy)), sentence
+
+
+def test_a_small_count_word_changed_before_its_noun_fails_the_check(copy):
+    _edit(copy / "docs" / "v2" / "receipt-file.md", "**Two statements of one known kind",
+          "**Three statements of one known kind")
+    assert any("Three" in str(p) and "DUPLICATE" in str(p) for p in _problems(copy))
+
+
+@pytest.mark.parametrize("text", ["a digest such as 3f786850e387550fdab836ed7e6dc881de23001b",
+                                  "the version v1.0.2 of DSSE", "Python 3.12 or later"])
+def test_digests_and_versions_are_still_not_numbers(copy, text):
+    path = copy / "docs" / "v2" / "witness-v1.md"
+    path.write_text(path.read_text("utf-8") + "\nThis names " + text + ".\n", "utf-8")
+    assert [str(p) for p in _problems(copy)] == []

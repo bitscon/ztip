@@ -22,7 +22,9 @@ testable are in ``docs/v2/conformance.md``.
 Every run is bounded: it starts in a session of its own, its standard output and
 standard error are read as they come with a cap each, and the whole session is
 killed when it exceeds a cap, when it outlives its timeout, and when it has
-exited (so nothing it started outlives it). The whole runner run has a deadline.
+exited. The runner is a child subreaper (Linux), so a process the implementation
+started is still found and killed when the implementation kills or stops its
+process watcher. The whole runner run has a deadline.
 
 Exit codes: 0 every case that ran passed, and at least one ran; 1 a case
 differed; 2 bad input; 5 internal error.
@@ -38,6 +40,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -148,6 +151,92 @@ def _kill_session(pid: int) -> None:
             continue
 
 
+#: Linux prctl option that makes a process the subreaper of its orphaned descendants.
+PR_SET_CHILD_SUBREAPER = 36
+_REAPER_LOCK = threading.Lock()
+_REAPER: list = []          # [True] once this process is a child subreaper, [False] if it cannot be
+_WATCHERS: set = set()      # the watchers of the runs in flight
+
+
+def _become_subreaper() -> bool:
+    """Make this process (the runner) a child subreaper, once: a process the
+    implementation started becomes the runner's child when the watcher above it is
+    killed, so the runner can still find and kill it."""
+    with _REAPER_LOCK:
+        if not _REAPER:
+            try:
+                import ctypes
+                libc = ctypes.CDLL(None, use_errno=True)
+                _REAPER.append(libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0)
+            except Exception:
+                _REAPER.append(False)
+        return _REAPER[0]
+
+
+def _children_table() -> dict:
+    """pid -> (parent pid, state) of every process, from /proc ({} without /proc)."""
+    table = {}
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return table
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat", "rb") as f:
+                fields = f.read().rsplit(b")", 1)[-1].split()
+            table[int(name)] = (int(fields[1]), fields[0])
+        except (OSError, IndexError, ValueError):
+            continue
+    return table
+
+
+def _own_children() -> set:
+    me = os.getpid()
+    return {pid for pid, (parent, _) in _children_table().items() if parent == me}
+
+
+def _sweep(before: set) -> int:
+    """Kill every process that became this runner's child during a run (an orphan the
+    runner reaps as subreaper: something the implementation started after the watcher
+    above it died) and everything under it; reap them. ``before`` holds the children
+    that were there when the run began; the watchers of runs in flight are left alone.
+    Returns how many were found still running."""
+    me = os.getpid()
+    found: set = set()
+    for _ in range(200):
+        with _REAPER_LOCK:
+            keep = before | _WATCHERS
+            table = _children_table()
+            mine = {pid for pid, (parent, _) in table.items()
+                    if parent == me and pid not in keep}
+            tree = set(mine)
+            frontier = list(mine)
+            while frontier:
+                parent = frontier.pop()
+                for pid, (ppid, _) in table.items():
+                    if ppid == parent and pid not in tree:
+                        tree.add(pid)
+                        frontier.append(pid)
+            alive = {pid for pid in tree if table[pid][1] != b"Z"}
+            found |= alive
+            for pid in alive:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+            for pid in mine:
+                try:
+                    os.waitpid(pid, os.WNOHANG)
+                except ChildProcessError:
+                    pass
+        if not tree:
+            break
+        time.sleep(0.01)
+    return len(found)
+
+
 def _stop_run(proc: subprocess.Popen) -> None:
     """Ask the run's watcher to kill everything the run started (it is their
     subreaper, so it also finds what left the group or the session), give it
@@ -208,17 +297,23 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         if timeout <= 0:
             return Outcome(None, b"", b"", "not run: the run's total time ran out")
     status_r, status_w = os.pipe()
+    reaper = _become_subreaper()
     try:
-        proc = subprocess.Popen([sys.executable, "-I", "-S", str(WATCHER), str(status_w),
-                                 *command], cwd=cwd, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                start_new_session=True, close_fds=True, pass_fds=(status_w,))
+        with _REAPER_LOCK:
+            before = _own_children() if reaper else set()
+            proc = subprocess.Popen([sys.executable, "-I", "-S", str(WATCHER), str(status_w),
+                                     *command], cwd=cwd, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    start_new_session=True, close_fds=True,
+                                    pass_fds=(status_w,))
+            _WATCHERS.add(proc.pid)
     except OSError as exc:
         os.close(status_r)
         os.close(status_w)
         return Outcome(None, b"", b"", "the implementation could not be started: "
                                        f"{exc.strerror or exc}")
     os.close(status_w)
+    swept = 0
     ends = time.monotonic() + timeout
     caps = {proc.stdout: max_stdout, proc.stderr: max_stderr}
     names = {proc.stdout: "standard output", proc.stderr: "standard error"}
@@ -238,8 +333,11 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
                 break
             if not killed and _exited(proc.pid):
                 # The watcher has exited, so the command has, and the watcher has
-                # killed whatever it left running; the pipes then close.
+                # killed whatever it left running; the pipes then close. When the
+                # watcher was killed instead, what it left is the runner's now.
                 _kill_session(proc.pid)
+                if reaper:
+                    swept += _sweep(before)
                 killed = True
             for key, _ in sel.select(timeout=min(left, 0.2)):
                 stream = key.fileobj
@@ -270,6 +368,8 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
                 break
             time.sleep(0.01)
     _kill_session(proc.pid)
+    if reaper:
+        swept += _sweep(before)
     for stream in (proc.stdout, proc.stderr):
         try:
             stream.close()
@@ -279,6 +379,8 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:   # cannot happen after SIGKILL; never wait forever
         pass
+    with _REAPER_LOCK:
+        _WATCHERS.discard(proc.pid)
     status = _status(status_r)
     code = status.get("code")
     if not problem:
@@ -287,6 +389,9 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         elif status.get("escaped"):
             problem = (f"{len(status['escaped'])} process(es) it started left the run's "
                        "process group or session and were still running: killed")
+        elif swept:
+            problem = (f"{swept} process(es) it started outlived the run's process watcher "
+                       "and were still running: killed")
         elif not isinstance(code, int) or isinstance(code, bool):
             problem = "the run's process watcher gave no exit status"
     return Outcome(None if problem else code, bytes(got[proc.stdout]),
@@ -337,6 +442,11 @@ def load_manifest(folder: Path) -> list[dict]:
             if not member(expect["verdict"], EXIT_OF) or not isinstance(expect["codes"], list) \
                     or expect["codes"] != sorted(set(expect["codes"])):
                 raise ValueError(f"vector {vector['id']}: the expected codes are not a sorted set")
+            limits = expect.get("limits", [])
+            if not isinstance(limits, list) or not all(isinstance(x, str) and x
+                                                       for x in limits):
+                raise ValueError(f"vector {vector['id']}: the expected limits are not a list "
+                                 "of lines")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise BadInput(f"{path} is not a vector manifest ({type(exc).__name__}: {exc})")
     return vectors
@@ -365,6 +475,21 @@ def parse_report(out: bytes) -> tuple[str | None, list | None, str]:
         return (verdict if isinstance(verdict, str) else None), None, \
             "the JSON object has no verdict word and list of codes"
     return verdict, codes, ""
+
+
+def limits_problem(out: bytes, wanted: list) -> bool:
+    """Whether the report's ``limits`` list leaves out a line the vector names: each
+    named line must begin an entry of that list of strings."""
+    if not wanted:
+        return False
+    try:
+        limits = jsonio.loads(out).get("limits")
+    except (jsonio.JSONFormatError, ValueError, RecursionError, UnicodeDecodeError,
+            AttributeError):
+        return True
+    if not isinstance(limits, list) or not all(isinstance(x, str) for x in limits):
+        return True
+    return not all(any(x.startswith(line) for x in limits) for line in wanted)
 
 
 def display_problem(text: bytes, verdict: str) -> str:
@@ -405,6 +530,8 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
         problems.append("codes" if sorted(got[1]) != sorted(expected[1]) else "codes order")
     if got[2] != expected[2]:
         problems.append("exit code")
+    if limits_problem(done.stdout, vector["expect"].get("limits", [])):
+        problems.append("limits")
     if problems:
         return Result(vector["id"], route, expected, got, "differs: " + ", ".join(problems))
     if vector.get("display") is True:

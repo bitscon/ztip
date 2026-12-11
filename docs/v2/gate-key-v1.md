@@ -55,8 +55,8 @@ MUST refuse one wherever a key is loaded or named. [GK-2] With a small-order key
 identity point's encoding, for one), the signature made of the identity's encoding and 32
 zero bytes verifies for any message under RFC 8032's check, and common Ed25519 libraries
 accept such a key; a non-canonical encoding (a y coordinate at or above 2^255 - 19, or
-x = 0 with the sign bit set) names a point that has another encoding, so two key ids would
-stand for one key. The refused encodings are a fixed table, not curve arithmetic:
+x = 0 with the sign bit set) names a point that has another encoding, so a second key id would
+stand for the same key. The refused encodings are a fixed table, not curve arithmetic:
 [`ztip/v2/keys.py`](../../ztip/v2/keys.py) lists the eight small-order encodings (with its
 sources) and enumerates every non-canonical one. A plane-signed enrollment that names one
 is refused `KEY_INVALID` (R2) and the key is never used; a revocation list that names one by

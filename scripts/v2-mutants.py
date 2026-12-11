@@ -82,7 +82,12 @@ NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "certificate-payload-check-off", "current-contract-last-listed",
          "no-own-completion-failed", "plane-codes-unfiltered", "unsorted-codes",
          "non-finite-numbers-read", "partial-turns-pass-into-partial",
-         "lookalike-carriers-ignored", "small-order-keys-loaded", "exit-zero-on-refused")
+         "lookalike-carriers-ignored", "small-order-keys-loaded", "exit-zero-on-refused",
+         "decoded-statement-names-unchecked", "lookalike-ascii-lower-only",
+         "lookalike-no-compatibility-normalisation",
+         "loose-statement-not-counted", "judged-id-ignored-below-level-2",
+         "limits-line-dropped", "no-carrier-line-ignored",
+         "every-rule-runs-without-one-reading")
 
 BREAKAGES = (
     Mutant("keep-duplicate-members",
@@ -197,6 +202,71 @@ BREAKAGES = (
            "EXIT_CODES = {ACCEPTED: EXIT_ACCEPTED, REFUSED: EXIT_REFUSED,",
            "EXIT_CODES = {ACCEPTED: EXIT_ACCEPTED, REFUSED: EXIT_ACCEPTED,",
            _refuse("subject-mismatch"), ("VF-2",)),
+    Mutant("decoded-statement-names-unchecked",
+           "the member names of a decoded payload are checked for look-alikes only when it "
+           "already has an exact predicateType, so a statement that spells it only as a "
+           "look-alike hides in a bundle or an envelope of another payload type",
+           "ztip/v2/receipt.py",
+           "    decoded = carrier.decoded if isinstance(carrier.decoded, dict) else {}\n",
+           "    decoded = carrier.statement if isinstance(carrier.statement, dict) else {}\n",
+           _both("lookalike-statement-in-bundle")
+           + _both("lookalike-statement-in-bundle-upper-case")
+           + _both("lookalike-statement-other-payload-type")
+           + _both("lookalike-statement-in-envelope"), ("RF-9",)),
+    Mutant("lookalike-ascii-lower-only",
+           "member names are compared in ASCII lower case only, without Unicode case "
+           "folding or compatibility normalisation",
+           "ztip/v2/receipt.py",
+           "    folded = unicodedata.normalize(\"NFKC\", unicodedata.normalize(\"NFKC\", "
+           "name).casefold())\n",
+           "    folded = name.lower()\n",
+           _both("lookalike-long-s-bundle-member") + _both("lookalike-full-width-bundle-member"),
+           ("RF-9",)),
+    Mutant("lookalike-no-compatibility-normalisation",
+           "member names are case folded but not compatibility normalised (NFKC), so "
+           "full-width spellings are not look-alikes",
+           "ztip/v2/receipt.py",
+           "    folded = unicodedata.normalize(\"NFKC\", unicodedata.normalize(\"NFKC\", "
+           "name).casefold())\n",
+           "    folded = name.casefold()\n",
+           _both("lookalike-full-width-bundle-member"), ("RF-9",)),
+    Mutant("loose-statement-not-counted",
+           "a statement only a reader of look-alike names finds in a carrier is not counted",
+           "ztip/v2/receipt.py",
+           "        return tuple(s for s in (self.statement, self.loose_statement) "
+           "if s is not None)\n",
+           "        return tuple(s for s in (self.statement,) if s is not None)\n",
+           _both("lookalike-statement-in-bundle")
+           + _both("lookalike-statement-other-payload-type"), ("RF-9", "R0")),
+    Mutant("judged-id-ignored-below-level-2",
+           "below level 2 the judged numeric repository id is not compared even when given",
+           "ztip/v2/rules.py",
+           "                and (repository.id is not None or level == LEVEL_2):\n",
+           "                and (level == LEVEL_2):\n",
+           _both("level-1-wrong-repository-id"), ("R7",)),
+    Mutant("limits-line-dropped",
+           "the report does not say that the repository was not checked by its numeric id",
+           "ztip/v2/verify.py",
+           "    if isinstance(repository, JudgedRepository) and repository.id is None \\\n",
+           "    if False and isinstance(repository, JudgedRepository) and repository.id is None \\\n",
+           _both("level-1-no-repository-id"), ("R7",)),
+    Mutant("no-carrier-line-ignored",
+           "a strict JSON object with no carrier member is ignored instead of refused",
+           "ztip/v2/receipt.py",
+           "    if not carriers:\n"
+           "        return Line(number, raw, digest, obj, None, None,\n",
+           "    if not carriers:\n"
+           "        return Line(number, raw, digest, obj, None, None, (), (), foreign=True)\n"
+           "        return Line(number, raw, digest, obj, None, None,\n",
+           _both("no-carrier-object") + _both("no-carrier-empty-object")
+           + _both("no-carrier-hyphenated-names"), ("RF-10",)),
+    Mutant("every-rule-runs-without-one-reading",
+           "every rule still runs on a receipt with no single reading (no completion, or a "
+           "known kind doubled), and adds its codes",
+           "ztip/v2/verdict.py",
+           "    if ctx.receipt.kind_problems:\n",
+           "    if False:\n",
+           _both("two-completions") + _both("two-enrollments"), ("RF-11",)),
 )
 
 #: One breakage for each other identifier marked "shown by vectors".

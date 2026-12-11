@@ -68,6 +68,8 @@ FAULTS = [
     ("plane", "no-proof-check", {"enroll-no-proof", "enroll-bad-proof"}),
     ("plane", "current-contract-last", {"current-contract-sha1"}),
     ("plane", "no-own-completion-failed", {"refuse-completion-failed-sha1"}),
+    ("plane", "enroll-widened", {"enroll-valid"}),
+    ("plane", "enroll-longer-validity", {"enroll-valid"}),
     ("issuer", "ignore-ceiling", {"refuse-over-ceiling-sha1"}),
     ("issuer", "ignore-clean-copy", {"refuse-not-clean-copy-sha1"}),
     ("issuer", "trust-tree-definitions", {"refuse-definition-from-tree-sha1"}),

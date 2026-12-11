@@ -43,12 +43,26 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
   statements inside, whatever the wrapper: a statement whose predicate type is a known ZTIP
   kind counts toward "at most one of each kind", and an in-toto statement in any carrier but
   the one exact form is refused (`ENVELOPE_INVALID`, R1), never ignored, because another
-  reader would count it. Only a line that cannot be decoded into any in-toto statement, by
-  any of those carriers, is ignored; R1 still refuses it unless it is one strict JSON
-  object.
+  reader would count it. Only a line that holds a carrier but cannot be decoded into any
+  in-toto statement, by any of those carriers, is ignored (an envelope of another kind, a
+  bundle whose envelope holds no statement).
+- **A line with no carrier is refused.** A line holds a carrier when it has a `payloadType`,
+  `payload` or `signatures` member, a `dsseEnvelope` member whose value is an object, a
+  `predicateType` member whose value is a string, or a look-alike member name (below). A
+  verifier MUST refuse a line that is one strict JSON object and holds no carrier (`{}`,
+  `{"hello":1}`, a `dsseEnvelope` that is not an object, or names no reader takes for carrier
+  members, such as `dsse-envelope` or `predicate-type`) with `ENVELOPE_INVALID` (R1), as it
+  refuses a line that is not one strict JSON object. [RF-10] Vectors `settled-no-carrier-*`.
 - **Two statements of one known kind are refused** (`STATEMENT_INVALID`, R0), in one line or
   in two. A receipt holds at most one enrollment, exactly one completion, at most one witness
-  and at most one acceptance; a verifier never chooses between two.
+  and at most one acceptance; a verifier never chooses between two. A receipt that holds
+  no completion, or two statements of one known kind, has no single reading to judge: a
+  verifier MUST refuse it with the codes of R0 and R1 only (`STATEMENT_INVALID`, and
+  `ENVELOPE_INVALID` when a line is refused), and MUST NOT run the other rules on it; they
+  are reported not run. [RF-11] So two copies of a passing completion give
+  `STATEMENT_INVALID` alone, and a hidden statement under a look-alike name gives
+  `ENVELOPE_INVALID` and `STATEMENT_INVALID`. Vectors `settled-two-completions-*`,
+  `settled-two-enrollments-*` and `settled-lookalike-*`.
 - **Known-kind lines the binding does not use are refused** (`STATEMENT_INVALID`, R0): an
   enrollment line unless the completion's binding is `plane-enrollment`, a witness line
   unless it is `plane-witnessed`. So a level-2 receipt carries no enrollment line, a
@@ -82,14 +96,23 @@ type in another letter case, or with white space around it, counts as the kind i
 | A line that is not strict JSON (duplicate member names, a lone surrogate) but that a lenient JSON reader reads | the line is refused (R1), and a statement a lenient reader would find in it still counts |
 | A line, a bundle's envelope or a decoded statement with a look-alike member name (below) | readers that compare member names without letter case, or that also take snake_case names as protocol buffer readers do, read it as the member it looks like |
 
-A member name that equals `dsseEnvelope`, `payload`, `payloadType`, `signatures` or
-`predicateType` once letter case and underscores are set aside, but is not spelled exactly
-so (`PayloadType`, `DsseEnvelope`, `dsse_envelope`, `payload_type`, `predicate_type`), is a
-look-alike. A verifier MUST refuse a line that holds a look-alike member name, in the line
-itself, in a bundle's envelope or in a decoded statement, with `ENVELOPE_INVALID` whatever
-else the line holds, and MUST count every statement a reader of look-alike names would find
-in it toward "two of one kind" (R0, R1). [RF-9] So no statement can hide under another
-spelling: vectors `settled-lookalike-*`.
+A member name is compared with `dsseEnvelope`, `payload`, `payloadType`, `signatures` and
+`predicateType` after compatibility normalisation (Unicode NFKC), full Unicode case folding
+(as for RF-4), compatibility normalisation again, and with every underscore removed. A name
+that then equals one of those names but is not spelled exactly so is a look-alike:
+`PayloadType`, `DsseEnvelope`, `PREDICATETYPE`, `dsse_envelope`, `payload__type`,
+`PAYLOAD_TYPE`, `predicate_type`, a name with the long s (U+017F) or the sharp s (U+00DF) for
+`s` or `ss`, or one written in full-width letters. Hyphens, spaces and dots are not set
+aside: `dsse-envelope` is not a look-alike, and a line holding only such names has no
+carrier (RF-10). The Kelvin sign folds to `k`, which no carrier name has. A verifier MUST
+refuse a line that holds a look-alike member name, in the line itself, in a bundle's
+envelope or in a statement decoded from any envelope's payload (whatever the payload type
+or the bundle's media type, and whether or not that statement also has an exact
+`predicateType`), with `ENVELOPE_INVALID` whatever else the line holds, and MUST count every
+statement a reader of look-alike names would find in it toward "two of one kind" (R0, R1).
+[RF-9] So no statement can hide under another spelling: vectors `settled-lookalike-*`, and
+`settled-lookalike-kelvin-sign-not-a-carrier-*` for a name that folds but makes no carrier
+name.
 
 ## Base64
 

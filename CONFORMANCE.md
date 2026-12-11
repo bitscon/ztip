@@ -87,6 +87,14 @@ failed on every proof of every mutant.
 | member names in another letter case or snake_case are not seen as carrier members, so a statement under them is ignored | `lookalike-carriers-ignored` | `settled-lookalike-envelope-members-*`, `settled-lookalike-bundle-member-*`, `settled-lookalike-hidden-bundle-*`, `settled-lookalike-hidden-predicate-type-*` | `RF-9` |
 | small-order and non-canonical Ed25519 keys are loaded like any other | `small-order-keys-loaded` | `refuse-key-invalid-*` | `GK-2` |
 | a REFUSED verdict exits 0 | `exit-zero-on-refused` | `refuse-subject-mismatch-*` | `VF-2` |
+| the member names of a decoded payload are checked for look-alikes only when it already has an exact predicateType, so a statement that spells it only as a look-alike hides in a bundle or an envelope of another payload type | `decoded-statement-names-unchecked` | `settled-lookalike-statement-in-bundle-*`, `settled-lookalike-statement-in-bundle-upper-case-*`, `settled-lookalike-statement-other-payload-type-*`, `settled-lookalike-statement-in-envelope-*` | `RF-9` |
+| member names are compared in ASCII lower case only, without Unicode case folding or compatibility normalisation | `lookalike-ascii-lower-only` | `settled-lookalike-long-s-bundle-member-*`, `settled-lookalike-full-width-bundle-member-*` | `RF-9` |
+| member names are case folded but not compatibility normalised (NFKC), so full-width spellings are not look-alikes | `lookalike-no-compatibility-normalisation` | `settled-lookalike-full-width-bundle-member-*` | `RF-9` |
+| a statement only a reader of look-alike names finds in a carrier is not counted | `loose-statement-not-counted` | `settled-lookalike-statement-in-bundle-*`, `settled-lookalike-statement-other-payload-type-*` | `RF-9`, `R0` |
+| below level 2 the judged numeric repository id is not compared even when given | `judged-id-ignored-below-level-2` | `settled-level-1-wrong-repository-id-*` | `R7` |
+| the report does not say that the repository was not checked by its numeric id | `limits-line-dropped` | `settled-level-1-no-repository-id-*` | `R7` |
+| a strict JSON object with no carrier member is ignored instead of refused | `no-carrier-line-ignored` | `settled-no-carrier-object-*`, `settled-no-carrier-empty-object-*`, `settled-no-carrier-hyphenated-names-*` | `RF-10` |
+| every rule still runs on a receipt with no single reading (no completion, or a known kind doubled), and adds its codes | `every-rule-runs-without-one-reading` | `settled-two-completions-*`, `settled-two-enrollments-*` | `RF-11` |
 <!-- end of generated: mutant table -->
 
 ### What a pass shows, identifier by identifier
@@ -102,6 +110,74 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 <!-- generated: identifier list -->
 | Identifier | Document | Shown by | Evidence |
 |---|---|---|---|
+| `AR-1` | [acceptance-rules.md](docs/v2/acceptance-rules.md#ztip-20-acceptance-rules) | vectors | mutants `unguarded-lookups` |
+| `AR-2` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `accepted-when-both-say-passed` |
+| `AR-3` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `no-own-completion-failed` |
+| `AR-4` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `plane-codes-unfiltered` |
+| `AR-5` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `unsorted-codes` |
+| `AR-6` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `unchecked-is-accepted` |
+| `AR-7` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `partial-ignored` |
+| `AR-11` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `partial-turns-pass-into-partial` |
+| `AR-8` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `revocation-only-incomplete` |
+| `AR-9` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `unverified-certificate-partial` |
+| `R0` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `loose-statement-not-counted`, `rule-R0-off` |
+| `R1` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R1-off` |
+| `R2` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R2-off` |
+| `R3` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R3-off` |
+| `R4` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R4-off` |
+| `R5` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R5-off` |
+| `R6` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R6-off` |
+| `R7` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `judged-id-ignored-below-level-2`, `limits-line-dropped`, `rule-R7-off` |
+| `R8` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R8-off` |
+| `R9` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R9-off` |
+| `R10` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R10-off` |
+| `R11` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R11-off` |
+| `R12` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | not testable | R11 refuses the same receipts with the same code before R12 is reached, so no vector tells an implementation that skips R12 from one that runs it |
+| `R13` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R13-off` |
+| `R14` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R14-off` |
+| `R15` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R15-off` |
+| `R16` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R16-off` |
+| `R17` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R17-off` |
+| `R18` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R18-off` |
+| `R19` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R19-off` |
+| `R20` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R20-off` |
+| `R21` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R21-off` |
+| `R22` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R22-off` |
+| `R22.signature` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | not testable | R2 checks the acceptance line's signatures under the plane acceptance key first and refuses the same receipts with the same code |
+| `R23` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R23-off` |
+| `R24` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | not testable | whether a receipt in the old format was newly shipped is not in the receipt; the verifier is told it, so no vector can carry it |
+| `R25` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R25-off` |
+| `R26` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R26-off` |
+| `R27` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R27-off` |
+| `R28` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R28-off` |
+| `R29` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R29-off` |
+| `R30` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R30-off` |
+| `R31` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R31-off` |
+| `AR-10` | [acceptance-rules.md](docs/v2/acceptance-rules.md#which-contract-version-a-rule-reads) | vectors | mutants `current-contract-last-listed` |
+| `CF-1` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `contract-flag-once` |
+| `CF-2` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `json-codes-renamed` |
+| `CF-3` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `accepted-exits-3` |
+| `CF-4` | [conformance.md](docs/v2/conformance.md#roles-other-than-the-verifier) | harness | cases `plane:accept-early-warning-sha256`, `plane:accept-level-1-sha1`, `plane:current-contract-sha1`, `plane:enroll-bad-proof`, `plane:enroll-mixed-order`, `plane:enroll-no-proof`, `plane:enroll-non-canonical`, `plane:enroll-small-order`, `plane:enroll-valid`, `plane:key-revoked-sha1`, `plane:nonce-expired-sha1`, `plane:nonce-twice-sha1`, `plane:refuse-completion-failed-sha1`, `plane:refuse-level-overclaimed-sha1` |
+| `CF-5` | [conformance.md](docs/v2/conformance.md#roles-other-than-the-verifier) | harness | cases `issuer:refuse-definition-from-tree-sha1`, `issuer:refuse-not-clean-copy-sha1`, `issuer:refuse-over-ceiling-sha1`, `issuer:sign-early-warning-sha256`, `issuer:sign-failed-check-sha1`, `issuer:sign-level-1-sha1` |
+| `GK-1` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-non-canonical`, `plane:enroll-small-order` |
+| `GK-2` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | vectors | mutants `small-order-keys-loaded` |
+| `GK-3` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-mixed-order` |
+| `GK-4` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-bad-proof`, `plane:enroll-no-proof` |
+| `GK-5` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | not testable | a mixed-order key cannot be told from an honest one by any table, and the statement binds only a verifier whose library tests subgroup membership |
+| `RF-1` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `line-digest-of-rewritten-line` |
+| `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `no-carrier-line-ignored` |
+| `RF-11` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `every-rule-runs-without-one-reading` |
+| `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#carriers-a-verifier-recognises) | vectors | mutants `decoded-statement-names-unchecked`, `lookalike-ascii-lower-only`, `lookalike-carriers-ignored`, `lookalike-no-compatibility-normalisation`, `loose-statement-not-counted` |
+| `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `url-safe-base64-refused` |
+| `RF-3` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `keep-duplicate-members` |
+| `RF-4` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `no-case-folding` |
+| `RF-5` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `non-finite-numbers-read` |
+| `RF-6` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `depth-limit-65` |
+| `RF-7` | [receipt-file.md](docs/v2/receipt-file.md#signatures) | vectors | mutants `first-signature-only`, `last-signature-only` |
+| `RF-8` | [receipt-file.md](docs/v2/receipt-file.md#known-limits-with-common-tools) | vectors | mutants `rule-R5-off` |
+| `VF-1` | [verifier.md](docs/v2/verifier.md#output) | vectors | mutants `unescaped-display` |
+| `VF-2` | [verifier.md](docs/v2/verifier.md#exit-codes) | vectors | mutants `exit-zero-on-refused` |
+| `VF-3` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | vectors | mutants `certificate-payload-check-off` |
 <!-- end of generated: identifier list -->
 
 ### Which vectors are normative

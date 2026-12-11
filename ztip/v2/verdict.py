@@ -68,6 +68,12 @@ PARTIAL = "PARTIAL"
 INCOMPLETE = "INCOMPLETE"
 
 #: Not-checked reasons that no caller can waive: the verdict stays INCOMPLETE.
+#: The rules that still run on a receipt with no single reading (RF-11), and why the
+#: others are not run.
+UNREAD_RULES = frozenset({"R0", "R1"})
+NOT_RUN = ("not run: the receipt does not hold exactly one completion and at most one "
+           "statement of each other known kind (R0), so there is no reading to judge")
+NEEDS_ONE_READING = "one-reading"
 BLOCKING = frozenset({certificates.NEEDS_TIMESTAMP_HELPER, certificates.NEEDS_SIGSTORE_LIBRARY,
                       certificates.NEEDS_TRUST_ROOT})
 
@@ -394,6 +400,13 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
     # Every rule's codes, and the verdict's, are in sorted order.
     results = tuple(replace(r, codes=tuple(sorted(set(r.codes))))
                     for r in (_APPLY[rule.id](ctx) for rule in R.RULES))
+    if ctx.receipt.kind_problems:
+        # RF-11: a receipt that does not hold exactly one completion, or holds two
+        # statements of one known kind, has no reading to judge. Only the reader's own
+        # rules (R0, R1) give codes; every other rule is not run.
+        results = tuple(r if r.rule in UNREAD_RULES else
+                        R.RuleResult(r.rule, R.NOT_CHECKED, (), NOT_RUN, NEEDS_ONE_READING)
+                        for r in results)
     counts = Counter(result.rule for result in results)
     if set(counts) != R.RULE_IDS or any(n != 1 for n in counts.values()) \
             or {rule.id for rule in R.RULES} != R.RULE_IDS:

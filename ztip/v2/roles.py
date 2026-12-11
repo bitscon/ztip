@@ -15,7 +15,10 @@ and judges its answer from outside:
   the receipt the case's lines and that acceptance make must get the case's
   verdict, codes and exit code from this package's verifier;
 * ``enroll`` (plane): the plane prints its signed enrollment line for a key it may
-  enroll, or refuses one it may not: exit 1 and a JSON object with ``refused``;
+  enroll, or refuses one it may not: exit 1 and a JSON object with ``refused``. A
+  signed enrollment must verify under the plane's key, match the enrollment schema,
+  and carry the request's gate, plane, key, ceiling, repositories and validity window
+  exactly as its draft gives them;
 * ``issue`` (issuer): the issuer prints its signed completion line, or refuses work
   it may not sign (exit 1, ``refused``). A signed completion must verify under the
   gate key and carry the case's result, and the receipt it makes with the case's
@@ -42,12 +45,30 @@ from .conformance import (BadInput, Deadline, Result, command_for, parse_report,
                           reference_template, run_bounded, show, text_args)
 from .guard import lookup, member
 from .receipt import decode_base64
+from .schema import json_equal, validate
 from .signatures import load_public_key, pae, signed_by
 
 ZTIP = "https://zerotrustintelligence.io/ztip/"
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
 COMMANDS = {"plane": ("accept", "enroll"), "issuer": ("issue",)}
 DECISION = ("verificationResult", "verifiedLevels", "reasonCodes", "currentContract")
+#: What a signed enrollment must carry exactly as the request's draft gives it: the
+#: statement's identity and subject, and the gate, plane, key, ceiling, repositories
+#: and validity window of its predicate.
+ENROLLMENT_FROM_DRAFT = (("_type",), ("predicateType",), ("subject",),
+                         ("predicate", "gate"), ("predicate", "plane"),
+                         ("predicate", "key"), ("predicate", "ceiling"),
+                         ("predicate", "repositories"), ("predicate", "validFrom"),
+                         ("predicate", "validUntil"))
+_ABSENT = object()
+
+
+def _at(doc, path: tuple):
+    for name in path:
+        if not isinstance(doc, dict) or name not in doc:
+            return _ABSENT
+        doc = doc[name]
+    return doc
 
 
 def load_cases(folder: Path) -> list[dict]:
@@ -194,6 +215,16 @@ def _enroll(case, done, folder, work, timeout, deadline):
         key = None
     if key != case["expect"]["publicKey"]:
         return None, "its enrollment does not name the key it was asked to enroll"
+    problems = validate("enrollment", statement)
+    if problems:
+        return None, f"its enrollment does not match the enrollment schema: {show(problems[0], 120)}"
+    request = folder / case["request"]
+    draft = jsonio.loads(request.read_bytes())["draft"]
+    for path in ENROLLMENT_FROM_DRAFT:
+        got, wanted = _at(statement, path), _at(draft, path)
+        if got is _ABSENT or wanted is _ABSENT or not json_equal(got, wanted):
+            return None, (f"its enrollment's {'.'.join(path)} is not the one the request asked "
+                          "for")
     return ("ENROLLED", (), 0), ""
 
 

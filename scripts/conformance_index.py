@@ -544,7 +544,8 @@ DOC_UNITS = {
 TABLE_UNITS = {"bytes": ("bytes", 1), "seconds": ("seconds", 1),
                "minutes": ("seconds", 60), "days": ("seconds", 86400)}
 _WORD = r"(?:" + "|".join(sorted(NUMBER_WORDS, key=len, reverse=True)) + r")"
-_DIGITS = (r"2\^\d+(?: - 1)?|\d{1,3}(?: \d{3})+(?![\w])|\d(?:[\d,]*\d)?(?:\.\d+)?(?![\w])")
+_DIGITS = (r"2\^\d+(?: - 1)?|\d+(?:st|nd|rd|th)\b|\d{1,3}(?: \d{3})+(?![\w])"
+           r"|\d(?:[\d,]*\d)?(?:\.\d+)?(?![\w])")
 #: One number as a document writes it. "one" and "once" are not read: they are
 #: how English says "a" and "a single time", in every other sentence.
 NUMBER = re.compile(r"(?<![\w.^-])(?:" + _DIGITS + r")|\b(?:" + _WORD + r"(?:-" + _WORD +
@@ -552,9 +553,14 @@ NUMBER = re.compile(r"(?<![\w.^-])(?:" + _DIGITS + r")|\b(?:" + _WORD + r"(?:-" 
 _UNIT = r"(?:[ -](?P<unit>" + "|".join(sorted(DOC_UNITS, key=len, reverse=True)) + r")\b)?"
 _SLOT = (r"(?P<number>(?:" + _DIGITS + r")|\b(?i:" + _WORD + r"(?:-" + _WORD + r")?)\b)" + _UNIT +
          r"|(?P<frequency>\b(?i:" + "|".join(FREQUENCY_WORDS) + r")\b)")
-#: Small counts written as words ("two lines", "pad bits are zero") are read only
-#: as a bound: right after one of the words of BOUND.
+#: Small counts written as words are read as a bound (right after one of the words of
+#: BOUND) and as a count (right before a counted noun, COUNTED); elsewhere ("pad bits are
+#: zero", "the two checkers") they are words.
 SMALL_WORDS = {"zero", "two", "three", "four", "twice"}
+COUNTED = re.compile(r"^\**\s+(?:[a-z]+\s+)?(?:statements?|lines?|signatures?|keys?|members?|"
+                     r"entries|bytes?|characters?|digits?|checks?|levels?|versions?|"
+                     r"acceptances?|completions?|enrollments?|witnesses|certificates?|"
+                     r"contracts?|receipts?|days|hours|minutes|seconds|weeks)\b", re.I)
 BOUND = re.compile(r"\b(?:at most|at least|exactly|up to|no more than|no fewer than|more than|"
                    r"fewer than|within|every|only|maximum of|minimum of)\s+$", re.I)
 #: Numbers that are not quantities: masked before the numbers are read.
@@ -562,12 +568,18 @@ NOT_A_QUANTITY = [re.compile(p) for p in (
     r"\b(?:R\d+(?:\.signature)?|[A-Z]{2}-\d+)\b",        # rule ids and identifiers
     r"\b(?:RFC|BCP|FIPS|SP|IEEE) ?\d+(?:-\d+)?\b",       # other specifications
     r"\b[Ss]ections? \d+(?:\.\d+)*",                     # their sections
-    r"\bv?\d+\.\d+(?:\.\d+)*(?:-draft)?\b", r"\bv\d+\b",  # versions
+    r"\bv\d+(?:\.\d+)*(?:-draft)?\b",                      # versions after v
+    r"(?:\b(?:ZTIP|Python|Go|DSSE|in-toto|Sigstore|SLSA|Rekor|Fulcio|TUF|OpenSSL|pytest|"
+    r"Unicode|cryptography|sigstore|bundle|library|version|Version:)[ =]|version=)"
+    r"\d+(?:\.\d+)+(?:-draft)?\b",                         # and after a name
+    r"\b\d+(?:\.\d+){2,}\b", r"\b\d+\.\d+-draft\b",        # dotted: versions and OIDs
     r"\b(?:SHA-?\d+|sha\d+|Ed25519|X25519|X\.509|UTF-8|ISO 8601|base64|PKCS ?#?\d+|"
     r"Curve25519|P-256|x509)\b",                         # names of algorithms and formats
     r"\b[Ll]evels? [012](?: (?:and|or) [012])?\b",       # conformance levels
     r"\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z)?\b",              # dates and times
-    r"\b[0-9a-f]{8,}\b", r"(?:\b\d+)?\.1\.\d+\b",         # digests and OIDs
+    r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b",                # digests: a letter a to f,
+    r"\b(?:[0-9a-f]{128}|[0-9a-f]{96}|[0-9a-f]{64}|[0-9a-f]{40})\b",  # or a digest's length
+    r"(?:\b\d+)?\.1\.\d+\b",                               # OIDs
     r"\bTEST \d+\b",                                     # test names of RFC 8032
     r"\b[Ll]ines? \d+(?:(?:, \d+)* and \d+)?\b",         # line positions
     r"\b1, 2, \.\.\.",                                   # a counting example
@@ -580,7 +592,7 @@ NOT_A_QUANTITY = [re.compile(p) for p in (
 
 def _number(text: str):
     """The value of one number as written, or None."""
-    text = text.lower()
+    text = re.sub(r"(?<=\d)(?:st|nd|rd|th)$", "", text.lower())
     if text.startswith("2^"):
         power = int(text[2:].split()[0])
         return (1 << power) - (1 if text.endswith("- 1") else 0)
@@ -628,9 +640,25 @@ def _number_units(docs: Path, conformance: Path):
             yield conformance.name, line, text
 
 
+#: What a code span holds that is not a quantity: flags and names with digits in them,
+#: identifiers of vectors and files, quoted JSON, and character ranges. The other numbers
+#: in a code span are read ("`--jobs 16`").
+CODE_NOT_A_QUANTITY = re.compile(r"[\w.:/=+;-]*[A-Za-z_][\w.:/=+;-]*|\"[^\"]*\"|\d-\d")
+#: A code span that is a JSON example, a time fragment or a decimal literal (`1.0`,
+#: `:60`, `{"hello":1}`) shows a form, not a quantity.
+CODE_EXAMPLE = re.compile(r"[{\[:]|^[\d.eE+-]*\.[\d.eE+-]*$")
+
+
+def _code_span(m: re.Match) -> str:
+    blank = lambda x: " " * len(x.group(0))  # noqa: E731
+    if CODE_EXAMPLE.search(m.group(0)[1:-1]):
+        return " " * len(m.group(0))
+    return CODE_NOT_A_QUANTITY.sub(blank, m.group(0))
+
+
 def _masked(text: str) -> str:
     blank = lambda m: " " * len(m.group(0))  # noqa: E731
-    text = CODE_SPAN.sub(blank, text)
+    text = CODE_SPAN.sub(_code_span, text)
     text = re.sub(r"\]\([^)]*\)", blank, text)
     for pattern in NOT_A_QUANTITY:
         text = pattern.sub(blank, text)
@@ -658,7 +686,11 @@ def number_problems(docs: Path = DOCS, conformance: Path | None = None,
     for name, line, text in read:
         masked = _masked(text)
         for m in NUMBER.finditer(masked):
-            if m.group(0).lower() in SMALL_WORDS and not BOUND.search(masked[:m.start()]):
+            if m.group(0).lower() in SMALL_WORDS and (
+                    not BOUND.search(masked[:m.start()]) and not COUNTED.search(masked[m.end():])
+                    or re.search(r"\d\s+$", masked[:m.start()])):
+                # A small count word is read as a bound or before a counted noun, but not
+                # after a number, where it is an adjective ("32 zero bytes").
                 continue
             tokens[(name, line, m.start())] = (m.group(0), text)
     claimed = set()

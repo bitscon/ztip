@@ -58,6 +58,7 @@ import binascii
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -296,6 +297,9 @@ class _Carrier:
     #: The statement as a reader that ignores letter case and underscores in member
     #: names reads it, when that differs from ``statement``.
     loose_statement: Any = None
+    #: The JSON object the payload decodes to, a statement or not: its member names
+    #: are checked for look-alikes even when it has no exact ``predicateType``.
+    decoded: Any = None
 
     def statements(self) -> tuple:
         """Every statement a reader could find in this carrier."""
@@ -303,10 +307,21 @@ class _Carrier:
 
 
 #: The member names that make a carrier or a statement. A name that equals one of
-#: them once letter case and underscores are set aside, but is not spelled exactly
-#: so, is a look-alike (RF-9).
+#: them once compatibility normalisation, Unicode case folding and underscores are set
+#: aside, but is not spelled exactly so, is a look-alike (RF-9).
 CARRIER_MEMBERS = ("dsseEnvelope", "payload", "payloadType", "signatures", "predicateType")
-_FOLDED_MEMBERS = {name.casefold(): name for name in CARRIER_MEMBERS}
+
+
+def _member_key(name: str) -> str:
+    """``name`` as a reader of look-alike names compares it: compatibility normalised
+    (NFKC), Unicode case folded, normalised again, and without underscores. So the long
+    s and the sharp s fold to s and ss, and full-width letters and low lines count as
+    the ASCII ones."""
+    folded = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", name).casefold())
+    return folded.replace("_", "")
+
+
+_FOLDED_MEMBERS = {_member_key(name): name for name in CARRIER_MEMBERS}
 _ENVELOPE_MEMBERS = ("payloadType", "payload", "signatures")
 
 
@@ -314,7 +329,7 @@ def _looks_like(name: Any) -> str | None:
     """The carrier member ``name`` looks like when it is a look-alike, else None."""
     if not isinstance(name, str):
         return None
-    exact = lookup(_FOLDED_MEMBERS, name.replace("_", "").casefold())
+    exact = lookup(_FOLDED_MEMBERS, _member_key(name))
     return exact if exact is not None and exact != name else None
 
 
@@ -350,7 +365,7 @@ def _carriers(obj: dict) -> list[_Carrier]:
             found.append(_Carrier("bundle", inner, carrier.payload_type, obj.get("mediaType"),
                                   carrier.statement, carrier.strict_base64,
                                   carrier.strict_json, carrier.problem, carrier.lookalikes,
-                                  carrier.loose_statement))
+                                  carrier.loose_statement, carrier.decoded))
     if any(k in obj for k in _ENVELOPE_MEMBERS):
         found.append(_read_envelope(obj, "envelope"))
     if isinstance(obj.get("predicateType"), str):
@@ -386,12 +401,15 @@ def _read_envelope(envelope: dict, label: str) -> _Carrier:
     if inside:
         envelope = _loose(envelope)
     carrier = _read_envelope_as_is(envelope, label)
-    found = inside + tuple(k for k in (carrier.statement or {}) if _looks_like(k) is not None)
+    # The decoded object is checked whether or not it has an exact predicateType: a
+    # statement that spells it only as a look-alike is still a statement (RF-9).
+    decoded = carrier.decoded if isinstance(carrier.decoded, dict) else {}
+    found = inside + tuple(k for k in decoded if _looks_like(k) is not None)
     if not found:
         return carrier
     return _Carrier(carrier.label, carrier.envelope, carrier.payload_type, carrier.media_type,
                     carrier.statement, carrier.strict_base64, carrier.strict_json,
-                    carrier.problem, found, _loose_statement(carrier.statement))
+                    carrier.problem, found, _loose_statement(decoded), decoded)
 
 
 def _read_envelope_as_is(envelope: dict, label: str) -> _Carrier:
@@ -408,13 +426,15 @@ def _read_envelope_as_is(envelope: dict, label: str) -> _Carrier:
         strict_json, problem = True, ""
     except jsonio.JSONFormatError as exc:
         statement, strict_json, problem = _loose_json(data), False, str(exc)
-    if not (isinstance(statement, dict) and isinstance(statement.get("predicateType"), str)):
+    decoded = statement if isinstance(statement, dict) else None
+    if not (decoded is not None and isinstance(decoded.get("predicateType"), str)):
         return _Carrier(label, envelope, payload_type, strict_base64=strict_base64,
                         strict_json=strict_json,
                         problem=problem or "the payload is not a statement with a predicate "
-                                           "type")
+                                           "type", decoded=decoded)
     return _Carrier(label, envelope, payload_type, statement=statement,
-                    strict_base64=strict_base64, strict_json=strict_json, problem=problem)
+                    strict_base64=strict_base64, strict_json=strict_json, problem=problem,
+                    decoded=decoded)
 
 
 #: The known predicate types, compared as a loose reader would: case folded and

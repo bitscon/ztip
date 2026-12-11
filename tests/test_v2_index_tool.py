@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import sys
 from pathlib import Path
 
@@ -29,8 +30,13 @@ def _index_tool(monkeypatch, tmp_path):
         calls.append("build")
         return {"counts": {}, "statements": []}, []
 
+    conformance_md = tmp_path / "CONFORMANCE.md"
+    shutil.copy(tool.CI.CONFORMANCE_MD, conformance_md)
     monkeypatch.setattr(tool.CI, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(tool.CI, "INDEX", target)
+    # Writing the index also writes the generated parts of CONFORMANCE.md: a copy, never
+    # the repository's own file.
+    monkeypatch.setattr(tool.CI, "CONFORMANCE_MD", conformance_md)
     monkeypatch.setattr(tool.CI, "build", build)
     monkeypatch.setattr(tool.CI, "render", lambda index: b"{}\n")
     return tool, target, calls

@@ -1,11 +1,11 @@
 {
   "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 66,
+    "statements": 68,
     "rules": 33,
-    "keywords": 33,
-    "vectors": 178,
-    "tests": 196
+    "keywords": 35,
+    "vectors": 214,
+    "tests": 197
   },
   "statements": [
     {
@@ -315,14 +315,40 @@
         "settled-binding-type-list-sha256",
         "settled-binding-type-object-sha1",
         "settled-binding-type-object-sha256",
+        "settled-lookalike-bare-statement-sha1",
+        "settled-lookalike-bare-statement-sha256",
         "settled-lookalike-bundle-member-sha1",
         "settled-lookalike-bundle-member-sha256",
+        "settled-lookalike-double-underscore-sha1",
+        "settled-lookalike-double-underscore-sha256",
         "settled-lookalike-envelope-members-sha1",
         "settled-lookalike-envelope-members-sha256",
+        "settled-lookalike-full-width-bundle-member-sha1",
+        "settled-lookalike-full-width-bundle-member-sha256",
+        "settled-lookalike-full-width-member-sha1",
+        "settled-lookalike-full-width-member-sha256",
         "settled-lookalike-hidden-bundle-sha1",
         "settled-lookalike-hidden-bundle-sha256",
         "settled-lookalike-hidden-predicate-type-sha1",
-        "settled-lookalike-hidden-predicate-type-sha256"
+        "settled-lookalike-hidden-predicate-type-sha256",
+        "settled-lookalike-long-s-bundle-member-sha1",
+        "settled-lookalike-long-s-bundle-member-sha256",
+        "settled-lookalike-long-s-signatures-sha1",
+        "settled-lookalike-long-s-signatures-sha256",
+        "settled-lookalike-statement-in-bundle-sha1",
+        "settled-lookalike-statement-in-bundle-sha256",
+        "settled-lookalike-statement-in-bundle-upper-case-sha1",
+        "settled-lookalike-statement-in-bundle-upper-case-sha256",
+        "settled-lookalike-statement-in-envelope-sha1",
+        "settled-lookalike-statement-in-envelope-sha256",
+        "settled-lookalike-statement-other-payload-type-sha1",
+        "settled-lookalike-statement-other-payload-type-sha256",
+        "settled-lookalike-upper-snake-members-sha1",
+        "settled-lookalike-upper-snake-members-sha256",
+        "settled-two-completions-sha1",
+        "settled-two-completions-sha256",
+        "settled-two-enrollments-sha1",
+        "settled-two-enrollments-sha256"
       ],
       "tests": [
         "tests/test_v2_lookups_and_output_failures.py::test_a_binding_type_that_is_not_a_string_is_a_coded_refusal",
@@ -332,6 +358,7 @@
         "tests/test_v2_rules.py::test_r0_without_a_completion_is_refused"
       ],
       "mutants": [
+        "loose-statement-not-counted",
         "rule-R0-off"
       ],
       "harness": [],
@@ -361,14 +388,42 @@
         "settled-base64-unpadded-sha256",
         "settled-base64-url-safe-sha1",
         "settled-base64-url-safe-sha256",
+        "settled-lookalike-bare-statement-sha1",
+        "settled-lookalike-bare-statement-sha256",
         "settled-lookalike-bundle-member-sha1",
         "settled-lookalike-bundle-member-sha256",
+        "settled-lookalike-double-underscore-sha1",
+        "settled-lookalike-double-underscore-sha256",
         "settled-lookalike-envelope-members-sha1",
         "settled-lookalike-envelope-members-sha256",
+        "settled-lookalike-full-width-bundle-member-sha1",
+        "settled-lookalike-full-width-bundle-member-sha256",
+        "settled-lookalike-full-width-member-sha1",
+        "settled-lookalike-full-width-member-sha256",
         "settled-lookalike-hidden-bundle-sha1",
         "settled-lookalike-hidden-bundle-sha256",
         "settled-lookalike-hidden-predicate-type-sha1",
-        "settled-lookalike-hidden-predicate-type-sha256"
+        "settled-lookalike-hidden-predicate-type-sha256",
+        "settled-lookalike-long-s-bundle-member-sha1",
+        "settled-lookalike-long-s-bundle-member-sha256",
+        "settled-lookalike-long-s-signatures-sha1",
+        "settled-lookalike-long-s-signatures-sha256",
+        "settled-lookalike-statement-in-bundle-sha1",
+        "settled-lookalike-statement-in-bundle-sha256",
+        "settled-lookalike-statement-in-bundle-upper-case-sha1",
+        "settled-lookalike-statement-in-bundle-upper-case-sha256",
+        "settled-lookalike-statement-in-envelope-sha1",
+        "settled-lookalike-statement-in-envelope-sha256",
+        "settled-lookalike-statement-other-payload-type-sha1",
+        "settled-lookalike-statement-other-payload-type-sha256",
+        "settled-lookalike-upper-snake-members-sha1",
+        "settled-lookalike-upper-snake-members-sha256",
+        "settled-no-carrier-empty-object-sha1",
+        "settled-no-carrier-empty-object-sha256",
+        "settled-no-carrier-hyphenated-names-sha1",
+        "settled-no-carrier-hyphenated-names-sha256",
+        "settled-no-carrier-object-sha1",
+        "settled-no-carrier-object-sha256"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r1_a_dsse_envelope_with_the_in_toto_payload_type_passes",
@@ -584,6 +639,8 @@
         "settled-certificate-two-uris-sha256",
         "settled-level-1-no-repository-id-sha1",
         "settled-level-1-no-repository-id-sha256",
+        "settled-level-1-wrong-repository-id-sha1",
+        "settled-level-1-wrong-repository-id-sha256",
         "settled-level-2-no-repository-id-sha1",
         "settled-level-2-no-repository-id-sha256"
       ],
@@ -596,9 +653,12 @@
         "tests/test_v2_rules.py::test_r7_level_2_issuer_id_is_bound_to_the_certificate_identity",
         "tests/test_v2_rules.py::test_r7_level_2_needs_the_owner_id_in_the_contract",
         "tests/test_v2_rules.py::test_r7_level_2_repository_from_the_certificate_passes",
-        "tests/test_v2_rules.py::test_r7_level_2_without_certificate_claims_needs_the_verifier"
+        "tests/test_v2_rules.py::test_r7_level_2_without_certificate_claims_needs_the_verifier",
+        "tests/test_v2_runner_limits.py::test_a_report_without_the_limits_line_differs"
       ],
       "mutants": [
+        "judged-id-ignored-below-level-2",
+        "limits-line-dropped",
         "rule-R7-off"
       ],
       "harness": [
@@ -1722,6 +1782,64 @@
       "shownBy": "vectors"
     },
     {
+      "id": "RF-10",
+      "document": "docs/v2/receipt-file.md",
+      "location": "docs/v2/receipt-file.md#lines",
+      "kind": "MUST",
+      "rules": [
+        "R1"
+      ],
+      "codes": [
+        "ENVELOPE_INVALID"
+      ],
+      "text": "A verifier MUST refuse a line that is one strict JSON object and holds no carrier (`{}`, `{\"hello\":1}`, a `dsseEnvelope` that is not an object, or names no reader takes for carrier members, such as `dsse-envelope` or `predicate-type`) with `ENVELOPE_INVALID` (R1), as it refuses a line that is not one strict JSON object.",
+      "sha256": "daa141e84bd5433136c44efb7ed5e2f70d3a4319b12f1da52a58e081506c3f69",
+      "vectors": [
+        "settled-no-carrier-empty-object-sha1",
+        "settled-no-carrier-empty-object-sha256",
+        "settled-no-carrier-hyphenated-names-sha1",
+        "settled-no-carrier-hyphenated-names-sha256",
+        "settled-no-carrier-object-sha1",
+        "settled-no-carrier-object-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "no-carrier-line-ignored"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
+      "id": "RF-11",
+      "document": "docs/v2/receipt-file.md",
+      "location": "docs/v2/receipt-file.md#lines",
+      "kind": "MUST NOT",
+      "rules": [
+        "R0",
+        "R1"
+      ],
+      "codes": [
+        "ENVELOPE_INVALID",
+        "STATEMENT_INVALID"
+      ],
+      "text": "A receipt that holds no completion, or two statements of one known kind, has no single reading to judge: a verifier MUST refuse it with the codes of R0 and R1 only (`STATEMENT_INVALID`, and `ENVELOPE_INVALID` when a line is refused), and MUST NOT run the other rules on it; they are reported not run.",
+      "sha256": "2baabdca26e630e0e3bb1bec4b4c00e9efcc4ef4e5bb315bca7fe1c5c05ab35e",
+      "vectors": [
+        "settled-two-completions-sha1",
+        "settled-two-completions-sha256",
+        "settled-two-enrollments-sha1",
+        "settled-two-enrollments-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "every-rule-runs-without-one-reading"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
       "id": "RF-9",
       "document": "docs/v2/receipt-file.md",
       "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
@@ -1733,21 +1851,49 @@
       "codes": [
         "ENVELOPE_INVALID"
       ],
-      "text": "A verifier MUST refuse a line that holds a look-alike member name, in the line itself, in a bundle's envelope or in a decoded statement, with `ENVELOPE_INVALID` whatever else the line holds, and MUST count every statement a reader of look-alike names would find in it toward \"two of one kind\" (R0, R1).",
-      "sha256": "e94c900cbc295282402ddd67bea415ef40b241d168921af104ba884bd6d9ab96",
+      "text": "A verifier MUST refuse a line that holds a look-alike member name, in the line itself, in a bundle's envelope or in a statement decoded from any envelope's payload (whatever the payload type or the bundle's media type, and whether or not that statement also has an exact `predicateType`), with `ENVELOPE_INVALID` whatever else the line holds, and MUST count every statement a reader of look-alike names would find in it toward \"two of one kind\" (R0, R1).",
+      "sha256": "35d04e7bca245c4a960f7624b609474c59423c7a1028136a15eafd3d1c7c479e",
       "vectors": [
+        "settled-lookalike-bare-statement-sha1",
+        "settled-lookalike-bare-statement-sha256",
         "settled-lookalike-bundle-member-sha1",
         "settled-lookalike-bundle-member-sha256",
+        "settled-lookalike-double-underscore-sha1",
+        "settled-lookalike-double-underscore-sha256",
         "settled-lookalike-envelope-members-sha1",
         "settled-lookalike-envelope-members-sha256",
+        "settled-lookalike-full-width-bundle-member-sha1",
+        "settled-lookalike-full-width-bundle-member-sha256",
+        "settled-lookalike-full-width-member-sha1",
+        "settled-lookalike-full-width-member-sha256",
         "settled-lookalike-hidden-bundle-sha1",
         "settled-lookalike-hidden-bundle-sha256",
         "settled-lookalike-hidden-predicate-type-sha1",
-        "settled-lookalike-hidden-predicate-type-sha256"
+        "settled-lookalike-hidden-predicate-type-sha256",
+        "settled-lookalike-kelvin-sign-not-a-carrier-sha1",
+        "settled-lookalike-kelvin-sign-not-a-carrier-sha256",
+        "settled-lookalike-long-s-bundle-member-sha1",
+        "settled-lookalike-long-s-bundle-member-sha256",
+        "settled-lookalike-long-s-signatures-sha1",
+        "settled-lookalike-long-s-signatures-sha256",
+        "settled-lookalike-statement-in-bundle-sha1",
+        "settled-lookalike-statement-in-bundle-sha256",
+        "settled-lookalike-statement-in-bundle-upper-case-sha1",
+        "settled-lookalike-statement-in-bundle-upper-case-sha256",
+        "settled-lookalike-statement-in-envelope-sha1",
+        "settled-lookalike-statement-in-envelope-sha256",
+        "settled-lookalike-statement-other-payload-type-sha1",
+        "settled-lookalike-statement-other-payload-type-sha256",
+        "settled-lookalike-upper-snake-members-sha1",
+        "settled-lookalike-upper-snake-members-sha256"
       ],
       "tests": [],
       "mutants": [
-        "lookalike-carriers-ignored"
+        "decoded-statement-names-unchecked",
+        "lookalike-ascii-lower-only",
+        "lookalike-carriers-ignored",
+        "lookalike-no-compatibility-normalisation",
+        "loose-statement-not-counted"
       ],
       "harness": [],
       "reason": "",
@@ -2153,6 +2299,11 @@
         "text": "An enrolling plane MUST require proof of possession at enrollment (a signature by the key over the plane's enrollment challenge)."
       },
       {
+        "id": "RF-11",
+        "location": "docs/v2/receipt-file.md#lines",
+        "text": "A receipt that holds no completion, or two statements of one known kind, has no single reading to judge: a verifier MUST refuse it with the codes of R0 and R1 only (`STATEMENT_INVALID`, and `ENVELOPE_INVALID` when a line is refused), and MUST NOT run the other rules on it; they are reported not run."
+      },
+      {
         "id": "RF-5",
         "location": "docs/v2/receipt-file.md#strict-json",
         "text": "A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which common parsers read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493)."
@@ -2164,6 +2315,11 @@
       }
     ],
     "leftOut": [
+      {
+        "location": "docs/v2/acceptance-rules.md#ztip-20-acceptance-rules",
+        "text": "A verifier holding a receipt runs every rule too, except on a receipt with no single reading (no completion, or two statements of one known kind), where only R0 and R1 run and the others are reported not run ([receipt file](receipt-file.md#lines)).",
+        "sha256": "5d9aa912e1bc3dbafa53392ecbea47c644d0b5fa2799c144432fd9bbc251cb3d"
+      },
       {
         "location": "docs/v2/acceptance-rules.md#the-verdict",
         "text": "Every verdict also carries the **covered window**: from the session start the plane recorded to the end of the check run (`finishedOn`), printed with its length, when the contract requires runtime enforcement and R21 held.",
@@ -2236,8 +2392,8 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#runtime-enforcement-and-level-2",
-        "text": "A receipt would carry two levels, the build server's for the checks and the gate's for the session, and every screen and verdict would have to show both, or an early-warning session could pass for a level-2 one.",
-        "sha256": "31ea192d014f6883e43b70d7df7abba5dd3923042b82e5ec2be545c0a784d2a7"
+        "text": "A receipt would carry a level for each, the build server's for the checks and the gate's for the session, and every screen and verdict would have to show both, or an early-warning session could pass for a level-2 one.",
+        "sha256": "fb0f84e1586434cca02eebd56ae3cd8533482a4c9b16f36d3f69c8dbfed1e492"
       },
       {
         "location": "docs/v2/acceptance-rules.md#runtime-enforcement-and-level-2",
@@ -2301,8 +2457,8 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#what-the-rules-replace",
-        "text": "Its known gaps, pinned as they are in [`tests/test_legacy_acceptance_gaps.py`](../../tests/test_legacy_acceptance_gaps.py), are closed here: a pass answering no required check (R13); a pass with a failed check (R15); two different receipts for one tree (R23); evidence that does not match its digest (R25); a receipt outside its time window (R18, R19); a receipt naming records that are not there or actors other than the bound ones (R7, R22); members outside the seal (DSSE signs exact bytes, R2).",
-        "sha256": "2edd281cd129778046d319c31e576019bd693201d2f98c72b13390a6effe7e1c"
+        "text": "Its known gaps, pinned as they are in [`tests/test_legacy_acceptance_gaps.py`](../../tests/test_legacy_acceptance_gaps.py), are closed here: a pass answering no required check (R13); a pass with a failed check (R15); different receipts for one tree (R23); evidence that does not match its digest (R25); a receipt outside its time window (R18, R19); a receipt naming records that are not there or actors other than the bound ones (R7, R22); members outside the seal (DSSE signs exact bytes, R2).",
+        "sha256": "ddfb9996441f1ad7519473b0ff1782e7996c7cfd93f1543208b2a3e7880ebe3e"
       },
       {
         "location": "docs/v2/acceptance-v1.md#acceptance-ztip-profile-v1-of-the-slsa-verification-summary",
@@ -2506,6 +2662,11 @@
       },
       {
         "location": "docs/v2/conformance.md#the-runner-testing-another-implementation",
+        "text": "`ztip conformance` runs an implementation under test over every normative vector of [`vectors/v2/`](../../vectors/v2/) with the inputs the manifest gives, and compares the verdict, the reason codes in their order and the exit code with what the manifest expects; when a vector's `expect` names `limits`, the runner also requires each line it names to begin an entry of the report's `limits` list:",
+        "sha256": "c42ee529e580b104b5a44677816a613dadaa103965267f1cc6dc29001125c59f"
+      },
+      {
+        "location": "docs/v2/conformance.md#the-runner-testing-another-implementation",
         "text": "ztip conformance --implementation \"my-verifier verify\" [--vectors vectors/v2] \\ [--route ROUTE ...] [--only VECTOR ...] [--jobs N] [--timeout SECONDS] \\ [--total-timeout SECONDS] [--json]",
         "sha256": "2526d996ad2fc4b64ec6633eaf70a34a4fca826d968e75efd9bae16a2168ffde"
       },
@@ -2528,6 +2689,11 @@
         "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
         "text": "The harness requires the acceptance to verify under the plane's key, its decision to be the case's, and the receipt the case's lines and that acceptance make to get the case's verdict.",
         "sha256": "21b5af53bf4ef6d36940949fa619baf7d8187a1cdece4a7c42f5b77e57b83bd7"
+      },
+      {
+        "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
+        "text": "The harness requires a signed enrollment to verify under the plane's key, to match the enrollment schema, and to carry the request draft's gate, plane, key, ceiling, repositories and validity window unchanged, so a plane that widens what it was asked to enroll fails `enroll-valid`.",
+        "sha256": "12e3078c862237355361e6306d2fee6edf3ae07868327f0509bb3c555f336ad9"
       },
       {
         "location": "docs/v2/conformance.md#roles-other-than-the-verifier",
@@ -2736,8 +2902,8 @@
       },
       {
         "location": "docs/v2/receipt-file.md#lines",
-        "text": "Only a line that cannot be decoded into any in-toto statement, by any of those carriers, is ignored; R1 still refuses it unless it is one strict JSON object.",
-        "sha256": "49577db73aeb9d98bf12f2bdbc6c74f3d33281f700542da008ddaac5070fcb63"
+        "text": "Only a line that holds a carrier but cannot be decoded into any in-toto statement, by any of those carriers, is ignored (an envelope of another kind, a bundle whose envelope holds no statement).",
+        "sha256": "749a0cfd9dd79c233afd71df86eb1a6c514a50a71e1034a938542f7aca3a435b"
       },
       {
         "location": "docs/v2/receipt-file.md#lines",
@@ -2758,6 +2924,11 @@
         "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
         "text": "| A Sigstore bundle of an older or other spelling: `application/vnd.dev.sigstore.bundle+json;version=0.1`, `application/vnd.dev.sigstore.bundle+json;version=0.2`, `application/vnd.dev.sigstore.bundle+json;version=0.3`, the v0.3 type in another letter case, with spaces, or any other media type, whenever it has a `dsseEnvelope` | Sigstore's bundle format requires clients to accept the three older spellings, and a reader that looks for `dsseEnvelope` reads any of them |",
         "sha256": "65f01cd2320cae7b9bc31e81f5e297da77641926bd1e1afc514315287d82bf71"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
+        "text": "Hyphens, spaces and dots are not set aside: `dsse-envelope` is not a look-alike, and a line holding only such names has no carrier (RF-10).",
+        "sha256": "b799030350aa0bcb3bc50a4fdc9528e8bd7817f8d3209915997e2e2c96d412f6"
       },
       {
         "location": "docs/v2/receipt-file.md#base64",

@@ -89,7 +89,9 @@ verifier, and every named test has to exist in the suite.
 
 `ztip conformance` runs an implementation under test over every normative vector of
 [`vectors/v2/`](../../vectors/v2/) with the inputs the manifest gives, and compares the
-verdict, the reason codes in their order and the exit code with what the manifest expects:
+verdict, the reason codes in their order and the exit code with what the manifest expects;
+when a vector's `expect` names `limits`, the runner also requires each line it names to
+begin an entry of the report's `limits` list:
 
     ztip conformance --implementation "my-verifier verify" [--vectors vectors/v2] \
         [--route ROUTE ...] [--only VECTOR ...] [--jobs N] [--timeout SECONDS] \
@@ -147,8 +149,12 @@ it leaves the process group or the session. The runner bounds every run:
   seconds at the longest) fails its vector;
 - when the implementation exits, or when the runner stops a run (a cap, a timeout), the
   watcher kills every descendant it still has, again until none is left, and the runner
-  then kills every process whose session is the run's session. Nothing the implementation
-  started outlives its vector;
+  then kills every process whose session is the run's session;
+- the runner is a child subreaper too: when the implementation kills or stops its watcher,
+  what it started becomes the runner's child, and the runner kills it and everything under
+  it when the watcher has ended or at the timeout, and fails the vector ("N process(es) it
+  started outlived the run's process watcher and were still running: killed"). So nothing
+  the implementation started outlives its vector, unless it kills the runner itself;
 - a vector fails when the watcher found a process still running that had left the run's
   process group or session ("N process(es) it started left the run's process group or
   session and were still running: killed"). A child still running in the run's own process
@@ -160,9 +166,12 @@ it leaves the process group or the session. The runner bounds every run:
 
 What this does not reach: a process the implementation has another program start for it
 (a service manager, a job scheduler, a remote shell) is not its descendant and is neither
-killed nor seen. Where there is no `/proc` or no child subreaper (outside Linux), the
-watcher kills only the run's process group and cannot see a process that left it. The
-runner does not confine an implementation under test: whoever runs one they do not trust
+killed nor seen, and an implementation that kills the runner ends the run with no result.
+When several vectors run at once (`--jobs`), a process found after its watcher was killed
+fails the vector whose run ended first, which may be another vector of the same run. Where
+there is no `/proc` or no child subreaper (outside Linux), the watcher kills only the
+run's process group and cannot see a process that left it. The runner does not confine an
+implementation under test: whoever runs one they do not trust
 confines it by other means. These bounds are shown with forking stand-ins in
 `tests/test_v2_runner_session.py`.
 
@@ -185,7 +194,10 @@ digests of the lines it accepts filled in from the receipt lines, the contract v
 harness requires the acceptance to verify under the plane's key, its decision to be the
 case's, and the receipt the case's lines and that acceptance make to get the case's
 verdict. For `enroll` it prints its signed enrollment line, or refuses: exit 1 and one JSON
-object with `refused`. The cases enroll an honest key with a proof of possession, and offer
+object with `refused`. The harness requires a signed enrollment to verify under the plane's
+key, to match the enrollment schema, and to carry the request draft's gate, plane, key,
+ceiling, repositories and validity window unchanged, so a plane that widens what it was
+asked to enroll fails `enroll-valid`. The cases enroll an honest key with a proof of possession, and offer
 a small-order key, a non-canonical encoding and a mixed-order key (GK-1, GK-3), and a key
 with no proof or a wrong one (GK-4); they ask it to accept passing receipts, receipts it
 is to sign `FAILED` with the right codes (AR-2, AR-3), a nonce used twice and one expired,
