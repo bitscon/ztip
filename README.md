@@ -137,7 +137,7 @@ ZTI (verification doctrine)
 
 ZTIP is the protocol. ZTI Core is one compliant implementation of the control plane that enforces
 it. Organizations may use ZTI Core or build their own compliant control plane. ZTI Core is
-complete and in early access.
+in early access by waitlist.
 
 ---
 
