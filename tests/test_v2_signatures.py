@@ -248,15 +248,22 @@ def test_another_plane_key_verifies_nothing():
     refused_only(judge(S.level1(), anchors=anchors, revocations=None), "SIGNATURE_INVALID")
 
 
+def _flip_clean_copy(payload: bytes) -> bytes:
+    """``payload`` with ``cleanCopy`` true written false: still valid under the schema."""
+    assert payload.count(b'"cleanCopy": true') == 1
+    return payload.replace(b'"cleanCopy": true', b'"cleanCopy": false')
+
+
 @pytest.mark.requirement("RF-1", "R2")
 def test_a_changed_byte_in_a_signed_payload_is_refused():
     case = S.level1()
     data = S.assemble(case)
     lines = data.split(b"\n")
     env = json.loads(lines[1])
-    payload = bytearray(base64.b64decode(env["payload"]))
-    payload[payload.index(b"PASSED")] = ord("p")
-    env["payload"] = base64.b64encode(bytes(payload)).decode()
+    # A change that keeps the statement valid under its schema, so the signature stage
+    # (5) is the first that refuses (AR-12).
+    payload = _flip_clean_copy(base64.b64decode(env["payload"]))
+    env["payload"] = base64.b64encode(payload).decode()
     lines[1] = json.dumps(env, separators=(",", ":")).encode()
     verdict = judge(case, b"\n".join(lines))
     assert verdict.outcome == REFUSED and "SIGNATURE_INVALID" in verdict.codes
@@ -280,9 +287,8 @@ def _replace_completion(data, bundle):
 def test_public_good_a_changed_payload_is_refused_by_the_library():
     case, data, parsed = _bundle_case()
     bundle = copy.deepcopy(parsed.line("completion").bundle)
-    payload = bytearray(base64.b64decode(bundle["dsseEnvelope"]["payload"]))
-    payload[payload.index(b"PASSED")] = ord("p")
-    bundle["dsseEnvelope"]["payload"] = base64.b64encode(bytes(payload)).decode()
+    payload = _flip_clean_copy(base64.b64decode(bundle["dsseEnvelope"]["payload"]))
+    bundle["dsseEnvelope"]["payload"] = base64.b64encode(payload).decode()
     verdict = judge(case, _replace_completion(data, bundle))
     assert verdict.outcome == REFUSED and "SIGNATURE_INVALID" in verdict.codes
 

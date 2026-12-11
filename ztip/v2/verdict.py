@@ -42,7 +42,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any, Mapping
 
-from . import certificates, signatures
+from . import certificates, schema, signatures
 from . import codes as C
 from . import rules as R
 from .limits import MAX_RECEIPT_BYTES
@@ -73,6 +73,9 @@ UNREAD_RULES = frozenset({"R0", "R1"})
 NOT_RUN = ("not run: the receipt does not hold exactly one completion and at most one "
            "statement of each other known kind (R0), so there is no reading to judge")
 NEEDS_ONE_READING = "one-reading"
+#: A rule of a later stage than the first stage with a fault is not run (the stage order).
+NOT_RUN_LATER = "not run: an earlier stage refused the receipt ({stage}: {name})"
+NEEDS_EARLIER_STAGE = "earlier-stage"
 #: Not-checked reasons that no caller can waive: the verdict stays INCOMPLETE.
 BLOCKING = frozenset({certificates.NEEDS_TIMESTAMP_HELPER, certificates.NEEDS_SIGSTORE_LIBRARY,
                       certificates.NEEDS_TRUST_ROOT})
@@ -166,6 +169,8 @@ class Verdict:
     not_checked: tuple[str, ...]
     window: tuple[datetime, datetime] | None = None
     enforcement_required: bool | None = None
+    #: The first stage with a fault (1 to 7, ``ztip.v2.rules.STAGES``), or None.
+    stage: int | None = None
 
     @property
     def accepted(self) -> bool:
@@ -315,6 +320,14 @@ def _other_receipts(inputs: Inputs) -> tuple[tuple[Any, ...], tuple[tuple[str, s
     return tuple(found), tuple(refused)
 
 
+def _valid(statement: Any, kind: str) -> Any:
+    """``statement`` when it matches its schema, else None: the other rules of stage 4 (R4,
+    R5, R17) judge only statements that match their schema (the stage order)."""
+    if statement is None or schema.validate(kind, statement):
+        return None
+    return statement
+
+
 #: How each rule reads the input bundle. A test holds these keys to RULE_IDS.
 _APPLY = {
     "R0": lambda c: R.r0_statements(receipt=c.receipt, contracts=c.contracts),
@@ -326,10 +339,14 @@ _APPLY = {
                                     completion=c.completion, anchors=c.inputs.anchors,
                                     plane_id=c.inputs.plane_id, now=c.inputs.now,
                                     max_age=c.inputs.revocation_max_age),
-    "R4": lambda c: R.r4_predicate_types(c.completion, enrollment=c.enrollment,
-                                         acceptance=c.acceptance, witness=c.witness),
-    "R5": lambda c: R.r5_subjects(c.completion, enrollment=c.enrollment,
-                                  acceptance=c.acceptance),
+    "R4": lambda c: R.r4_predicate_types(_valid(c.completion, "completion"),
+                                         enrollment=_valid(c.enrollment, "enrollment"),
+                                         acceptance=_valid(c.acceptance, "acceptance"),
+                                         witness=_valid(c.witness, "witness"),
+                                         completion_required=False),
+    "R5": lambda c: R.r5_subjects(_valid(c.completion, "completion"),
+                                  enrollment=_valid(c.enrollment, "enrollment"),
+                                  acceptance=_valid(c.acceptance, "acceptance")),
     "R6": lambda c: R.r6_subject_is_tree(c.completion, tree=c.inputs.tree),
     "R7": lambda c: R.r7_repository_binding(
         c.completion, repository=c.inputs.repository, plane_id=c.inputs.plane_id,
@@ -344,9 +361,12 @@ _APPLY = {
     "R14": lambda c: R.r14_check_sources(c.completion),
     "R15": lambda c: R.r15_result_consistency(c.completion),
     "R16": lambda c: R.r16_clean_copy(c.completion),
-    "R17": lambda c: R.r17_identifiers(c.completion, enrollment=c.enrollment,
-                                       acceptance=c.acceptance, contracts=c.contracts,
-                                       witness=c.witness),
+    "R17": lambda c: R.r17_identifiers(_valid(c.completion, "completion"),
+                                       enrollment=_valid(c.enrollment, "enrollment"),
+                                       acceptance=_valid(c.acceptance, "acceptance"),
+                                       contracts=ContractHistory(tuple(
+                                           v for v in c.contracts.versions if not v.problems)),
+                                       witness=_valid(c.witness, "witness")),
     "R18": lambda c: R.r18_nonce(
         c.completion, plane_id=c.inputs.plane_id, nonce_record=c.inputs.nonce_record,
         completion_digest=c.completion_digest, time_verified=c.time_verified,
@@ -391,6 +411,20 @@ _APPLY = {
 }
 
 
+def _at_stage(result: R.RuleResult, first: int) -> R.RuleResult:
+    """``result`` as the stage order reports it when ``first`` is the first stage with a
+    fault: only that stage's codes; a rule of a later stage, or one whose faults are all
+    later, is not run."""
+    here = tuple(sorted({code for stage, code in R.stage_faults(result) if stage == first}))
+    if here:
+        return replace(result, codes=here)
+    if result.status == R.REFUSED or R.RULE_STAGE[result.rule] > first:
+        return R.RuleResult(result.rule, R.NOT_CHECKED, (),
+                            NOT_RUN_LATER.format(stage=first, name=R.STAGES[first]),
+                            NEEDS_EARLIER_STAGE, result.facts)
+    return result
+
+
 def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
     """Run every rule against ``inputs`` and decide. Never raises on the content
     of the receipt or the contracts."""
@@ -411,16 +445,19 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
     if set(counts) != R.RULE_IDS or any(n != 1 for n in counts.values()) \
             or {rule.id for rule in R.RULES} != R.RULE_IDS:
         raise RuntimeError("the rule table does not give exactly one result per rule id")
-    codes: list[str] = []
-    for result in results:
-        if result.status == R.REFUSED:
-            codes.extend(result.codes)
-    if R._get(ctx.completion, "predicate", "result") == "FAILED":
-        codes.append(C.COMPLETION_FAILED)
-    acceptance_codes = R._get(ctx.acceptance, "predicate", R.REASON_CODES_EXTENSION)
-    if R._get(ctx.acceptance, "predicate", "verificationResult") == "FAILED" \
-            and isinstance(acceptance_codes, list):
-        codes.extend(c for c in acceptance_codes if R._member(c, C.ACCEPTANCE_REASON_CODES))
+    # The stage order: the codes of the first stage with any fault, and nothing later.
+    faults = [fault for result in results for fault in R.stage_faults(result)]
+    first = min((stage for stage, _ in faults), default=None)
+    if first is not None:
+        results = tuple(_at_stage(r, first) for r in results)
+    codes: list[str] = [code for stage, code in faults if stage == first]
+    if first is None or first == R.VERDICT_STAGE:
+        if R._get(ctx.completion, "predicate", "result") == "FAILED":
+            codes.append(C.COMPLETION_FAILED)
+        acceptance_codes = R._get(ctx.acceptance, "predicate", R.REASON_CODES_EXTENSION)
+        if R._get(ctx.acceptance, "predicate", "verificationResult") == "FAILED" \
+                and isinstance(acceptance_codes, list):
+            codes.extend(c for c in acceptance_codes if R._member(c, C.ACCEPTANCE_REASON_CODES))
     codes = sorted(set(codes))
     not_checked = tuple(r.rule for r in results if r.status == R.NOT_CHECKED)
     by_id = {r.rule: r for r in results}
@@ -452,4 +489,5 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
     if r21.status == R.OK and isinstance(r21.facts, Mapping) and "window" in r21.facts:
         window = r21.facts["window"]
         required = window is not None
-    return Verdict(outcome, results, tuple(codes), not_checked, window, required)
+    return Verdict(outcome, results, tuple(codes), not_checked, window, required,
+                   first if first is not None else (R.VERDICT_STAGE if codes else None))

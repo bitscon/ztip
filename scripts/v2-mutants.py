@@ -80,7 +80,7 @@ def _refuse(code: str) -> tuple:
 NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "first-signature-only", "last-signature-only", "unescaped-display",
          "certificate-payload-check-off", "current-contract-last-listed",
-         "no-own-completion-failed", "plane-codes-unfiltered", "unsorted-codes",
+         "unsorted-codes",
          "non-finite-numbers-read", "partial-turns-pass-into-partial",
          "small-order-keys-loaded", "exit-zero-on-refused",
          "judged-id-ignored-below-level-2", "limits-line-dropped",
@@ -90,7 +90,11 @@ NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "no-completion-not-a-kind-problem", "every-rule-runs-without-one-reading",
          "predicate-type-folded", "predicate-type-ascii-case", "predicate-type-trimmed",
          "unknown-line-ignored", "bundle-any-kind", "names-allow-controls", "names-allow-del",
-         "utf8-surrogatepass", "lenient-b64-unicode-ws", "verification-material-names-free")
+         "utf8-surrogatepass", "verification-material-names-free",
+         "stage-order-off", "verdict-codes-always", "r2-missing-enrollment-refuses",
+         "rf4-unicode-fold", "r5-judges-schema-invalid", "bundle-any-binding",
+         "media-type-folded", "predicate-type-trailing-slash", "predicate-type-http-scheme",
+         "plane-codes-not-copied")
 
 BREAKAGES = (
     Mutant("keep-duplicate-members",
@@ -103,17 +107,25 @@ BREAKAGES = (
            "            continue\n",
            _both("member-duplicate"), ("RF-3",)),
     Mutant("no-case-folding",
-           "member names that are equal after case folding are kept side by side",
+           "member names that are equal when ASCII letter case is ignored are kept side by "
+           "side",
            "ztip/v2/jsonio.py",
-           "        if key.casefold() in folded:\n",
+           "        if ascii_fold(key) in folded:\n",
            "        if False:\n",
            _both("member-case-folded-in-payload"), ("RF-4",)),
+    Mutant("rf4-unicode-fold",
+           "member names are compared with Unicode case folding, not ASCII letter case only",
+           "ztip/v2/jsonio.py",
+           "    return text.translate(_ASCII_LOWER)\n",
+           "    return text.casefold()\n",
+           _both("member-kelvin-in-payload") + _both("member-sharp-s-in-payload"),
+           ("RF-4",)),
     Mutant("depth-limit-65",
            "nesting one level past the limit is read",
            "ztip/v2/jsonio.py",
            "    if depth > MAX_DEPTH:\n",
            "    if depth > MAX_DEPTH + 1:\n",
-           _both("depth-one-past"), ("RF-6",)),
+           _both("depth-one-past-in-bundle"), ("RF-6",)),
     Mutant("first-signature-only",
            "only the first signature entry of a line is tried",
            "ztip/v2/signatures.py",
@@ -150,20 +162,6 @@ BREAKAGES = (
            "        if self.versions:\n"
            "            return self.versions[-1]\n",
            _both("current-contract-listed-first"), ("AR-10",)),
-    Mutant("no-own-completion-failed",
-           "the verdict does not add COMPLETION_FAILED for a failed completion itself",
-           "ztip/v2/verdict.py",
-           "    if R._get(ctx.completion, \"predicate\", \"result\") == \"FAILED\":\n"
-           "        codes.append(C.COMPLETION_FAILED)\n",
-           "    if False:\n"
-           "        codes.append(C.COMPLETION_FAILED)\n",
-           _both("completion-failed-own-code"), ("AR-3",)),
-    Mutant("plane-codes-unfiltered",
-           "every code the plane's FAILED acceptance lists is copied into the verdict",
-           "ztip/v2/verdict.py",
-           "if R._member(c, C.ACCEPTANCE_REASON_CODES))",
-           "if isinstance(c, str))",
-           _both("plane-codes-filtered"), ("AR-4",)),
     Mutant("unsorted-codes",
            "the verdict's codes are given in the order they were found, not sorted",
            "ztip/v2/verdict.py",
@@ -211,12 +209,13 @@ BREAKAGES = (
     Mutant("no-carrier-line-ignored",
            "a strict JSON object with no carrier member is ignored instead of refused",
            "ztip/v2/receipt.py",
-           "    else:\n"
-           "        envelope, bundle = obj, None\n",
-           "    elif not any(member(n, obj) for n in ENVELOPE_MEMBERS):\n"
-           "        return Line(number, raw, digest, obj, None, None, (), (), foreign=True)\n"
-           "    else:\n"
-           "        envelope, bundle = obj, None\n",
+           "    # Stage 2: the carrier's shape.\n"
+           "    envelope, bundle = obj, None\n",
+           "    # Stage 2: the carrier's shape.\n"
+           "    if \"dsseEnvelope\" not in obj and not any(member(n, obj) for n in "
+           "ENVELOPE_MEMBERS):\n"
+           "        return Line(number, raw, digest, obj, None, None, (), (), True)\n"
+           "    envelope, bundle = obj, None\n",
            _both("no-carrier-object") + _both("no-carrier-empty-object")
            + _both("no-carrier-hyphenated-names"), ("RF-10",)),
     Mutant("encoding-check-off",
@@ -258,14 +257,14 @@ BREAKAGES = (
            "ztip/v2/receipt.py",
            "        kind_problems.append(\"no completion line\")\n",
            "        pass\n",
-           _both("no-completion"), ("RF-11",)),
+           _both("no-completion-subject-wrong"), ("RF-11",)),
     Mutant("every-rule-runs-without-one-reading",
            "every rule still runs on a receipt with no single reading (no completion, or a "
            "known kind doubled), and adds its codes",
            "ztip/v2/verdict.py",
            "    if ctx.receipt.kind_problems:\n",
            "    if False:\n",
-           _both("two-completions") + _both("two-enrollments"), ("RF-11",)),
+           _both("two-completions-subject-wrong"), ("RF-11",)),
     Mutant("predicate-type-folded",
            "a predicate type is compared as before the allow-list: white space trimmed and "
            "letter case folded, so a spelling counts as the known type",
@@ -295,18 +294,97 @@ BREAKAGES = (
            "a statement of a type ZTIP does not know, in the exact envelope, is ignored "
            "instead of refused",
            "ztip/v2/receipt.py",
-           "        return refused(f\"has a statement whose predicate type {why}; it is refused and \"\n",
-           "        return Line(number, raw, digest, envelope, statement, None,\n"
-           "                    tuple(envelope_problems), ())\n"
-           "        return refused(f\"has a statement whose predicate type {why}; it is refused and \"\n",
+           "        return refused(3, f\"has a statement whose predicate type {why}; it is "
+           "refused and \"\n",
+           "        return Line(number, raw, digest, envelope, statement, None, (), ())\n"
+           "        return refused(3, f\"has a statement whose predicate type {why}; it is "
+           "refused and \"\n",
            _both("unknown-line-refused") + _both("revocation-line-in-receipt")
            + _both("carrier-bundle-unknown-statement"), ("RF-12",)),
     Mutant("bundle-any-kind",
            "a Sigstore bundle may carry a statement of any kind, not only a completion",
            "ztip/v2/receipt.py",
-           "    if bundle is not None and kind != \"completion\":\n",
-           "    if False:\n",
+           "    if bundle is not None and (kind != \"completion\" or _binding_type(statement)\n"
+           "                               != BINDING_CERTIFICATE):\n",
+           "    if bundle is not None and kind == \"completion\" and "
+           "_binding_type(statement) != BINDING_CERTIFICATE:\n",
            _both("carrier-bundle-acceptance"), ("RF-10",)),
+    Mutant("bundle-any-binding",
+           "a Sigstore bundle may carry a completion of any binding, not only "
+           "oidc-certificate",
+           "ztip/v2/receipt.py",
+           "    if bundle is not None and (kind != \"completion\" or _binding_type(statement)\n"
+           "                               != BINDING_CERTIFICATE):\n",
+           "    if bundle is not None and kind != \"completion\":\n",
+           _both("carrier-bundle-enrollment-bound") + _both("carrier-bundle-witness-bound"),
+           ("RF-10",)),
+    Mutant("media-type-folded",
+           "the bundle's media type is compared without letter case and white space",
+           "ztip/v2/receipt.py",
+           "    if bundle is not None and obj.get(\"mediaType\") != SIGSTORE_BUNDLE_MEDIA_TYPE:\n",
+           "    if bundle is not None and str(obj.get(\"mediaType\")).strip().lower() \\\n"
+           "            != SIGSTORE_BUNDLE_MEDIA_TYPE:\n",
+           _both("media-type-upper-case"), ("RF-12",)),
+    Mutant("predicate-type-trailing-slash",
+           "a predicate type with one more slash at its end counts as the known type",
+           "ztip/v2/receipt.py",
+           "    return lookup(KIND_OF, predicate_type)\n",
+           "    return lookup(KIND_OF, predicate_type.removesuffix(\"/\"))\n",
+           _both("predicate-type-trailing-slash"), ("RF-12",)),
+    Mutant("predicate-type-http-scheme",
+           "a predicate type spelled with http counts as the known https type",
+           "ztip/v2/receipt.py",
+           "    return lookup(KIND_OF, predicate_type)\n",
+           "    return lookup(KIND_OF, \"https:\" + predicate_type[len(\"http:\"):]\n"
+           "                  if predicate_type.startswith(\"http:\") else predicate_type)\n",
+           _both("predicate-type-http"), ("RF-12",)),
+    Mutant("stage-order-off",
+           "the verdict reports the codes of every stage, not only the first that refused",
+           "ztip/v2/verdict.py",
+           "    if first is not None:\n"
+           "        results = tuple(_at_stage(r, first) for r in results)\n"
+           "    codes: list[str] = [code for stage, code in faults if stage == first]\n",
+           "    codes: list[str] = [code for stage, code in faults]\n",
+           _both("certificate-two-uris") + _both("base64-unpadded"), ("AR-12",)),
+    Mutant("plane-codes-not-copied",
+           "a FAILED acceptance's own codes are not copied into the verdict",
+           "ztip/v2/verdict.py",
+           "            codes.extend(c for c in acceptance_codes if R._member(c, "
+           "C.ACCEPTANCE_REASON_CODES))\n",
+           "            pass\n",
+           _both("failed-codes-sorted"), ("AR-4",)),
+    Mutant("verdict-codes-always",
+           "COMPLETION_FAILED and a FAILED acceptance's codes are added whatever stage "
+           "refused first",
+           "ztip/v2/verdict.py",
+           "    if first is None or first == R.VERDICT_STAGE:\n",
+           "    if True:\n",
+           _both("completion-failed-own-code"), ("AR-3", "AR-12")),
+    Mutant("r2-missing-enrollment-refuses",
+           "a completion whose enrollment line is missing is refused by R2 (stage 5) instead "
+           "of by the bindings (stage 6)",
+           "ztip/v2/rules.py",
+           "            if receipt.count(\"enrollment\") == 0:\n",
+           "            if False:\n",
+           ("sweep-enrollment-line-missing-sha1", "sweep-enrollment-line-missing-sha256"),
+           ("AR-12",)),
+    Mutant("r5-judges-schema-invalid",
+           "R5 judges a completion that fails its schema too",
+           "ztip/v2/verdict.py",
+           "    \"R5\": lambda c: R.r5_subjects(_valid(c.completion, \"completion\"),\n",
+           "    \"R5\": lambda c: R.r5_subjects(c.completion,\n",
+           ("sweep-completion-subject-removed-sha1", "sweep-completion-subject-removed-sha256"),
+           ("AR-12",)),
+    Mutant("base64-padding-optional",
+           "a base64 value without its padding is read as if padded",
+           "ztip/v2/receipt.py",
+           "    if not isinstance(value, str) or not value or len(value) % 4 "
+           "or not _B64.fullmatch(value):\n",
+           "    if isinstance(value, str) and len(value) % 4:\n"
+           "        value += \"=\" * (-len(value) % 4)\n"
+           "    if not isinstance(value, str) or not value or len(value) % 4 "
+           "or not _B64.fullmatch(value):\n",
+           _both("base64-unpadded"), ("RF-2",)),
     Mutant("names-allow-controls",
            "member names holding control characters (a NUL, a tab) are read: only non-ASCII "
            "names are refused",
@@ -327,13 +405,6 @@ BREAKAGES = (
            "        data.decode(\"utf-8\", errors=\"strict\")\n",
            "        data.decode(\"utf-8\", errors=\"surrogatepass\")\n",
            _both("encoding-surrogate-in-payload"), ("RF-9",)),
-    Mutant("lenient-b64-unicode-ws",
-           "the lenient base64 reading drops all Unicode white space, not only ASCII",
-           "ztip/v2/receipt.py",
-           "    text = re.sub(r\"[ \\t\\n\\r\\v\\f]\", \"\", value)\n",
-           "    text = re.sub(r\"\\s\", \"\", value)\n",
-           _both("junk-base64-unicode-space") + _both("junk-base64-line-separator"),
-           ("RF-2",)),
     Mutant("verification-material-names-free",
            "member names inside a bundle's verificationMaterial are not checked",
            "ztip/v2/receipt.py",
@@ -424,6 +495,26 @@ FURTHER = (
            _both("base64-url-safe"), ("RF-2",)),
 )
 
+#: Mutants of earlier suites that the stage order (AR-12) made equivalent: no receipt can
+#: tell the broken reference from the unbroken one, so they are kept here with the reason
+#: and not run.
+RETIRED = (
+    ("no-own-completion-failed", "COMPLETION_FAILED is added only at stage 7, and a failed "
+     "completion reaches stage 7 only beside a FAILED acceptance that names "
+     "COMPLETION_FAILED itself (R22 refuses at stage 6 otherwise), so the copied code "
+     "always supplies it"),
+    ("plane-codes-unfiltered", "an acceptance listing a code outside its vocabulary fails "
+     "its schema at stage 4, so nothing of it is copied, filtered or not"),
+    ("lenient-b64-unicode-ws", "the lenient base64 reading is gone: every value not in the "
+     "strict form refuses its line at stage 2 (RF-2)"),
+    ("rule-R4-off", "a statement with a type value R4 refuses fails its schema too, and R4 "
+     "judges only statements that match their schema"),
+    ("rule-R14-off", "a check source R14 refuses fails the completion's schema too, and R14 "
+     "is a stage 7 rule, not run after a stage 4 fault"),
+    ("rule-R17-off", "an identifier R17 refuses fails its statement's or contract's schema "
+     "too, and R17 judges only texts that match their schema"),
+)
+
 #: Rules that are switched off one at a time, each with its proof vectors: every
 #: normative vector naming the rule that the runner fails on with the rule off. Rule
 #: R1 is switched off in its receipt function only (it has two). R12 is not here: R11
@@ -431,9 +522,10 @@ FURTHER = (
 #: alone; R22.signature likewise sits under R2, and R24 has no vector (CONFORMANCE.md).
 KILLS = {
     "R0": (
-        "offline-check-source-untrusted-sha1", "offline-check-source-untrusted-sha256",
-        "offline-identifier-invalid-sha1", "offline-identifier-invalid-sha256",
-        "offline-predicate-unknown-sha1", "offline-predicate-unknown-sha256",
+        "settled-check-source-schema-first-sha1", "settled-check-source-schema-first-sha256",
+        "settled-identifier-schema-first-sha1", "settled-identifier-schema-first-sha256",
+        "settled-predicate-unknown-schema-first-sha1",
+        "settled-predicate-unknown-schema-first-sha256",
         "refuse-statement-invalid-sha1", "refuse-statement-invalid-sha256",
         "settled-binding-type-list-sha1", "settled-binding-type-list-sha256",
         "settled-binding-type-object-sha1", "settled-binding-type-object-sha256",
@@ -526,8 +618,6 @@ KILLS = {
     "R2": (
         "refuse-key-invalid-sha1", "refuse-key-invalid-sha256",
         "refuse-signature-invalid-sha1", "refuse-signature-invalid-sha256",
-        "settled-binding-type-list-sha1", "settled-binding-type-list-sha256",
-        "settled-binding-type-object-sha1", "settled-binding-type-object-sha256",
     ),
     "R3": (
         "refuse-key-expired-sha1", "refuse-key-expired-sha256",
@@ -535,9 +625,6 @@ KILLS = {
         "settled-no-revocations-sha1", "settled-no-revocations-sha256",
         "settled-revocations-future-sha1", "settled-revocations-future-sha256",
         "settled-revocations-stale-sha1", "settled-revocations-stale-sha256",
-    ),
-    "R4": (
-        "offline-predicate-unknown-sha1", "offline-predicate-unknown-sha256",
     ),
     "R5": (
         "refuse-subject-invalid-sha1", "refuse-subject-invalid-sha256",
@@ -569,18 +656,12 @@ KILLS = {
         "refuse-check-not-in-contract-sha1", "refuse-check-not-in-contract-sha256",
         "refuse-results-do-not-cover-request-sha1", "refuse-results-do-not-cover-request-sha256",
     ),
-    "R14": (
-        "offline-check-source-untrusted-sha1", "offline-check-source-untrusted-sha256",
-    ),
     "R15": (
         "refuse-reason-codes-inconsistent-sha1", "refuse-reason-codes-inconsistent-sha256",
         "refuse-results-contradict-status-sha1", "refuse-results-contradict-status-sha256",
     ),
     "R16": (
         "refuse-not-clean-copy-sha1", "refuse-not-clean-copy-sha256",
-    ),
-    "R17": (
-        "offline-identifier-invalid-sha1", "offline-identifier-invalid-sha256",
     ),
     "R18": (
         "refuse-nonce-expired-sha1", "refuse-nonce-expired-sha256",
@@ -610,7 +691,6 @@ KILLS = {
     ),
     "R26": (
         "refuse-signer-not-allowed-sha1", "refuse-signer-not-allowed-sha256",
-        "settled-certificate-two-uris-sha1", "settled-certificate-two-uris-sha256",
     ),
     "R27": (
         "refuse-runner-not-hosted-sha1", "refuse-runner-not-hosted-sha256",

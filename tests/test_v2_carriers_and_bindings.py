@@ -338,13 +338,16 @@ def test_an_exact_bundle_whose_envelope_holds_no_statement_is_refused(signatures
         base64.b64encode(raw).decode()[i:i + 60] for i in range(0, len(base64.b64encode(raw)), 60))),
     ("standard with spaces", lambda raw: " ".join(base64.b64encode(raw).decode())),
 ])
-def test_a_loosely_encoded_payload_is_still_counted(signatures_verified, label, encode_payload):
+def test_a_loosely_encoded_payload_is_refused_unread(signatures_verified, label, encode_payload):
+    # RF-2: only padded, canonical base64 is read. Any other form refuses the line at stage 2,
+    # and the FAILED completion in it is not counted (AR-12).
     raw = json.dumps(failed_completion()).encode()
     envelope = {"payloadType": "application/vnd.in-toto+json", "payload": encode_payload(raw),
                 "signatures": [{"sig": "dGVzdC1vbmx5"}]}
     data = PASS + json.dumps(envelope).encode() + b"\n"
-    assert "2 completion lines: at most one is allowed" in parse(data).kind_problems, label
-    assert evaluate(level1_inputs(data)).outcome == REFUSED
+    parsed = parse(data)
+    assert parsed.kind_problems == () and parsed.lines[-1].statement is None, label
+    assert tuple(evaluate(level1_inputs(data)).codes) == ("ENVELOPE_INVALID",)
 
 
 COMPLETION_TYPE = "https://zerotrustintelligence.io/ztip/completion/v1"
@@ -389,7 +392,8 @@ def test_a_completion_only_in_another_carrier_is_not_read(signatures_verified):
     assert parse(data).statement("completion") is None
     result = evaluate(level1_inputs(data))
     assert result.outcome == REFUSED
-    assert tuple(result.codes) == ("ENVELOPE_INVALID", "STATEMENT_INVALID")
+    # The refused line is a stage 3 fault; the missing completion (stage 4) is not reported.
+    assert tuple(result.codes) == ("ENVELOPE_INVALID",)
 
 
 @pytest.mark.parametrize("payload_type", ["application/json", "text/plain",
@@ -577,8 +581,8 @@ def test_a_bundle_carries_only_a_certificate_route_completion(signatures_verifie
     lines = [good[0], bundle_line(completion, BUNDLE_V03), good[2]]
     data = b"".join(line + b"\n" for line in lines)
     result = evaluate(level1_inputs(data))
-    assert result.outcome == REFUSED and "ENVELOPE_INVALID" in result.codes
-    assert any("certificate route" in r.detail for r in result.results if r.rule == "R1")
+    assert result.outcome == REFUSED and tuple(result.codes) == ("ENVELOPE_INVALID",)
+    assert any("oidc-certificate" in r.detail for r in result.results if r.rule == "R1")
 
 
 def test_a_line_that_is_not_strict_json_is_refused_unread(signatures_verified):

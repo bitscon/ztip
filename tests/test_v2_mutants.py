@@ -67,7 +67,7 @@ def test_no_named_breakage_is_open():
 NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "first-signature-only", "last-signature-only", "unescaped-display",
          "certificate-payload-check-off", "current-contract-last-listed",
-         "no-own-completion-failed", "plane-codes-unfiltered", "unsorted-codes",
+         "unsorted-codes",
          "non-finite-numbers-read", "partial-turns-pass-into-partial",
          "small-order-keys-loaded", "exit-zero-on-refused",
          "judged-id-ignored-below-level-2", "limits-line-dropped",
@@ -77,12 +77,16 @@ NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "no-completion-not-a-kind-problem", "every-rule-runs-without-one-reading",
          "predicate-type-folded", "predicate-type-ascii-case", "predicate-type-trimmed",
          "unknown-line-ignored", "bundle-any-kind", "names-allow-controls", "names-allow-del",
-         "utf8-surrogatepass", "lenient-b64-unicode-ws", "verification-material-names-free")
+         "utf8-surrogatepass", "verification-material-names-free",
+         "stage-order-off", "verdict-codes-always", "r2-missing-enrollment-refuses",
+         "rf4-unicode-fold", "r5-judges-schema-invalid", "bundle-any-binding",
+         "media-type-folded", "predicate-type-trailing-slash", "predicate-type-http-scheme",
+         "plane-codes-not-copied")
 
 
 def test_every_named_breakage_is_a_mutant_with_a_proof():
     names = {m.name for m in M.MUTANTS}
-    assert len(NAMED) == 35
+    assert len(NAMED) == 42
     assert [n for n in NAMED if n not in names] == []
     assert set(NAMED) == set(M.NAMED)
 

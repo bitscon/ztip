@@ -33,19 +33,27 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
   in-toto bundle format says each line "SHOULD be an envelope"; ZTIP departs from that here
   because the certificate travels with the signature and the Sigstore bundle is the
   form Sigstore clients write and verify. A bundle carries only a completion bound by
-  `oidc-certificate` (R1).
+  `oidc-certificate`: a bundle holding any other statement, or a completion with any other
+  binding, is refused with `ENVELOPE_INVALID` (R1, stage 3), and nothing in it is counted.
+  Vectors `settled-carrier-bundle-enrollment-bound-*`, `settled-carrier-bundle-witness-bound-*`
+  (refused) and `settled-carrier-bundle-certificate-bound-*` (read).
 - **A receipt holds only the line kinds this document lists.** A verifier MUST compare a
-  type value, the envelope's `payloadType` or the statement's `predicateType`, byte for byte
-  with the closed set of types the documents name, with no letter-case folding, no trimming
-  and no normalisation, so that no value counts as the type it spells; MUST refuse with
+  type value, the envelope's `payloadType`, the bundle's `mediaType` or the statement's
+  `predicateType`, byte for byte with the closed set of types the documents name: the value
+  after JSON string decoding, compared as UTF-8 bytes, with no letter-case folding, no
+  trimming and no normalisation (of text or of a URI), so that no value counts as the type it
+  spells; MUST refuse with
   `ENVELOPE_INVALID` (R1) a line whose `payloadType` or whose statement's `predicateType`
   holds any character outside `0x21` to `0x7E`, and a line whose statement's `predicateType`
   is not exactly the type of the enrollment, the completion, the acceptance or the witness;
   and MUST NOT read or count anything in that statement. [RF-12] So a known type in upper case, with a space, a control
   character or an escaped NUL beside it, spelled with a ligature, a dotted or dotless i, a
-  full-width letter or a zero-width space, is refused; so is a revocation list (it is not a
-  line of a receipt: [revocation list](revocations-v1.md)) and a statement of any type ZTIP
-  does not know. No line is ignored. Vectors `settled-predicate-type-*`,
+  full-width letter or a zero-width space, is refused; so is one with a trailing slash or
+  `http` for `https`, a bundle whose media type is in upper case, a revocation list (it is
+  not a line of a receipt: [revocation list](revocations-v1.md)) and a statement of any type
+  ZTIP does not know. A type written with JSON escapes (`\/` for a slash) is, after
+  decoding, the exact type, and is read. No line is ignored. Vectors
+  `settled-predicate-type-*`, `settled-media-type-upper-case-*`,
   `settled-payload-type-unit-separator-*`, `settled-unknown-line-refused-*`,
   `settled-revocation-line-*`, `settled-carrier-bundle-unknown-statement-*`.
 - **Only the exact carriers are read.** A verifier reads a line only when it is one of the two
@@ -57,8 +65,7 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
   (`{"payload": "AA=="}`, `{"signatures": []}`), a bare statement, a JSON object that is no
   carrier (`{}`, `{"hello":1}`, `{"dsseEnvelope": {}}`), and a carrier or a statement with a
   member outside its own (`dsse_envelope` beside an envelope's members, `predicate_type` in a
-  statement). [RF-10] The one exception is RF-2's: a payload that only a lenient base64 reader
-  decodes is refused, and the statement in it still counts. A payload of the exact envelope
+  statement). [RF-10] A payload of the exact envelope
   that is not one strict JSON object with a `predicateType` string (`{}`, `[1]`, text that is
   not JSON) holds no statement: it is refused with `STATEMENT_INVALID` (R0), in a line and in
   a bundle alike. Vectors `settled-no-carrier-*`, `settled-carrier-*`, `settled-lookalike-*`.
@@ -66,12 +73,12 @@ A receipt is one file, `receipt-<tree>.intoto.jsonl`, of in-toto statements, eac
   in two. A receipt holds at most one enrollment, exactly one completion, at most one witness
   and at most one acceptance; a verifier never chooses between two. A receipt that holds
   no completion, or two statements of one known kind, has no single reading to judge: a
-  verifier MUST refuse it with the codes of R0 and R1 only (`STATEMENT_INVALID`, and
-  `ENVELOPE_INVALID` when a line is refused), and MUST NOT run the other rules on it; they
-  are reported not run. [RF-11] So two copies of a passing completion give
+  verifier MUST refuse it with the codes of R0 and R1 only, those of its first failing stage
+  ([stage order](acceptance-rules.md#the-stage-order)), and MUST NOT run the other rules on
+  it; they are reported not run. [RF-11] So two copies of a passing completion give
   `STATEMENT_INVALID` alone. An empty file holds no line, so no line is refused: it gives
-  `STATEMENT_INVALID` alone; a file of one empty line gives `ENVELOPE_INVALID` (the empty
-  line) and `STATEMENT_INVALID`. A line refused under RF-9 or RF-10 is not read, so a
+  `STATEMENT_INVALID` alone; a file of one empty line gives `ENVELOPE_INVALID` alone (the
+  empty line is a stage 1 fault, the missing completion a stage 4 one). A line refused under RF-9 or RF-10 is not read, so a
   statement hidden in it is not counted: one more such line beside a passing receipt gives
   `ENVELOPE_INVALID` alone; so is a line refused under RF-12. Vectors `settled-two-completions-*`, `settled-two-enrollments-*`,
   `settled-no-completion-*`, `settled-empty-file-*`, `settled-one-empty-line-*`.
@@ -107,7 +114,7 @@ statement in it that this verifier would not judge:
 | A DSSE envelope with the predicate-specific in-toto type `application/vnd.in-toto.<predicate>+json` | in-toto's envelope specification allows it beside `application/vnd.in-toto+json` |
 | A DSSE envelope with the in-toto type in another letter case, with white space around it, or with a parameter (`; charset=utf-8`) | media types are compared case-insensitively, and many readers trim or drop parameters |
 | A DSSE envelope with any other `payloadType` (`application/json`, `text/plain`, ...) | in-toto tells consumers to rely on `predicateType`, not on the media type |
-| A payload in base64 without its padding, with non-zero pad bits, mixing the two alphabets, with white space or line breaks in it, or with characters outside the alphabet | lenient decoders skip white space, missing padding and unknown characters, and ignore pad bits (RF-2: in the exact envelope, a statement that a decoder of either alphabet reads, with or without padding and white space, still counts) |
+| A payload in base64 without its padding, with non-zero pad bits, mixing the two alphabets, with white space or line breaks in it, or with characters outside the alphabet (RF-2) | lenient decoders skip white space, missing padding and unknown characters, and ignore pad bits |
 | A payload in UTF-16 or UTF-32, or after a byte order mark (RF-9) | Python's `json.loads` on bytes, and other readers, detect all three encodings |
 | A Sigstore bundle of an older or other spelling: `application/vnd.dev.sigstore.bundle+json;version=0.1`, `application/vnd.dev.sigstore.bundle+json;version=0.2`, `application/vnd.dev.sigstore.bundle+json;version=0.3`, the v0.3 type in another letter case, with spaces, or any other media type | Sigstore's bundle format requires clients to accept the three older spellings, and a reader that looks for `dsseEnvelope` reads any of them |
 | A statement whose `predicateType` is a known type in another letter case, with white space or a control character beside it, or spelled with characters outside ASCII (a ligature, a dotted or dotless i, a full-width letter, a zero-width space) (RF-12) | readers that compare types as URIs without letter case, that trim, case fold or normalise them, or that stop at a NUL, read it as the known type |
@@ -133,13 +140,39 @@ they look like, and a line or a statement spelled with them is refused (RF-10). 
 `settled-non-ascii-value-read-*` holds characters outside ASCII in a value, not a name, and
 is read.
 
-The order is fixed, so that two verifiers give the same code: a line's bytes (RF-9), then
-strict JSON (RF-3 to RF-6), then its member names (RF-9), then the carrier (RF-10); then the
-payload's bytes (RF-9, `ENVELOPE_INVALID`), strict JSON (`STATEMENT_INVALID`), its member
-names (RF-9, `ENVELOPE_INVALID`), a JSON object (`STATEMENT_INVALID`), the statement's
-members (RF-10, `ENVELOPE_INVALID`), a `predicateType` string (`STATEMENT_INVALID`) and its
-value (RF-12, `ENVELOPE_INVALID`). The first fault found decides the line's code, and nothing
-after it is read.
+The order in which a line is read is fixed: [reading order](#reading-order).
+
+## Reading order
+
+A verifier reads each line in this order, so that two verifiers give the same code. The
+first fault found decides the line's code and its stage in the
+[stage order](acceptance-rules.md#the-stage-order) (AR-12), and nothing after it is read.
+
+| Check, in this order | Code | Stage |
+|---|---|---|
+| the line's bytes (RF-9) | `ENVELOPE_INVALID` | stage 1 |
+| the line is strict JSON (RF-3 to RF-6) | `ENVELOPE_INVALID` | stage 1 |
+| the line is a JSON object | `ENVELOPE_INVALID` | stage 2 |
+| the line's member names (RF-9) | `ENVELOPE_INVALID` | stage 1 |
+| the bundle's members, and its `dsseEnvelope` is an object (RF-10) | `ENVELOPE_INVALID` | stage 2 |
+| the envelope's members and each signature entry's (RF-10) | `ENVELOPE_INVALID` | stage 2 |
+| the envelope's shape: a canonical base64 `payload` (RF-2), at least one signature, no more than `MAX_SIGNATURES` (`RECEIPT_TOO_LARGE`), each `sig` canonical base64, a `keyid` that is a string | `ENVELOPE_INVALID` | stage 2 |
+| the bundle's `mediaType`, then the envelope's `payloadType`, exactly (RF-12) | `ENVELOPE_INVALID` | stage 3 |
+| the payload's bytes (RF-9) | `ENVELOPE_INVALID` | stage 1 |
+| the payload is strict JSON (RF-3 to RF-6) | `STATEMENT_INVALID` | stage 1 |
+| the payload's member names (RF-9) | `ENVELOPE_INVALID` | stage 1 |
+| the payload is a JSON object | `STATEMENT_INVALID` | stage 2 |
+| the statement's members (RF-10) | `ENVELOPE_INVALID` | stage 2 |
+| the `predicateType` is a string | `STATEMENT_INVALID` | stage 2 |
+| the `predicateType` value, exactly (RF-12) | `ENVELOPE_INVALID` | stage 3 |
+| a bundle holds a completion bound by `oidc-certificate` (RF-10) | `ENVELOPE_INVALID` | stage 3 |
+
+Before any line is read, the file itself: over its byte cap or its line cap, it is refused
+with `RECEIPT_TOO_LARGE` and nothing is read; a CR, a last line without its LF and an empty
+line are `ENVELOPE_INVALID`; a line over its byte cap is `RECEIPT_TOO_LARGE` and is not read.
+All of these are stage 1, and the other lines are still read. A line refused at any step is
+not counted (RF-10, RF-12). The statement of a line read to the end is judged by the rules,
+from stage 4 on.
 
 ## Base64
 
@@ -154,14 +187,9 @@ the `=` padding unless the referring specification says otherwise, and DSSE does
   (RFC 4648 section 3.5), and there is no white space.
 
 A verifier MUST accept a `payload`, a `sig` and a `rawBytes` value in either alphabet when
-it meets all three, and MUST refuse every other form (R1, `ENVELOPE_INVALID`). [RF-2] A `sig`
-in such a form verifies nothing, so R2 refuses it too, and a statement found in one still
-counts. A statement is found in such a form by this reading only: remove the ASCII white
-space (space, tab, line feed, carriage return, vertical tab, form feed); what remains is
-letters, digits, `+`, `/`, `-` and `_`, then `=` padding at the end and nothing after it,
-with `-` read as `+` and `_` as `/`, the pad bits ignored, and a length that padding can
-complete (a single character left over in the last group is refused). A value holding any
-other character is not base64: nothing in it is read. Vectors:
+it meets all three, and MUST refuse every other form (R1, `ENVELOPE_INVALID`). [RF-2] A
+`payload` or a `sig` in another form refuses its line at stage 2 (envelope shape): nothing in
+the line is read or counted, and no signature on it is judged. Vectors:
 `settled-base64-url-safe-*` (every envelope in URL-safe base64: accepted) and
 `settled-base64-unpadded-*` (every envelope without padding: refused); every other vector is
 the standard alphabet, padded.
@@ -173,10 +201,15 @@ twice in any object. [RF-3] RFC 8259 leaves the meaning of a duplicate to each p
 one reader would see `"result": "FAILED"` and another `"PASSED"` in the same bytes. For the
 same reason:
 
-- A verifier MUST refuse two member names in one object that are equal after case folding
-  (`"result"` and `"Result"`, `"k"` and the Kelvin sign). [RF-4] A reader that matches names
-  without regard to case would see a duplicate. This is a refusal only: it never makes one
-  name stand for another, and names are compared exactly (RF-9).
+- A verifier MUST refuse two member names in one object that are equal when ASCII letter
+  case is ignored (`A` to `Z` taken as `a` to `z`, and nothing else: `"result"` and
+  `"Result"`). [RF-4] A reader that matches names without regard to case would see a
+  duplicate. No other folding is done: `"k"` and the Kelvin sign, or `"ss"` and the sharp s,
+  are two names, and a name outside printable ASCII is refused by RF-9 in any case (in a
+  payload after the strict JSON check, so with `ENVELOPE_INVALID`). This is a refusal only:
+  it never makes one name stand for another, and names are compared exactly (RF-9). Vectors
+  `settled-member-case-folded-*`, `settled-member-kelvin-in-payload-*`,
+  `settled-member-sharp-s-in-payload-*`.
 - A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which
   common parsers read as infinity; a non-zero number that underflows to zero, such as
   `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers
@@ -195,16 +228,17 @@ are. Any other such fault in a line is `ENVELOPE_INVALID` (R1); in a statement p
 Everything a verifier reads before it checks a signature is chosen by whoever handed it
 the file, so every count and length is bounded. The byte and line caps are applied before
 any JSON is parsed: an oversized receipt is refused with `RECEIPT_TOO_LARGE` (R1) and a
-line over the cap is never read. A contract text over its cap is refused unread (R0). The
+line over the cap is never read, while the other lines are (stage 1); a line with more
+signature entries than the cap is refused at stage 2 and not read. A contract text over its cap is refused unread (R0). The
 item caps are `maxItems` in the schemas, every string in the schemas has a `maxLength`,
 and uniqueness is checked in linear time. The values are in
 [`ztip/v2/limits.py`](../../ztip/v2/limits.py); a test holds the schemas to them.
 
 | Limit | Value | Why this value |
 |---|---|---|
-| `MAX_RECEIPT_BYTES` | 2 097 152 | 2 MiB: the three lines at their largest and room for lines of other kinds |
+| `MAX_RECEIPT_BYTES` | 2 097 152 | 2 MiB: room for every line a receipt can hold at its largest, and for one more line refused with its own code |
 | `MAX_LINE_BYTES` | 524 288 | 512 KiB per line, without its LF: the largest completion the schemas allow (256 checks, every string at its longest) is about 256 KiB as a line |
-| `MAX_LINES` | 16 | three ZTIP lines and room for lines of other kinds |
+| `MAX_LINES` | 16 | a receipt holds three lines; the room above lets a few extra lines be refused one by one with their own codes (RF-12) instead of leaving the whole file unread |
 | `MAX_SIGNATURES` | 16 | signature entries on one envelope; each costs a verification |
 | `MAX_CONTRACT_BYTES` | 1 048 576 | 1 MiB; the largest contract the schema allows is under 600 KiB |
 | `MAX_CHECKS` | 256 | checks in a contract and results in a completion: GitHub Actions runs at most 256 jobs from one matrix, and level 2 runs one job per check |

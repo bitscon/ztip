@@ -5,6 +5,19 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **One stage order (AR-12).** A verifier judges a receipt in seven stages, in a fixed
+  order: bytes and encoding, envelope and carrier shape, type values, statement schema,
+  signatures and keys, bindings between lines, the verdict rules. Each line's first fault,
+  in the fixed reading order of the receipt file, gives its stage and code; the verdict
+  reports every code of the first failing stage and none of a later one, and the later
+  rules are reported not run. This replaces "every reason code that applies". R4, R5 and
+  R17 judge only statements and contract texts that match their schema; a missing or
+  refused enrollment, witness or acceptance line is a stage 6 fault. The lenient base64
+  reading of RF-2 is gone: any other form refuses its line at stage 2. RF-4 ignores ASCII
+  letter case only, no Unicode folding. A Sigstore bundle carries only a completion bound
+  by `oidc-certificate`, and its `mediaType` is a type value compared exactly (RF-12).
+  New: `scripts/v2-differential.py` runs every single-field fault of two passing receipts
+  against a second verifier; pinned cases of it are the `sweep-*` vectors.
 - **Encoding and member names: an allow-list.** Every line and every payload is UTF-8
   JSON with no byte order mark; UTF-16, UTF-32, a byte order mark, a NUL byte or invalid
   UTF-8 is refused (`ENVELOPE_INVALID`) before anything in it is read. Every member name,

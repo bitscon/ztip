@@ -181,13 +181,12 @@ def test_every_field_set_to_every_json_type_is_refused_never_raised_on(kind, pat
         result, parts = _verdict(kind, mutant)
         schema_valid = not list(VALIDATORS[kind].iter_errors(mutant)) \
             if value is not VALUES[-1] else False
-        becomes_unknown_line = (path == ("predicateType",) and isinstance(value, str)
-                                and kind != "completion")
+        becomes_unknown_line = path == ("predicateType",) and isinstance(value, str)
         if not schema_valid:
             assert result.outcome == REFUSED, (value, result.summary())
             if becomes_unknown_line:
-                # Another predicate type makes it a line ZTIP ignores: the receipt
-                # then lacks that line and other rules refuse it.
+                # Another predicate type makes the line refused at stage 3 (RF-12,
+                # ENVELOPE_INVALID), before any schema is read (AR-12).
                 assert result.codes
             else:
                 assert "STATEMENT_INVALID" in result.codes, (value, result.codes)

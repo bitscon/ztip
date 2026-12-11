@@ -149,6 +149,18 @@ ADDED = [
     ("A list is at most half a MiB.", "half"),
     ("A list is fetched a couple of times.", "a couple"),
     ("A list is kept for a score of days.", "a score"),
+    # Loose quantities, a version after v with two digits, and made-up test, SHA and curve
+    # numbers: the masks hold only the values the documents use.
+    ("A list holds a pair of keys.", "a pair of"),
+    ("A list holds a trio of keys.", "a trio of"),
+    ("A list holds a gross of keys.", "a gross of"),
+    ("A list holds hundreds of keys.", "hundreds of"),
+    ("A list holds dozens of keys.", "dozens of"),
+    ("A list is at most double the cap.", "double"),
+    ("A list is read by the v65 reader.", "v65"),
+    ("A list holds x = 65 keys.", "65"),
+    ("A list passes TEST 17.", "17"),
+    ("A list is hashed with SHA-17.", "17"),
 ]
 
 
@@ -169,7 +181,9 @@ def test_a_small_count_word_changed_before_its_noun_fails_the_check(copy):
                                   "the version v1.0.2 of DSSE", "Python 3.12 or later",
                                   "the library sigstore>=4.6,<5", "`sigstore>=4.6,<5`",
                                   "the receipt's line 3", "lines 1 and 2", "a level-2 receipt",
-                                  "UTF-16 text", "ECMA-262", "`[1]`", "`1.0`"])
+                                  "UTF-16 text", "ECMA-262", "`[1]`", "`1.0`",
+                                  "a single line", "a stage 4 fault", "stage 1, 2 or 3",
+                                  "the TEST DOUBLE", "inside double quotes", "SHA-512"])
 def test_digests_and_versions_are_still_not_numbers(copy, text):
     path = copy / "docs" / "v2" / "witness-v1.md"
     path.write_text(path.read_text("utf-8") + "\nThis names " + text + ".\n", "utf-8")

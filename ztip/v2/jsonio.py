@@ -8,9 +8,10 @@ reader sees:
 * duplicate member names in any object (RFC 8259 leaves their meaning to the
   parser; one reads the first value, another the last);
 * bytes that are not UTF-8, and a byte order mark;
-* two member names in one object that are equal after case folding
-  (``"result"`` and ``"Result"``): a reader that compares names without case
-  would see a duplicate;
+* two member names in one object that are equal when ASCII letter case is
+  ignored (``"result"`` and ``"Result"``): a reader that compares names without
+  case would see a duplicate. Only ``A`` to ``Z`` and ``a`` to ``z`` are folded:
+  any other name outside printable ASCII is refused by RF-9 anyway;
 * ``NaN``, ``Infinity`` and ``-Infinity``, which are not JSON;
 * a number that does not round-trip to a finite value: ``1e400`` (which Python
   and JavaScript read as infinity), a non-zero number that underflows to zero
@@ -42,23 +43,32 @@ class JSONFormatError(ValueError):
     """The bytes are not one strict JSON document."""
 
 
+def ascii_fold(text: str) -> str:
+    """``text`` with the ASCII capital letters ``A`` to ``Z`` written as ``a`` to ``z``,
+    and every other character as it is: no Unicode case folding anywhere (RF-4)."""
+    return text.translate(_ASCII_LOWER)
+
+
+_ASCII_LOWER = {code: code + 32 for code in range(ord("A"), ord("Z") + 1)}
+
+
 def _pairs(pairs: list) -> dict:
     seen: dict = {}
     folded: set = set()
     for key, value in pairs:
         if key in seen:
             raise JSONFormatError(f"duplicate member name {json.dumps(key)}")
-        if key.casefold() in folded:
-            raise JSONFormatError(f"member name {json.dumps(key)} is equal after case "
-                                  "folding to another in the same object")
+        if ascii_fold(key) in folded:
+            raise JSONFormatError(f"member name {json.dumps(key)} is equal to another in the "
+                                  "same object when ASCII letter case is ignored")
         seen[key] = value
-        folded.add(key.casefold())
+        folded.add(ascii_fold(key))
     return seen
 
 
 def _float(text: str) -> float:
     value = float(text)
-    mantissa = text.lower().partition("e")[0]
+    mantissa = ascii_fold(text).partition("e")[0]
     if not math.isfinite(value) or (value == 0.0 and mantissa.strip("-+0.") != ""):
         raise JSONFormatError(f"the number {text[:40]} does not round-trip to a finite value")
     return value

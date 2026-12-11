@@ -551,7 +551,12 @@ UNREAD_FORMS = re.compile(
     r"\b(?:once|twice|thrice|[\w-]+ times) (?:a|an|per|every) " + _PERIOD + r"\b"
     r"|\ban? (?:week|fortnight|quarter)\b"
     # Fractions and loose quantities written as words, and a number with a leading dot.
-    r"|\bhalf\b|\ba (?:couple|score)\b|(?<![\w.])\.\d+", re.I)
+    r"|\bhalf\b|\ba (?:couple|score)\b|(?<![\w.])\.\d+"
+    # Loose quantities: a pair, a trio, a gross, double; hundreds, dozens, thousands of.
+    r"|\ban? (?:pair|trio|gross) of\b|\b(?:hundreds|dozens|thousands|scores) of\b"
+    r"|(?<!test )\bdouble(?! quotes)\b"
+    # A version after v with more than one digit: the versions the documents name have one.
+    r"|\bv\d{2,}\b", re.I)
 _ORDINAL_OR_DIGITS = re.compile(r"\d+(?:st|nd|rd|th)?", re.I)
 
 
@@ -606,24 +611,26 @@ NOT_A_QUANTITY = [re.compile(p) for p in (
     r"\b(?:R\d+(?:\.signature)?|[A-Z]{2}-\d+)\b",        # rule ids and identifiers
     r"\b(?:RFC|BCP|FIPS|SP|IEEE) ?\d+(?:-\d+)?\b|\bECMA-\d+\b",  # other specifications
     r"\b[Ss]ections? \d+(?:\.\d+)*",                     # their sections
-    r"\bv\d+(?:\.\d+)*(?:-draft)?\b",                      # versions after v
+    r"\bv\d(?:\.\d+)*(?:-draft)?\b",                       # versions after v: one digit
     r"(?:\b(?:ZTIP|Python|Go|DSSE|in-toto|Sigstore|SLSA|Rekor|Fulcio|TUF|OpenSSL|pytest|"
     r"Unicode|cryptography|sigstore|bundle|library|version|Version:)[ =]|version=)"
     r"\d+(?:\.\d+)+(?:-draft)?\b",                         # and after a name
     r"\b\d+(?:\.\d+){2,}\b", r"\b\d+\.\d+-draft\b",        # dotted: versions and OIDs
-    r"\b(?:SHA-?\d+|sha\d+|Ed25519|X25519|X\.509|UTF-8|ISO 8601|base64|PKCS ?#?\d+|"
+    r"\b(?:SHA-?(?:1|2|3|224|256|384|512)|sha(?:1|256|384|512)|Ed25519|X25519|X\.509|"
+    r"UTF-8|ISO 8601|base64|PKCS ?#?\d+|"
     r"Curve25519|P-256|x509)\b",                         # names of algorithms and formats
     r"\b[Ll]evels? [012](?: (?:and|or) [012])?\b",       # conformance levels
+    r"\b[Ss]tages? [1-7](?:(?:, [1-7])* (?:and|or|to) [1-7])?\b",  # the stage order
     r"\b[Ll]evel-[012]\b", r"\bUTF-(?:8|16|32)\b",         # and hyphenated names
     r"\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z)?\b",              # dates and times
     r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b",                # digests: a letter a to f,
     r"\b(?:[0-9a-f]{128}|[0-9a-f]{96}|[0-9a-f]{64}|[0-9a-f]{40})\b",  # or a digest's length
     r"(?:\b\d+)?\.1\.\d+\b",                               # OIDs
-    r"\bTEST \d+\b",                                     # test names of RFC 8032
+    r"\bTEST (?:[123]|1024)\b",                           # test names of RFC 8032
     r"\b1, 2, \.\.\.",                                   # a counting example
     r"\bJSON Schema \d{4}-\d{2}\b", r"\b\d+\.x\b",        # versions of other things
     LIBRARY_BOUND,                                       # a library's version bounds
-    r"2\^255 - 19\b", r"\b[xy] = \d+\b",                 # curve arithmetic
+    r"2\^255 - 19\b", r"\b[xy] = [01]\b",                # curve arithmetic
     r"\(33 min 38 s\)",                                 # the example report line's duration
 )]
 
@@ -821,6 +828,12 @@ NOT_TESTABLE = {
                       "key first and refuses the same receipts with the same code"),
     "R24": ("whether a receipt in the old format was newly shipped is not in the receipt; "
             "the verifier is told it, so no vector can carry it"),
+    "R4": ("every statement whose type value R4 would refuse fails its schema too, and R4 "
+           "judges only statements that match their schema (AR-12): R0 refuses first, at "
+           "the same stage, with its own code, so no receipt shows R4 alone"),
+    "R17": ("every identifier R17 would refuse fails its statement's or contract text's "
+            "schema too, and R17 judges only texts that match their schema (AR-12): R0 "
+            "refuses first, at the same stage, so no receipt shows R17 alone"),
     "GK-5": ("a mixed-order key cannot be told from an honest one by any table, and the "
              "statement binds only a verifier whose library tests subgroup membership"),
 }

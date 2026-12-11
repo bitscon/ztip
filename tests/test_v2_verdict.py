@@ -255,7 +255,9 @@ def test_an_enrollment_that_expired_in_2020_is_refused():
 def test_a_receipt_from_another_plane_is_refused(signatures_verified):
     result = evaluate(inputs(plane_id=OTHER_PLANE))
     assert result.outcome == REFUSED
-    assert {"REPOSITORY_MISMATCH", "NONCE_UNKNOWN", "ACCEPTANCE_MISMATCH"} <= set(result.codes)
+    # R7 and R22 refuse at stage 6, so R18's NONCE_UNKNOWN (stage 7) is not reported (AR-12).
+    assert {"REPOSITORY_MISMATCH", "ACCEPTANCE_MISMATCH"} <= set(result.codes)
+    assert "NONCE_UNKNOWN" not in result.codes
 
 
 def test_both_plane_ids_absent_is_refused_offline(signatures_verified):

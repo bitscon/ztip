@@ -8,9 +8,10 @@ same rules and codes; [`tests/test_v2_verdict.py`](../../tests/test_v2_verdict.p
 verdict.
 
 The plane runs every rule before it signs an acceptance summary. A verifier holding a
-receipt runs every rule too, except on a receipt with no single reading (no completion, or
-two statements of one known kind), where only R0 and R1 run and the others are reported not
-run ([receipt file](receipt-file.md#lines)). Each rule is a pure function over parsed statements and
+receipt runs the rules in the fixed [stage order](#the-stage-order): the rules of a stage
+after the first one that refused are reported not run. On a receipt with no single reading
+(no completion, or two statements of one known kind) only R0 and R1 run, and the others are
+reported not run ([receipt file](receipt-file.md#lines)). Each rule is a pure function over parsed statements and
 explicit inputs; none reads a clock, a file or the network. No rule raises on any JSON
 value: an attacker chooses the shape of what reaches a verifier. A verifier MUST refuse a
 malformed statement, contract text or revocation list with a reason code and MUST NOT fail
@@ -31,12 +32,13 @@ to be in place. A session opened one second before the checks is accepted (see t
 limits below), and the window makes that visible instead of silent: a short window proves
 little.
 
-Otherwise the verdict is **refused**, with every reason code that applies. When the
-completion itself says `FAILED`, the verdict MUST carry `COMPLETION_FAILED`, which is also
-the code the plane writes into a `FAILED` acceptance for a failed completion. [AR-3] When
-the acceptance says `FAILED`, a verifier MUST copy its own reason codes (those in the
-acceptance vocabulary) into the verdict, beside the codes of every rule the verifier itself
-saw refuse. [AR-4] A plane-only finding such as `NONCE_REUSED` reaches the auditor that way.
+Otherwise the verdict is **refused**, with the reason codes of the first stage that
+refused ([stage order](#the-stage-order)). When the completion itself says `FAILED` and no
+stage before the verdict rules refused, the verdict MUST carry `COMPLETION_FAILED`, which is
+also the code the plane writes into a `FAILED` acceptance for a failed completion. [AR-3]
+When the acceptance says `FAILED` and no stage before the verdict rules refused, a verifier
+MUST copy its own reason codes (those in the acceptance vocabulary) into the verdict, beside
+the codes of every verdict rule the verifier itself saw refuse. [AR-4] A plane-only finding such as `NONCE_REUSED` reaches the auditor that way.
 The verdict's codes MUST be a set, each code once, given **sorted** in code point order.
 [AR-5] Every rule's own codes are sorted the same way. The vector
 `settled-failed-codes-sorted-*` shows both.
@@ -61,6 +63,43 @@ verified (the `github` route, which needs a timestamp-capable helper this packag
 have yet; the `public-good` route without the Sigstore library or its trust root) MUST leave
 the verdict **not accepted: not checked** even when a partial verdict was asked for: fail
 closed. [AR-9]
+
+## The stage order
+
+A verifier judges a receipt stage by stage, in this order:
+
+| Stage | What it judges | Rules |
+|---|---|---|
+| Stage 1: bytes and encoding | the size caps of the file and of a line; lines ending in a single LF, no CR, no empty line; UTF-8 with no byte order mark and no NUL; one strict JSON value, no duplicate member names; printable ASCII member names (RF-1 to RF-9) | R1; R0 for a payload that is not one strict JSON value |
+| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; padded canonical base64; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |
+| Stage 3: type values | the `payloadType`, the bundle's `mediaType` and the `predicateType`, each compared exactly (RF-12); a bundle holding anything but a completion bound by `oidc-certificate` (RF-10) | R1 |
+| Stage 4: statement schema | one completion and at most one statement of each kind; the line kinds the binding uses; every statement and contract text against its schema; statement types, the subject, identifiers | R0, R4, R5, R17 |
+| Stage 5: signatures and keys | every signature under the role's key; the enrollment and revocation at the plane's time | R2, R3, R22.signature |
+| Stage 6: bindings between lines | the repository, the acceptance and the witness against the completion; a required line (enrollment, witness, acceptance) that is missing or was refused | R7, R22, R31 |
+| Stage 7: the verdict rules | everything else, and the codes the verdict adds (`COMPLETION_FAILED`, a `FAILED` acceptance's own codes) | R6, R8 to R16, R18 to R21, R23 to R30 |
+
+Each line is read in the fixed order of the [receipt file](receipt-file.md#reading-order):
+its first fault decides that line's stage and code, a refused line is read no further, and
+nothing in it is counted. The receipt's first failing stage is the lowest stage of any of
+its faults. A verifier MUST report every reason code of that stage and no code of a later
+stage; the rules of every later stage are reported not run. [AR-12] So one fault gives the
+same codes in every conforming verifier, whatever else a later stage would have found. R0
+and R1 span stages: each of their findings carries the stage of the check that made it.
+
+Three consequences are part of the rule:
+
+- R4, R5 and R17 judge only the statements and contract texts that match their schema; a
+  statement that does not is R0's alone, at stage 4.
+- A receipt with no single reading (no completion, or two statements of one known kind)
+  is a stage 4 fault: only R0 and R1 run.
+- A required line that is missing, or was refused, is a stage 6 fault: R2 gives no code
+  for a completion whose enrollment line is missing, and the bindings that cannot hold
+  refuse instead (no enrollment: `ACCEPTANCE_MISMATCH` and `REPOSITORY_MISMATCH`; no
+  witness: those two and `WITNESS_MISMATCH`; no acceptance: `ACCEPTANCE_MISSING`).
+
+The vectors `sweep-*` hold at least one fault of each stage for each kind of statement,
+and `scripts/v2-differential.py` runs every single-field fault of the passing receipts of
+the level-1 and plane-witnessed routes against a second verifier.
 
 ## Required inputs
 
@@ -106,12 +145,12 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 
 | Rule | Testable statement | Reason codes | Inputs | Offline |
 |---|---|---|---|---|
-| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt holds one completion and at most one statement of each known kind, counted in the lines that are read ([receipt file](receipt-file.md#carriers-a-verifier-recognises)); a known-kind line the completion's binding does not use is refused (an enrollment line unless the binding is `plane-enrollment`, a witness line unless it is `plane-witnessed`) | `STATEMENT_INVALID` | the receipt; the contract texts | same |
-| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |
+| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt holds one completion and at most one statement of each known kind, counted in the lines that are read ([receipt file](receipt-file.md#carriers-a-verifier-recognises)); a known-kind line the completion's binding does not use is refused (an enrollment line unless the binding is `plane-enrollment`, a witness line unless it is `plane-witnessed`); a payload that is not one strict JSON value is a stage 1 finding, one that is not an object or has a `predicateType` that is not a string a stage 2 finding, every other one stage 4 ([stage order](#the-stage-order)) | `STATEMENT_INVALID` | the receipt; the contract texts | same |
+| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)); each finding is of stage 1, 2 or 3 ([stage order](#the-stage-order)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |
 | R2 | For each line, at least one signature verifies under the key of that line's role (enrollment and acceptance: the plane's acceptance key; witness: the plane's witness key; completion: the gate key the verified enrollment names, the witness key, or on a certificate route the Sigstore bundle verified by the Sigstore library); a valid signature by another role is refused; other signatures on the line are ignored; the `keyid` is never read; a gate key that is a small-order or non-canonical Ed25519 key is refused and never used | `SIGNATURE_INVALID`, `KEY_INVALID` | every line; the trust anchors; Sigstore trust roots by route | same; the `github` route is not checked (needs the timestamp-capable helper), and `public-good` is not checked without the library or its root: both keep the verdict not accepted |
 | R3 | At the plane's `timeVerified`, the gate key's enrollment was valid (`validFrom` <= time <= `validUntil`, issued no later), and neither the gate key nor (on the `plane-witnessed` route) the witness key was revoked at or before it, by the plane-signed revocation list; a list that cannot be used is refused (`KEY_REVOKED`), one naming a small-order or non-canonical key too (`KEY_INVALID`), and one dated later than the verifier's clock plus the skew (`TIME_INVALID`) | `KEY_REVOKED`, `KEY_EXPIRED`, `KEY_INVALID`, `TIME_INVALID` | the enrollment; `timeVerified`; the revocation list; the trust anchors; the verifier's clock; the maximum age of a list (default 7 days) | without the list, without the clock, with one issued before `timeVerified`, or with one older than the maximum age at the verifier's clock, revocation is not checked and the verdict is at best partial; a revocation in any authentic list is final |
-| R4 | Statement type and predicate type are the known v1 values, line by line | `PREDICATE_UNKNOWN` | the statements | same |
-| R5 | Exactly one subject; its `gitTree` is 40 hex for `objectFormat` `sha1` and 64 for `sha256`, and the two agree (neither wins); other digest algorithms are ignored; the acceptance names a tree of the same format; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | `SUBJECT_INVALID` | the statements | same |
+| R4 | Statement type and predicate type are the known v1 values, line by line, in every statement that matches its schema (stage 4: a refused type value never reaches it) | `PREDICATE_UNKNOWN` | the statements | same |
+| R5 | In every statement that matches its schema: exactly one subject; its `gitTree` is 40 hex for `objectFormat` `sha1` and 64 for `sha256`, and the two agree (neither wins); other digest algorithms are ignored; the acceptance names a tree of the same format; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | `SUBJECT_INVALID` | the statements | same |
 | R6 | The subject equals the tree being judged, computed by the verifier | `SUBJECT_MISMATCH` | the completion; the tree in hand | not checked without the tree |
 | R7 | The repository is the one being judged, and the binding's: the completion and every contract text name it with its address, and wherever a contract text carries a numeric repository id it equals the judged repository's, at every level (a level-2 contract without one is refused), except that below level 2 the judged repository's id is optional and, when it is not given, the contract's id is not compared; at early warning and level 1, line 1 (by digest) lists it, comes from the expected plane, and enrolled the issuing gate; at level 2 (binding `oidc-certificate` or `plane-witnessed`), the certificate's repository address and numeric id are the judged repository's, its owner id is the contract's `repository.ownerId` (a level-2 contract without it is refused), and `issuer.id` is the identity the certificate was issued to | `REPOSITORY_MISMATCH` | the completion; the repository being judged; the expected plane; the enrollment and its line digest, or the certificate's claims; the contract texts | same; level-2 claims come from the signature verifier or the witness line |
 | R8 | The level claimed is not above the key's ceiling; a ceiling of `level-1` holds only with a `PASSED` posture; an enrolled key never reaches `level-2` | `LEVEL_OVERCLAIMED` | the completion; the enrollment | same |
@@ -123,7 +162,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R14 | No check definition comes from the tree under test: its source is `contract` or `base-revision` | `CHECK_SOURCE_UNTRUSTED` | the completion | same |
 | R15 | `PASSED` needs at least one check, every check `PASSED` and no reason code; `FAILED` needs a reason code; every reason code is an issuer code, listed once | `NO_CHECK_RESULTS`, `RESULTS_CONTRADICT_STATUS`, `REASON_CODES_INCONSISTENT` | the completion | same |
 | R16 | Level 1 and level 2 need `cleanCopy` true | `NOT_CLEAN_COPY` | the completion | same |
-| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |
+| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text that matches its schema uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |
 | R18 | The nonce was issued by the expected plane for this repository and tree, used once, within its lifetime (60 minutes unless the contract raises it, never above 24 hours); reuse and expiry are both reported when both are true | `NONCE_UNKNOWN`, `NONCE_REUSED`, `NONCE_EXPIRED` | the completion and its line digest; the plane's nonce record and time | the nonce equals the acceptance's; the plane's `timeVerified` is within the named contract's lifetime after its `nonceIssuedOn`; not checked without the named contract text, or without both the acceptance and the plane's record (R22 refuses a missing acceptance) |
 | R19 | `startedOn` <= `finishedOn` <= `issuedOn`; the plane's nonce issue time <= `issuedOn` <= the plane's `timeVerified`, with five minutes of skew; a `timeVerified` ahead of the verifier's own clock by more than the skew is refused; without the verifier's clock the rule is not checked, never ok | `TIME_INVALID` | the completion; the plane's nonce issue time and `timeVerified`; the verifier's clock | `nonceIssuedOn` and `timeVerified` from the acceptance |
 | R20 | `issuer.profile` is at least the current contract's minimum | `ISSUER_PROFILE_TOO_OLD` | the completion; the current contract text | as R9 |

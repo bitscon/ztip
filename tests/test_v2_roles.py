@@ -77,11 +77,14 @@ FAULTS = [
     ("plane", "enroll-lookalike-member", {"enroll-valid"}),
     ("plane", "enroll-crlf", {"enroll-valid"}),
     ("plane", "accept-crlf", {"accept-level-1-sha1", "accept-early-warning-sha256"}),
+    ("plane", "enroll-no-lf", {"enroll-valid"}),
+    ("plane", "accept-no-lf", {"accept-level-1-sha1", "accept-early-warning-sha256"}),
     ("issuer", "ignore-ceiling", {"refuse-over-ceiling-sha1"}),
     ("issuer", "ignore-clean-copy", {"refuse-not-clean-copy-sha1"}),
     ("issuer", "trust-tree-definitions", {"refuse-definition-from-tree-sha1"}),
     ("issuer", "wrong-binding", {"sign-level-1-sha1"}),
     ("issuer", "issue-crlf", {"sign-level-1-sha1", "sign-early-warning-sha256"}),
+    ("issuer", "issue-no-lf", {"sign-level-1-sha1", "sign-early-warning-sha256"}),
 ]
 
 

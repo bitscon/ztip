@@ -70,10 +70,13 @@ workflow, fails when:
   or differs from it. Each entry of the table lists under `stated` the places the documents
   give it; a place that is missing or holds another value fails, after KiB, MiB, minutes,
   hours, days and frequency words (`daily`, `weekly`) are turned into the table's unit, and
-  so does any number at no listed place. Numbers written as words count. Not read as
-  numbers: identifiers, rule ids, versions, dates, digests, the names of algorithms and of
-  other specifications, the word "one", and the small count words "two" to "four" unless
-  they bound something (`at most two`). The table's `constants` are what the code uses; its
+  so does any number at no listed place. Numbers written as words count, and a loose
+  quantity written with a word such as pair, trio, gross or dozens fails as a form the
+  check does not read.
+  Not read as numbers: identifiers, rule ids, stage numbers, versions, dates, digests, the
+  names of algorithms and of other specifications (only the names the documents use: a
+  made-up `SHA-` or `TEST` number is read), the words "one" and "single", and the small
+  count words "two" to "four" unless they bound something (`at most two`). The table's `constants` are what the code uses; its
   `figures` are the other numbers the documents give (examples, sizes of real files, other
   systems' limits);
 - the index is not what the three sources say. A changed normative sentence changes its

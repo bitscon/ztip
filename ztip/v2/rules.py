@@ -60,7 +60,6 @@ from .limits import (
     MAX_FRACTION_DIGITS,
     MAX_OUTPUT_BYTES,
     MAX_SHOWN,
-    MAX_SIGNATURES,
 )
 from .model import (
     CertificateIdentity,
@@ -70,7 +69,7 @@ from .model import (
     SessionRecord,
     TrustAnchors,
 )
-from .receipt import Receipt, decode_base64
+from .receipt import Receipt, envelope_shape_problem
 from .statements import (
     ACCEPTANCE_PREDICATE,
     BINDING_CERTIFICATE,
@@ -159,26 +158,40 @@ def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
     """
     rule = "R0"
     problems: list[str] = []
+    stages: set[tuple[int, str]] = set()
     if receipt is not None:
         problems.extend(receipt.kind_problems)
+        if receipt.kind_problems:
+            stages.add((4, C.STATEMENT_INVALID))
         for line in receipt.lines:
             problems.extend(line.statement_problems)
+            if line.statement_problems:
+                stages.add((line.stage or 4, C.STATEMENT_INVALID))
         completion = receipt.statement("completion")
         enrollment = receipt.statement("enrollment")
         acceptance = receipt.statement("acceptance")
         witness = receipt.statement("witness")
-        problems.extend(_stray_lines(receipt, completion))
+        stray = _stray_lines(receipt, completion)
+        problems.extend(stray)
+        if stray:
+            stages.add((4, C.STATEMENT_INVALID))
     elif completion is None:
         problems.append("no completion")
     for kind, statement in (("completion", completion), ("enrollment", enrollment),
                             ("acceptance", acceptance), ("witness", witness)):
         if statement is not None:
-            problems.extend(f"{kind} {p}" for p in schema.validate(kind, statement))
+            found = schema.validate(kind, statement)
+            problems.extend(f"{kind} {p}" for p in found)
+            if found:
+                stages.add((4, C.STATEMENT_INVALID))
     for version in (contracts.versions if isinstance(contracts, ContractHistory) else ()):
         problems.extend(f"contract {_safe(version.digest)}: {p}" for p in version.problems)
+        if version.problems:
+            stages.add((4, C.STATEMENT_INVALID))
     if problems:
         shown = "; ".join(problems[:5]) + ("; ..." if len(problems) > 5 else "")
-        return _refuse(rule, [C.STATEMENT_INVALID], shown)
+        return RuleResult(rule, REFUSED, (C.STATEMENT_INVALID,), shown, None,
+                          {"stages": tuple(sorted(stages or {(4, C.STATEMENT_INVALID)}))})
     return _ok(rule)
 
 
@@ -220,56 +233,40 @@ def r1_receipt(receipt: Receipt) -> RuleResult:
     A receipt over a cap of ``ztip.v2.limits`` (file bytes, line count, line
     bytes, signatures on a line) is ``RECEIPT_TOO_LARGE``; the reader refused it
     before parsing. Every line that is not one of the two exact carriers was refused
-    by the reader (RF-9, RF-10); an empty file holds no line, so nothing here refuses
-    it (R0 does: no completion, RF-11).
+    by the reader (RF-9, RF-10, RF-12); an empty file holds no line, so nothing here
+    refuses it (R0 does: no completion, RF-11). ``facts`` carries ``stages``: each
+    fault's stage and code, for the stage order of the verdict.
     """
     rule = "R1"
     if not isinstance(receipt, Receipt):
         return _refuse(rule, [C.ENVELOPE_INVALID], "no receipt file")
-    found = [C.RECEIPT_TOO_LARGE] if receipt.size_problems else []
+    stages: set[tuple[int, str]] = set()
+    if receipt.size_problems:
+        stages.add((1, C.RECEIPT_TOO_LARGE))
     problems = list(receipt.size_problems) + list(receipt.framing_problems)
     if receipt.framing_problems:
-        found.append(C.ENVELOPE_INVALID)
+        stages.add((1, C.ENVELOPE_INVALID))
     for line in receipt.lines:
         if line.envelope_problems:
-            found.append(C.ENVELOPE_INVALID)
+            stages.add((line.stage or 2, line.code or C.ENVELOPE_INVALID))
             problems.extend(line.envelope_problems)
-        elif not line.foreign:
-            problem = _envelope_problem(line.envelope)
-            if problem:
-                found.append(problem[0])
-                problems.append(f"line {line.number}: {problem[1]}")
-    completion_line = receipt.line("completion")
-    if completion_line is not None and completion_line.bundle is not None and \
-            _get(completion_line.statement, "predicate", "repository", "binding",
-                 "type") != BINDING_CERTIFICATE:
-        found.append(C.ENVELOPE_INVALID)
-        problems.append(f"line {completion_line.number}: a Sigstore bundle carries only a "
-                        "completion signed on a certificate route")
     if problems:
-        return _refuse(rule, found, "; ".join(problems[:5]))
+        return RuleResult(rule, REFUSED, tuple(sorted({code for _, code in stages})),
+                          "; ".join(problems[:5]), None, {"stages": tuple(sorted(stages))})
     return _ok(rule)
 
 
 def _envelope_problem(envelope: Any) -> tuple[str, str] | None:
+    """``(code, why)`` when ``envelope`` is not the exact in-toto DSSE envelope's values (the
+    reader's stage 2 and 3 checks, ``ztip.v2.receipt``), or None."""
     if not isinstance(envelope, Mapping):
         return C.ENVELOPE_INVALID, "the line is not a JSON object"
+    shape = envelope_shape_problem(dict(envelope))
+    if shape is not None:
+        return shape
     if envelope.get("payloadType") != PAYLOAD_TYPE:
         return C.ENVELOPE_INVALID, (f"payloadType is {_safe(envelope.get('payloadType'))}, "
                                     f"not {PAYLOAD_TYPE}")
-    if decode_base64(envelope.get("payload")) is None:
-        return C.ENVELOPE_INVALID, "payload is not non-empty base64"
-    signatures = envelope.get("signatures")
-    if not isinstance(signatures, list) or not signatures:
-        return C.ENVELOPE_INVALID, "no signatures"
-    if len(signatures) > MAX_SIGNATURES:
-        return C.RECEIPT_TOO_LARGE, (f"{len(signatures)} signature entries, over the cap "
-                                     f"of {MAX_SIGNATURES}")
-    for sig in signatures:
-        if not isinstance(sig, Mapping) or decode_base64(sig.get("sig")) is None:
-            return C.ENVELOPE_INVALID, "a signature entry has no non-empty base64 sig"
-        if "keyid" in sig and not isinstance(sig["keyid"], str):
-            return C.ENVELOPE_INVALID, "a keyid is not a string"
     return None
 
 
@@ -405,13 +402,17 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
                 codes.add(C.SIGNATURE_INVALID)
             continue
         if role == "gate" and keys.get("gate") is None:
+            if receipt.count("enrollment") == 0:
+                # The enrollment line is missing: a stage 6 fault (R7, R22), not a
+                # signature fault, so R2 gives no code for it.
+                continue
             if _unsafe_gate_key(receipt, anchors):
                 codes.add(C.KEY_INVALID)
                 problems.append("completion: the enrollment names a small-order or "
                                 "non-canonical gate key, which is never used")
                 continue
-            problems.append("completion: no gate key, because the enrollment line is missing, "
-                            "not signed by the plane's acceptance key, or names one of the "
+            problems.append("completion: no gate key, because the enrollment line is not "
+                            "signed by the plane's acceptance key or names one of the "
                             "plane's own keys")
             codes.add(C.SIGNATURE_INVALID)
             continue
@@ -553,12 +554,15 @@ def _iso(when: datetime) -> str:
 # -- R4 to R8: what the statements are about, and who may say it ---------------
 
 def r4_predicate_types(completion: Any, *, enrollment: Any = None,
-                       acceptance: Any = None, witness: Any = None) -> RuleResult:
-    """R4. Statement type and predicate type are the known v1 values, line by line."""
+                       acceptance: Any = None, witness: Any = None,
+                       completion_required: bool = True) -> RuleResult:
+    """R4. Statement type and predicate type are the known v1 values, line by line.
+    The verdict passes only statements that match their schema, and then the
+    completion is not required here (R0 judges a missing one)."""
     rule = "R4"
     wrong = []
     for label, statement, expected, required in (
-            ("completion", completion, COMPLETION_PREDICATE, True),
+            ("completion", completion, COMPLETION_PREDICATE, completion_required),
             ("enrollment", enrollment, GATE_KEY_PREDICATE, False),
             ("acceptance", acceptance, ACCEPTANCE_PREDICATE, False),
             ("witness", witness, WITNESS_PREDICATE, False)):
@@ -591,17 +595,22 @@ def r5_subjects(completion: Any, *, enrollment: Any = None,
     """
     rule = "R5"
     problems = []
-    fmt = _get(completion, "predicate", "objectFormat")
-    tree = _single_tree(completion)
-    want = _TREE_LENGTH.get(fmt) if isinstance(fmt, str) else None
-    if want is None:
-        problems.append("objectFormat is not sha1 or sha256")
-    elif tree is None or len(tree) != want:
-        problems.append(f"completion subject is not one {fmt} gitTree")
-    if acceptance is not None:
+    if completion is not None:
+        fmt = _get(completion, "predicate", "objectFormat")
+        tree = _single_tree(completion)
+        want = lookup(_TREE_LENGTH, fmt)
+        if want is None:
+            problems.append("objectFormat is not sha1 or sha256")
+        elif tree is None or len(tree) != want:
+            problems.append(f"completion subject is not one {fmt} gitTree")
+        if acceptance is not None:
+            accepted_tree = _single_tree(acceptance)
+            if accepted_tree is None or (want is not None and len(accepted_tree) != want):
+                problems.append("acceptance subject is not one gitTree of the same format")
+    elif acceptance is not None:
         accepted_tree = _single_tree(acceptance)
-        if accepted_tree is None or (want is not None and len(accepted_tree) != want):
-            problems.append("acceptance subject is not one gitTree of the same format")
+        if accepted_tree is None or len(accepted_tree) not in _TREE_LENGTH.values():
+            problems.append("acceptance subject is not one gitTree")
     if enrollment is not None:
         problems.extend(_enrollment_subject_problems(enrollment))
     if problems:
@@ -1909,6 +1918,39 @@ RULE_IDS = frozenset({
     "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22",
     "R22.signature", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31",
 })
+
+
+#: The stage of each rule (``docs/v2/acceptance-rules.md``, The stages): a verifier runs
+#: the stages in order and reports the codes of the first stage with a fault only. R0 and
+#: R1 span the reading stages: their results carry each fault's stage in ``facts``.
+STAGES = {
+    1: "bytes and encoding",
+    2: "the envelope and carrier shape",
+    3: "type values",
+    4: "the statement schema",
+    5: "signatures and keys",
+    6: "bindings between lines",
+    7: "the verdict rules",
+}
+RULE_STAGE = {
+    "R0": 4, "R1": 1, "R2": 5, "R3": 5, "R4": 4, "R5": 4, "R6": 7, "R7": 6, "R8": 7,
+    "R9": 7, "R10": 7, "R11": 7, "R12": 7, "R13": 7, "R14": 7, "R15": 7, "R16": 7,
+    "R17": 4, "R18": 7, "R19": 7, "R20": 7, "R21": 7, "R22": 6, "R22.signature": 5,
+    "R23": 7, "R24": 7, "R25": 7, "R26": 7, "R27": 7, "R28": 7, "R29": 7, "R30": 7,
+    "R31": 6,
+}
+#: The stage of the codes the verdict itself adds (COMPLETION_FAILED, the acceptance's).
+VERDICT_STAGE = 7
+
+
+def stage_faults(result: RuleResult) -> tuple[tuple[int, str], ...]:
+    """``(stage, code)`` for every code a refused rule gave."""
+    if result.status != REFUSED:
+        return ()
+    stages = (result.facts or {}).get("stages") if isinstance(result.facts, Mapping) else None
+    if stages:
+        return tuple(stages)
+    return tuple((RULE_STAGE[result.rule], code) for code in result.codes)
 
 
 # -- helpers -------------------------------------------------------------------

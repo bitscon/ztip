@@ -1,11 +1,11 @@
 {
   "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 69,
+    "statements": 70,
     "rules": 33,
-    "keywords": 36,
-    "vectors": 344,
-    "tests": 197
+    "keywords": 37,
+    "vectors": 434,
+    "tests": 198
   },
   "statements": [
     {
@@ -86,8 +86,8 @@
       "codes": [
         "COMPLETION_FAILED"
       ],
-      "text": "When the completion itself says `FAILED`, the verdict MUST carry `COMPLETION_FAILED`, which is also the code the plane writes into a `FAILED` acceptance for a failed completion.",
-      "sha256": "637b336701746bbdb6f27453ea3737e829bddcf7f6fc2aaa89d6a02d8b51b721",
+      "text": "When the completion itself says `FAILED` and no stage before the verdict rules refused, the verdict MUST carry `COMPLETION_FAILED`, which is also the code the plane writes into a `FAILED` acceptance for a failed completion.",
+      "sha256": "56fb30e2a153b84adb7d8c108f78f702f792040801a99a1743686799c6782705",
       "vectors": [
         "refuse-completion-failed-sha1",
         "refuse-completion-failed-sha256",
@@ -98,7 +98,7 @@
         "tests/test_v2_verdict.py::test_the_worked_refusal_is_refused"
       ],
       "mutants": [
-        "no-own-completion-failed"
+        "verdict-codes-always"
       ],
       "harness": [
         "plane:key-revoked-sha1",
@@ -117,8 +117,8 @@
       "kind": "MUST",
       "rules": [],
       "codes": [],
-      "text": "When the acceptance says `FAILED`, a verifier MUST copy its own reason codes (those in the acceptance vocabulary) into the verdict, beside the codes of every rule the verifier itself saw refuse.",
-      "sha256": "b943a3d63029182c357ceab08fc205f76189c296ab30d691d956e816e1d62f8d",
+      "text": "When the acceptance says `FAILED` and no stage before the verdict rules refused, a verifier MUST copy its own reason codes (those in the acceptance vocabulary) into the verdict, beside the codes of every verdict rule the verifier itself saw refuse.",
+      "sha256": "99744cbac3184d4919827663bd9f2037bdf86104d7edcb70bf040206718cae11",
       "vectors": [
         "refuse-check-source-untrusted-sha1",
         "refuse-check-source-untrusted-sha256",
@@ -141,7 +141,7 @@
         "tests/test_v2_report_and_input_safety.py::test_the_verdict_codes_are_sorted_and_include_the_plane_codes"
       ],
       "mutants": [
-        "plane-codes-unfiltered"
+        "plane-codes-not-copied"
       ],
       "harness": [],
       "reason": "",
@@ -290,6 +290,144 @@
       "shownBy": "vectors"
     },
     {
+      "id": "AR-12",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#the-stage-order",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [],
+      "text": "A verifier MUST report every reason code of that stage and no code of a later stage; the rules of every later stage are reported not run.",
+      "sha256": "3eac61e2d29643e23e4193b570336d6faee8706ae534f38a6a840c84c80f6c69",
+      "vectors": [
+        "settled-base64-unpadded-sha1",
+        "settled-base64-unpadded-sha256",
+        "settled-binding-type-list-sha1",
+        "settled-binding-type-list-sha256",
+        "settled-binding-type-object-sha1",
+        "settled-binding-type-object-sha256",
+        "settled-carrier-bundle-certificate-bound-sha1",
+        "settled-carrier-bundle-certificate-bound-sha256",
+        "settled-carrier-bundle-enrollment-bound-sha1",
+        "settled-carrier-bundle-enrollment-bound-sha256",
+        "settled-carrier-bundle-witness-bound-sha1",
+        "settled-carrier-bundle-witness-bound-sha256",
+        "settled-certificate-two-uris-sha1",
+        "settled-certificate-two-uris-sha256",
+        "settled-check-source-schema-first-sha1",
+        "settled-check-source-schema-first-sha256",
+        "settled-completion-failed-own-code-sha1",
+        "settled-completion-failed-own-code-sha256",
+        "settled-completion-snake-predicate-type-sha1",
+        "settled-completion-snake-predicate-type-sha256",
+        "settled-depth-one-past-in-bundle-sha1",
+        "settled-depth-one-past-in-bundle-sha256",
+        "settled-depth-one-past-sha1",
+        "settled-depth-one-past-sha256",
+        "settled-identifier-schema-first-sha1",
+        "settled-identifier-schema-first-sha256",
+        "settled-media-type-upper-case-sha1",
+        "settled-media-type-upper-case-sha256",
+        "settled-member-case-folded-in-payload-sha1",
+        "settled-member-case-folded-in-payload-sha256",
+        "settled-member-case-folded-sha1",
+        "settled-member-case-folded-sha256",
+        "settled-member-duplicate-sha1",
+        "settled-member-duplicate-sha256",
+        "settled-member-kelvin-in-payload-sha1",
+        "settled-member-kelvin-in-payload-sha256",
+        "settled-member-sharp-s-in-payload-sha1",
+        "settled-member-sharp-s-in-payload-sha256",
+        "settled-non-ascii-name-control-nul-sha1",
+        "settled-non-ascii-name-control-nul-sha256",
+        "settled-non-ascii-name-deep-sha1",
+        "settled-non-ascii-name-deep-sha256",
+        "settled-number-not-finite-sha1",
+        "settled-number-not-finite-sha256",
+        "settled-one-empty-line-sha1",
+        "settled-one-empty-line-sha256",
+        "settled-plane-codes-filtered-sha1",
+        "settled-plane-codes-filtered-sha256",
+        "settled-predicate-unknown-schema-first-sha1",
+        "settled-predicate-unknown-schema-first-sha256",
+        "sweep-acceptance-extra-member-sha1",
+        "sweep-acceptance-extra-member-sha256",
+        "sweep-acceptance-line-missing-sha1",
+        "sweep-acceptance-line-missing-sha256",
+        "sweep-acceptance-name-outside-ascii-sha1",
+        "sweep-acceptance-name-outside-ascii-sha256",
+        "sweep-acceptance-result-lower-case-sha1",
+        "sweep-acceptance-result-lower-case-sha256",
+        "sweep-acceptance-session-removed-sha1",
+        "sweep-acceptance-session-removed-sha256",
+        "sweep-acceptance-signed-by-stranger-sha1",
+        "sweep-acceptance-signed-by-stranger-sha256",
+        "sweep-acceptance-time-unreadable-sha1",
+        "sweep-acceptance-time-unreadable-sha256",
+        "sweep-acceptance-type-member-upper-case-sha1",
+        "sweep-acceptance-type-member-upper-case-sha256",
+        "sweep-acceptance-type-space-sha1",
+        "sweep-acceptance-type-space-sha256",
+        "sweep-completion-checks-empty-sha1",
+        "sweep-completion-checks-empty-sha256",
+        "sweep-completion-line-missing-sha1",
+        "sweep-completion-line-missing-sha256",
+        "sweep-completion-name-outside-ascii-sha1",
+        "sweep-completion-name-outside-ascii-sha256",
+        "sweep-completion-predicate-type-null-sha1",
+        "sweep-completion-predicate-type-null-sha256",
+        "sweep-completion-repository-upper-case-sha1",
+        "sweep-completion-repository-upper-case-sha256",
+        "sweep-completion-signed-by-stranger-sha1",
+        "sweep-completion-signed-by-stranger-sha256",
+        "sweep-completion-subject-removed-sha1",
+        "sweep-completion-subject-removed-sha256",
+        "sweep-completion-type-unit-separator-sha1",
+        "sweep-completion-type-unit-separator-sha256",
+        "sweep-enrollment-extra-member-sha1",
+        "sweep-enrollment-extra-member-sha256",
+        "sweep-enrollment-line-missing-sha1",
+        "sweep-enrollment-line-missing-sha256",
+        "sweep-enrollment-name-outside-ascii-sha1",
+        "sweep-enrollment-name-outside-ascii-sha256",
+        "sweep-enrollment-posture-removed-sha1",
+        "sweep-enrollment-posture-removed-sha256",
+        "sweep-enrollment-signed-by-stranger-sha1",
+        "sweep-enrollment-signed-by-stranger-sha256",
+        "sweep-enrollment-type-full-width-sha1",
+        "sweep-enrollment-type-full-width-sha256",
+        "sweep-enrollment-type-member-removed-sha1",
+        "sweep-enrollment-type-member-removed-sha256",
+        "sweep-plane-acceptance-line-missing-sha1",
+        "sweep-plane-acceptance-line-missing-sha256",
+        "sweep-plane-completion-repository-upper-case-sha1",
+        "sweep-plane-completion-repository-upper-case-sha256",
+        "sweep-witness-extra-member-sha1",
+        "sweep-witness-extra-member-sha256",
+        "sweep-witness-line-missing-sha1",
+        "sweep-witness-line-missing-sha256",
+        "sweep-witness-name-outside-ascii-sha1",
+        "sweep-witness-name-outside-ascii-sha256",
+        "sweep-witness-runner-upper-case-sha1",
+        "sweep-witness-runner-upper-case-sha256",
+        "sweep-witness-signed-by-stranger-sha1",
+        "sweep-witness-signed-by-stranger-sha256",
+        "sweep-witness-type-member-removed-sha1",
+        "sweep-witness-type-member-removed-sha256",
+        "sweep-witness-type-upper-case-sha1",
+        "sweep-witness-type-upper-case-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "r2-missing-enrollment-refuses",
+        "r5-judges-schema-invalid",
+        "stage-order-off",
+        "verdict-codes-always"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
       "id": "R0",
       "document": "docs/v2/acceptance-rules.md",
       "location": "docs/v2/acceptance-rules.md#the-rules",
@@ -300,29 +438,37 @@
       "codes": [
         "STATEMENT_INVALID"
       ],
-      "text": "| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt holds one completion and at most one statement of each known kind, counted in the lines that are read ([receipt file](receipt-file.md#carriers-a-verifier-recognises)); a known-kind line the completion's binding does not use is refused (an enrollment line unless the binding is `plane-enrollment`, a witness line unless it is `plane-witnessed`) | `STATEMENT_INVALID` | the receipt; the contract texts | same |",
-      "sha256": "0bc99f880c9e84e6a98bf1bce74ed485d5cf478944999460025bc27160733465",
+      "text": "| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt holds one completion and at most one statement of each known kind, counted in the lines that are read ([receipt file](receipt-file.md#carriers-a-verifier-recognises)); a known-kind line the completion's binding does not use is refused (an enrollment line unless the binding is `plane-enrollment`, a witness line unless it is `plane-witnessed`); a payload that is not one strict JSON value is a stage 1 finding, one that is not an object or has a `predicateType` that is not a string a stage 2 finding, every other one stage 4 ([stage order](#the-stage-order)) | `STATEMENT_INVALID` | the receipt; the contract texts | same |",
+      "sha256": "4c5645be20d4950e55e09454a5be8dc5e9ffc52f3062efa055f57fb5b0a19c66",
       "vectors": [
-        "offline-check-source-untrusted-sha1",
-        "offline-check-source-untrusted-sha256",
-        "offline-identifier-invalid-sha1",
-        "offline-identifier-invalid-sha256",
-        "offline-predicate-unknown-sha1",
-        "offline-predicate-unknown-sha256",
         "refuse-statement-invalid-sha1",
         "refuse-statement-invalid-sha256",
         "settled-binding-type-list-sha1",
         "settled-binding-type-list-sha256",
         "settled-binding-type-object-sha1",
         "settled-binding-type-object-sha256",
+        "settled-carrier-bundle-certificate-bound-sha1",
+        "settled-carrier-bundle-certificate-bound-sha256",
         "settled-carrier-bundle-empty-statement-sha1",
         "settled-carrier-bundle-empty-statement-sha256",
+        "settled-check-source-schema-first-sha1",
+        "settled-check-source-schema-first-sha256",
         "settled-empty-file-sha1",
         "settled-empty-file-sha256",
+        "settled-identifier-schema-first-sha1",
+        "settled-identifier-schema-first-sha256",
         "settled-no-completion-sha1",
         "settled-no-completion-sha256",
+        "settled-no-completion-subject-wrong-sha1",
+        "settled-no-completion-subject-wrong-sha256",
+        "settled-predicate-type-escaped-slash-sha1",
+        "settled-predicate-type-escaped-slash-sha256",
+        "settled-predicate-unknown-schema-first-sha1",
+        "settled-predicate-unknown-schema-first-sha256",
         "settled-two-completions-sha1",
         "settled-two-completions-sha256",
+        "settled-two-completions-subject-wrong-sha1",
+        "settled-two-completions-subject-wrong-sha256",
         "settled-two-enrollments-sha1",
         "settled-two-enrollments-sha256"
       ],
@@ -352,8 +498,8 @@
         "ENVELOPE_INVALID",
         "RECEIPT_TOO_LARGE"
       ],
-      "text": "| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |",
-      "sha256": "0e61021d27f527907d077464fe9e6430bf985fa8f2d23ee6d2315269de35c116",
+      "text": "| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)); each finding is of stage 1, 2 or 3 ([stage order](#the-stage-order)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |",
+      "sha256": "46c129bfcac0e136b51602670040fa833c7bf8440e767ec345651449534637c4",
       "vectors": [
         "refuse-envelope-invalid-sha1",
         "refuse-envelope-invalid-sha256",
@@ -367,10 +513,14 @@
         "settled-carrier-bundle-acceptance-sha256",
         "settled-carrier-bundle-empty-envelope-sha1",
         "settled-carrier-bundle-empty-envelope-sha256",
+        "settled-carrier-bundle-enrollment-bound-sha1",
+        "settled-carrier-bundle-enrollment-bound-sha256",
         "settled-carrier-bundle-hyphenated-predicate-type-sha1",
         "settled-carrier-bundle-hyphenated-predicate-type-sha256",
         "settled-carrier-bundle-unknown-statement-sha1",
         "settled-carrier-bundle-unknown-statement-sha256",
+        "settled-carrier-bundle-witness-bound-sha1",
+        "settled-carrier-bundle-witness-bound-sha256",
         "settled-carrier-extra-envelope-member-sha1",
         "settled-carrier-extra-envelope-member-sha256",
         "settled-carrier-extra-signature-member-sha1",
@@ -387,6 +537,8 @@
         "settled-carrier-other-payload-type-sha256",
         "settled-completion-snake-predicate-type-sha1",
         "settled-completion-snake-predicate-type-sha256",
+        "settled-depth-one-past-in-bundle-sha1",
+        "settled-depth-one-past-in-bundle-sha256",
         "settled-encoding-invalid-utf8-sha1",
         "settled-encoding-invalid-utf8-sha256",
         "settled-encoding-overlong-in-payload-sha1",
@@ -457,6 +609,8 @@
         "settled-lookalike-statement-other-payload-type-sha256",
         "settled-lookalike-upper-snake-members-sha1",
         "settled-lookalike-upper-snake-members-sha256",
+        "settled-media-type-upper-case-sha1",
+        "settled-media-type-upper-case-sha256",
         "settled-no-carrier-empty-object-sha1",
         "settled-no-carrier-empty-object-sha256",
         "settled-no-carrier-hyphenated-names-sha1",
@@ -499,6 +653,8 @@
         "settled-predicate-type-file-separator-sha256",
         "settled-predicate-type-full-width-sha1",
         "settled-predicate-type-full-width-sha256",
+        "settled-predicate-type-http-sha1",
+        "settled-predicate-type-http-sha256",
         "settled-predicate-type-leading-space-hidden-sha1",
         "settled-predicate-type-leading-space-hidden-sha256",
         "settled-predicate-type-nul-sha1",
@@ -507,6 +663,8 @@
         "settled-predicate-type-record-separator-sha256",
         "settled-predicate-type-st-ligature-sha1",
         "settled-predicate-type-st-ligature-sha256",
+        "settled-predicate-type-trailing-slash-sha1",
+        "settled-predicate-type-trailing-slash-sha256",
         "settled-predicate-type-unit-separator-sha1",
         "settled-predicate-type-unit-separator-sha256",
         "settled-predicate-type-upper-case-hidden-sha1",
@@ -551,14 +709,8 @@
         "refuse-key-invalid-sha256",
         "refuse-signature-invalid-sha1",
         "refuse-signature-invalid-sha256",
-        "settled-base64-unpadded-sha1",
-        "settled-base64-unpadded-sha256",
         "settled-base64-url-safe-sha1",
         "settled-base64-url-safe-sha256",
-        "settled-binding-type-list-sha1",
-        "settled-binding-type-list-sha256",
-        "settled-binding-type-object-sha1",
-        "settled-binding-type-object-sha256",
         "settled-first-signature-sha1",
         "settled-first-signature-sha256",
         "settled-second-signature-sha1",
@@ -633,23 +785,21 @@
       "codes": [
         "PREDICATE_UNKNOWN"
       ],
-      "text": "| R4 | Statement type and predicate type are the known v1 values, line by line | `PREDICATE_UNKNOWN` | the statements | same |",
-      "sha256": "f7c078648bb2ede3ec593299aa04137adc6ddae05b20c1eafae30ac2ec2759ab",
+      "text": "| R4 | Statement type and predicate type are the known v1 values, line by line, in every statement that matches its schema (stage 4: a refused type value never reaches it) | `PREDICATE_UNKNOWN` | the statements | same |",
+      "sha256": "bd78f1690ce79084c728d0ac2b6ace4ce5901c48c1b7182726eda7d08f83b922",
       "vectors": [
-        "offline-predicate-unknown-sha1",
-        "offline-predicate-unknown-sha256"
+        "settled-predicate-unknown-schema-first-sha1",
+        "settled-predicate-unknown-schema-first-sha256"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r4_an_enrollment_line_with_the_completion_type_is_refused",
         "tests/test_v2_rules.py::test_r4_known_types_pass",
         "tests/test_v2_rules.py::test_r4_unknown_types_are_refused"
       ],
-      "mutants": [
-        "rule-R4-off"
-      ],
+      "mutants": [],
       "harness": [],
-      "reason": "",
-      "shownBy": "vectors"
+      "reason": "every statement whose type value R4 would refuse fails its schema too, and R4 judges only statements that match their schema (AR-12): R0 refuses first, at the same stage, with its own code, so no receipt shows R4 alone",
+      "shownBy": "not testable"
     },
     {
       "id": "R5",
@@ -662,8 +812,8 @@
       "codes": [
         "SUBJECT_INVALID"
       ],
-      "text": "| R5 | Exactly one subject; its `gitTree` is 40 hex for `objectFormat` `sha1` and 64 for `sha256`, and the two agree (neither wins); other digest algorithms are ignored; the acceptance names a tree of the same format; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | `SUBJECT_INVALID` | the statements | same |",
-      "sha256": "a6e08a75b3ba7620d60693ac580095487fe66d3998f3223a1ff09b41e1fcf2f3",
+      "text": "| R5 | In every statement that matches its schema: exactly one subject; its `gitTree` is 40 hex for `objectFormat` `sha1` and 64 for `sha256`, and the two agree (neither wins); other digest algorithms are ignored; the acceptance names a tree of the same format; the enrollment's subject is the SHA-256 of its own key and its `keyId` matches | `SUBJECT_INVALID` | the statements | same |",
+      "sha256": "5bcbda250a2a8655808582a0e669f61ccd8fa5c3c79cf76f993d49329303b939",
       "vectors": [
         "refuse-subject-invalid-sha1",
         "refuse-subject-invalid-sha256"
@@ -985,23 +1135,18 @@
       ],
       "text": "| R14 | No check definition comes from the tree under test: its source is `contract` or `base-revision` | `CHECK_SOURCE_UNTRUSTED` | the completion | same |",
       "sha256": "c83116d4bf049f94d0fc5dd1122f6b27460adc3723d1a77e9cb8846afbff83a0",
-      "vectors": [
-        "offline-check-source-untrusted-sha1",
-        "offline-check-source-untrusted-sha256"
-      ],
+      "vectors": [],
       "tests": [
         "tests/test_v2_rules.py::test_r14_a_definition_from_anywhere_else_is_untrusted",
         "tests/test_v2_rules.py::test_r14_a_definition_from_the_base_revision_passes",
         "tests/test_v2_rules.py::test_r14_definitions_from_the_contract_pass"
       ],
-      "mutants": [
-        "rule-R14-off"
-      ],
+      "mutants": [],
       "harness": [
         "issuer:refuse-definition-from-tree-sha1"
       ],
       "reason": "",
-      "shownBy": "vectors"
+      "shownBy": "harness"
     },
     {
       "id": "R15",
@@ -1087,23 +1232,21 @@
       "codes": [
         "IDENTIFIER_INVALID"
       ],
-      "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |",
-      "sha256": "bbe4c4578b09409dad63445199929f101eab1365f9bca9c1784c8338b413638b",
+      "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text that matches its schema uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |",
+      "sha256": "862be232e5a8c51b9a18a7803b8e4b7b7c4d20a3ec12e769d127f22648a9ade7",
       "vectors": [
-        "offline-identifier-invalid-sha1",
-        "offline-identifier-invalid-sha256"
+        "settled-identifier-schema-first-sha1",
+        "settled-identifier-schema-first-sha256"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r17_an_enrolled_repository_outside_the_rule_is_refused",
         "tests/test_v2_rules.py::test_r17_an_identifier_outside_the_rule_is_refused",
         "tests/test_v2_rules.py::test_r17_the_example_identifiers_pass"
       ],
-      "mutants": [
-        "rule-R17-off"
-      ],
+      "mutants": [],
       "harness": [],
-      "reason": "",
-      "shownBy": "vectors"
+      "reason": "every identifier R17 would refuse fails its statement's or contract text's schema too, and R17 judges only texts that match their schema (AR-12): R0 refuses first, at the same stage, so no receipt shows R17 alone",
+      "shownBy": "not testable"
     },
     {
       "id": "R18",
@@ -1421,9 +1564,7 @@
       "sha256": "b4214e3cb49e8e1fd30813bcc5171cf861ec510af789ce1fbf0b60c3a6ed4a0e",
       "vectors": [
         "refuse-signer-not-allowed-sha1",
-        "refuse-signer-not-allowed-sha256",
-        "settled-certificate-two-uris-sha1",
-        "settled-certificate-two-uris-sha256"
+        "refuse-signer-not-allowed-sha256"
       ],
       "tests": [],
       "mutants": [
@@ -1889,23 +2030,29 @@
       "codes": [
         "ENVELOPE_INVALID"
       ],
-      "text": "**A receipt holds only the line kinds this document lists.** A verifier MUST compare a type value, the envelope's `payloadType` or the statement's `predicateType`, byte for byte with the closed set of types the documents name, with no letter-case folding, no trimming and no normalisation, so that no value counts as the type it spells; MUST refuse with `ENVELOPE_INVALID` (R1) a line whose `payloadType` or whose statement's `predicateType` holds any character outside `0x21` to `0x7E`, and a line whose statement's `predicateType` is not exactly the type of the enrollment, the completion, the acceptance or the witness; and MUST NOT read or count anything in that statement.",
-      "sha256": "c4218143f22061c3a73d0012daba6b71f8b7ec712b448222debc3fcbb0bbce27",
+      "text": "**A receipt holds only the line kinds this document lists.** A verifier MUST compare a type value, the envelope's `payloadType`, the bundle's `mediaType` or the statement's `predicateType`, byte for byte with the closed set of types the documents name: the value after JSON string decoding, compared as UTF-8 bytes, with no letter-case folding, no trimming and no normalisation (of text or of a URI), so that no value counts as the type it spells; MUST refuse with `ENVELOPE_INVALID` (R1) a line whose `payloadType` or whose statement's `predicateType` holds any character outside `0x21` to `0x7E`, and a line whose statement's `predicateType` is not exactly the type of the enrollment, the completion, the acceptance or the witness; and MUST NOT read or count anything in that statement.",
+      "sha256": "c1cf454febebe5e0f69b85cedd6f293077313b9e39c822797dcaede464ee7ba9",
       "vectors": [
         "settled-carrier-bundle-unknown-statement-sha1",
         "settled-carrier-bundle-unknown-statement-sha256",
+        "settled-media-type-upper-case-sha1",
+        "settled-media-type-upper-case-sha256",
         "settled-payload-type-unit-separator-sha1",
         "settled-payload-type-unit-separator-sha256",
         "settled-predicate-type-dotless-i-sha1",
         "settled-predicate-type-dotless-i-sha256",
         "settled-predicate-type-dotted-capital-i-sha1",
         "settled-predicate-type-dotted-capital-i-sha256",
+        "settled-predicate-type-escaped-slash-sha1",
+        "settled-predicate-type-escaped-slash-sha256",
         "settled-predicate-type-fi-ligature-sha1",
         "settled-predicate-type-fi-ligature-sha256",
         "settled-predicate-type-file-separator-sha1",
         "settled-predicate-type-file-separator-sha256",
         "settled-predicate-type-full-width-sha1",
         "settled-predicate-type-full-width-sha256",
+        "settled-predicate-type-http-sha1",
+        "settled-predicate-type-http-sha256",
         "settled-predicate-type-leading-space-hidden-sha1",
         "settled-predicate-type-leading-space-hidden-sha256",
         "settled-predicate-type-nul-sha1",
@@ -1914,6 +2061,8 @@
         "settled-predicate-type-record-separator-sha256",
         "settled-predicate-type-st-ligature-sha1",
         "settled-predicate-type-st-ligature-sha256",
+        "settled-predicate-type-trailing-slash-sha1",
+        "settled-predicate-type-trailing-slash-sha256",
         "settled-predicate-type-unit-separator-sha1",
         "settled-predicate-type-unit-separator-sha256",
         "settled-predicate-type-upper-case-hidden-sha1",
@@ -1929,8 +2078,11 @@
       ],
       "tests": [],
       "mutants": [
+        "media-type-folded",
         "predicate-type-ascii-case",
         "predicate-type-folded",
+        "predicate-type-http-scheme",
+        "predicate-type-trailing-slash",
         "predicate-type-trimmed",
         "unknown-line-ignored"
       ],
@@ -1954,12 +2106,18 @@
       "vectors": [
         "settled-carrier-bundle-acceptance-sha1",
         "settled-carrier-bundle-acceptance-sha256",
+        "settled-carrier-bundle-certificate-bound-sha1",
+        "settled-carrier-bundle-certificate-bound-sha256",
         "settled-carrier-bundle-empty-envelope-sha1",
         "settled-carrier-bundle-empty-envelope-sha256",
         "settled-carrier-bundle-empty-statement-sha1",
         "settled-carrier-bundle-empty-statement-sha256",
+        "settled-carrier-bundle-enrollment-bound-sha1",
+        "settled-carrier-bundle-enrollment-bound-sha256",
         "settled-carrier-bundle-hyphenated-predicate-type-sha1",
         "settled-carrier-bundle-hyphenated-predicate-type-sha256",
+        "settled-carrier-bundle-witness-bound-sha1",
+        "settled-carrier-bundle-witness-bound-sha256",
         "settled-carrier-extra-envelope-member-sha1",
         "settled-carrier-extra-envelope-member-sha256",
         "settled-carrier-extra-signature-member-sha1",
@@ -2021,6 +2179,7 @@
       ],
       "tests": [],
       "mutants": [
+        "bundle-any-binding",
         "bundle-any-kind",
         "extra-carrier-members-allowed",
         "extra-statement-members-allowed",
@@ -2039,31 +2198,26 @@
         "R0",
         "R1"
       ],
-      "codes": [
-        "ENVELOPE_INVALID",
-        "STATEMENT_INVALID"
-      ],
-      "text": "A receipt that holds no completion, or two statements of one known kind, has no single reading to judge: a verifier MUST refuse it with the codes of R0 and R1 only (`STATEMENT_INVALID`, and `ENVELOPE_INVALID` when a line is refused), and MUST NOT run the other rules on it; they are reported not run.",
-      "sha256": "2baabdca26e630e0e3bb1bec4b4c00e9efcc4ef4e5bb315bca7fe1c5c05ab35e",
+      "codes": [],
+      "text": "A receipt that holds no completion, or two statements of one known kind, has no single reading to judge: a verifier MUST refuse it with the codes of R0 and R1 only, those of its first failing stage ([stage order](acceptance-rules.md#the-stage-order)), and MUST NOT run the other rules on it; they are reported not run.",
+      "sha256": "978eb15a6eaff5abf913c3551fff52440c326bb1af5d33122d6888940d1f6dad",
       "vectors": [
-        "settled-completion-snake-predicate-type-sha1",
-        "settled-completion-snake-predicate-type-sha256",
         "settled-empty-file-sha1",
         "settled-empty-file-sha256",
         "settled-junk-base64-alone-sha1",
         "settled-junk-base64-alone-sha256",
         "settled-no-completion-sha1",
         "settled-no-completion-sha256",
-        "settled-non-ascii-name-control-del-sha1",
-        "settled-non-ascii-name-control-del-sha256",
-        "settled-non-ascii-name-control-nul-sha1",
-        "settled-non-ascii-name-control-nul-sha256",
+        "settled-no-completion-subject-wrong-sha1",
+        "settled-no-completion-subject-wrong-sha256",
         "settled-one-empty-line-sha1",
         "settled-one-empty-line-sha256",
         "settled-payload-type-only-sha1",
         "settled-payload-type-only-sha256",
         "settled-two-completions-sha1",
         "settled-two-completions-sha256",
+        "settled-two-completions-subject-wrong-sha1",
+        "settled-two-completions-subject-wrong-sha256",
         "settled-two-enrollments-sha1",
         "settled-two-enrollments-sha256"
       ],
@@ -2154,6 +2308,12 @@
         "settled-lookalike-statement-other-payload-type-sha256",
         "settled-lookalike-upper-snake-members-sha1",
         "settled-lookalike-upper-snake-members-sha256",
+        "settled-member-case-folded-kelvin-sha1",
+        "settled-member-case-folded-kelvin-sha256",
+        "settled-member-kelvin-in-payload-sha1",
+        "settled-member-kelvin-in-payload-sha256",
+        "settled-member-sharp-s-in-payload-sha1",
+        "settled-member-sharp-s-in-payload-sha256",
         "settled-non-ascii-name-combining-mark-sha1",
         "settled-non-ascii-name-combining-mark-sha256",
         "settled-non-ascii-name-control-del-sha1",
@@ -2222,7 +2382,7 @@
         "tests/test_v2_report_and_input_safety.py::test_dsse_base64_standard_or_url_safe_padded_and_canonical"
       ],
       "mutants": [
-        "lenient-b64-unicode-ws",
+        "base64-padding-optional",
         "url-safe-base64-refused"
       ],
       "harness": [],
@@ -2261,21 +2421,27 @@
       "kind": "MUST",
       "rules": [],
       "codes": [],
-      "text": "A verifier MUST refuse two member names in one object that are equal after case folding (`\"result\"` and `\"Result\"`, `\"k\"` and the Kelvin sign).",
-      "sha256": "9c06cbc2fb0943330d53dbd8c7383493e3c0624ab9079d6866a9918679ea85a8",
+      "text": "A verifier MUST refuse two member names in one object that are equal when ASCII letter case is ignored (`A` to `Z` taken as `a` to `z`, and nothing else: `\"result\"` and `\"Result\"`).",
+      "sha256": "fd1c45fc7b0643c5b9855653fa6bf7ab1e739290f2c9affe067a8d6aab48ed2c",
       "vectors": [
         "settled-member-case-folded-in-payload-sha1",
         "settled-member-case-folded-in-payload-sha256",
         "settled-member-case-folded-kelvin-sha1",
         "settled-member-case-folded-kelvin-sha256",
         "settled-member-case-folded-sha1",
-        "settled-member-case-folded-sha256"
+        "settled-member-case-folded-sha256",
+        "settled-member-kelvin-in-payload-sha1",
+        "settled-member-kelvin-in-payload-sha256",
+        "settled-member-sharp-s-in-payload-sha1",
+        "settled-member-sharp-s-in-payload-sha256"
       ],
       "tests": [
-        "tests/test_v2_hardening.py::test_member_names_equal_after_case_folding_are_refused"
+        "tests/test_v2_hardening.py::test_member_names_equal_after_case_folding_are_refused",
+        "tests/test_v2_hardening.py::test_names_equal_only_under_unicode_folding_are_two_names"
       ],
       "mutants": [
-        "no-case-folding"
+        "no-case-folding",
+        "rf4-unicode-fold"
       ],
       "harness": [],
       "reason": "",
@@ -2316,6 +2482,8 @@
       "vectors": [
         "settled-depth-at-limit-sha1",
         "settled-depth-at-limit-sha256",
+        "settled-depth-one-past-in-bundle-sha1",
+        "settled-depth-one-past-in-bundle-sha256",
         "settled-depth-one-past-sha1",
         "settled-depth-one-past-sha256"
       ],
@@ -2509,7 +2677,7 @@
       {
         "id": "R1",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "[receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |"
+        "text": "[receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)); each finding is of stage 1, 2 or 3 ([stage order](#the-stage-order)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |"
       },
       {
         "id": "R2",
@@ -2520,6 +2688,11 @@
         "id": "R3",
         "location": "docs/v2/acceptance-rules.md#the-rules",
         "text": "| R3 | At the plane's `timeVerified`, the gate key's enrollment was valid (`validFrom` <= time <= `validUntil`, issued no later), and neither the gate key nor (on the `plane-witnessed` route) the witness key was revoked at or before it, by the plane-signed revocation list; a list that cannot be used is refused (`KEY_REVOKED`), one naming a small-order or non-canonical key too (`KEY_INVALID`), and one dated later than the verifier's clock plus the skew (`TIME_INVALID`) | `KEY_REVOKED`, `KEY_EXPIRED`, `KEY_INVALID`, `TIME_INVALID` | the enrollment; `timeVerified`; the revocation list; the trust anchors; the verifier's clock; the maximum age of a list (default 7 days) | without the list, without the clock, with one issued before `timeVerified`, or with one older than the maximum age at the verifier's clock, revocation is not checked and the verdict is at best partial; a revocation in any authentic list is final |"
+      },
+      {
+        "id": "R4",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "| R4 | Statement type and predicate type are the known v1 values, line by line, in every statement that matches its schema (stage 4: a refused type value never reaches it) | `PREDICATE_UNKNOWN` | the statements | same |"
       },
       {
         "id": "R8",
@@ -2544,7 +2717,7 @@
       {
         "id": "R17",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |"
+        "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text that matches its schema uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |"
       },
       {
         "id": "R18",
@@ -2604,12 +2777,12 @@
       {
         "id": "RF-12",
         "location": "docs/v2/receipt-file.md#lines",
-        "text": "**A receipt holds only the line kinds this document lists.** A verifier MUST compare a type value, the envelope's `payloadType` or the statement's `predicateType`, byte for byte with the closed set of types the documents name, with no letter-case folding, no trimming and no normalisation, so that no value counts as the type it spells; MUST refuse with `ENVELOPE_INVALID` (R1) a line whose `payloadType` or whose statement's `predicateType` holds any character outside `0x21` to `0x7E`, and a line whose statement's `predicateType` is not exactly the type of the enrollment, the completion, the acceptance or the witness; and MUST NOT read or count anything in that statement."
+        "text": "**A receipt holds only the line kinds this document lists.** A verifier MUST compare a type value, the envelope's `payloadType`, the bundle's `mediaType` or the statement's `predicateType`, byte for byte with the closed set of types the documents name: the value after JSON string decoding, compared as UTF-8 bytes, with no letter-case folding, no trimming and no normalisation (of text or of a URI), so that no value counts as the type it spells; MUST refuse with `ENVELOPE_INVALID` (R1) a line whose `payloadType` or whose statement's `predicateType` holds any character outside `0x21` to `0x7E`, and a line whose statement's `predicateType` is not exactly the type of the enrollment, the completion, the acceptance or the witness; and MUST NOT read or count anything in that statement."
       },
       {
         "id": "RF-11",
         "location": "docs/v2/receipt-file.md#lines",
-        "text": "A receipt that holds no completion, or two statements of one known kind, has no single reading to judge: a verifier MUST refuse it with the codes of R0 and R1 only (`STATEMENT_INVALID`, and `ENVELOPE_INVALID` when a line is refused), and MUST NOT run the other rules on it; they are reported not run."
+        "text": "A receipt that holds no completion, or two statements of one known kind, has no single reading to judge: a verifier MUST refuse it with the codes of R0 and R1 only, those of its first failing stage ([stage order](acceptance-rules.md#the-stage-order)), and MUST NOT run the other rules on it; they are reported not run."
       },
       {
         "id": "RF-5",
@@ -2625,8 +2798,8 @@
     "leftOut": [
       {
         "location": "docs/v2/acceptance-rules.md#ztip-20-acceptance-rules",
-        "text": "A verifier holding a receipt runs every rule too, except on a receipt with no single reading (no completion, or two statements of one known kind), where only R0 and R1 run and the others are reported not run ([receipt file](receipt-file.md#lines)).",
-        "sha256": "5d9aa912e1bc3dbafa53392ecbea47c644d0b5fa2799c144432fd9bbc251cb3d"
+        "text": "On a receipt with no single reading (no completion, or two statements of one known kind) only R0 and R1 run, and the others are reported not run ([receipt file](receipt-file.md#lines)).",
+        "sha256": "5eed5d163516c59579129a0c302be4848e341d417aa9b5ac78de59199b155413"
       },
       {
         "location": "docs/v2/acceptance-rules.md#the-verdict",
@@ -2637,6 +2810,36 @@
         "location": "docs/v2/acceptance-rules.md#the-verdict",
         "text": "A plane-only finding such as `NONCE_REUSED` reaches the auditor that way.",
         "sha256": "fbd312aa29202e76f77d0700f2264f3722b25fbc8888e2f0fcd368968d71a813"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-stage-order",
+        "text": "| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; padded canonical base64; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |",
+        "sha256": "0178f8d1379c3c122c292c1c890abdb0ce9dee39d5c7d697c61ab649f46065a0"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-stage-order",
+        "text": "| Stage 6: bindings between lines | the repository, the acceptance and the witness against the completion; a required line (enrollment, witness, acceptance) that is missing or was refused | R7, R22, R31 |",
+        "sha256": "2609b2d04c630902741670bc4185a0ea3bbd4e4815eff640056d978735f17877"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-stage-order",
+        "text": "R4, R5 and R17 judge only the statements and contract texts that match their schema; a statement that does not is R0's alone, at stage 4.",
+        "sha256": "586de699a0239e9bb2660f1c4b4b8c4401e520aea036f23beccb113ccb668e05"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-stage-order",
+        "text": "A receipt with no single reading (no completion, or two statements of one known kind) is a stage 4 fault: only R0 and R1 run.",
+        "sha256": "cb5cb77ddd1682f97a5b11630738232ff07ba78679336a429d101e2733ca6f49"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-stage-order",
+        "text": "A required line that is missing, or was refused, is a stage 6 fault:",
+        "sha256": "0ce000fd1889d99ff5a502754c710bd78d9a91c08b7d636a9a28561a2c454294"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-stage-order",
+        "text": "R2 gives no code for a completion whose enrollment line is missing, and the bindings that cannot hold refuse instead (no enrollment: `ACCEPTANCE_MISMATCH` and `REPOSITORY_MISMATCH`; no witness: those two and `WITNESS_MISMATCH`; no acceptance: `ACCEPTANCE_MISSING`).",
+        "sha256": "e40c8dedf345b8866061ee5d1961dc716d1d47ada8bab47cbdb06b776deeaff4"
       },
       {
         "location": "docs/v2/acceptance-rules.md#required-inputs",
@@ -2965,6 +3168,11 @@
       },
       {
         "location": "docs/v2/conformance.md#the-index-and-its-check",
+        "text": "Not read as numbers: identifiers, rule ids, stage numbers, versions, dates, digests, the names of algorithms and of other specifications (only the names the documents use: a made-up `SHA-` or `TEST` number is read), the words \"one\" and \"single\", and the small count words \"two\" to \"four\" unless they bound something (`at most two`).",
+        "sha256": "300d8b9087251b53a603acf3cc8cf90ed8fa20206c9a258f29ebb1fc3b2a8908"
+      },
+      {
+        "location": "docs/v2/conformance.md#the-index-and-its-check",
         "text": "The repository's workflow runs it that way; inside the test suite every named vector is run through the reference verifier, and every named test has to exist in the suite.",
         "sha256": "e65697cca6a5a59056af2660b4b84d4c101dd66ef869e5a765fcad5ac8bcffcb"
       },
@@ -3200,18 +3408,13 @@
       },
       {
         "location": "docs/v2/receipt-file.md#lines",
-        "text": "A bundle carries only a completion bound by `oidc-certificate` (R1).",
-        "sha256": "9c015ab65ea8091c56a15b6173b33d2fec0dd8fefbf8dd489ef49e067f02807b"
+        "text": "A bundle carries only a completion bound by `oidc-certificate`: a bundle holding any other statement, or a completion with any other binding, is refused with `ENVELOPE_INVALID` (R1, stage 3), and nothing in it is counted.",
+        "sha256": "763e64523d4eee58630259fa2ab309b80b487edf735a69ab9c8f068d72559eb5"
       },
       {
         "location": "docs/v2/receipt-file.md#lines",
         "text": "**Only the exact carriers are read.** A verifier reads a line only when it is one of the two exact carriers in [Carriers a verifier recognises](#carriers-a-verifier-recognises), with exactly the members listed there, holding one in-toto statement with exactly the members listed there.",
         "sha256": "5b17eef649cbf942c0a507ead7f1a26d8ec8442a64caf35b17d73e165340850c"
-      },
-      {
-        "location": "docs/v2/receipt-file.md#lines",
-        "text": "The one exception is RF-2's: a payload that only a lenient base64 reader decodes is refused, and the statement in it still counts.",
-        "sha256": "3a5927f674f4fefc47cdaaf2f57a033d408a0de6a4983164bfb1d8083270d576"
       },
       {
         "location": "docs/v2/receipt-file.md#lines",
@@ -3239,19 +3442,14 @@
         "sha256": "21dbd4cb7d7f78e2fe16d4dc2a9b504ae2a7406f818e4d2c9e396178375d0e30"
       },
       {
-        "location": "docs/v2/receipt-file.md#base64",
-        "text": "A statement is found in such a form by this reading only: remove the ASCII white space (space, tab, line feed, carriage return, vertical tab, form feed); what remains is letters, digits, `+`, `/`, `-` and `_`, then `=` padding at the end and nothing after it, with `-` read as `+` and `_` as `/`, the pad bits ignored, and a length that padding can complete (a single character left over in the last group is refused).",
-        "sha256": "365fb70939852e2d6b49c50b6f00fc228ca0b3a395a477bb6891f7132830b07d"
-      },
-      {
         "location": "docs/v2/receipt-file.md#strict-json",
         "text": "This is a refusal only: it never makes one name stand for another, and names are compared exactly (RF-9).",
         "sha256": "cdb0c946985d2bed2c4335da86c47e199e5bdbf40008382423af2c4e9bb15f4d"
       },
       {
         "location": "docs/v2/receipt-file.md#size-limits",
-        "text": "The byte and line caps are applied before any JSON is parsed: an oversized receipt is refused with `RECEIPT_TOO_LARGE` (R1) and a line over the cap is never read.",
-        "sha256": "6b2fed2fd865759b87b3f6e4722fb3a7d33399f08f9ed7ec75251c66c359f6ea"
+        "text": "The byte and line caps are applied before any JSON is parsed: an oversized receipt is refused with `RECEIPT_TOO_LARGE` (R1) and a line over the cap is never read, while the other lines are (stage 1); a line with more signature entries than the cap is refused at stage 2 and not read.",
+        "sha256": "3f34cdeadeff96bd7d8654a69db8b113e35f37c4ac6e54f78d16c60763ad9f6a"
       },
       {
         "location": "docs/v2/receipt-file.md#known-limits-with-common-tools",
@@ -3450,8 +3648,13 @@
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",
-        "text": "Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120 |",
-        "sha256": "5890d5986210f6f55ba2feec7f6dbe9891e4cdc1bfebf390fc18ccfb73852422"
+        "text": "Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120.",
+        "sha256": "5f104c9274f83abe46c8756387c7b7576cebc8b405aefa3a1a23218a5e8b7aa1"
+      },
+      {
+        "location": "docs/v2/verifier.md#exit-codes",
+        "text": "An implementation MAY treat a standard output that is the null device opened for reading and writing as a closed stream, and so give the internal-error exit there: some runtimes put exactly that on a closed descriptor, and the choice errs towards an internal error, never towards success |",
+        "sha256": "53265a753ceed28e496ce785f3df53e15ad525f91ad56c6a04ca7699c1a4f8d0"
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",

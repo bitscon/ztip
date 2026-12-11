@@ -234,12 +234,12 @@ REVIEWED = {
     ("identifiers.py", "schema_definitions", "defs[kind.name]"): OWN,
     ("jsonio.py", "_pairs", "key in seen"):
         "a JSON object member name from the json module: always a str",
-    ("jsonio.py", "_pairs", "key.casefold() in folded"):
+    ("jsonio.py", "_pairs", "ascii_fold(key) in folded"):
         "a JSON object member name from the json module: always a str",
     ("jsonio.py", "_pairs", "seen[key]"):
         "a JSON object member name from the json module: always a str",
-    ("jsonio.py", "_pairs", "folded.add(key.casefold())"):
-        "a JSON object member name, case-folded: always a str",
+    ("jsonio.py", "_pairs", "folded.add(ascii_fold(key))"):
+        "a JSON object member name, ASCII letters folded: always a str",
     ("model.py", "Level2Terms.allowed_routes", "{self.signing_route}"):
         "_level2_terms, the one place that builds the terms, refuses a signingRoute "
         "that is not a string; None returns before this line",
@@ -300,6 +300,19 @@ REVIEWED = {
     ("schema.py", "_errors", "name in properties"): "a JSON object member name: always a str",
     ("schema.py", "_errors", "properties[name]"): "a JSON object member name: always a str",
     ("verdict.py", "evaluate", "_APPLY[rule.id]"): OWN,
+    ("verdict.py", "_at_stage", "R.RULE_STAGE[result.rule]"): "a rule id of the package",
+    ("verdict.py", "_at_stage", "R.STAGES[first]"): "a stage number of the package's own faults",
+    ("rules.py", "stage_faults", "RULE_STAGE[result.rule]"): "a rule id of the package",
+    ("rules.py", "r0_statements", "stages.add((4, C.STATEMENT_INVALID))"): OWN,
+    ("rules.py", "r0_statements", "stages.add((line.stage or 4, C.STATEMENT_INVALID))"):
+        "a stage the reader gave the line: an int of the package's own making",
+    ("rules.py", "r0_statements", "{(4, C.STATEMENT_INVALID)}"): OWN,
+    ("rules.py", "r1_receipt", "stages.add((1, C.ENVELOPE_INVALID))"): OWN,
+    ("rules.py", "r1_receipt", "stages.add((1, C.RECEIPT_TOO_LARGE))"): OWN,
+    ("rules.py", "r1_receipt", "stages.add((line.stage or 2, line.code or C.ENVELOPE_INVALID))"):
+        "a stage and a code the reader gave the line: of the package's own making",
+    ("rules.py", "r5_subjects", "len(accepted_tree) not in _TREE_LENGTH.values()"):
+        "the length of a str _single_tree returned: an int",
     ("verify.py", "Report.exit_code", "EXIT_CODES[self.verdict.outcome]"):
         "the verdict's outcome, one of the package's four words",
     ("verify.py", "_status", "result.rule in CLAIM_RULES"): "a rule id of the package",

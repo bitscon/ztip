@@ -649,8 +649,12 @@ def test_a_level_2_receipt_is_never_accepted_without_the_certificate_claims(
         signatures_verified, case):
     result = evaluate(inputs(case, certificate=None))
     assert result.outcome == REFUSED
+    # Without the claims R7 cannot bind the identity: a stage 6 fault, so the certificate
+    # rules of stage 7 are not run, and none of them holds (AR-12).
     refusing = {r.rule for r in result.results if r.status == rules.REFUSED}
-    assert {"R26", "R27", "R28", "R29", "R30"} <= refusing
+    assert "R7" in refusing
+    assert not any(r.status == rules.OK for r in result.results
+                   if r.rule in {"R26", "R27", "R28", "R29", "R30"})
 
 
 @pytest.mark.parametrize("rule_id", CERTIFICATE_RULES)

@@ -245,6 +245,6 @@ def test_the_documents_state_the_rule():
     text = (DOCS / "receipt-file.md").read_text("utf-8")
     for phrase in ("### Encoding and member names", "printable ASCII", "byte order mark",
                    "NUL byte", "compare member names exactly, byte", "[RF-9]", "[RF-10]",
-                   "The order is fixed"):
+                   "## Reading order"):
         assert phrase in text, phrase
     assert "NFKC" not in text and "look-alike member name" not in text

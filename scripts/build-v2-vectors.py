@@ -35,6 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v2_test_signing as S  # noqa: E402
 import v2_role_cases as ROLES  # noqa: E402
+import v2_sweep as SWEEP  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT = REPO_ROOT / "vectors" / "v2"
@@ -507,17 +508,6 @@ def v_predicate_unknown_offline(fmt):
     case["completion"]["_type"] = "https://in-toto.io/Statement/v0.1"
     return {"case": case}
 
-
-#: Codes whose offline detection always comes with STATEMENT_INVALID, because the
-#: schema (R0) refuses the same statement: a vector each that shows both.
-WITH_SCHEMA = {
-    "CHECK_SOURCE_UNTRUSTED": ("R0, R14", "a check definition comes from the tree under test",
-                               v_check_source_untrusted),
-    "IDENTIFIER_INVALID": ("R0, R17", "an input attestation's address holds characters outside "
-                           "the identifier rule", v_identifier_invalid),
-    "PREDICATE_UNKNOWN": ("R0, R4", "the completion is an in-toto Statement v0.1",
-                          v_predicate_unknown_offline),
-}
 
 # -- vectors for the settled ambiguities and rulings ---------------------------------------
 
@@ -1156,9 +1146,11 @@ def h_hidden_unicode_space_base64(space: str):
 
 
 def h_verification_material_name(fmt):
-    """One more line, an exact v0.3 bundle holding a FAILED completion signed by the gate,
-    whose verificationMaterial has a member name outside ASCII (written as an escape)."""
-    case = S.level1(fmt)
+    """Public-good: one more line, an exact v0.3 bundle holding the receipt's own completion
+    (bound by oidc-certificate) with its result FAILED, whose verificationMaterial has a
+    member name outside ASCII (written as an escape). Refused at stage 1; read, it would be
+    a second completion."""
+    case = S.passing("public-good", fmt)
     return _one_more(case, {"mediaType": BUNDLE_V03,
                             "dsseEnvelope": S.envelope(S.render(_failed_completion(case)),
                                                        S.GATE),
@@ -1167,8 +1159,74 @@ def h_verification_material_name(fmt):
 
 #: What a binding type that is not a string gives: no role signs the completion, the
 #: schema refuses it, and nothing else may be judged on it. Never an internal error.
-BINDING_NOT_A_STRING = ["ACCEPTANCE_MISMATCH", "ENFORCEMENT_EVIDENCE_MISSING",
-                        "REPOSITORY_MISMATCH", "SIGNATURE_INVALID", "STATEMENT_INVALID"]
+def h_bundle_too_deep(fmt):
+    """Public-good: one more line, an exact v0.3 bundle holding the receipt's own completion
+    with its result FAILED, whose verificationMaterial nests one level past the limit (the
+    line itself is then DEPTH_LIMIT + 1 deep). Refused at stage 1; read, it would be a
+    second completion."""
+    case = S.passing("public-good", fmt)
+    line = S.compact({"mediaType": BUNDLE_V03, "dsseEnvelope": S.envelope(
+        S.render(_failed_completion(case)), S.GATE), "verificationMaterial": 0})
+    deep = b"[" * DEPTH_LIMIT + b"]" * DEPTH_LIMIT
+    if line.count(b'"verificationMaterial":0}') != 1:
+        raise SystemExit("the bundle does not end with its verificationMaterial")
+    return _one_more(case, line.replace(b'"verificationMaterial":0}',
+                                        b'"verificationMaterial":' + deep + b"}"))
+
+
+def h_no_single_reading_subject_wrong(number: int, again: bool):
+    """A receipt with no single reading (its line ``number`` left out, or with ``again``
+    written twice) whose enrollment's subject is not the SHA-256 of its key: only R0 and
+    R1 run, so R5 adds nothing (RF-11)."""
+    def build(fmt):
+        case = S.level1(fmt)
+        case["enrollment"]["subject"][0]["digest"]["sha256"] = "0" * 64
+        lines = S.assemble(case).split(b"\n")[:-1]
+        if again:
+            lines.append(lines[number - 1])
+        else:
+            del lines[number - 1]
+        return {"case": case, "receipt": b"".join(line + b"\n" for line in lines)}
+    return build
+
+
+def h_hidden_first_members(insert: bytes):
+    """One more line, the exact in-toto envelope whose payload, a FAILED completion signed
+    by the gate, has ``insert`` written at the head of its first object."""
+    def build(fmt):
+        case = S.level1(fmt)
+        payload = S.render(_failed_completion(case))
+        return _one_more(case, S.envelope(b"{" + insert + payload[1:], S.GATE))
+    return build
+
+
+def h_bundle_own_completion(route: str, media_type: str = BUNDLE_V03):
+    """The passing receipt of ``route`` and one more line: a v0.3 bundle with media type
+    ``media_type`` whose envelope, signed by the gate, holds the receipt's own completion
+    with its result FAILED. A bundle carries only a completion bound by oidc-certificate
+    (RF-10), and its media type is one of the three type values RF-12 compares exactly."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        return _one_more(case, {"mediaType": media_type, "dsseEnvelope": S.envelope(
+            S.render(_failed_completion(case)), S.GATE)})
+    return build
+
+
+def h_hidden_type_escaped_slash(fmt):
+    """One more line, a FAILED completion signed by the gate whose predicate type is written
+    with every slash as the JSON escape \\/: after JSON string decoding it is the exact
+    type (RF-12), so the line is read and counted."""
+    case = S.level1(fmt)
+    payload = S.render(_failed_completion(case))
+    plain = json.dumps(case["completion"]["predicateType"]).encode()
+    if payload.count(plain) != 1:
+        raise SystemExit("the completion's predicate type is not written once")
+    payload = payload.replace(plain, plain.replace(b"/", b"\\/"), 1)
+    return _one_more(case, S.envelope(payload, S.GATE))
+
+
+
+BINDING_NOT_A_STRING = ["STATEMENT_INVALID"]
 
 #: Each settles one point the documents now state: (what it shows, builder, verdict, codes).
 SETTLED = {
@@ -1176,9 +1234,9 @@ SETTLED = {
                         "v1.0.2 says a verifier MUST accept", s_base64("url-safe"),
                         "ACCEPTED", [], ["RF-2", "R1", "R2"]),
     "base64-unpadded": ("DSSE base64: every envelope in the standard alphabet without padding, "
-                        "which RFC 4648 does not allow DSSE to omit", s_base64("unpadded"),
-                        "REFUSED", ["ENVELOPE_INVALID", "SIGNATURE_INVALID"],
-                        ["RF-2", "R1", "R2"]),
+                        "which RFC 4648 does not allow DSSE to omit: refused at stage 2, so no "
+                        "signature is judged", s_base64("unpadded"),
+                        "REFUSED", ["ENVELOPE_INVALID"], ["RF-2", "R1", "AR-12"]),
     "other-receipt-unsigned": ("bad input against REFUSED: another receipt whose acceptance "
                                "is not signed by the plane refuses, it is not bad input",
                                s_unsigned_other_receipt, "REFUSED", ["SIGNATURE_INVALID"],
@@ -1187,8 +1245,9 @@ SETTLED = {
                             s_failed_codes_sorted, "REFUSED", ["NONCE_REUSED", "TIME_INVALID"],
                             ["AR-4", "AR-5"]),
     "certificate-two-uris": ("public-good: the certificate's alternative name holds two URIs, "
-                             "not exactly one", s_two_uris, "REFUSED",
-                             ["REPOSITORY_MISMATCH", "SIGNER_NOT_ALLOWED"], ["R7", "R26"]),
+                             "not exactly one: R7 refuses at stage 6, so R26 (stage 7) adds "
+                             "nothing", s_two_uris, "REFUSED",
+                             ["REPOSITORY_MISMATCH"], ["R7", "AR-12"]),
     "revocations-future": ("the revocation list is dated a second past the verifier's clock "
                            "plus the five-minute skew", s_revocations_future, "REFUSED",
                            ["TIME_INVALID"], ["R3"]),
@@ -1197,11 +1256,11 @@ SETTLED = {
     "binding-type-list": ("the completion's binding type is a list, not a string: a coded "
                           "refusal, never an internal error", s_binding_type(
                               ["plane-enrollment"]), "REFUSED", BINDING_NOT_A_STRING,
-                          ["AR-1", "R0", "R2"]),
+                          ["AR-1", "R0", "AR-12"]),
     "binding-type-object": ("the completion's binding type is an object, not a string: a "
                             "coded refusal, never an internal error", s_binding_type(
                                 {"type": "plane-enrollment"}), "REFUSED", BINDING_NOT_A_STRING,
-                            ["AR-1", "R0", "R2"]),
+                            ["AR-1", "R0", "AR-12"]),
     "other-receipt-future": ("another receipt's FAILED acceptance is dated a second past the "
                              "verifier's clock plus the five-minute skew: refused, and it "
                              "cannot decide the tree", s_other_receipt_future, "REFUSED",
@@ -1225,25 +1284,26 @@ SETTLED = {
                                            {"--sigstore-root": None, "--partial": True}),
                                     "INCOMPLETE", [], ["AR-9"]),
     "member-duplicate": ("a line whose object gives one member name twice, with the same "
-                         "value: not one strict JSON object, refused",
+                         "value: not one strict JSON object, refused at stage 1",
                          h_raw_member('"payloadType":"' + S.PAYLOAD_TYPE + '"'),
-                         "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-3"]),
-    "member-case-folded": ("a line whose object gives two member names that are equal after "
-                           "case folding: refused",
+                         "REFUSED", ["ENVELOPE_INVALID"], ["RF-3", "AR-12"]),
+    "member-case-folded": ("a line whose object gives two member names that are equal when "
+                           "ASCII letter case is ignored: refused at stage 1",
                            h_raw_member('"PAYLOADTYPE":"' + S.PAYLOAD_TYPE + '"'),
-                           "REFUSED", ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-4"]),
+                           "REFUSED", ["ENVELOPE_INVALID"], ["RF-4", "AR-12"]),
     "member-case-folded-kelvin": ("a line whose object gives the member names k and the "
-                                  "Kelvin sign (written as a JSON escape), equal after case "
-                                  "folding and not carrier names: refused",
+                                  "Kelvin sign (written as a JSON escape): not a duplicate, "
+                                  "since only ASCII letter case is ignored, but the Kelvin "
+                                  "sign is not printable ASCII: refused at stage 1",
                                   h_raw_member('"k":1,"\\u212a":2'), "REFUSED",
-                                  ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-4"]),
+                                  ["ENVELOPE_INVALID"], ["RF-4", "RF-9"]),
     "depth-at-limit": ("the acceptance's payload nested exactly 64 arrays and objects deep, "
                        "the limit: read", h_acceptance_payload(_nested_in_predicate(
                            DEPTH_LIMIT)), "ACCEPTED", [], ["RF-6"]),
     "depth-one-past": ("the acceptance's payload nested 65 arrays and objects deep, one past "
-                       "the limit: not one strict JSON statement, refused",
+                       "the limit: not one strict JSON statement, refused at stage 1",
                        h_acceptance_payload(_nested_in_predicate(DEPTH_LIMIT + 1)), "REFUSED",
-                       ["ACCEPTANCE_MISSING", "STATEMENT_INVALID"], ["RF-6"]),
+                       ["STATEMENT_INVALID"], ["RF-6", "AR-12"]),
     "second-signature": ("the acceptance line carries two signatures and only the second is "
                          "the plane's: every signature entry is tried", h_second_signature,
                          "ACCEPTED", [], ["R2", "RF-7"]),
@@ -1251,8 +1311,7 @@ SETTLED = {
                         "carriage return and line feeds followed by a verdict word: refused, "
                         "and the text report shows it as visible escapes with the real "
                         "verdict alone on the last line", h_hostile_display, "REFUSED",
-                        ["ACCEPTANCE_MISMATCH", "LEVEL_INSUFFICIENT", "LEVEL_OVERCLAIMED",
-                         "REPOSITORY_MISMATCH", "STATEMENT_INVALID"], ["VF-1"]),
+                        ["STATEMENT_INVALID"], ["VF-1"]),
     "current-contract-listed-first": ("two contract versions are given and the current one "
                                       "is listed first: which is current comes from the "
                                       "plane's signed acceptance, never from the order",
@@ -1289,15 +1348,14 @@ SETTLED = {
                                         {"--repository-id": None}), "REFUSED",
                                  ["REPOSITORY_MISMATCH"], ["R7"]),
     "number-not-finite": ("the acceptance's payload holding the number 1e400, which common "
-                          "parsers read as infinity: not one strict JSON statement, refused",
-                          h_acceptance_payload(b'"n": 1e400, '), "REFUSED",
-                          ["ACCEPTANCE_MISSING", "STATEMENT_INVALID"], ["RF-5"]),
+                          "parsers read as infinity: not one strict JSON statement, refused "
+                          "at stage 1", h_acceptance_payload(b'"n": 1e400, '), "REFUSED",
+                          ["STATEMENT_INVALID"], ["RF-5", "AR-12"]),
     "member-case-folded-in-payload": ("the acceptance's payload gives two member names equal "
-                                      "after case folding, note and Note: not one strict "
-                                      "JSON statement, refused",
+                                      "when ASCII letter case is ignored, note and Note: not "
+                                      "one strict JSON statement, refused at stage 1",
                                       h_acceptance_payload(b'"note": 1, "Note": 2, '),
-                                      "REFUSED", ["ACCEPTANCE_MISSING", "STATEMENT_INVALID"],
-                                      ["RF-4"]),
+                                      "REFUSED", ["STATEMENT_INVALID"], ["RF-4", "AR-12"]),
     "lookalike-envelope-members": ("one more line, a FAILED acceptance in an envelope whose "
                                    "members are spelled PayloadType, Payload and Signatures: "
                                    "refused, nothing in it read",
@@ -1387,6 +1445,22 @@ SETTLED = {
     "two-completions": ("the completion line written twice: two completions, so the receipt "
                         "has no single reading, and no rule but R0 and R1 is run",
                         h_line_again(2), "REFUSED", ["STATEMENT_INVALID"], ["RF-11", "R0"]),
+    "two-completions-subject-wrong": ("the completion line written twice, and the "
+                                      "enrollment's subject is not its key's digest: no "
+                                      "single reading, so R5 is not run and adds nothing",
+                                      h_no_single_reading_subject_wrong(2, True), "REFUSED",
+                                      ["STATEMENT_INVALID"], ["RF-11", "R0"]),
+    "no-completion-subject-wrong": ("no completion line, and the enrollment's subject is not "
+                                    "its key's digest: no single reading, so R5 is not run "
+                                    "and adds nothing",
+                                    h_no_single_reading_subject_wrong(2, False), "REFUSED",
+                                    NO_COMPLETION_CODES, ["RF-11", "R0"]),
+    "depth-one-past-in-bundle": ("public-good: one more line, an exact v0.3 bundle holding "
+                                 "the receipt's own completion with its result FAILED, "
+                                 "nested one level past the limit in its "
+                                 "verificationMaterial: refused at stage 1, nothing counted",
+                                 h_bundle_too_deep, "REFUSED", ["ENVELOPE_INVALID"],
+                                 ["RF-6", "R1", "AR-12"]),
     "two-enrollments": ("the enrollment line written twice: two enrollments, so the receipt "
                         "has no single reading, and no rule but R0 and R1 is run",
                         h_line_again(1), "REFUSED", ["STATEMENT_INVALID"], ["RF-11", "R0"]),
@@ -1493,7 +1567,7 @@ SETTLED = {
                             "whose name holds a zero-width space, signed by the plane: every "
                             "member name at every depth is printable ASCII, refused",
                             h_non_ascii_name("deep"), "REFUSED",
-                            ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-9", "R1"]),
+                            ["ENVELOPE_INVALID"], ["RF-9", "R1", "AR-12"]),
     "lookalike-full-width-low-line": ("one more line, a FAILED acceptance in a bundle whose "
                                       "envelope member is spelled with a full-width low line "
                                       "(written as a JSON escape): refused",
@@ -1554,27 +1628,27 @@ SETTLED = {
     "completion-snake-predicate-type": ("the completion, signed by the gate, also carries its "
                                         "predicate type under predicate_type: a member "
                                         "outside the statement's own, so the line is refused "
-                                        "and the receipt has no completion",
+                                        "at stage 2 and the missing completion (stage 4) is "
+                                        "not reported",
                                         h_completion_member("predicate_type"), "REFUSED",
-                                        ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
-                                        ["RF-10", "RF-11", "R1"]),
+                                        ["ENVELOPE_INVALID"], ["RF-10", "R1", "AR-12"]),
     "no-completion": ("the enrollment and the acceptance lines only: no completion, so the "
                       "receipt has no single reading", h_without_line(2), "REFUSED",
                       NO_COMPLETION_CODES, ["RF-11", "R0"]),
     "empty-file": ("an empty file: no line is refused, and there is no completion",
                    h_receipt(b""), "REFUSED", NO_COMPLETION_CODES, ["RF-11", "R0"]),
-    "one-empty-line": ("a file of one empty line: the empty line is refused, and there is no "
-                       "completion", h_receipt(b"\n"), "REFUSED",
-                       ["ENVELOPE_INVALID", "STATEMENT_INVALID"], ["RF-11", "R1"]),
-    "payload-type-only": ("a file of one line holding only the in-toto payload type: refused, "
-                          "and there is no completion",
+    "one-empty-line": ("a file of one empty line: the empty line is refused at stage 1, so "
+                       "the missing completion (stage 4) is not reported", h_receipt(b"\n"),
+                       "REFUSED", ["ENVELOPE_INVALID"], ["RF-11", "R1", "AR-12"]),
+    "payload-type-only": ("a file of one line holding only the in-toto payload type: refused "
+                          "at stage 2, so the missing completion is not reported",
                           h_receipt(b'{"payloadType":"application/vnd.in-toto+json"}\n'),
-                          "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
-                          ["RF-10", "RF-11", "R1"]),
+                          "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "RF-11", "R1"]),
     "junk-base64-alone": ("a file of one line, the completion in the in-toto envelope with a "
-                          "non-alphabet character in its base64: refused, nothing in it read, "
-                          "and there is no completion", h_junk_base64_alone, "REFUSED",
-                          ["ENVELOPE_INVALID", "STATEMENT_INVALID"], ["RF-2", "RF-11", "R1"]),
+                          "non-alphabet character in its base64: refused at stage 2, nothing "
+                          "in it read, and the missing completion is not reported",
+                          h_junk_base64_alone, "REFUSED",
+                          ["ENVELOPE_INVALID"], ["RF-2", "RF-11", "R1"]),
     "predicate-type-unit-separator": ("one more line, the exact in-toto envelope whose "
                                       "statement, a FAILED completion, has its predicate type "
                                       "followed by the unit separator U+001F (written as an "
@@ -1666,15 +1740,14 @@ SETTLED = {
                                   ["RF-10", "R1"]),
     "non-ascii-name-control-nul": ("the passing completion, signed by the gate, with a member "
                                    "three objects deep in its predicate whose name ends in an "
-                                   "escaped NUL: a control character, refused, so there is no "
-                                   "completion", h_control_name("completion", "result\x00"),
-                                   "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
-                                   ["RF-9", "RF-11", "R1"]),
+                                   "escaped NUL: a control character, refused at stage 1, "
+                                   "so the missing completion is not reported",
+                                   h_control_name("completion", "result\x00"),
+                                   "REFUSED", ["ENVELOPE_INVALID"], ["RF-9", "R1", "AR-12"]),
     "non-ascii-name-control-del": ("the same with DEL U+007F at the end of the name: outside "
-                                   "printable ASCII, refused, so there is no completion",
+                                   "printable ASCII, refused at stage 1",
                                    h_control_name("completion", "result\x7f"),
-                                   "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
-                                   ["RF-9", "RF-11", "R1"]),
+                                   "REFUSED", ["ENVELOPE_INVALID"], ["RF-9", "R1"]),
     "non-ascii-name-control-hidden": ("one more line, a FAILED completion with a member deep "
                                       "in its predicate whose name ends in a tab: refused, "
                                       "nothing in it counted",
@@ -1708,10 +1781,11 @@ SETTLED = {
                                    "nothing in it read",
                                    h_hidden_unicode_space_base64("\u2028"), "REFUSED",
                                    HIDDEN_COMPLETION_CODES, ["RF-2", "R1"]),
-    "non-ascii-name-verification-material": ("one more line, an exact v0.3 bundle holding a "
-                                             "FAILED completion whose verificationMaterial "
-                                             "has a member name outside ASCII: refused, "
-                                             "nothing in it read",
+    "non-ascii-name-verification-material": ("public-good: one more line, an exact v0.3 "
+                                             "bundle holding the receipt's own completion "
+                                             "with its result FAILED, whose "
+                                             "verificationMaterial has a member name outside "
+                                             "ASCII: refused, nothing in it counted",
                                              h_verification_material_name, "REFUSED",
                                              HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
     "revocations-non-ascii-name": ("the plane's revocation list has a member name outside "
@@ -1719,17 +1793,213 @@ SETTLED = {
                                    h_revocations_non_ascii, "REFUSED", ["KEY_REVOKED"],
                                    ["RF-9", "R3"]),
     "completion-failed-own-code": ("the completion failed and the plane's acceptance names "
-                                   "another code only: the verdict still carries "
-                                   "COMPLETION_FAILED, which is the verifier's own",
+                                   "another code only: R22 refuses at stage 6 (the "
+                                   "acceptance must name COMPLETION_FAILED), so the verdict "
+                                   "rules of stage 7 add nothing, COMPLETION_FAILED included",
                                    h_completion_failed_own_code, "REFUSED",
-                                   ["ACCEPTANCE_MISMATCH", "COMPLETION_FAILED",
-                                    "TIME_INVALID"], ["AR-3"]),
+                                   ["ACCEPTANCE_MISMATCH"], ["AR-3", "AR-12"]),
+    "identifier-schema-first": ("an input attestation's address holds characters outside the "
+                                "identifier rule, which the acceptance's schema refuses too: "
+                                "R4, R5 and R17 judge only statements that match their "
+                                "schema, so stage 4 gives STATEMENT_INVALID alone",
+                                v_identifier_invalid, "REFUSED", ["STATEMENT_INVALID"],
+                                ["R0", "R17", "AR-12"]),
+    "predicate-unknown-schema-first": ("the completion is an in-toto Statement v0.1, which its "
+                                       "schema refuses: R4 judges only statements that match "
+                                       "their schema, so stage 4 gives STATEMENT_INVALID alone",
+                                       v_predicate_unknown_offline, "REFUSED",
+                                       ["STATEMENT_INVALID"], ["R0", "R4", "AR-12"]),
+    "check-source-schema-first": ("a check definition comes from the tree under test, a "
+                                  "source the completion's schema does not allow: R0 refuses "
+                                  "at stage 4, so R14 (stage 7) adds nothing",
+                                  v_check_source_untrusted, "REFUSED", ["STATEMENT_INVALID"],
+                                  ["R0", "AR-12"]),
     "plane-codes-filtered": ("the plane's FAILED acceptance lists a verdict word among its "
-                             "codes: only reason codes are copied into the verdict",
+                             "codes: the acceptance fails its schema at stage 4, so "
+                             "nothing of it is copied into the verdict",
                              h_plane_codes_filtered, "REFUSED",
-                             ["ACCEPTANCE_MISMATCH", "STATEMENT_INVALID", "TIME_INVALID"],
-                             ["AR-4"]),
+                             ["STATEMENT_INVALID"], ["AR-4", "AR-12"]),
+    "member-sharp-s-in-payload": ("one more line, a FAILED completion whose payload's "
+                                  "first object gives the member names ss and the sharp s "
+                                  "U+00DF (written as a JSON escape): not a duplicate, since "
+                                  "only ASCII letter case is ignored, but the sharp s is not "
+                                  "printable ASCII: refused at stage 1, nothing counted",
+                                  h_hidden_first_members(b'"ss": 1, "\\u00df": 2, '),
+                                  "REFUSED", HIDDEN_COMPLETION_CODES,
+                                  ["RF-4", "RF-9", "AR-12"]),
+    "member-kelvin-in-payload": ("one more line, a FAILED completion whose payload's first "
+                                 "object gives the member names k and the Kelvin sign U+212A "
+                                 "(written as a JSON escape): refused at stage 1 for the name "
+                                 "outside ASCII, nothing counted",
+                                 h_hidden_first_members(b'"k": 1, "\\u212a": 2, '),
+                                 "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-4", "RF-9", "AR-12"]),
+    "carrier-bundle-enrollment-bound": ("level 1: one more line, an exact v0.3 bundle holding "
+                                        "the receipt's own completion, bound by "
+                                        "plane-enrollment, with its result FAILED: a bundle "
+                                        "carries only a completion bound by oidc-certificate, "
+                                        "so the line is refused at stage 3, nothing counted",
+                                        h_bundle_own_completion("level-1"), "REFUSED",
+                                        ["ENVELOPE_INVALID"], ["RF-10", "R1", "AR-12"]),
+    "carrier-bundle-witness-bound": ("plane-witnessed: one more line, an exact v0.3 bundle "
+                                     "holding the receipt's own completion, bound by "
+                                     "plane-witnessed, with its result FAILED: refused at "
+                                     "stage 3, nothing counted",
+                                     h_bundle_own_completion("plane-witnessed"), "REFUSED",
+                                     ["ENVELOPE_INVALID"], ["RF-10", "R1", "AR-12"]),
+    "carrier-bundle-certificate-bound": ("public-good: one more line, an exact v0.3 bundle "
+                                         "holding the receipt's own completion, bound by "
+                                         "oidc-certificate, with its result FAILED: a "
+                                         "carrier the bundle rule allows, so it is read and "
+                                         "the receipt holds two completions",
+                                         h_bundle_own_completion("public-good"), "REFUSED",
+                                         ["STATEMENT_INVALID"], ["RF-10", "R0", "AR-12"]),
+    "media-type-upper-case": ("public-good: the same bundle with its media type in upper "
+                              "case: not exactly the v0.3 type, refused at stage 3, nothing "
+                              "counted", h_bundle_own_completion("public-good",
+                                                                 BUNDLE_V03.upper()),
+                              "REFUSED", ["ENVELOPE_INVALID"], ["RF-12", "R1", "AR-12"]),
+    "predicate-type-trailing-slash": ("one more line, a FAILED completion whose predicate "
+                                      "type ends with one more slash: not exactly the known "
+                                      "type, refused, nothing counted",
+                                      h_hidden_type("completion", lambda v: v + "/"),
+                                      "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-http": ("one more line, a FAILED completion whose predicate type is "
+                            "spelled with http instead of https: refused, nothing counted",
+                            h_hidden_type("completion",
+                                          lambda v: "http" + v[len("https"):]),
+                            "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-escaped-slash": ("one more line, a FAILED completion whose predicate type "
+                                     "writes every slash as a JSON escape: the value after "
+                                     "JSON string decoding is the exact type, so the line is "
+                                     "read and the receipt holds two completions",
+                                     h_hidden_type_escaped_slash, "REFUSED",
+                                     ["STATEMENT_INVALID"], ["RF-12", "R0"]),
 }
+
+# -- pinned cases of the differential sweep ----------------------------------------------------
+# scripts/v2_sweep.py builds every single-field fault of two passing routes and
+# scripts/v2-differential.py runs it against a second checker. These cases of it are pinned
+# as normative vectors: at least one for each stage of the stage order (AR-12) for each kind
+# of statement, so a checker that runs only the vectors still meets every stage.
+
+def p_sweep(route: str, which: str):
+    def make(fmt):
+        wanted = f"{route}/{which}"
+        for case in SWEEP.cases(route, fmt):
+            if case["id"] == wanted:
+                return {"case": case["case"], "receipt": SWEEP.receipt(case["case"])}
+        raise KeyError(wanted)
+    return make
+
+
+def p_value(route: str, kind: str, path: tuple, value):
+    def make(fmt):
+        case = copy.deepcopy(S.passing(route, fmt))
+        place = case[kind]
+        for step in path[:-1]:
+            place = place[step]
+        place[path[-1]] = value
+        return {"case": case, "receipt": SWEEP.receipt(case)}
+    return make
+
+
+SESSION = f"predicate/{ZTIP}session"
+
+#: name: (stage, route, sweep case or builder, codes). The verdict is REFUSED for each.
+PINNED = {
+    "enrollment-name-outside-ascii": (1, "level-1", "enrollment/line/name-outside-ascii",
+                                      ["ENVELOPE_INVALID"]),
+    "enrollment-extra-member": (2, "level-1", "enrollment/line/extra-top-level-member",
+                                ["ENVELOPE_INVALID"]),
+    "enrollment-type-full-width": (3, "level-1", "enrollment/predicateType/full-width-first",
+                                   ["ENVELOPE_INVALID"]),
+    "enrollment-type-member-removed": (4, "level-1", "enrollment/_type/removed",
+                                       ["STATEMENT_INVALID"]),
+    "enrollment-signed-by-stranger": (5, "level-1", "enrollment/line/signed-by-stranger",
+                                      ["SIGNATURE_INVALID"]),
+    "enrollment-line-missing": (6, "level-1", "enrollment/line-left-out",
+                                ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH"]),
+    "enrollment-posture-removed": (7, "level-1", "enrollment/predicate/posture/removed",
+                                   ["LEVEL_OVERCLAIMED"]),
+    "completion-name-outside-ascii": (1, "level-1", "completion/line/name-outside-ascii",
+                                      ["ENVELOPE_INVALID"]),
+    "completion-predicate-type-null": (2, "level-1", "completion/predicateType/null",
+                                       ["STATEMENT_INVALID"]),
+    "completion-type-unit-separator": (3, "level-1", "completion/predicateType/unit-separator",
+                                       ["ENVELOPE_INVALID"]),
+    "completion-line-missing": (4, "level-1", "completion/line-left-out",
+                                ["STATEMENT_INVALID"]),
+    "completion-subject-removed": (4, "level-1", "completion/subject/removed",
+                                   ["STATEMENT_INVALID"]),
+    "completion-signed-by-stranger": (5, "level-1", "completion/line/signed-by-stranger",
+                                      ["SIGNATURE_INVALID"]),
+    "completion-repository-upper-case": (6, "level-1",
+                                         "completion/predicate/repository/name/upper-case",
+                                         ["REPOSITORY_MISMATCH"]),
+    "completion-checks-empty": (7, "level-1", "completion/predicate/checks/empty-list",
+                                ["NO_CHECK_RESULTS", "RESULTS_DO_NOT_COVER_REQUEST"]),
+    "acceptance-name-outside-ascii": (1, "level-1", "acceptance/line/name-outside-ascii",
+                                      ["ENVELOPE_INVALID"]),
+    "acceptance-extra-member": (2, "level-1", "acceptance/line/extra-top-level-member",
+                                ["ENVELOPE_INVALID"]),
+    "acceptance-type-space": (3, "level-1", "acceptance/predicateType/space",
+                              ["ENVELOPE_INVALID"]),
+    "acceptance-type-member-upper-case": (4, "level-1", "acceptance/_type/upper-case",
+                                          ["STATEMENT_INVALID"]),
+    "acceptance-result-lower-case": (4, "level-1", ("acceptance",
+                                                    ("predicate", "verificationResult"),
+                                                    "passed"), ["STATEMENT_INVALID"]),
+    "acceptance-time-unreadable": (4, "level-1", ("acceptance",
+                                                  ("predicate", "timeVerified"),
+                                                  "yesterday"), ["STATEMENT_INVALID"]),
+    "acceptance-signed-by-stranger": (5, "level-1", "acceptance/line/signed-by-stranger",
+                                      ["SIGNATURE_INVALID"]),
+    "acceptance-line-missing": (6, "level-1", "acceptance/line-left-out",
+                                ["ACCEPTANCE_MISSING"]),
+    "acceptance-session-removed": (7, "level-1", f"acceptance/{SESSION}/removed",
+                                   ["ENFORCEMENT_EVIDENCE_MISSING"]),
+    "witness-name-outside-ascii": (1, "plane-witnessed", "witness/line/name-outside-ascii",
+                                   ["ENVELOPE_INVALID"]),
+    "witness-extra-member": (2, "plane-witnessed", "witness/line/extra-top-level-member",
+                             ["ENVELOPE_INVALID"]),
+    "witness-type-upper-case": (3, "plane-witnessed", "witness/predicateType/upper-case",
+                                ["ENVELOPE_INVALID"]),
+    "witness-type-member-removed": (4, "plane-witnessed", "witness/_type/removed",
+                                    ["STATEMENT_INVALID"]),
+    "witness-signed-by-stranger": (5, "plane-witnessed", "witness/line/signed-by-stranger",
+                                   ["SIGNATURE_INVALID"]),
+    "witness-line-missing": (6, "plane-witnessed", "witness/line-left-out",
+                             ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH",
+                              "WITNESS_MISMATCH"]),
+    "witness-runner-upper-case": (7, "plane-witnessed",
+                                  "witness/predicate/claims/runnerEnvironment/upper-case",
+                                  ["RUNNER_NOT_HOSTED"]),
+    "plane-completion-repository-upper-case": (6, "plane-witnessed",
+                                               "completion/predicate/repository/name/upper-case",
+                                               ["REPOSITORY_MISMATCH"]),
+    "plane-acceptance-line-missing": (6, "plane-witnessed", "acceptance/line-left-out",
+                                      ["ACCEPTANCE_MISSING"]),
+}
+
+
+def pinned_builder(route: str, which):
+    if isinstance(which, str):
+        return p_sweep(route, which)
+    kind, path, value = which
+    return p_value(route, kind, path, value)
+
+
+def pinned_description(name: str, stage: int, route: str, which) -> str:
+    what = which if isinstance(which, str) else (
+        f"{which[0]}/{'/'.join(which[1])} set to {json.dumps(which[2])}")
+    return (f"differential sweep, {route}: {what}; the first failing stage is {stage} "
+            f"({STAGE_NAMES[stage]}), so only its codes are reported")
+
+
+STAGE_NAMES = {1: "bytes and encoding", 2: "envelope and carrier shape", 3: "type values",
+               4: "statement schema", 5: "signatures and keys", 6: "bindings between lines",
+               7: "the verdict rules"}
+
 
 PASSES = {
     "early-warning": "early warning, gate key in the developer's account",
@@ -1846,20 +2116,18 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
                                   codes=[code], how=how, description=description, fmt=fmt,
                                   files=files, requirements=HOW_PROVES.get(how, [])
                                   + CODE_PROVES.get(code, [])))
-    for code, (how, description, builder) in sorted(WITH_SCHEMA.items()):
-        for fmt in S.FORMATS:
-            vid = f"offline-{code.lower().replace('_', '-')}-{fmt}"
-            vectors.append(vector(vid, builder(fmt), code=code, verdict="REFUSED",
-                                  codes=sorted(["STATEMENT_INVALID", code]), how=how,
-                                  description=description, fmt=fmt, files=files,
-                                  requirements=CODE_PROVES.get(code, [])))
-            vectors[-1]["alsoGives"] = "STATEMENT_INVALID"
     for name, (description, builder, verdict, codes, proves) in SETTLED.items():
         for fmt in S.FORMATS:
             vectors.append(vector(f"settled-{name}-{fmt}", builder(fmt), code=None,
                                   verdict=verdict, codes=codes, how="settled",
                                   description=description, fmt=fmt, files=files,
                                   requirements=proves))
+    for name, (stage, route, which, codes) in PINNED.items():
+        for fmt in S.FORMATS:
+            vectors.append(vector(f"sweep-{name}-{fmt}", pinned_builder(route, which)(fmt),
+                                  code=None, verdict="REFUSED", codes=codes, how="settled",
+                                  description=pinned_description(name, stage, route, which),
+                                  fmt=fmt, files=files, requirements=["AR-12"]))
     files.update(ROLES.build(v_level_overclaimed, v_completion_failed, v_nonce_expired,
                              h_current_listed_first)[1])
     files["manifest.json"] = (json.dumps({
@@ -1932,30 +2200,19 @@ def readme(vectors: list[dict]) -> str:
         "|---|---|---|---|---|",
     ]
     by_code: dict[str, dict] = {}
-    also: dict[str, dict] = {}
     for v in vectors:
         if v["code"] is not None:
-            target = also if v.get("alsoGives") else by_code
-            target.setdefault(v["code"], {})[v["format"]] = v
+            by_code.setdefault(v["code"], {})[v["format"]] = v
     for code in sorted(by_code):
         pair = by_code[code]
         lines.append(f"| `{code}` | {pair['sha1']['how']} | `{pair['sha1']['id']}` | "
                      f"`{pair['sha256']['id']}` | {pair['sha1']['description']} |")
     lines += [
         "",
-        "## Detected offline together with STATEMENT_INVALID",
-        "",
-        "These codes are refused offline too, but the statement that earns them always fails",
-        "its schema as well, so the offline vector gives both codes.",
-        "",
-        "| Reason code | Rules | SHA-1 vector | SHA-256 vector | What is wrong |",
-        "|---|---|---|---|---|",
-    ]
-    for code in sorted(also):
-        pair = also[code]
-        lines.append(f"| `{code}` | {pair['sha1']['how']} | `{pair['sha1']['id']}` | "
-                     f"`{pair['sha256']['id']}` | {pair['sha1']['description']} |")
-    lines += [
+        "`CHECK_SOURCE_UNTRUSTED`, `IDENTIFIER_INVALID` and `PREDICATE_UNKNOWN` are never",
+        "seen offline: the statement that earns them fails its schema too, at stage 4, and",
+        "R4 and R17 judge only statements that match their schema, while R14 is a stage 7",
+        "rule. The `settled-*-schema-first-*` vectors show it.",
         "",
         "## Settled ambiguities and rulings",
         "",

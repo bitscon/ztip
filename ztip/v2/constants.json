@@ -14,7 +14,7 @@
     {"name": "MAX_SIGNATURES", "value": 16, "unit": "count", "meaning": "signature entries on one DSSE envelope", "stated": ["| `MAX_SIGNATURES` | {} |"]},
     {"name": "MAX_LINE_BYTES", "value": 524288, "unit": "bytes", "meaning": "bytes in one receipt line, without its LF", "stated": ["| `MAX_LINE_BYTES` | {} |", "524 288 | {} per line"]},
     {"name": "MAX_LINES", "value": 16, "unit": "count", "meaning": "lines in one receipt file", "stated": ["| `MAX_LINES` | {} |"]},
-    {"name": "MAX_RECEIPT_BYTES", "value": 2097152, "unit": "bytes", "meaning": "bytes in one receipt file", "stated": ["| `MAX_RECEIPT_BYTES` | {} |", "097 152 | {}: the"]},
+    {"name": "MAX_RECEIPT_BYTES", "value": 2097152, "unit": "bytes", "meaning": "bytes in one receipt file", "stated": ["| `MAX_RECEIPT_BYTES` | {} |", "097 152 | {}: room"]},
     {"name": "MAX_CONTRACT_BYTES", "value": 1048576, "unit": "bytes", "meaning": "bytes in one contract text", "stated": ["| `MAX_CONTRACT_BYTES` | {} |", "| `MAX_CONTRACT_BYTES` | 1 048 576 | {}; the", "A contract text is at most {} (`MAX_CONTRACT_BYTES`)"]},
     {"name": "MAX_REVOCATION_BYTES", "value": 1048576, "unit": "bytes", "meaning": "bytes in a revocation list file", "stated": ["| `MAX_REVOCATION_BYTES` | {} |", "The file is at most {} and"]},
     {"name": "MAX_REVOKED_KEYS", "value": 4096, "unit": "count", "meaning": "keys one revocation list names", "stated": ["| `MAX_REVOKED_KEYS` | {} |", "each once, at most {}."]},
@@ -78,10 +78,10 @@
     {"name": "TIME_MAX_CHARACTERS", "value": 27, "unit": "characters", "meaning": "longest time a schema allows (six fraction digits)", "stated": ["times are at most {} characters"]},
     {"name": "RULE_DETAIL_MAX", "value": 400, "unit": "characters", "meaning": "longest detail sentence of a rule in the report", "stated": ["own sentence, at most {} characters"]},
     {"name": "TERMINAL_COLUMNS", "value": 80, "unit": "columns", "meaning": "a terminal this wide never wraps the text report", "stated": ["terminal at least {} columns", "terminal narrower than {} columns"]},
-    {"name": "INTERPRETER_FLUSH_EXIT", "value": 120, "unit": "exit", "meaning": "the exit Python gives when flushing standard output fails", "stated": ["the interpreter's own {} |"]},
+    {"name": "INTERPRETER_FLUSH_EXIT", "value": 120, "unit": "exit", "meaning": "the exit Python gives when flushing standard output fails", "stated": ["the interpreter's own {}. An"]},
     {"name": "EXAMPLE_JOBS", "value": 4, "unit": "count", "meaning": "runs at once in the example runner command", "stated": ["--vectors vectors/v2 --jobs {}"]},
-    {"name": "DUPLICATE", "value": 2, "unit": "count", "meaning": "two of one thing a verifier never chooses between: statements of one known kind, or member names equal after case folding", "stated": ["**{} statements of one known kind are refused**", "no completion, or {} statements of one known kind", "MUST refuse {} member names in one object"]},
+    {"name": "DUPLICATE", "value": 2, "unit": "count", "meaning": "two of one thing a verifier never chooses between: statements of one known kind, or member names equal when ASCII letter case is ignored", "stated": ["**{} statements of one known kind are refused**", "no completion, or {} statements of one known kind", "MUST refuse {} member names in one object"]},
     {"name": "BASE64_QUANTUM", "value": 4, "unit": "count", "meaning": "characters in one base64 quantum: padded base64 is a multiple of it", "stated": ["a multiple of {} characters"]},
-    {"name": "LEVEL_1_RECEIPT_LINES", "value": 3, "unit": "count", "meaning": "lines of a level-1 receipt: enrollment, completion, acceptance", "stated": ["the {} lines at their largest", "| {} ZTIP lines and room", "a level-1 pass, {} lines."]}
+    {"name": "LEVEL_1_RECEIPT_LINES", "value": 3, "unit": "count", "meaning": "lines of a level-1 receipt: enrollment, completion, acceptance", "stated": ["a receipt holds {} lines; the room", "a level-1 pass, {} lines."]}
   ]
 }

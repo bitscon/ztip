@@ -229,13 +229,24 @@ def test_the_schema_validator_uses_the_same_exact_depth_limit():
 @pytest.mark.parametrize("text", [
     '{"result": "PASSED", "Result": "FAILED"}',
     '{"a": {"sha256": "x", "SHA256": "y"}}',
-    '{"k": 1, "\\u212a": 2}',
     '{"strasse": 1, "STRASSE": 2}',
-    '{"stra\\u00dfe": 1, "STRASSE": 2}',
 ])
 def test_member_names_equal_after_case_folding_are_refused(text):
     with pytest.raises(jsonio.JSONFormatError, match="case"):
         jsonio.loads(text)
+
+
+@pytest.mark.requirement("RF-4")
+@pytest.mark.parametrize("text", [
+    '{"k": 1, "\\u212a": 2}',
+    '{"ss": 1, "\\u00df": 2}',
+    '{"s": 1, "\\u017f": 2}',
+    '{"stra\\u00dfe": 1, "STRASSE": 2}',
+])
+def test_names_equal_only_under_unicode_folding_are_two_names(text):
+    # RF-4 ignores ASCII letter case only; a name outside printable ASCII is RF-9's to
+    # refuse (ENVELOPE_INVALID), not a duplicate here.
+    assert len(jsonio.loads(text)) == 2
 
 
 def test_distinct_member_names_are_read():
@@ -244,7 +255,7 @@ def test_distinct_member_names_are_read():
 
 def test_the_documents_say_a_verifier_must_refuse_case_folded_names_and_odd_numbers():
     text = (REPO_ROOT / "docs" / "v2" / "receipt-file.md").read_text("utf-8")
-    assert "equal after case folding" in text
+    assert "equal when ASCII letter\n  case is ignored" in text
     assert "MUST refuse" in text
     assert "does not round-trip to a finite" in text
 

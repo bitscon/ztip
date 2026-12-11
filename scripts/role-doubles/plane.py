@@ -29,7 +29,8 @@ FAULTS = ("sign-everything-passed", "nonce-reusable", "enroll-any-key", "no-proo
           "current-contract-last", "no-own-completion-failed", "enroll-widened",
           "enroll-longer-validity", "enroll-posture-forged", "enroll-issued-on-moved",
           "enroll-extra-envelope-member", "enroll-second-bad-signature",
-          "enroll-lookalike-member", "enroll-crlf", "accept-crlf")
+          "enroll-lookalike-member", "enroll-crlf", "accept-crlf", "enroll-no-lf",
+          "accept-no-lf")
 LEVELS = {"early-warning": "ZTIP_COMPLETION_EARLY_WARNING",
           "level-1": "ZTIP_COMPLETION_LEVEL_1"}
 
@@ -96,8 +97,10 @@ def accept(request: dict, base: Path, fault: str | None) -> int:
     if fault == "sign-everything-passed":
         codes = set()
     _decide(p, codes)
-    # accept-crlf: the line ends with CR LF, so its bytes are not the line a receipt holds.
-    print(C.signed_line(acceptance, key), end="\r\n" if fault == "accept-crlf" else "\n")
+    # accept-crlf: the line ends with CR LF, so its bytes are not the line a receipt holds;
+    # accept-no-lf: the line has no LF at its end.
+    print(C.signed_line(acceptance, key),
+          end={"accept-crlf": "\r\n", "accept-no-lf": ""}.get(fault, "\n"))
     return 0
 
 
@@ -137,8 +140,9 @@ def enroll(request: dict, base: Path, fault: str | None) -> int:
         # A signature entry whose sig is not base64, beside the good one (R1).
         line["signatures"].append({"keyid": "second", "sig": "not base64"})
     # enroll-crlf: the line ends with CR LF; the issuer would bind the digest of the line
-    # with its CR, and a receipt holding it is refused (R1).
-    print(json.dumps(line, separators=(",", ":")), end="\r\n" if fault == "enroll-crlf" else "\n")
+    # with its CR, and a receipt holding it is refused (R1). enroll-no-lf: no LF at its end.
+    print(json.dumps(line, separators=(",", ":")),
+          end={"enroll-crlf": "\r\n", "enroll-no-lf": ""}.get(fault, "\n"))
     return 0
 
 

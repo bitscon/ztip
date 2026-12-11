@@ -38,9 +38,11 @@ envelope per line.
   holding one; its payload's bytes, strict JSON and member names are held to the
   same rules; and its statement has no top-level member but ``_type``,
   ``subject``, ``predicateType`` and ``predicate``. Every other line is refused
-  (``ENVELOPE_INVALID``, R1) and nothing in it is read or counted. The one
-  exception is a payload that only a lenient base64 reader decodes (RF-2): the
-  line is refused, and the statement in it still counts.
+  (``ENVELOPE_INVALID``, R1) and nothing in it is read or counted, a payload
+  that is not padded, canonical base64 (RF-2) included. Each line's one fault has
+  a stage (bytes and encoding, the carrier's shape, type values); the verdict
+  reports only the codes of the first stage with a fault (the stage order of
+  ``docs/v2/acceptance-rules.md``).
 
 Nothing here verifies a signature. :func:`parse` never raises on the content of
 the file; every problem is recorded for rules R0 and R1 to report.
@@ -56,11 +58,13 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from . import codes as C
 from . import jsonio
 from .guard import lookup, member
-from .limits import MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES
+from .limits import MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES, MAX_SIGNATURES
 from .statements import (
     ACCEPTANCE_PREDICATE,
+    BINDING_CERTIFICATE,
     COMPLETION_PREDICATE,
     GATE_KEY_PREDICATE,
     PAYLOAD_TYPE,
@@ -88,7 +92,10 @@ class Line:
     is the whole Sigstore bundle when the line is one (its ``dsseEnvelope`` is
     ``envelope``), for the signature verifier. ``kinds`` lists the known kind of
     the statement read from the line, if any. ``envelope_problems`` are for R1,
-    ``statement_problems`` for R0.
+    ``statement_problems`` for R0. A line has at most one fault, the first one the
+    fixed reading order finds: ``stage`` is its stage (1 bytes and encoding, 2 the
+    carrier's shape, 3 type values: ``docs/v2/acceptance-rules.md``, The stages) and
+    ``code`` its reason code; both are empty for a line read whole.
     """
 
     number: int
@@ -102,6 +109,8 @@ class Line:
     foreign: bool = False
     bundle: Any = None
     kinds: tuple[str, ...] = ()
+    stage: int = 0
+    code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -185,76 +194,110 @@ def parse(data: Any) -> Receipt:
 
 
 def _read_line(number: int, raw: bytes) -> Line:
-    """Read one line in the fixed order of ``docs/v2/receipt-file.md`` (RF-9, RF-10): the
-    first fault decides the line's code, and nothing after it is read."""
+    """Read one line in the fixed order of ``docs/v2/receipt-file.md`` (RF-9, RF-10, RF-12):
+    the first fault decides the line's stage and code, and nothing after it is read."""
     digest = line_digest(raw)
 
-    def refused(problem: str, obj: Any = None) -> Line:
-        return Line(number, raw, digest, obj, None, None, (f"line {number} {problem}",), ())
+    def refused(stage: int, problem: str, obj: Any = None,
+                code: str = C.ENVELOPE_INVALID) -> Line:
+        if code == C.STATEMENT_INVALID:
+            return Line(number, raw, digest, obj, None, None, (),
+                        (f"line {number}: {problem}",), stage=stage, code=code)
+        return Line(number, raw, digest, obj, None, None, (f"line {number} {problem}",), (),
+                    stage=stage, code=code)
 
+    # Stage 1: the line's bytes, strict JSON and member names.
     problem = encoding_problem(raw)
     if problem:
-        return refused(f"{problem}: a line is UTF-8 JSON (RF-9)")
+        return refused(1, f"{problem}: a line is UTF-8 JSON (RF-9)")
     try:
         obj = jsonio.loads(raw)
     except jsonio.JSONFormatError as exc:
-        return refused(f"is not one strict JSON object: {exc}")
+        return refused(1, f"is not one strict JSON object: {exc}")
     if not isinstance(obj, dict):
-        return refused("is not a JSON object")
+        return refused(2, "is not a JSON object")
     name = non_ascii_name(obj)
     if name is not None:
-        return refused(f"has the member name {_show(name)}, which is not printable ASCII (RF-9)",
-                       obj)
+        return refused(1, f"has the member name {_show(name)}, which is not printable ASCII "
+                          "(RF-9)", obj)
+    # Stage 2: the carrier's shape.
+    envelope, bundle = obj, None
     if "dsseEnvelope" in obj:
         problem = _members_problem(obj, BUNDLE_MEMBERS, ("mediaType", "dsseEnvelope"),
                                    "a Sigstore bundle")
-        if problem is None and obj.get("mediaType") != SIGSTORE_BUNDLE_MEDIA_TYPE:
-            problem = (f"is a Sigstore bundle of media type {_show(obj.get('mediaType'))}; "
-                       f"only {SIGSTORE_BUNDLE_MEDIA_TYPE} is read")
         if problem is None and not isinstance(obj["dsseEnvelope"], dict):
             problem = "is a Sigstore bundle whose dsseEnvelope is not an object"
         if problem is not None:
-            return refused(f"{problem} (RF-10)", obj)
+            return refused(2, f"{problem} (RF-10)", obj)
         envelope, bundle = obj["dsseEnvelope"], obj
-    else:
-        envelope, bundle = obj, None
-    problem = _members_problem(envelope, ENVELOPE_MEMBERS, ENVELOPE_MEMBERS, "a DSSE envelope")
-    if problem is None and envelope.get("payloadType") != PAYLOAD_TYPE:
-        payload_type = envelope.get("payloadType")
-        why = (type_value_problem(payload_type) if isinstance(payload_type, str) else None)
-        problem = (f"has payloadType {why or _show(payload_type)}; only {PAYLOAD_TYPE} "
-                   "exactly is read, and any other line is refused (RF-12)")
-    if problem is None:
-        problem = _signature_members_problem(envelope.get("signatures"))
+    problem = _members_problem(envelope, ENVELOPE_MEMBERS, ENVELOPE_MEMBERS, "a DSSE envelope") \
+        or _signature_members_problem(envelope.get("signatures"))
     if problem is not None:
-        return refused(f"{problem} (RF-10)", obj)
-    envelope_problems: list[str] = []
-    data = decode_base64(envelope.get("payload"))
-    if data is None:
-        data = _lenient_base64(envelope.get("payload"))
-        if data is None:
-            return refused("has a payload that is not base64", envelope)
-        envelope_problems.append(
-            f"line {number}: the payload is not padded, canonical standard or URL-safe "
-            "base64 (DSSE v1.0.2, RFC 4648)")
-    statement, envelope_problem, statement_problem = read_statement(data)
-    if envelope_problem:
-        return refused(f"has a payload that {envelope_problem}", envelope)
-    if statement_problem:
-        return Line(number, raw, digest, envelope, None, None, tuple(envelope_problems),
-                    (f"line {number}: the payload is not one strict JSON statement: "
-                     f"{statement_problem}",), bundle=bundle)
+        return refused(2, f"{problem} (RF-10)", obj)
+    shape = envelope_shape_problem(envelope)
+    if shape is not None:
+        return refused(2, f"{shape[1]} (RF-2, RF-10)", obj, shape[0])
+    # Stage 3: the type values.
+    if bundle is not None and obj.get("mediaType") != SIGSTORE_BUNDLE_MEDIA_TYPE:
+        media_type = obj.get("mediaType")
+        why = type_value_problem(media_type) if isinstance(media_type, str) else None
+        return refused(3, f"is a Sigstore bundle of media type {why or _show(media_type)}; "
+                          f"only {SIGSTORE_BUNDLE_MEDIA_TYPE} exactly is read (RF-12)", obj)
+    if envelope.get("payloadType") != PAYLOAD_TYPE:
+        payload_type = envelope.get("payloadType")
+        why = type_value_problem(payload_type) if isinstance(payload_type, str) else None
+        return refused(3, f"has payloadType {why or _show(payload_type)}; only {PAYLOAD_TYPE} "
+                          "exactly is read, and any other line is refused (RF-12)", obj)
+    # The payload: its bytes, strict JSON and names (1), a statement (2), its type (3).
+    statement, stage, code, problem = read_payload(decode_base64(envelope.get("payload")))
+    if problem:
+        return refused(stage, f"has a payload that {problem}", envelope, code)
     predicate_type = statement["predicateType"]
     kind = _kind_of(predicate_type)
     if kind is None:
         why = type_value_problem(predicate_type) or (
             f"{_show(predicate_type)} is not exactly one of the line types a receipt holds")
-        return refused(f"has a statement whose predicate type {why}; it is refused and "
-                       "nothing in it is counted (RF-12)", envelope)
-    if bundle is not None and kind != "completion":
-        envelope_problems.append(f"line {number}: a Sigstore bundle carries only a completion")
-    return Line(number, raw, digest, envelope, statement, kind, tuple(envelope_problems), (),
-                False, bundle, (kind,) if kind is not None else ())
+        return refused(3, f"has a statement whose predicate type {why}; it is refused and "
+                          "nothing in it is counted (RF-12)", envelope)
+    if bundle is not None and (kind != "completion" or _binding_type(statement)
+                               != BINDING_CERTIFICATE):
+        return refused(3, f"is a Sigstore bundle holding a {kind} that is not a completion "
+                          f"bound by {BINDING_CERTIFICATE}: a bundle carries only such a "
+                          "completion, so it is refused and nothing in it is counted (RF-10)",
+                       envelope)
+    return Line(number, raw, digest, envelope, statement, kind, (), (), False, bundle, (kind,))
+
+
+def _binding_type(statement: dict) -> Any:
+    node: Any = statement
+    for key in ("predicate", "repository", "binding", "type"):
+        if not isinstance(node, dict):
+            return None
+        node = node.get(key)
+    return node
+
+
+def envelope_shape_problem(envelope: dict) -> tuple[str, str] | None:
+    """``(code, why)`` when a DSSE envelope's values are not as DSSE and RF-2 require, or
+    None (stage 2, the carrier's shape): a non-empty ``payload`` in padded, canonical
+    base64; a non-empty ``signatures`` list within the cap (``RECEIPT_TOO_LARGE`` over
+    it); each entry an object whose ``sig`` is non-empty canonical base64 and whose
+    ``keyid``, when present, is a string. Not the payload type: that is a type value."""
+    if decode_base64(envelope.get("payload")) is None:
+        return C.ENVELOPE_INVALID, ("has a payload that is not non-empty, padded, canonical "
+                                    "standard or URL-safe base64 (DSSE v1.0.2, RFC 4648)")
+    signatures = envelope.get("signatures")
+    if not isinstance(signatures, list) or not signatures:
+        return C.ENVELOPE_INVALID, "has no signatures"
+    if len(signatures) > MAX_SIGNATURES:
+        return C.RECEIPT_TOO_LARGE, (f"has {len(signatures)} signature entries, over the cap "
+                                     f"of {MAX_SIGNATURES}")
+    for sig in signatures:
+        if not isinstance(sig, dict) or decode_base64(sig.get("sig")) is None:
+            return C.ENVELOPE_INVALID, "has a signature entry with no non-empty base64 sig"
+        if "keyid" in sig and not isinstance(sig["keyid"], str):
+            return C.ENVELOPE_INVALID, "has a keyid that is not a string"
+    return None
 
 
 #: The members of the two exact carriers, of a signature entry and of an in-toto statement:
@@ -324,31 +367,37 @@ def non_ascii_name(value: Any) -> str | None:
     return None
 
 
-def read_statement(data: bytes) -> tuple[Any, str, str]:
+def read_payload(data: bytes | None) -> tuple[Any, int, str | None, str]:
     """Read a payload as one in-toto statement, in RF-9's fixed order. Returns
-    ``(statement, envelope_problem, statement_problem)``: at most one problem is set, and
-    the statement only when neither is."""
+    ``(statement, stage, code, problem)``: the statement when nothing is wrong, else the
+    first fault's stage, code and why. The order: the bytes (1, ``ENVELOPE_INVALID``),
+    strict JSON (1, ``STATEMENT_INVALID``), the member names (1, ``ENVELOPE_INVALID``), a
+    JSON object (2, ``STATEMENT_INVALID``), the statement's members (2,
+    ``ENVELOPE_INVALID``) and a ``predicateType`` string (2, ``STATEMENT_INVALID``)."""
+    if data is None:
+        return None, 2, C.ENVELOPE_INVALID, "is not base64"
     problem = encoding_problem(data)
     if problem:
-        return None, f"{problem}: a payload is UTF-8 JSON (RF-9)", ""
+        return None, 1, C.ENVELOPE_INVALID, f"{problem}: a payload is UTF-8 JSON (RF-9)"
     try:
         statement = jsonio.loads(data)
     except jsonio.JSONFormatError as exc:
-        return None, "", str(exc)
+        return None, 1, C.STATEMENT_INVALID, f"is not one strict JSON statement: {exc}"
     name = non_ascii_name(statement)
     if name is not None:
-        return None, (f"has the member name {_show(name)}, which is not printable ASCII "
-                      "(RF-9)"), ""
+        return None, 1, C.ENVELOPE_INVALID, (f"has the member name {_show(name)}, which is "
+                                             "not printable ASCII (RF-9)")
     if not isinstance(statement, dict):
-        return None, "", "the payload is not a JSON object"
+        return None, 2, C.STATEMENT_INVALID, "is not one strict JSON statement: not a JSON object"
     other = [name for name in statement if not member(name, STATEMENT_MEMBERS)]
     if other:
-        return None, (f"holds a statement with the member {_show(other[0])}; a statement has "
-                      "no top-level member but " + ", ".join(STATEMENT_MEMBERS)
-                      + " (RF-10)"), ""
+        return None, 2, C.ENVELOPE_INVALID, (
+            f"holds a statement with the member {_show(other[0])}; a statement has no "
+            "top-level member but " + ", ".join(STATEMENT_MEMBERS) + " (RF-10)")
     if not isinstance(statement.get("predicateType"), str):
-        return None, "", "the payload has no predicateType string"
-    return statement, "", ""
+        return None, 2, C.STATEMENT_INVALID, ("is not one strict JSON statement: it has no "
+                                              "predicateType string")
+    return statement, 0, None, ""
 
 
 def type_value_problem(value: str) -> str | None:
@@ -364,24 +413,6 @@ def _kind_of(predicate_type: str) -> str | None:
     """The line kind of a predicate type, compared byte for byte with the four known types
     (RF-12): no letter-case folding, no trimming, no normalisation. None for any other."""
     return lookup(KIND_OF, predicate_type)
-
-
-def _lenient_base64(value: Any) -> bytes | None:
-    """Base64 as a lenient reader takes it (RF-2: a statement in it still counts):
-    ASCII white space removed, then characters of either or both alphabets followed
-    by at most two ``=``, padding optional, pad bits ignored."""
-    if not isinstance(value, str):
-        return None
-    text = re.sub(r"[ \t\n\r\v\f]", "", value)
-    if not text or not re.fullmatch(r"[A-Za-z0-9+/_-]*={0,2}", text):
-        return None
-    text = text.rstrip("=").replace("-", "+").replace("_", "/")
-    if len(text) % 4 == 1:
-        return None
-    try:
-        return base64.b64decode(text + "=" * (-len(text) % 4), validate=True) or None
-    except (binascii.Error, ValueError):
-        return None
 
 
 def _show(value: Any) -> str:
