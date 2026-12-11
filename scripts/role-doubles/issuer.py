@@ -18,7 +18,8 @@ from pathlib import Path
 
 import common as C
 
-FAULTS = ("ignore-ceiling", "ignore-clean-copy", "trust-tree-definitions", "wrong-binding")
+FAULTS = ("ignore-ceiling", "ignore-clean-copy", "trust-tree-definitions", "wrong-binding",
+          "issue-crlf")
 ORDER = ("early-warning", "level-1", "level-2")
 
 
@@ -42,7 +43,9 @@ def issue(request: dict, base: Path, fault: str | None) -> int:
     p["assurance"]["level"] = level
     bound = enrollment + (b"\n" if fault == "wrong-binding" else b"")
     p["repository"]["binding"]["digest"] = {"sha256": hashlib.sha256(bound).hexdigest()}
-    print(C.signed_line(completion, C.secret(base / request["signingKey"])))
+    # issue-crlf: the line ends with CR LF, so its bytes are not the line a receipt holds.
+    print(C.signed_line(completion, C.secret(base / request["signingKey"])),
+          end="\r\n" if fault == "issue-crlf" else "\n")
     return 0
 
 

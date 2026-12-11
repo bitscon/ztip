@@ -75,10 +75,13 @@ FAULTS = [
     ("plane", "enroll-extra-envelope-member", {"enroll-valid"}),
     ("plane", "enroll-second-bad-signature", {"enroll-valid"}),
     ("plane", "enroll-lookalike-member", {"enroll-valid"}),
+    ("plane", "enroll-crlf", {"enroll-valid"}),
+    ("plane", "accept-crlf", {"accept-level-1-sha1", "accept-early-warning-sha256"}),
     ("issuer", "ignore-ceiling", {"refuse-over-ceiling-sha1"}),
     ("issuer", "ignore-clean-copy", {"refuse-not-clean-copy-sha1"}),
     ("issuer", "trust-tree-definitions", {"refuse-definition-from-tree-sha1"}),
     ("issuer", "wrong-binding", {"sign-level-1-sha1"}),
+    ("issuer", "issue-crlf", {"sign-level-1-sha1", "sign-early-warning-sha256"}),
 ]
 
 

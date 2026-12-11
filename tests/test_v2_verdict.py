@@ -296,7 +296,8 @@ def test_the_order_of_lines_does_not_matter(signatures_verified):
     assert evaluate(inputs(data)).outcome == ACCEPTED
 
 
-def test_an_unknown_extra_line_is_ignored(signatures_verified):
+def test_an_unknown_extra_line_is_refused(signatures_verified):
+    # A receipt holds only the line kinds the documents list (receipt-file.md RF-12).
     enrollment, completion, acceptance = statements()
     other = {"_type": "https://in-toto.io/Statement/v1",
              "subject": [{"digest": {"gitTree": TREE}}],
@@ -304,7 +305,8 @@ def test_an_unknown_extra_line_is_ignored(signatures_verified):
              "predicate": {"anything": True}}
     from _v2_receipts import encode, payload
     data = receipt(enrollment, completion, acceptance, extra=[encode(payload(other))])
-    assert evaluate(inputs(data)).outcome == ACCEPTED
+    result = evaluate(inputs(data))
+    assert result.outcome == REFUSED and tuple(result.codes) == ("ENVELOPE_INVALID",)
 
 
 def test_two_lines_of_one_kind_are_refused(signatures_verified):

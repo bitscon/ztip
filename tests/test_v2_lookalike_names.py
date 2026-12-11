@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO_ROOT / "tests"))
 from _v2_receipts import EXAMPLES, PLANE, REPO, contracts, statements  # noqa: E402
 from ztip.v2 import rules  # noqa: E402
 from ztip.v2.receipt import encoding_problem, non_ascii_name, parse  # noqa: E402
-from ztip.v2.verdict import ACCEPTED, REFUSED, Inputs, evaluate  # noqa: E402
+from ztip.v2.verdict import REFUSED, Inputs, evaluate  # noqa: E402
 
 DOCS = REPO_ROOT / "docs" / "v2"
 PASS = (EXAMPLES / "receipt-level-1-pass.intoto.jsonl").read_bytes()
@@ -211,20 +211,17 @@ def test_names_are_never_folded():
     assert non_ascii_name({"a": {"b": [{"c\u0131": 1}]}}) == "c\u0131"
     assert non_ascii_name({"payloadType": 1, "x y~": [1, {"!": 2}]}) is None
     text = (REPO_ROOT / "ztip" / "v2" / "receipt.py").read_text("utf-8")
-    for folding in ("casefold()", "unicodedata", "NFKC"):
-        if folding == "casefold()":
-            # The predicate type is a value: it alone is compared without case.
-            assert text.count(folding) == 2, folding
-        else:
-            assert folding not in text, folding
+    # Names and type values alike are compared byte for byte (RF-9, RF-12).
+    for folding in ("casefold()", ".lower()", ".upper()", ".strip()", "unicodedata", "NFKC"):
+        assert folding not in text, folding
 
 
 def test_a_value_outside_ascii_is_read(signatures_verified):
-    statement = dict(FOREIGN, predicate={"note": "caf\u00e9 \u0131 \u200b"})
-    data = PASS + line(envelope(statement))
-    parsed = parse(data)
-    assert parsed.lines[-1].envelope_problems == () and parsed.lines[-1].kind is None
-    assert verdict(data).outcome == ACCEPTED
+    statement = dict(FOREIGN, predicateType="https://slsa.dev/verification_summary/v1",
+                     predicate={"note": "caf\u00e9 \u0131 \u200b"})
+    parsed = parse(line(envelope(statement)))
+    assert parsed.lines[-1].envelope_problems == () and parsed.lines[-1].kind == "acceptance"
+    assert parsed.lines[-1].statement["predicate"]["note"] == "caf\u00e9 \u0131 \u200b"
 
 
 def test_the_first_fault_decides_the_code(signatures_verified):

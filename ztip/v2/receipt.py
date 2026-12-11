@@ -13,10 +13,13 @@ envelope per line.
   is at most ``MAX_RECEIPT_BYTES``, holds at most ``MAX_LINES`` lines, and no
   line is longer than ``MAX_LINE_BYTES``. A line over the cap is never parsed.
   Rule R1 refuses an oversized receipt with ``RECEIPT_TOO_LARGE``.
-* Lines are found by predicate type, never by position. A line whose statement
-  has a predicate type ZTIP does not know is ignored (it must still be the exact
-  envelope holding a strict JSON statement). Two lines with the same known
-  predicate type are refused: a receipt carries one enrollment, one completion
+* Lines are found by predicate type, never by position. A predicate type is
+  compared byte for byte with the four line types a receipt holds (enrollment,
+  completion, acceptance, witness): no letter-case folding, no trimming. A line
+  whose statement has any other predicate type, or one holding a character
+  outside ``0x21`` to ``0x7E``, is refused (``ENVELOPE_INVALID``, RF-12) and
+  nothing in it is counted. Two lines with the same known predicate type are
+  refused: a receipt carries one enrollment, one completion
   and one acceptance at most, and a verifier must never choose between two.
 * At level 2 on a certificate route (``github``, ``public-good``) the completion
   line is a Sigstore bundle (media type
@@ -54,7 +57,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import jsonio
-from .guard import member
+from .guard import lookup, member
 from .limits import MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES
 from .statements import (
     ACCEPTANCE_PREDICATE,
@@ -79,8 +82,8 @@ class Line:
     """One line of a receipt file.
 
     ``raw`` is the exact line without its LF and ``digest`` its SHA-256. ``kind``
-    is ``enrollment``, ``completion``, ``acceptance``, ``witness`` or ``None`` (a
-    predicate type ZTIP does not know, or no statement was read). ``foreign`` is
+    is ``enrollment``, ``completion``, ``acceptance``, ``witness`` or ``None`` (no
+    statement was read: a line of any other predicate type is refused, RF-12). ``foreign`` is
     kept for callers and is always false: no line is ignored unread. ``bundle``
     is the whole Sigstore bundle when the line is one (its ``dsseEnvelope`` is
     ``envelope``), for the signature verifier. ``kinds`` lists the known kind of
@@ -217,8 +220,10 @@ def _read_line(number: int, raw: bytes) -> Line:
         envelope, bundle = obj, None
     problem = _members_problem(envelope, ENVELOPE_MEMBERS, ENVELOPE_MEMBERS, "a DSSE envelope")
     if problem is None and envelope.get("payloadType") != PAYLOAD_TYPE:
-        problem = (f"has payloadType {_show(envelope.get('payloadType'))}; only "
-                   f"{PAYLOAD_TYPE} exactly is read, and any other line is refused")
+        payload_type = envelope.get("payloadType")
+        why = (type_value_problem(payload_type) if isinstance(payload_type, str) else None)
+        problem = (f"has payloadType {why or _show(payload_type)}; only {PAYLOAD_TYPE} "
+                   "exactly is read, and any other line is refused (RF-12)")
     if problem is None:
         problem = _signature_members_problem(envelope.get("signatures"))
     if problem is not None:
@@ -239,11 +244,13 @@ def _read_line(number: int, raw: bytes) -> Line:
         return Line(number, raw, digest, envelope, None, None, tuple(envelope_problems),
                     (f"line {number}: the payload is not one strict JSON statement: "
                      f"{statement_problem}",), bundle=bundle)
-    kind = _kind_of(statement)
-    if kind is None and envelope_problems:
-        envelope_problems.append(
-            f"line {number}: an in-toto statement in a carrier other than the exact one is "
-            "refused, whatever its predicate type")
+    predicate_type = statement["predicateType"]
+    kind = _kind_of(predicate_type)
+    if kind is None:
+        why = type_value_problem(predicate_type) or (
+            f"{_show(predicate_type)} is not exactly one of the line types a receipt holds")
+        return refused(f"has a statement whose predicate type {why}; it is refused and "
+                       "nothing in it is counted (RF-12)", envelope)
     if bundle is not None and kind != "completion":
         envelope_problems.append(f"line {number}: a Sigstore bundle carries only a completion")
     return Line(number, raw, digest, envelope, statement, kind, tuple(envelope_problems), (),
@@ -344,19 +351,19 @@ def read_statement(data: bytes) -> tuple[Any, str, str]:
     return statement, "", ""
 
 
-#: The known predicate types, compared as a loose reader would: case folded and
-#: without surrounding white space. A predicate type is a value, not a member name.
-_LOOSE_KIND = {name.casefold(): kind for name, kind in KIND_OF.items()}
-
-
-def _kind_of(statement: Any) -> str | None:
-    """The ZTIP kind of a statement, by its predicate type. A predicate type that
-    a loose reader would take for a known one (other letter case, surrounding
-    white space) counts as that kind; R0 and R4 refuse the spelling."""
-    predicate_type = statement.get("predicateType") if isinstance(statement, dict) else None
-    if not isinstance(predicate_type, str):
+def type_value_problem(value: str) -> str | None:
+    """Why a type value (a ``payloadType`` or a ``predicateType``) cannot be one of the
+    types the documents name, by its characters alone (RF-12), or None: every character
+    is ``0x21`` to ``0x7E``."""
+    if all("!" <= character <= "~" for character in value):
         return None
-    return KIND_OF.get(predicate_type) or _LOOSE_KIND.get(predicate_type.strip().casefold())
+    return f"{_show(value)} holds a character outside 0x21 to 0x7E"
+
+
+def _kind_of(predicate_type: str) -> str | None:
+    """The line kind of a predicate type, compared byte for byte with the four known types
+    (RF-12): no letter-case folding, no trimming, no normalisation. None for any other."""
+    return lookup(KIND_OF, predicate_type)
 
 
 def _lenient_base64(value: Any) -> bytes | None:

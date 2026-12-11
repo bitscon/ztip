@@ -87,7 +87,10 @@ NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "no-carrier-line-ignored", "encoding-check-off", "non-ascii-names-read",
          "names-checked-top-level-only", "extra-carrier-members-allowed",
          "extra-statement-members-allowed",
-         "no-completion-not-a-kind-problem", "every-rule-runs-without-one-reading")
+         "no-completion-not-a-kind-problem", "every-rule-runs-without-one-reading",
+         "predicate-type-folded", "predicate-type-ascii-case", "predicate-type-trimmed",
+         "unknown-line-ignored", "bundle-any-kind", "names-allow-controls", "names-allow-del",
+         "utf8-surrogatepass", "lenient-b64-unicode-ws", "verification-material-names-free")
 
 BREAKAGES = (
     Mutant("keep-duplicate-members",
@@ -263,6 +266,80 @@ BREAKAGES = (
            "    if ctx.receipt.kind_problems:\n",
            "    if False:\n",
            _both("two-completions") + _both("two-enrollments"), ("RF-11",)),
+    Mutant("predicate-type-folded",
+           "a predicate type is compared as before the allow-list: white space trimmed and "
+           "letter case folded, so a spelling counts as the known type",
+           "ztip/v2/receipt.py",
+           "    return lookup(KIND_OF, predicate_type)\n",
+           "    return {k.casefold(): v for k, v in KIND_OF.items()}.get(\n"
+           "        predicate_type.strip().casefold())\n",
+           _both("predicate-type-upper-case-hidden") + _both("predicate-type-unit-separator")
+           + _both("predicate-type-st-ligature") + _both("predicate-type-fi-ligature"),
+           ("RF-12",)),
+    Mutant("predicate-type-ascii-case",
+           "a predicate type is compared without ASCII letter case",
+           "ztip/v2/receipt.py",
+           "    return lookup(KIND_OF, predicate_type)\n",
+           "    return {k.lower(): v for k, v in KIND_OF.items()}.get(\n"
+           "        predicate_type.lower() if predicate_type.isascii() else predicate_type)\n",
+           _both("predicate-type-upper-case-hidden"), ("RF-12",)),
+    Mutant("predicate-type-trimmed",
+           "white space around a predicate type is trimmed before it is compared",
+           "ztip/v2/receipt.py",
+           "    return lookup(KIND_OF, predicate_type)\n",
+           "    return KIND_OF.get(predicate_type.strip())\n",
+           _both("predicate-type-leading-space-hidden") + _both("predicate-type-unit-separator")
+           + _both("predicate-type-file-separator") + _both("predicate-type-record-separator"),
+           ("RF-12",)),
+    Mutant("unknown-line-ignored",
+           "a statement of a type ZTIP does not know, in the exact envelope, is ignored "
+           "instead of refused",
+           "ztip/v2/receipt.py",
+           "        return refused(f\"has a statement whose predicate type {why}; it is refused and \"\n",
+           "        return Line(number, raw, digest, envelope, statement, None,\n"
+           "                    tuple(envelope_problems), ())\n"
+           "        return refused(f\"has a statement whose predicate type {why}; it is refused and \"\n",
+           _both("unknown-line-refused") + _both("revocation-line-in-receipt")
+           + _both("carrier-bundle-unknown-statement"), ("RF-12",)),
+    Mutant("bundle-any-kind",
+           "a Sigstore bundle may carry a statement of any kind, not only a completion",
+           "ztip/v2/receipt.py",
+           "    if bundle is not None and kind != \"completion\":\n",
+           "    if False:\n",
+           _both("carrier-bundle-acceptance"), ("RF-10",)),
+    Mutant("names-allow-controls",
+           "member names holding control characters (a NUL, a tab) are read: only non-ASCII "
+           "names are refused",
+           "ztip/v2/receipt.py",
+           "    return all(\" \" <= character <= \"~\" for character in name)\n",
+           "    return name.isascii()\n",
+           _both("non-ascii-name-control-nul") + _both("non-ascii-name-control-hidden"),
+           ("RF-9",)),
+    Mutant("names-allow-del",
+           "member names holding DEL are read",
+           "ztip/v2/receipt.py",
+           "    return all(\" \" <= character <= \"~\" for character in name)\n",
+           "    return all(\" \" <= character <= \"\\x7f\" for character in name)\n",
+           _both("non-ascii-name-control-del"), ("RF-9",)),
+    Mutant("utf8-surrogatepass",
+           "the encoding check lets UTF-8-encoded surrogates through",
+           "ztip/v2/receipt.py",
+           "        data.decode(\"utf-8\", errors=\"strict\")\n",
+           "        data.decode(\"utf-8\", errors=\"surrogatepass\")\n",
+           _both("encoding-surrogate-in-payload"), ("RF-9",)),
+    Mutant("lenient-b64-unicode-ws",
+           "the lenient base64 reading drops all Unicode white space, not only ASCII",
+           "ztip/v2/receipt.py",
+           "    text = re.sub(r\"[ \\t\\n\\r\\v\\f]\", \"\", value)\n",
+           "    text = re.sub(r\"\\s\", \"\", value)\n",
+           _both("junk-base64-unicode-space") + _both("junk-base64-line-separator"),
+           ("RF-2",)),
+    Mutant("verification-material-names-free",
+           "member names inside a bundle's verificationMaterial are not checked",
+           "ztip/v2/receipt.py",
+           "    name = non_ascii_name(obj)\n",
+           "    name = non_ascii_name({k: v for k, v in obj.items() if k != \"verificationMaterial\"})\n",
+           _both("non-ascii-name-verification-material"), ("RF-9",)),
 )
 
 #: One breakage for each other identifier marked "shown by vectors".

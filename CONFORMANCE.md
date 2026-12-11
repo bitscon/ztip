@@ -96,6 +96,16 @@ failed on every proof of every mutant.
 | a statement with a top-level member outside the four of in-toto is read | `extra-statement-members-allowed` | `settled-carrier-extra-statement-member-*`, `settled-completion-snake-predicate-type-*` | `RF-10` |
 | a receipt with no completion line is judged by every rule as if it had one | `no-completion-not-a-kind-problem` | `settled-no-completion-*` | `RF-11` |
 | every rule still runs on a receipt with no single reading (no completion, or a known kind doubled), and adds its codes | `every-rule-runs-without-one-reading` | `settled-two-completions-*`, `settled-two-enrollments-*` | `RF-11` |
+| a predicate type is compared as before the allow-list: white space trimmed and letter case folded, so a spelling counts as the known type | `predicate-type-folded` | `settled-predicate-type-upper-case-hidden-*`, `settled-predicate-type-unit-separator-*`, `settled-predicate-type-st-ligature-*`, `settled-predicate-type-fi-ligature-*` | `RF-12` |
+| a predicate type is compared without ASCII letter case | `predicate-type-ascii-case` | `settled-predicate-type-upper-case-hidden-*` | `RF-12` |
+| white space around a predicate type is trimmed before it is compared | `predicate-type-trimmed` | `settled-predicate-type-leading-space-hidden-*`, `settled-predicate-type-unit-separator-*`, `settled-predicate-type-file-separator-*`, `settled-predicate-type-record-separator-*` | `RF-12` |
+| a statement of a type ZTIP does not know, in the exact envelope, is ignored instead of refused | `unknown-line-ignored` | `settled-unknown-line-refused-*`, `settled-revocation-line-in-receipt-*`, `settled-carrier-bundle-unknown-statement-*` | `RF-12` |
+| a Sigstore bundle may carry a statement of any kind, not only a completion | `bundle-any-kind` | `settled-carrier-bundle-acceptance-*` | `RF-10` |
+| member names holding control characters (a NUL, a tab) are read: only non-ASCII names are refused | `names-allow-controls` | `settled-non-ascii-name-control-nul-*`, `settled-non-ascii-name-control-hidden-*` | `RF-9` |
+| member names holding DEL are read | `names-allow-del` | `settled-non-ascii-name-control-del-*` | `RF-9` |
+| the encoding check lets UTF-8-encoded surrogates through | `utf8-surrogatepass` | `settled-encoding-surrogate-in-payload-*` | `RF-9` |
+| the lenient base64 reading drops all Unicode white space, not only ASCII | `lenient-b64-unicode-ws` | `settled-junk-base64-unicode-space-*`, `settled-junk-base64-line-separator-*` | `RF-2` |
+| member names inside a bundle's verificationMaterial are not checked | `verification-material-names-free` | `settled-non-ascii-name-verification-material-*` | `RF-9` |
 <!-- end of generated: mutant table -->
 
 ### What a pass shows, identifier by identifier
@@ -166,10 +176,11 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `GK-4` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-bad-proof`, `plane:enroll-no-proof` |
 | `GK-5` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | not testable | a mixed-order key cannot be told from an honest one by any table, and the statement binds only a verifier whose library tests subgroup membership |
 | `RF-1` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `line-digest-of-rewritten-line` |
-| `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `extra-carrier-members-allowed`, `extra-statement-members-allowed`, `no-carrier-line-ignored` |
+| `RF-12` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `predicate-type-ascii-case`, `predicate-type-folded`, `predicate-type-trimmed`, `unknown-line-ignored` |
+| `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `bundle-any-kind`, `extra-carrier-members-allowed`, `extra-statement-members-allowed`, `no-carrier-line-ignored` |
 | `RF-11` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `every-rule-runs-without-one-reading`, `no-completion-not-a-kind-problem` |
-| `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#encoding-and-member-names) | vectors | mutants `encoding-check-off`, `names-checked-top-level-only`, `non-ascii-names-read` |
-| `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `url-safe-base64-refused` |
+| `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#encoding-and-member-names) | vectors | mutants `encoding-check-off`, `names-allow-controls`, `names-allow-del`, `names-checked-top-level-only`, `non-ascii-names-read`, `utf8-surrogatepass`, `verification-material-names-free` |
+| `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `lenient-b64-unicode-ws`, `url-safe-base64-refused` |
 | `RF-3` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `keep-duplicate-members` |
 | `RF-4` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `no-case-folding` |
 | `RF-5` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `non-finite-numbers-read` |

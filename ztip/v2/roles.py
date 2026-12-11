@@ -101,8 +101,15 @@ def _expected(case: dict) -> tuple:
     return (e["verdict"], tuple(e["codes"]), e["exitCode"])
 
 
-def _one_line(out: bytes):
-    """The one JSON object a role prints, or a problem."""
+def _one_line(out: bytes, *, exact: bool = True):
+    """The one JSON object a role prints, or a problem. A signed line (``exact``) is
+    exactly one line: its bytes, then a single LF, and no CR anywhere, because a receipt
+    holds those bytes as they are and its digest is taken over them (RF-1, R1). A
+    refusal is one JSON object, with or without its LF."""
+    if exact and b"\r" in out:
+        return None, "its line holds a CR byte: a line ends with a single LF and holds no CR"
+    if exact and not out.endswith(b"\n"):
+        return None, "its line does not end with a single LF"
     text = out[:-1] if out.endswith(b"\n") else out
     if not text or b"\n" in text:
         return None, "it did not print exactly one line"
@@ -129,7 +136,7 @@ def _signed_statement(envelope: dict, raw_key: bytes, role: str):
 def _refusal(done) -> str:
     if done.returncode != 1:
         return f"it exited {done.returncode}; refusing is exit 1 and a JSON object with refused"
-    doc, problem = _one_line(done.stdout)
+    doc, problem = _one_line(done.stdout, exact=False)
     if problem:
         return problem
     if not isinstance(doc.get("refused"), str) or not doc["refused"]:

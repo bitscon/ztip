@@ -129,6 +129,26 @@ ADDED = [
     ("A list is kept for a week.", "a week"),
     ("A list is fetched fortnightly.", "fortnightly"),
     ("A list is fetched quarterly.", "quarterly"),
+    # A comparison before a number is read unless a library's name stands right before it;
+    # a leading dot, digits after a hyphen, a decimal or an array in a code span, a line
+    # position past the most lines a receipt holds, a duration other than the example
+    # report's, and a number in fenced code are read too.
+    ("A nesting of >65 levels is refused.", "65"),
+    ("A line is at most <=600000 bytes.", "600000"),
+    ("A list is at most .6 MiB.", ".6"),
+    ("A list is refused at depth-65.", "65"),
+    ("A list nests at most `65.0` levels.", "65.0"),
+    ("A list holds `[65]` entries at most.", "65"),
+    ("A receipt is read up to line 9999.", "9999"),
+    ("A check runs for (2 min 0 s) at most.", "2"),
+    ("Run it as:\n\n```\nztip verify-receipt --max-lines 99\n```", "99"),
+    # Number words the check reads, or refuses wherever they stand.
+    ("A key is tried thrice.", "thrice"),
+    ("The hundredth line is refused.", "hundredth"),
+    ("The sixteenth line is read.", "sixteenth"),
+    ("A list is at most half a MiB.", "half"),
+    ("A list is fetched a couple of times.", "a couple"),
+    ("A list is kept for a score of days.", "a score"),
 ]
 
 
@@ -146,7 +166,10 @@ def test_a_small_count_word_changed_before_its_noun_fails_the_check(copy):
 
 
 @pytest.mark.parametrize("text", ["a digest such as 3f786850e387550fdab836ed7e6dc881de23001b",
-                                  "the version v1.0.2 of DSSE", "Python 3.12 or later"])
+                                  "the version v1.0.2 of DSSE", "Python 3.12 or later",
+                                  "the library sigstore>=4.6,<5", "`sigstore>=4.6,<5`",
+                                  "the receipt's line 3", "lines 1 and 2", "a level-2 receipt",
+                                  "UTF-16 text", "ECMA-262", "`[1]`", "`1.0`"])
 def test_digests_and_versions_are_still_not_numbers(copy, text):
     path = copy / "docs" / "v2" / "witness-v1.md"
     path.write_text(path.read_text("utf-8") + "\nThis names " + text + ".\n", "utf-8")

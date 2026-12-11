@@ -6598,7 +6598,7 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "one more line, an envelope of a predicate type ZTIP ignores that also holds a FAILED acceptance under dsse_envelope: refused, nothing in it read",
+      "description": "one more line, an envelope holding a FAILED acceptance that also holds it again under dsse_envelope: refused, nothing in it read",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -6637,7 +6637,7 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "one more line, an envelope of a predicate type ZTIP ignores that also holds a FAILED acceptance under dsse_envelope: refused, nothing in it read",
+      "description": "one more line, an envelope holding a FAILED acceptance that also holds it again under dsse_envelope: refused, nothing in it read",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -6676,7 +6676,7 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "one more line, an envelope of a predicate type ZTIP ignores whose members also make a FAILED acceptance under predicate_type: refused, nothing in it read",
+      "description": "one more line, an envelope of a predicate type ZTIP does not know whose members also make a FAILED acceptance under predicate_type: refused, nothing in it read",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -6715,7 +6715,7 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "one more line, an envelope of a predicate type ZTIP ignores whose members also make a FAILED acceptance under predicate_type: refused, nothing in it read",
+      "description": "one more line, an envelope of a predicate type ZTIP does not know whose members also make a FAILED acceptance under predicate_type: refused, nothing in it read",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -9668,7 +9668,7 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "one more line, an unknown statement in the exact envelope whose predicate holds characters outside ASCII in a value, not a name (written as JSON escapes): an unknown line, ignored",
+      "description": "the passing acceptance, signed by the plane, with one more predicate member whose value, not its name, holds characters outside ASCII (written as JSON escapes): read, accepted",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -9703,7 +9703,7 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "one more line, an unknown statement in the exact envelope whose predicate holds characters outside ASCII in a value, not a name (written as JSON escapes): an unknown line, ignored",
+      "description": "the passing acceptance, signed by the plane, with one more predicate member whose value, not its name, holds characters outside ASCII (written as JSON escapes): read, accepted",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -9734,21 +9734,24 @@
       }
     },
     {
-      "id": "settled-unknown-line-ignored-sha1",
+      "id": "settled-unknown-line-refused-sha1",
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "one more line, an unknown statement in the exact envelope, signed by the plane: ignored, so later profiles can add lines",
+      "description": "one more line, a statement of a type ZTIP does not know in the exact envelope, signed by the plane: a receipt holds only the line kinds the documents list, refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
-        "RF-10"
+        "R1",
+        "RF-12"
       ],
-      "receipt": "receipts/settled-unknown-line-ignored-sha1.intoto.jsonl",
+      "receipt": "receipts/settled-unknown-line-refused-sha1.intoto.jsonl",
       "expect": {
-        "verdict": "ACCEPTED",
-        "codes": [],
-        "exitCode": 0
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
       },
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
@@ -9769,21 +9772,24 @@
       }
     },
     {
-      "id": "settled-unknown-line-ignored-sha256",
+      "id": "settled-unknown-line-refused-sha256",
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "one more line, an unknown statement in the exact envelope, signed by the plane: ignored, so later profiles can add lines",
+      "description": "one more line, a statement of a type ZTIP does not know in the exact envelope, signed by the plane: a receipt holds only the line kinds the documents list, refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
-        "RF-10"
+        "R1",
+        "RF-12"
       ],
-      "receipt": "receipts/settled-unknown-line-ignored-sha256.intoto.jsonl",
+      "receipt": "receipts/settled-unknown-line-refused-sha256.intoto.jsonl",
       "expect": {
-        "verdict": "ACCEPTED",
-        "codes": [],
-        "exitCode": 0
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
       },
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
@@ -10264,7 +10270,7 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "one more line, an unknown statement in an envelope with one more member beside its own three: refused",
+      "description": "one more line, a FAILED acceptance in an envelope with one more member beside its own three: refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -10302,7 +10308,7 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "one more line, an unknown statement in an envelope with one more member beside its own three: refused",
+      "description": "one more line, a FAILED acceptance in an envelope with one more member beside its own three: refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -10340,7 +10346,7 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "one more line, an unknown statement in an envelope whose signature entry has a member beside keyid and sig: refused",
+      "description": "one more line, a FAILED acceptance in an envelope whose signature entry has a member beside keyid and sig: refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -10378,7 +10384,7 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "one more line, an unknown statement in an envelope whose signature entry has a member beside keyid and sig: refused",
+      "description": "one more line, a FAILED acceptance in an envelope whose signature entry has a member beside keyid and sig: refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -10416,7 +10422,7 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "one more line, the exact envelope whose unknown statement has one more top-level member beside the four of an in-toto statement: refused",
+      "description": "one more line, the exact envelope whose FAILED acceptance has one more top-level member beside the four of an in-toto statement: refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -10454,7 +10460,7 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "one more line, the exact envelope whose unknown statement has one more top-level member beside the four of an in-toto statement: refused",
+      "description": "one more line, the exact envelope whose FAILED acceptance has one more top-level member beside the four of an in-toto statement: refused",
       "normative": true,
       "route": "gate-key",
       "requirements": [
@@ -10936,6 +10942,1916 @@
         "codes": [
           "ENVELOPE_INVALID",
           "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-unit-separator-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, the exact in-toto envelope whose statement, a FAILED completion, has its predicate type followed by the unit separator U+001F (written as an escape): refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-unit-separator-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-unit-separator-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, the exact in-toto envelope whose statement, a FAILED completion, has its predicate type followed by the unit separator U+001F (written as an escape): refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-unit-separator-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-file-separator-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is followed by the file separator U+001C: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-file-separator-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-file-separator-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is followed by the file separator U+001C: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-file-separator-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-record-separator-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED acceptance whose predicate type is followed by the record separator U+001E: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-record-separator-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-record-separator-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED acceptance whose predicate type is followed by the record separator U+001E: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-record-separator-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-st-ligature-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type spells zerotrust with the st ligature U+FB06: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-st-ligature-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-st-ligature-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type spells zerotrust with the st ligature U+FB06: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-st-ligature-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-fi-ligature-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED acceptance whose predicate type spells verification with the fi ligature U+FB01: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-fi-ligature-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-fi-ligature-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED acceptance whose predicate type spells verification with the fi ligature U+FB01: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-fi-ligature-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-dotted-capital-i-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type spells intelligence with the dotted capital I U+0130: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-dotted-capital-i-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-dotted-capital-i-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type spells intelligence with the dotted capital I U+0130: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-dotted-capital-i-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-dotless-i-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type spells intelligence with the dotless i U+0131: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-dotless-i-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-dotless-i-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type spells intelligence with the dotless i U+0131: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-dotless-i-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-nul-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is followed by an escaped NUL: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-nul-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-nul-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is followed by an escaped NUL: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-nul-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-full-width-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type begins with a full-width h U+FF48: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-full-width-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-full-width-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type begins with a full-width h U+FF48: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-full-width-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-zero-width-space-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is followed by a zero-width space U+200B: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-zero-width-space-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-zero-width-space-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is followed by a zero-width space U+200B: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-zero-width-space-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-upper-case-hidden-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is the known one in upper-case ASCII: not exactly a known type, refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-upper-case-hidden-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-upper-case-hidden-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type is the known one in upper-case ASCII: not exactly a known type, refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-upper-case-hidden-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-leading-space-hidden-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type has a space before it: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-leading-space-hidden-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-predicate-type-leading-space-hidden-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion whose predicate type has a space before it: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-predicate-type-leading-space-hidden-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-payload-type-unit-separator-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion in an envelope whose payload type is the in-toto type followed by the unit separator U+001F: refused, nothing in it read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-10",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-payload-type-unit-separator-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-payload-type-unit-separator-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion in an envelope whose payload type is the in-toto type followed by the unit separator U+001F: refused, nothing in it read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-10",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-payload-type-unit-separator-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-carrier-bundle-unknown-statement-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, an exact v0.3 bundle holding a statement of a type ZTIP does not know: refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-carrier-bundle-unknown-statement-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-carrier-bundle-unknown-statement-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, an exact v0.3 bundle holding a statement of a type ZTIP does not know: refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-carrier-bundle-unknown-statement-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-carrier-bundle-acceptance-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the passing receipt with its acceptance carried in an exact v0.3 bundle: a bundle carries only a completion bound by oidc-certificate, refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-10"
+      ],
+      "receipt": "receipts/settled-carrier-bundle-acceptance-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-carrier-bundle-acceptance-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the passing receipt with its acceptance carried in an exact v0.3 bundle: a bundle carries only a completion bound by oidc-certificate, refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-10"
+      ],
+      "receipt": "receipts/settled-carrier-bundle-acceptance-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-control-nul-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the passing completion, signed by the gate, with a member three objects deep in its predicate whose name ends in an escaped NUL: a control character, refused, so there is no completion",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-11",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-control-nul-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID",
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-control-nul-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the passing completion, signed by the gate, with a member three objects deep in its predicate whose name ends in an escaped NUL: a control character, refused, so there is no completion",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-11",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-control-nul-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID",
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-control-del-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the same with DEL U+007F at the end of the name: outside printable ASCII, refused, so there is no completion",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-11",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-control-del-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID",
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-control-del-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the same with DEL U+007F at the end of the name: outside printable ASCII, refused, so there is no completion",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-11",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-control-del-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID",
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-control-hidden-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a FAILED completion with a member deep in its predicate whose name ends in a tab: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-control-hidden-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-control-hidden-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a FAILED completion with a member deep in its predicate whose name ends in a tab: refused, nothing in it counted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-control-hidden-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-revocation-line-in-receipt-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, the vectors' revocation list exactly as it is: a revocation list is not a line of a receipt, refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-revocation-line-in-receipt-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-revocation-line-in-receipt-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, the vectors' revocation list exactly as it is: a revocation list is not a line of a receipt, refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-revocation-line-in-receipt-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-revocation-line-upper-case-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, a revocation list whose predicate type is in upper-case ASCII, signed by the plane: refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-revocation-line-upper-case-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-revocation-line-upper-case-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, a revocation list whose predicate type is in upper-case ASCII, signed by the plane: refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-12"
+      ],
+      "receipt": "receipts/settled-revocation-line-upper-case-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-encoding-surrogate-in-payload-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, the exact in-toto envelope whose payload, a FAILED completion, holds a UTF-8-encoded surrogate (ED A0 80): not UTF-8, refused before it is read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-encoding-surrogate-in-payload-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-encoding-surrogate-in-payload-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, the exact in-toto envelope whose payload, a FAILED completion, holds a UTF-8-encoded surrogate (ED A0 80): not UTF-8, refused before it is read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-encoding-surrogate-in-payload-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-encoding-overlong-in-payload-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, the same payload holding the overlong form C0 AF: not UTF-8, refused before it is read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-encoding-overlong-in-payload-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-encoding-overlong-in-payload-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, the same payload holding the overlong form C0 AF: not UTF-8, refused before it is read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-encoding-overlong-in-payload-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-junk-base64-unicode-space-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, the exact in-toto envelope whose base64 payload, a FAILED completion, has a no-break space U+00A0 after every 40 characters: only ASCII white space is removed, so it is not base64 and nothing in it is read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-2"
+      ],
+      "receipt": "receipts/settled-junk-base64-unicode-space-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-junk-base64-unicode-space-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, the exact in-toto envelope whose base64 payload, a FAILED completion, has a no-break space U+00A0 after every 40 characters: only ASCII white space is removed, so it is not base64 and nothing in it is read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-2"
+      ],
+      "receipt": "receipts/settled-junk-base64-unicode-space-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-junk-base64-line-separator-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the same with the line separator U+2028: not base64, nothing in it read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-2"
+      ],
+      "receipt": "receipts/settled-junk-base64-line-separator-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-junk-base64-line-separator-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the same with the line separator U+2028: not base64, nothing in it read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-2"
+      ],
+      "receipt": "receipts/settled-junk-base64-line-separator-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-verification-material-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "one more line, an exact v0.3 bundle holding a FAILED completion whose verificationMaterial has a member name outside ASCII: refused, nothing in it read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-verification-material-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-non-ascii-name-verification-material-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "one more line, an exact v0.3 bundle holding a FAILED completion whose verificationMaterial has a member name outside ASCII: refused, nothing in it read",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R1",
+        "RF-9"
+      ],
+      "receipt": "receipts/settled-non-ascii-name-verification-material-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ENVELOPE_INVALID"
         ],
         "exitCode": 1
       },

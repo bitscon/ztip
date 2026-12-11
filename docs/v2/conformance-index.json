@@ -1,10 +1,10 @@
 {
   "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 68,
+    "statements": 69,
     "rules": 33,
-    "keywords": 35,
-    "vectors": 294,
+    "keywords": 36,
+    "vectors": 344,
     "tests": 197
   },
   "statements": [
@@ -352,8 +352,8 @@
         "ENVELOPE_INVALID",
         "RECEIPT_TOO_LARGE"
       ],
-      "text": "| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; only a line in the exact envelope whose statement has a predicate type ZTIP does not know is ignored | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |",
-      "sha256": "1f4068a52cd76bd174564347daf97985b88d47c7f921cee32f9ce2d41f3d0ef4",
+      "text": "| R1 | The file is within the size caps (bytes in the file, lines, bytes in a line, signatures on a line: [receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |",
+      "sha256": "0e61021d27f527907d077464fe9e6430bf985fa8f2d23ee6d2315269de35c116",
       "vectors": [
         "refuse-envelope-invalid-sha1",
         "refuse-envelope-invalid-sha256",
@@ -363,10 +363,14 @@
         "settled-base64-unpadded-sha256",
         "settled-base64-url-safe-sha1",
         "settled-base64-url-safe-sha256",
+        "settled-carrier-bundle-acceptance-sha1",
+        "settled-carrier-bundle-acceptance-sha256",
         "settled-carrier-bundle-empty-envelope-sha1",
         "settled-carrier-bundle-empty-envelope-sha256",
         "settled-carrier-bundle-hyphenated-predicate-type-sha1",
         "settled-carrier-bundle-hyphenated-predicate-type-sha256",
+        "settled-carrier-bundle-unknown-statement-sha1",
+        "settled-carrier-bundle-unknown-statement-sha256",
         "settled-carrier-extra-envelope-member-sha1",
         "settled-carrier-extra-envelope-member-sha256",
         "settled-carrier-extra-signature-member-sha1",
@@ -385,6 +389,10 @@
         "settled-completion-snake-predicate-type-sha256",
         "settled-encoding-invalid-utf8-sha1",
         "settled-encoding-invalid-utf8-sha256",
+        "settled-encoding-overlong-in-payload-sha1",
+        "settled-encoding-overlong-in-payload-sha256",
+        "settled-encoding-surrogate-in-payload-sha1",
+        "settled-encoding-surrogate-in-payload-sha256",
         "settled-encoding-utf16-bundle-sha1",
         "settled-encoding-utf16-bundle-sha256",
         "settled-encoding-utf16-other-payload-type-sha1",
@@ -411,6 +419,10 @@
         "settled-encoding-utf8-bom-sha256",
         "settled-junk-base64-alone-sha1",
         "settled-junk-base64-alone-sha256",
+        "settled-junk-base64-line-separator-sha1",
+        "settled-junk-base64-line-separator-sha256",
+        "settled-junk-base64-unicode-space-sha1",
+        "settled-junk-base64-unicode-space-sha256",
         "settled-lookalike-bare-statement-sha1",
         "settled-lookalike-bare-statement-sha256",
         "settled-lookalike-bundle-member-sha1",
@@ -453,6 +465,12 @@
         "settled-no-carrier-object-sha256",
         "settled-non-ascii-name-combining-mark-sha1",
         "settled-non-ascii-name-combining-mark-sha256",
+        "settled-non-ascii-name-control-del-sha1",
+        "settled-non-ascii-name-control-del-sha256",
+        "settled-non-ascii-name-control-hidden-sha1",
+        "settled-non-ascii-name-control-hidden-sha256",
+        "settled-non-ascii-name-control-nul-sha1",
+        "settled-non-ascii-name-control-nul-sha256",
         "settled-non-ascii-name-deep-sha1",
         "settled-non-ascii-name-deep-sha256",
         "settled-non-ascii-name-dotless-i-sha1",
@@ -461,12 +479,46 @@
         "settled-non-ascii-name-dotless-i-signatures-sha256",
         "settled-non-ascii-name-dotted-i-bundle-sha1",
         "settled-non-ascii-name-dotted-i-bundle-sha256",
+        "settled-non-ascii-name-verification-material-sha1",
+        "settled-non-ascii-name-verification-material-sha256",
         "settled-non-ascii-name-zero-width-sha1",
         "settled-non-ascii-name-zero-width-sha256",
         "settled-one-empty-line-sha1",
         "settled-one-empty-line-sha256",
         "settled-payload-type-only-sha1",
-        "settled-payload-type-only-sha256"
+        "settled-payload-type-only-sha256",
+        "settled-payload-type-unit-separator-sha1",
+        "settled-payload-type-unit-separator-sha256",
+        "settled-predicate-type-dotless-i-sha1",
+        "settled-predicate-type-dotless-i-sha256",
+        "settled-predicate-type-dotted-capital-i-sha1",
+        "settled-predicate-type-dotted-capital-i-sha256",
+        "settled-predicate-type-fi-ligature-sha1",
+        "settled-predicate-type-fi-ligature-sha256",
+        "settled-predicate-type-file-separator-sha1",
+        "settled-predicate-type-file-separator-sha256",
+        "settled-predicate-type-full-width-sha1",
+        "settled-predicate-type-full-width-sha256",
+        "settled-predicate-type-leading-space-hidden-sha1",
+        "settled-predicate-type-leading-space-hidden-sha256",
+        "settled-predicate-type-nul-sha1",
+        "settled-predicate-type-nul-sha256",
+        "settled-predicate-type-record-separator-sha1",
+        "settled-predicate-type-record-separator-sha256",
+        "settled-predicate-type-st-ligature-sha1",
+        "settled-predicate-type-st-ligature-sha256",
+        "settled-predicate-type-unit-separator-sha1",
+        "settled-predicate-type-unit-separator-sha256",
+        "settled-predicate-type-upper-case-hidden-sha1",
+        "settled-predicate-type-upper-case-hidden-sha256",
+        "settled-predicate-type-zero-width-space-sha1",
+        "settled-predicate-type-zero-width-space-sha256",
+        "settled-revocation-line-in-receipt-sha1",
+        "settled-revocation-line-in-receipt-sha256",
+        "settled-revocation-line-upper-case-sha1",
+        "settled-revocation-line-upper-case-sha256",
+        "settled-unknown-line-refused-sha1",
+        "settled-unknown-line-refused-sha256"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r1_a_dsse_envelope_with_the_in_toto_payload_type_passes",
@@ -1035,8 +1087,8 @@
       "codes": [
         "IDENTIFIER_INVALID"
       ],
-      "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second half binds implementations) |",
-      "sha256": "bb86fa9405b2f404df82e44a01a14d59bc0fb5fb81b242c601fdb848c8132883",
+      "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |",
+      "sha256": "bbe4c4578b09409dad63445199929f101eab1365f9bca9c1784c8338b413638b",
       "vectors": [
         "offline-identifier-invalid-sha1",
         "offline-identifier-invalid-sha256"
@@ -1827,6 +1879,66 @@
       "shownBy": "vectors"
     },
     {
+      "id": "RF-12",
+      "document": "docs/v2/receipt-file.md",
+      "location": "docs/v2/receipt-file.md#lines",
+      "kind": "MUST NOT",
+      "rules": [
+        "R1"
+      ],
+      "codes": [
+        "ENVELOPE_INVALID"
+      ],
+      "text": "**A receipt holds only the line kinds this document lists.** A verifier MUST compare a type value, the envelope's `payloadType` or the statement's `predicateType`, byte for byte with the closed set of types the documents name, with no letter-case folding, no trimming and no normalisation, so that no value counts as the type it spells; MUST refuse with `ENVELOPE_INVALID` (R1) a line whose `payloadType` or whose statement's `predicateType` holds any character outside `0x21` to `0x7E`, and a line whose statement's `predicateType` is not exactly the type of the enrollment, the completion, the acceptance or the witness; and MUST NOT read or count anything in that statement.",
+      "sha256": "c4218143f22061c3a73d0012daba6b71f8b7ec712b448222debc3fcbb0bbce27",
+      "vectors": [
+        "settled-carrier-bundle-unknown-statement-sha1",
+        "settled-carrier-bundle-unknown-statement-sha256",
+        "settled-payload-type-unit-separator-sha1",
+        "settled-payload-type-unit-separator-sha256",
+        "settled-predicate-type-dotless-i-sha1",
+        "settled-predicate-type-dotless-i-sha256",
+        "settled-predicate-type-dotted-capital-i-sha1",
+        "settled-predicate-type-dotted-capital-i-sha256",
+        "settled-predicate-type-fi-ligature-sha1",
+        "settled-predicate-type-fi-ligature-sha256",
+        "settled-predicate-type-file-separator-sha1",
+        "settled-predicate-type-file-separator-sha256",
+        "settled-predicate-type-full-width-sha1",
+        "settled-predicate-type-full-width-sha256",
+        "settled-predicate-type-leading-space-hidden-sha1",
+        "settled-predicate-type-leading-space-hidden-sha256",
+        "settled-predicate-type-nul-sha1",
+        "settled-predicate-type-nul-sha256",
+        "settled-predicate-type-record-separator-sha1",
+        "settled-predicate-type-record-separator-sha256",
+        "settled-predicate-type-st-ligature-sha1",
+        "settled-predicate-type-st-ligature-sha256",
+        "settled-predicate-type-unit-separator-sha1",
+        "settled-predicate-type-unit-separator-sha256",
+        "settled-predicate-type-upper-case-hidden-sha1",
+        "settled-predicate-type-upper-case-hidden-sha256",
+        "settled-predicate-type-zero-width-space-sha1",
+        "settled-predicate-type-zero-width-space-sha256",
+        "settled-revocation-line-in-receipt-sha1",
+        "settled-revocation-line-in-receipt-sha256",
+        "settled-revocation-line-upper-case-sha1",
+        "settled-revocation-line-upper-case-sha256",
+        "settled-unknown-line-refused-sha1",
+        "settled-unknown-line-refused-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "predicate-type-ascii-case",
+        "predicate-type-folded",
+        "predicate-type-trimmed",
+        "unknown-line-ignored"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
       "id": "RF-10",
       "document": "docs/v2/receipt-file.md",
       "location": "docs/v2/receipt-file.md#lines",
@@ -1837,9 +1949,11 @@
       "codes": [
         "ENVELOPE_INVALID"
       ],
-      "text": "It MUST refuse every other line with `ENVELOPE_INVALID` (R1) and MUST NOT read anything inside it, so a statement in it counts for nothing: an envelope of any other payload type, a Sigstore bundle of any other media type, half an envelope (`{\"payload\": \"AA==\"}`, `{\"signatures\": []}`), a bare statement, a JSON object that is no carrier (`{}`, `{\"hello\":1}`, `{\"dsseEnvelope\": {}}`), and a carrier or a statement with a member outside its own (`dsse_envelope` beside an envelope's members, `predicate_type` in a statement).",
-      "sha256": "eaecc46794d5e1960c7789165085cda431810d40d4fb043b2bbbc9be1c4559c0",
+      "text": "It MUST refuse every other line with `ENVELOPE_INVALID` (R1) and MUST NOT read anything inside it, so a statement in it counts for nothing: an envelope of any other payload type, a Sigstore bundle of any other media type, part of an envelope (`{\"payload\": \"AA==\"}`, `{\"signatures\": []}`), a bare statement, a JSON object that is no carrier (`{}`, `{\"hello\":1}`, `{\"dsseEnvelope\": {}}`), and a carrier or a statement with a member outside its own (`dsse_envelope` beside an envelope's members, `predicate_type` in a statement).",
+      "sha256": "64f3767da3113ebaf6cafc689dd55c475721d4a2ce09be8a6969d9859d7a7381",
       "vectors": [
+        "settled-carrier-bundle-acceptance-sha1",
+        "settled-carrier-bundle-acceptance-sha256",
         "settled-carrier-bundle-empty-envelope-sha1",
         "settled-carrier-bundle-empty-envelope-sha256",
         "settled-carrier-bundle-empty-statement-sha1",
@@ -1902,11 +2016,12 @@
         "settled-no-carrier-object-sha256",
         "settled-payload-type-only-sha1",
         "settled-payload-type-only-sha256",
-        "settled-unknown-line-ignored-sha1",
-        "settled-unknown-line-ignored-sha256"
+        "settled-payload-type-unit-separator-sha1",
+        "settled-payload-type-unit-separator-sha256"
       ],
       "tests": [],
       "mutants": [
+        "bundle-any-kind",
         "extra-carrier-members-allowed",
         "extra-statement-members-allowed",
         "no-carrier-line-ignored"
@@ -1939,6 +2054,10 @@
         "settled-junk-base64-alone-sha256",
         "settled-no-completion-sha1",
         "settled-no-completion-sha256",
+        "settled-non-ascii-name-control-del-sha1",
+        "settled-non-ascii-name-control-del-sha256",
+        "settled-non-ascii-name-control-nul-sha1",
+        "settled-non-ascii-name-control-nul-sha256",
         "settled-one-empty-line-sha1",
         "settled-one-empty-line-sha256",
         "settled-payload-type-only-sha1",
@@ -1973,6 +2092,10 @@
       "vectors": [
         "settled-encoding-invalid-utf8-sha1",
         "settled-encoding-invalid-utf8-sha256",
+        "settled-encoding-overlong-in-payload-sha1",
+        "settled-encoding-overlong-in-payload-sha256",
+        "settled-encoding-surrogate-in-payload-sha1",
+        "settled-encoding-surrogate-in-payload-sha256",
         "settled-encoding-utf16-bundle-sha1",
         "settled-encoding-utf16-bundle-sha256",
         "settled-encoding-utf16-other-payload-type-sha1",
@@ -2033,6 +2156,12 @@
         "settled-lookalike-upper-snake-members-sha256",
         "settled-non-ascii-name-combining-mark-sha1",
         "settled-non-ascii-name-combining-mark-sha256",
+        "settled-non-ascii-name-control-del-sha1",
+        "settled-non-ascii-name-control-del-sha256",
+        "settled-non-ascii-name-control-hidden-sha1",
+        "settled-non-ascii-name-control-hidden-sha256",
+        "settled-non-ascii-name-control-nul-sha1",
+        "settled-non-ascii-name-control-nul-sha256",
         "settled-non-ascii-name-deep-sha1",
         "settled-non-ascii-name-deep-sha256",
         "settled-non-ascii-name-dotless-i-sha1",
@@ -2041,6 +2170,8 @@
         "settled-non-ascii-name-dotless-i-signatures-sha256",
         "settled-non-ascii-name-dotted-i-bundle-sha1",
         "settled-non-ascii-name-dotted-i-bundle-sha256",
+        "settled-non-ascii-name-verification-material-sha1",
+        "settled-non-ascii-name-verification-material-sha256",
         "settled-non-ascii-name-zero-width-sha1",
         "settled-non-ascii-name-zero-width-sha256",
         "settled-non-ascii-value-read-sha1",
@@ -2051,8 +2182,12 @@
       "tests": [],
       "mutants": [
         "encoding-check-off",
+        "names-allow-controls",
+        "names-allow-del",
         "names-checked-top-level-only",
-        "non-ascii-names-read"
+        "non-ascii-names-read",
+        "utf8-surrogatepass",
+        "verification-material-names-free"
       ],
       "harness": [],
       "reason": "",
@@ -2077,12 +2212,17 @@
         "settled-base64-url-safe-sha1",
         "settled-base64-url-safe-sha256",
         "settled-junk-base64-alone-sha1",
-        "settled-junk-base64-alone-sha256"
+        "settled-junk-base64-alone-sha256",
+        "settled-junk-base64-line-separator-sha1",
+        "settled-junk-base64-line-separator-sha256",
+        "settled-junk-base64-unicode-space-sha1",
+        "settled-junk-base64-unicode-space-sha256"
       ],
       "tests": [
         "tests/test_v2_report_and_input_safety.py::test_dsse_base64_standard_or_url_safe_padded_and_canonical"
       ],
       "mutants": [
+        "lenient-b64-unicode-ws",
         "url-safe-base64-refused"
       ],
       "harness": [],
@@ -2369,7 +2509,7 @@
       {
         "id": "R1",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "[receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; only a line in the exact envelope whose statement has a predicate type ZTIP does not know is ignored | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |"
+        "text": "[receipt file](receipt-file.md#size-limits)), checked before any JSON is read; it is lines ending in a single LF, no CR, no empty line; every line and payload is UTF-8 JSON with no byte order mark and no NUL byte, and every member name, at every depth, is printable ASCII, compared exactly ([encoding and member names, RF-9](receipt-file.md#encoding-and-member-names)); each line is the exact DSSE envelope (payload type `application/vnd.in-toto+json`, members `payloadType`, `payload` and `signatures` only, a non-empty base64 payload and at least one signature entry with a non-empty base64 `sig`) or, for a completion bound by `oidc-certificate`, the exact Sigstore bundle holding one, and its statement has no top-level member but the four of an in-toto statement; every other line is refused and nothing in it is read ([carriers, RF-10](receipt-file.md#lines)); no duplicate member names; a `payloadType` and a `predicateType` are compared byte for byte, and a line whose statement's predicate type is not exactly that of an enrollment, a completion, an acceptance or a witness is refused and nothing in it is counted ([line kinds, RF-12](receipt-file.md#lines)) | `ENVELOPE_INVALID`, `RECEIPT_TOO_LARGE` | the receipt | same |"
       },
       {
         "id": "R2",
@@ -2404,7 +2544,7 @@
       {
         "id": "R17",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second half binds implementations) |"
+        "text": "| R17 | Every identifier field (the table in [identifiers.md](identifiers.md)) of every statement and contract text uses the restricted characters, URIs and version labels included; identifiers are never placed inside a command | `IDENTIFIER_INVALID` | the statements; the contract texts | same (the second part binds implementations) |"
       },
       {
         "id": "R18",
@@ -2462,6 +2602,11 @@
         "text": "An enrolling plane MUST require proof of possession at enrollment (a signature by the key over the plane's enrollment challenge)."
       },
       {
+        "id": "RF-12",
+        "location": "docs/v2/receipt-file.md#lines",
+        "text": "**A receipt holds only the line kinds this document lists.** A verifier MUST compare a type value, the envelope's `payloadType` or the statement's `predicateType`, byte for byte with the closed set of types the documents name, with no letter-case folding, no trimming and no normalisation, so that no value counts as the type it spells; MUST refuse with `ENVELOPE_INVALID` (R1) a line whose `payloadType` or whose statement's `predicateType` holds any character outside `0x21` to `0x7E`, and a line whose statement's `predicateType` is not exactly the type of the enrollment, the completion, the acceptance or the witness; and MUST NOT read or count anything in that statement."
+      },
+      {
         "id": "RF-11",
         "location": "docs/v2/receipt-file.md#lines",
         "text": "A receipt that holds no completion, or two statements of one known kind, has no single reading to judge: a verifier MUST refuse it with the codes of R0 and R1 only (`STATEMENT_INVALID`, and `ENVELOPE_INVALID` when a line is refused), and MUST NOT run the other rules on it; they are reported not run."
@@ -2510,8 +2655,8 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#times",
-        "text": "Every time is RFC 3339 in UTC with a `Z` suffix and ASCII digits, with at most six fraction digits (microseconds): a seventh digit is refused, never truncated.",
-        "sha256": "71526f4eb0abf23f6dd81abda10392b36abaafaa17d26402a522c622a1ea526f"
+        "text": "Every time is RFC 3339 in UTC with a `Z` suffix and ASCII digits, with at most six fraction digits (microseconds): any further digit is refused, never truncated.",
+        "sha256": "cf7cdbed6f5eb66ef1301c780e5500a9daa51c80a98aaf571134454b6f2ef174"
       },
       {
         "location": "docs/v2/acceptance-rules.md#times",
@@ -3360,8 +3505,8 @@
       },
       {
         "location": "docs/v2/verifier.md#known-limits",
-        "text": "The public-good vectors have so far been verified by one Sigstore library only (the Python `sigstore` package, `>=4.6,<5`), and only against the in-process stand-in's trusted root (`scripts/v2_mock_sigstore.py`).",
-        "sha256": "1071d8a9784b257fe7e2fec729b1821d12fc740b8b19a21463bdd64204725a33"
+        "text": "The public-good vectors have so far been verified by one Sigstore library only (the Python package `sigstore>=4.6,<5`), and only against the in-process stand-in's trusted root (`scripts/v2_mock_sigstore.py`).",
+        "sha256": "332dbebe5c7d4d31326ff1a43acbc969df79e893d6d083bf1852f29c512368f8"
       },
       {
         "location": "docs/v2/verifier.md#known-limits",

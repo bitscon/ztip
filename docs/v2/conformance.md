@@ -184,6 +184,10 @@ verifier mode. Each case is a folder with a request, `request.json`, whose paths
 relative to its own folder; the runner starts the implementation as `TEMPLATE COMMAND
 --request REQUEST` and judges what it prints, using this package's verifier as the judge.
 `--list` prints the cases (or, in verifier mode, the vectors) that would run and runs none.
+A line a role prints is taken exactly: its bytes, then a single LF, and no CR anywhere. A
+receipt holds those bytes as they are and a line digest is taken over them, so a role that
+ends its line with CR LF fails the case (faults `enroll-crlf`, `accept-crlf`, `issue-crlf` of
+the test doubles).
 
 To be testable as a plane, an implementation MUST take the commands `accept` and
 `enroll` with `--request`, sign with the test key the request names, and answer as

@@ -347,17 +347,38 @@ def test_a_loosely_encoded_payload_is_still_counted(signatures_verified, label, 
     assert evaluate(level1_inputs(data)).outcome == REFUSED
 
 
+COMPLETION_TYPE = "https://zerotrustintelligence.io/ztip/completion/v1"
+
+
 @pytest.mark.parametrize("predicate_type", [
     "HTTPS://zerotrustintelligence.io/ztip/completion/v1",
     "https://ZeroTrustIntelligence.io/ztip/completion/v1",
-    "https://zerotrustintelligence.io/ztip/completion/v1 ",
+    COMPLETION_TYPE + " ",
+    " " + COMPLETION_TYPE,
+    COMPLETION_TYPE + "\x1f",
+    COMPLETION_TYPE + "\x1c",
+    COMPLETION_TYPE + "\x00",
+    COMPLETION_TYPE + "\x7f",
+    COMPLETION_TYPE + "\u200b",
+    COMPLETION_TYPE.replace("zerotrust", "zerotru\ufb06"),
+    COMPLETION_TYPE.replace("intelligence", "\u0130ntelligence"),
+    COMPLETION_TYPE.replace("intelligence", "\u0131ntelligence"),
+    "\uff48" + COMPLETION_TYPE[1:],
+    "https://zerotrustintelligence.io/ztip/revocations/v1",
 ])
-def test_a_look_alike_predicate_type_counts_as_its_kind(signatures_verified, predicate_type):
+def test_a_predicate_type_not_exactly_known_is_refused_and_not_counted(signatures_verified,
+                                                                       predicate_type):
+    # RF-12: compared byte for byte, no folding, no trimming; the line is refused and the
+    # FAILED completion in it counts for nothing.
     forged = failed_completion()
     forged["predicateType"] = predicate_type
     data = PASS + envelope_line(forged) + b"\n"
-    assert "2 completion lines: at most one is allowed" in parse(data).kind_problems
-    assert evaluate(level1_inputs(data)).outcome == REFUSED
+    parsed = parse(data)
+    assert parsed.kind_problems == ()
+    assert parsed.lines[-1].kind is None and parsed.lines[-1].statement is None
+    assert any("RF-12" in p for p in parsed.lines[-1].envelope_problems)
+    result = evaluate(level1_inputs(data))
+    assert result.outcome == REFUSED and tuple(result.codes) == ("ENVELOPE_INVALID",)
 
 
 def test_a_completion_only_in_another_carrier_is_not_read(signatures_verified):
@@ -386,13 +407,23 @@ def test_a_bundle_of_another_media_type_that_holds_no_statement_is_refused(
     refused_unread(PASS + json.dumps(bundle).encode() + b"\n")
 
 
-def test_an_unknown_in_toto_statement_in_the_exact_carrier_is_still_ignored(signatures_verified):
+def test_an_unknown_in_toto_statement_in_the_exact_carrier_is_refused(signatures_verified):
+    # RF-12: a receipt holds only the line kinds the documents list.
     other = {"_type": "https://in-toto.io/Statement/v1",
              "subject": [{"digest": {"sha256": "ab" * 32}}],
              "predicateType": "https://example.org/other/v1", "predicate": {}}
     data = PASS + envelope_line(other) + b"\n"
-    assert parse(data).lines[-1].kind is None
-    assert evaluate(level1_inputs(data)).outcome == ACCEPTED
+    assert parse(data).lines[-1].kind is None and parse(data).lines[-1].statement is None
+    result = evaluate(level1_inputs(data))
+    assert result.outcome == REFUSED and tuple(result.codes) == ("ENVELOPE_INVALID",)
+
+
+def test_a_payload_type_with_a_control_character_is_refused(signatures_verified):
+    data = PASS + envelope_line(failed_completion(),
+                                "application/vnd.in-toto+json\x1f") + b"\n"
+    parsed = parse(data)
+    assert parsed.kind_problems == () and parsed.lines[-1].statement is None
+    assert "outside 0x21 to 0x7E" in parsed.lines[-1].envelope_problems[0]
 
 
 def test_an_unknown_in_toto_statement_in_a_look_alike_carrier_is_refused(signatures_verified):

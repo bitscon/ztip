@@ -689,7 +689,8 @@ def h_extra_line(text: str):
         return {"case": case, "receipt": S.assemble(case) + text.encode("ascii") + b"\n"}
     return build
 
-#: A statement of a predicate type ZTIP does not know: in the exact carrier it is ignored.
+#: A statement of a predicate type ZTIP does not know: even in the exact carrier it is refused
+#: (RF-12).
 FOREIGN_STATEMENT = {"_type": "https://in-toto.io/Statement/v1",
                      "subject": [{"digest": {"sha256": "0" * 64}}],
                      "predicateType": "https://in-toto.io/attestation/test-result/v0.1",
@@ -747,7 +748,8 @@ def h_lookalike_statement(form: str, name: str):
 def h_lookalike_kelvin(fmt):
     """The mirror of the look-alike vectors: a statement of a kind ZTIP does not know, in
     the exact envelope, with one more member whose name starts with the Kelvin sign. It
-    folds to k, and no carrier name has a k, so the line is an unknown line, ignored."""
+    folds to k, and no carrier name has a k; the name is outside printable ASCII, so the
+    line is refused before its type is read."""
     case = S.level1(fmt)
     other = dict(FOREIGN_STATEMENT)
     other[KELVIN + "ind"] = "not a carrier name"
@@ -793,7 +795,7 @@ def h_lookalike(form: str):
             line = {"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
                     "DsseEnvelope": env}
         elif form == "hidden-bundle":
-            line = dict(foreign, dsse_envelope=env)
+            line = dict(env, dsse_envelope=env)
         else:
             line = dict(foreign, _type=hidden["_type"], subject=hidden["subject"],
                         predicate_type=hidden["predicateType"], predicate=hidden["predicate"])
@@ -903,6 +905,22 @@ def h_extra_statement(statement: dict, extra: dict | None = None,
     beside its signature entry's."""
     def build(fmt):
         case = S.level1(fmt)
+        line = S.envelope(S.render(statement), S.PLANE)
+        line.update(extra or {})
+        line["signatures"][0].update(signature_extra or {})
+        return _one_more(case, line)
+    return build
+
+
+def h_extra_failed_acceptance(extra: dict | None = None, signature_extra: dict | None = None,
+                              statement_extra: dict | None = None):
+    """A receipt that passes, and one more line: a FAILED acceptance signed by the plane in
+    the exact envelope, with ``extra`` members beside the envelope's, ``signature_extra``
+    beside its signature entry's and ``statement_extra`` beside the statement's four. A
+    reader that allowed the extra members would count a second acceptance."""
+    def build(fmt):
+        case = S.level1(fmt)
+        statement = dict(_failed_acceptance(case), **(statement_extra or {}))
         line = S.envelope(S.render(statement), S.PLANE)
         line.update(extra or {})
         line["signatures"][0].update(signature_extra or {})
@@ -1026,6 +1044,125 @@ def h_current_listed_first(fmt):
     tighter = level1_contract(forbiddenPaths=[".github/workflows/**", "ci/**", "docs/**"])
     case["contracts"] = case["contracts"] + [tighter]
     return {"case": case}
+
+
+#: Characters a type value may not hold, each written as an escape in the vectors (RF-12).
+UNIT_SEPARATOR = "\x1f"
+FILE_SEPARATOR = "\x1c"
+RECORD_SEPARATOR = "\x1e"
+ST_LIGATURE = "\ufb06"
+FI_LIGATURE = "\ufb01"
+FULL_WIDTH_H = "\uff48"
+
+
+def _spelled(statement: dict, spell) -> dict:
+    """``statement`` with its predicate type value ``spell(value)``, in the same place."""
+    return {key: (spell(value) if key == "predicateType" else value)
+            for key, value in statement.items()}
+
+
+def h_hidden_type(kind: str, spell, payload_type=None):
+    """A receipt that passes, and one more line holding a FAILED completion signed by the
+    gate (``kind`` ``completion``) or a FAILED acceptance signed by the plane
+    (``acceptance``) whose predicate type value is ``spell(value)``: not exactly one of the
+    known types, so the line is refused and nothing in it is counted (RF-12). With
+    ``payload_type`` the predicate type is kept and the envelope's payload type is
+    ``payload_type(value)`` instead."""
+    def build(fmt):
+        case = S.level1(fmt)
+        if kind == "acceptance":
+            statement, signer = _failed_acceptance(case), S.PLANE
+        else:
+            statement, signer = _failed_completion(case), S.GATE
+        if payload_type is not None:
+            line = S.envelope(S.render(statement), signer,
+                              payload_type=payload_type(S.PAYLOAD_TYPE))
+        else:
+            line = S.envelope(S.render(_spelled(statement, spell)), signer)
+        return _one_more(case, line)
+    return build
+
+
+def h_acceptance_note(value: str):
+    """The passing receipt, its acceptance signed by the plane with one more predicate
+    member ``note`` holding ``value``: unknown fields in a predicate are ignored."""
+    def build(fmt):
+        case = S.level1(fmt)
+        case["acceptance"]["predicate"]["note"] = value
+        return {"case": case, "receipt": S.assemble(case)}
+    return build
+
+
+def h_revocation_line(spell=None):
+    """A receipt that passes, and one more line: the vectors' revocation list line, signed
+    by the plane, as it is or with its predicate type value ``spell(value)``. A revocation
+    list is not a line of a receipt (RF-12)."""
+    def build(fmt):
+        case = S.level1(fmt)
+        line = S.revocation_list().rstrip(b"\n")
+        if spell is not None:
+            statement = json.loads(base64.b64decode(json.loads(line)["payload"]))
+            line = S.compact(S.envelope(S.render(_spelled(statement, spell)), S.PLANE))
+        return _one_more(case, line)
+    return build
+
+
+def h_bundle_acceptance(fmt):
+    """The passing receipt with its acceptance line carried in an exact v0.3 bundle: a
+    bundle carries only a completion bound by oidc-certificate (RF-10)."""
+    case = S.level1(fmt)
+    lines = S.assemble(case).split(b"\n")[:-1]
+    lines[-1] = S.compact({"mediaType": BUNDLE_V03, "dsseEnvelope": json.loads(lines[-1])})
+    return {"case": case, "receipt": b"".join(line + b"\n" for line in lines)}
+
+
+def h_control_name(where: str, name: str):
+    """A member ``name`` holding a control character or DEL, written as a JSON escape: deep
+    inside the passing completion's predicate, signed by the gate (``completion``), or deep
+    inside the predicate of one more line holding a FAILED completion (``hidden``)."""
+    def build(fmt):
+        case = S.level1(fmt)
+        if where == "completion":
+            case["completion"]["predicate"]["note"] = {"inner": {name: "FAILED"}}
+            return {"case": case, "receipt": S.assemble(case)}
+        failed = _failed_completion(case)
+        failed["predicate"]["note"] = {"inner": {name: "FAILED"}}
+        return _one_more(case, S.envelope(S.render(failed), S.GATE))
+    return build
+
+
+def h_hidden_payload_bytes(old: bytes, new: bytes):
+    """One more line, the exact in-toto envelope whose payload, a FAILED completion signed
+    by the gate, has ``old`` replaced by ``new`` inside a string (bytes that are not
+    UTF-8)."""
+    def build(fmt):
+        case = S.level1(fmt)
+        payload = S.render(_failed_completion(case)).replace(old, new, 1)
+        return _one_more(case, S.envelope(payload, S.GATE))
+    return build
+
+
+def h_hidden_unicode_space_base64(space: str):
+    """One more line, the exact in-toto envelope whose base64 payload, a FAILED completion
+    signed by the gate, has the white space character ``space`` (outside ASCII) after every
+    40 characters: not base64 under RF-2, so nothing in it is read."""
+    def build(fmt):
+        case = S.level1(fmt)
+        line = S.envelope(S.render(_failed_completion(case)), S.GATE)
+        text = line["payload"]
+        line["payload"] = space.join(text[i:i + 40] for i in range(0, len(text), 40))
+        return _one_more(case, line)
+    return build
+
+
+def h_verification_material_name(fmt):
+    """One more line, an exact v0.3 bundle holding a FAILED completion signed by the gate,
+    whose verificationMaterial has a member name outside ASCII (written as an escape)."""
+    case = S.level1(fmt)
+    return _one_more(case, {"mediaType": BUNDLE_V03,
+                            "dsseEnvelope": S.envelope(S.render(_failed_completion(case)),
+                                                       S.GATE),
+                            "verificationMaterial": {"n" + "\u00f6" + "te": 1}})
 
 
 #: What a binding type that is not a string gives: no role signs the completion, the
@@ -1170,13 +1307,13 @@ SETTLED = {
                                 "member is spelled DsseEnvelope: refused, nothing in it read",
                                 h_lookalike("bundle-member"), "REFUSED", LOOKALIKE_CODES,
                                 ["RF-9", "RF-10", "R1"]),
-    "lookalike-hidden-bundle": ("one more line, an envelope of a predicate type ZTIP ignores "
-                                "that also holds a FAILED acceptance under dsse_envelope: "
-                                "refused, nothing in it read",
+    "lookalike-hidden-bundle": ("one more line, an envelope holding a FAILED acceptance "
+                                "that also holds it again under dsse_envelope: refused, "
+                                "nothing in it read",
                                 h_lookalike("hidden-bundle"), "REFUSED", LOOKALIKE_CODES,
                                 ["RF-9", "RF-10", "R1"]),
     "lookalike-hidden-predicate-type": ("one more line, an envelope of a predicate type ZTIP "
-                                        "ignores whose members also make a FAILED acceptance "
+                                        "does not know whose members also make a FAILED acceptance "
                                         "under predicate_type: refused, nothing in it read",
                                         h_lookalike("hidden-predicate-type"), "REFUSED",
                                         LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
@@ -1362,15 +1499,15 @@ SETTLED = {
                                       "(written as a JSON escape): refused",
                                       h_non_ascii_name("full-width-low-line"), "REFUSED",
                                       LOOKALIKE_CODES, ["RF-9", "R1"]),
-    "non-ascii-value-read": ("one more line, an unknown statement in the exact envelope whose "
-                             "predicate holds characters outside ASCII in a value, not a name "
-                             "(written as JSON escapes): an unknown line, ignored",
-                             h_extra_statement(dict(FOREIGN_STATEMENT, predicate={
-                                 "result": "PASSED", "note": "caf\u00e9 \u0131"})),
-                             "ACCEPTED", [], ["RF-9"]),
-    "unknown-line-ignored": ("one more line, an unknown statement in the exact envelope, "
-                             "signed by the plane: ignored, so later profiles can add lines",
-                             h_extra_statement(FOREIGN_STATEMENT), "ACCEPTED", [], ["RF-10"]),
+    "non-ascii-value-read": ("the passing acceptance, signed by the plane, with one more "
+                             "predicate member whose value, not its name, holds characters "
+                             "outside ASCII (written as JSON escapes): read, accepted",
+                             h_acceptance_note("caf\u00e9 \u0131"), "ACCEPTED", [], ["RF-9"]),
+    "unknown-line-refused": ("one more line, a statement of a type ZTIP does not know in "
+                             "the exact envelope, signed by the plane: a receipt holds only "
+                             "the line kinds the documents list, refused",
+                             h_extra_statement(FOREIGN_STATEMENT), "REFUSED",
+                             LOOKALIKE_CODES, ["RF-12", "R1"]),
     "carrier-half-envelope-payload": ("one more line holding only a payload member: not the "
                                       "exact envelope, refused",
                                       h_extra_line('{"payload":"AA=="}'), "REFUSED",
@@ -1400,20 +1537,19 @@ SETTLED = {
                                                               "predicate-Type"))),
                                                  "REFUSED", HIDDEN_COMPLETION_CODES,
                                                  ["RF-10", "R1"]),
-    "carrier-extra-envelope-member": ("one more line, an unknown statement in an envelope with "
+    "carrier-extra-envelope-member": ("one more line, a FAILED acceptance in an envelope with "
                                       "one more member beside its own three: refused",
-                                      h_extra_statement(FOREIGN_STATEMENT, {"note": 1}),
+                                      h_extra_failed_acceptance({"note": 1}),
                                       "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
-    "carrier-extra-signature-member": ("one more line, an unknown statement in an envelope "
+    "carrier-extra-signature-member": ("one more line, a FAILED acceptance in an envelope "
                                        "whose signature entry has a member beside keyid and "
                                        "sig: refused",
-                                       h_extra_statement(FOREIGN_STATEMENT, None,
-                                                         {"note": 1}),
+                                       h_extra_failed_acceptance(None, {"note": 1}),
                                        "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
-    "carrier-extra-statement-member": ("one more line, the exact envelope whose unknown "
-                                       "statement has one more top-level member beside the "
+    "carrier-extra-statement-member": ("one more line, the exact envelope whose FAILED "
+                                       "acceptance has one more top-level member beside the "
                                        "four of an in-toto statement: refused",
-                                       h_extra_statement(dict(FOREIGN_STATEMENT, note=1)),
+                                       h_extra_failed_acceptance(None, None, {"note": 1}),
                                        "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
     "completion-snake-predicate-type": ("the completion, signed by the gate, also carries its "
                                         "predicate type under predicate_type: a member "
@@ -1439,6 +1575,145 @@ SETTLED = {
                           "non-alphabet character in its base64: refused, nothing in it read, "
                           "and there is no completion", h_junk_base64_alone, "REFUSED",
                           ["ENVELOPE_INVALID", "STATEMENT_INVALID"], ["RF-2", "RF-11", "R1"]),
+    "predicate-type-unit-separator": ("one more line, the exact in-toto envelope whose "
+                                      "statement, a FAILED completion, has its predicate type "
+                                      "followed by the unit separator U+001F (written as an "
+                                      "escape): refused, nothing in it counted",
+                                      h_hidden_type("completion",
+                                                    lambda v: v + UNIT_SEPARATOR),
+                                      "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-file-separator": ("one more line, a FAILED completion whose predicate "
+                                      "type is followed by the file separator U+001C: "
+                                      "refused, nothing in it counted",
+                                      h_hidden_type("completion",
+                                                    lambda v: v + FILE_SEPARATOR),
+                                      "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-record-separator": ("one more line, a FAILED acceptance whose predicate "
+                                        "type is followed by the record separator U+001E: "
+                                        "refused, nothing in it counted",
+                                        h_hidden_type("acceptance",
+                                                      lambda v: v + RECORD_SEPARATOR),
+                                        "REFUSED", LOOKALIKE_CODES, ["RF-12", "R1"]),
+    "predicate-type-st-ligature": ("one more line, a FAILED completion whose predicate type "
+                                   "spells zerotrust with the st ligature U+FB06: refused, "
+                                   "nothing in it counted",
+                                   h_hidden_type("completion", lambda v: v.replace(
+                                       "zerotrust", "zerotru" + ST_LIGATURE, 1)),
+                                   "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-fi-ligature": ("one more line, a FAILED acceptance whose predicate type "
+                                   "spells verification with the fi ligature U+FB01: "
+                                   "refused, nothing in it counted",
+                                   h_hidden_type("acceptance", lambda v: v.replace(
+                                       "verification", "veri" + FI_LIGATURE + "cation", 1)),
+                                   "REFUSED", LOOKALIKE_CODES, ["RF-12", "R1"]),
+    "predicate-type-dotted-capital-i": ("one more line, a FAILED completion whose predicate "
+                                        "type spells intelligence with the dotted capital I "
+                                        "U+0130: refused, nothing in it counted",
+                                        h_hidden_type("completion", lambda v: v.replace(
+                                            "intelligence", DOTTED_CAPITAL_I + "ntelligence",
+                                            1)),
+                                        "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-dotless-i": ("one more line, a FAILED completion whose predicate type "
+                                 "spells intelligence with the dotless i U+0131: refused, "
+                                 "nothing in it counted",
+                                 h_hidden_type("completion", lambda v: v.replace(
+                                     "intelligence", DOTLESS_I + "ntelligence", 1)),
+                                 "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-nul": ("one more line, a FAILED completion whose predicate type is "
+                           "followed by an escaped NUL: refused, nothing in it counted",
+                           h_hidden_type("completion", lambda v: v + "\x00"),
+                           "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-full-width": ("one more line, a FAILED completion whose predicate type "
+                                  "begins with a full-width h U+FF48: refused, nothing in it "
+                                  "counted",
+                                  h_hidden_type("completion",
+                                                lambda v: FULL_WIDTH_H + v[1:]),
+                                  "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-zero-width-space": ("one more line, a FAILED completion whose predicate "
+                                        "type is followed by a zero-width space U+200B: "
+                                        "refused, nothing in it counted",
+                                        h_hidden_type("completion",
+                                                      lambda v: v + ZERO_WIDTH_SPACE),
+                                        "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-upper-case-hidden": ("one more line, a FAILED completion whose predicate "
+                                         "type is the known one in upper-case ASCII: not "
+                                         "exactly a known type, refused, nothing in it "
+                                         "counted",
+                                         h_hidden_type("completion", lambda v: v.upper()),
+                                         "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-12", "R1"]),
+    "predicate-type-leading-space-hidden": ("one more line, a FAILED completion whose "
+                                            "predicate type has a space before it: refused, "
+                                            "nothing in it counted",
+                                            h_hidden_type("completion", lambda v: " " + v),
+                                            "REFUSED", HIDDEN_COMPLETION_CODES,
+                                            ["RF-12", "R1"]),
+    "payload-type-unit-separator": ("one more line, a FAILED completion in an envelope whose "
+                                    "payload type is the in-toto type followed by the unit "
+                                    "separator U+001F: refused, nothing in it read",
+                                    h_hidden_type("completion", None,
+                                                  lambda v: v + UNIT_SEPARATOR),
+                                    "REFUSED", HIDDEN_COMPLETION_CODES,
+                                    ["RF-10", "RF-12", "R1"]),
+    "carrier-bundle-unknown-statement": ("one more line, an exact v0.3 bundle holding a "
+                                         "statement of a type ZTIP does not know: refused",
+                                         h_bundle_payload(lambda case: S.render(
+                                             FOREIGN_STATEMENT)),
+                                         "REFUSED", LOOKALIKE_CODES, ["RF-12", "R1"]),
+    "carrier-bundle-acceptance": ("the passing receipt with its acceptance carried in an "
+                                  "exact v0.3 bundle: a bundle carries only a completion "
+                                  "bound by oidc-certificate, refused",
+                                  h_bundle_acceptance, "REFUSED", ["ENVELOPE_INVALID"],
+                                  ["RF-10", "R1"]),
+    "non-ascii-name-control-nul": ("the passing completion, signed by the gate, with a member "
+                                   "three objects deep in its predicate whose name ends in an "
+                                   "escaped NUL: a control character, refused, so there is no "
+                                   "completion", h_control_name("completion", "result\x00"),
+                                   "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
+                                   ["RF-9", "RF-11", "R1"]),
+    "non-ascii-name-control-del": ("the same with DEL U+007F at the end of the name: outside "
+                                   "printable ASCII, refused, so there is no completion",
+                                   h_control_name("completion", "result\x7f"),
+                                   "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
+                                   ["RF-9", "RF-11", "R1"]),
+    "non-ascii-name-control-hidden": ("one more line, a FAILED completion with a member deep "
+                                      "in its predicate whose name ends in a tab: refused, "
+                                      "nothing in it counted",
+                                      h_control_name("hidden", "result\t"), "REFUSED",
+                                      HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "revocation-line-in-receipt": ("one more line, the vectors' revocation list exactly as it "
+                                   "is: a revocation list is not a line of a receipt, refused",
+                                   h_revocation_line(), "REFUSED", LOOKALIKE_CODES,
+                                   ["RF-12", "R1"]),
+    "revocation-line-upper-case": ("one more line, a revocation list whose predicate type is "
+                                   "in upper-case ASCII, signed by the plane: refused",
+                                   h_revocation_line(lambda v: v.upper()), "REFUSED",
+                                   LOOKALIKE_CODES, ["RF-12", "R1"]),
+    "encoding-surrogate-in-payload": ("one more line, the exact in-toto envelope whose "
+                                      "payload, a FAILED completion, holds a UTF-8-encoded "
+                                      "surrogate (ED A0 80): not UTF-8, refused before it is "
+                                      "read", h_hidden_payload_bytes(b'"FAILED"',
+                                                                     b'"FAIL\xed\xa0\x80ED"'),
+                                      "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-overlong-in-payload": ("one more line, the same payload holding the overlong "
+                                     "form C0 AF: not UTF-8, refused before it is read",
+                                     h_hidden_payload_bytes(b'"FAILED"', b'"FAIL\xc0\xafED"'),
+                                     "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "junk-base64-unicode-space": ("one more line, the exact in-toto envelope whose base64 "
+                                  "payload, a FAILED completion, has a no-break space U+00A0 "
+                                  "after every 40 characters: only ASCII white space is "
+                                  "removed, so it is not base64 and nothing in it is read",
+                                  h_hidden_unicode_space_base64("\u00a0"), "REFUSED",
+                                  HIDDEN_COMPLETION_CODES, ["RF-2", "R1"]),
+    "junk-base64-line-separator": ("the same with the line separator U+2028: not base64, "
+                                   "nothing in it read",
+                                   h_hidden_unicode_space_base64("\u2028"), "REFUSED",
+                                   HIDDEN_COMPLETION_CODES, ["RF-2", "R1"]),
+    "non-ascii-name-verification-material": ("one more line, an exact v0.3 bundle holding a "
+                                             "FAILED completion whose verificationMaterial "
+                                             "has a member name outside ASCII: refused, "
+                                             "nothing in it read",
+                                             h_verification_material_name, "REFUSED",
+                                             HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
     "revocations-non-ascii-name": ("the plane's revocation list has a member name outside "
                                    "ASCII: the list cannot be used, refused",
                                    h_revocations_non_ascii, "REFUSED", ["KEY_REVOKED"],

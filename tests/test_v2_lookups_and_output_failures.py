@@ -262,8 +262,6 @@ REVIEWED = {
     ("receipt.py", "parse", "kinds.get(kind, 0)"):
         "a line kind the reader assigned from its own table",
     ("receipt.py", "parse", "kinds[kind]"): "a line kind the reader assigned from its own table",
-    ("receipt.py", "_kind_of", "_LOOSE_KIND.get(predicate_type.strip().casefold())"):
-        "predicate_type is checked to be a str just above",
     ("revocations.py", "_read", "entry['keyId'] in revoked"):
         "the list matched its schema just above, which makes keyId a string",
     ("revocations.py", "_read", "revoked[entry['keyId']]"):

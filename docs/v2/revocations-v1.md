@@ -15,8 +15,9 @@ statements of [the receipt file](receipt-file.md), which name what it defines.
 The plane revokes gate keys (an operator revokes a developer machine's key in the console)
 and its own level-2 witness key when it replaces it. A verifier learns of it from this list:
 one in-toto statement in one DSSE envelope, signed by the plane's acceptance key, in a file of
-one line ending in LF (`revocations.intoto.jsonl`). It is not a line of a receipt; a verifier
-is given it as a separate input, fetched from the plane or carried beside the receipts. Rule
+one line ending in LF (`revocations.intoto.jsonl`). It is not a line of a receipt: a receipt
+line holding it is refused (`ENVELOPE_INVALID`, [receipt file](receipt-file.md#lines), RF-12).
+A verifier is given it as a separate input, fetched from the plane or carried beside the receipts. Rule
 R3 reads it: a key revoked at or before the plane's `timeVerified` is `KEY_REVOKED`.
 
 ## Subject

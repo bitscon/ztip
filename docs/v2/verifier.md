@@ -210,7 +210,7 @@ verified, never to a second reading of the bundle. [VF-3]
 ## Known limits
 
 - The public-good vectors have so far been verified by one Sigstore library only (the
-  Python `sigstore` package, `>=4.6,<5`), and only against the in-process stand-in's trusted
+  Python package `sigstore>=4.6,<5`), and only against the in-process stand-in's trusted
   root (`scripts/v2_mock_sigstore.py`). A second implementation, and a real public-good
   root, have not been run against them.
 - The GitHub-route vectors are structure only and non-normative: their signed timestamp is a
