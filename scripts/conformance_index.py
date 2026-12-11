@@ -560,6 +560,13 @@ UNREAD_FORMS = re.compile(
     # table reads sizes in digits before KiB, MiB or GiB only.
     r"|\b(?:kilo|mega|giga|tera|kibi|mebi|gibi|tebi)bytes?\b"
     r"|\b(?:one|an?|two|three|four|five|six|seven|eight|nine|ten)[ -](?:KiB|MiB|GiB)\b"
+    # A count of times and an hour or a day written as a phrase ("three times", "an hour"),
+    # and a Roman numeral of two letters or more ("XVI", upper case only): the table cannot
+    # hold them.
+    r"|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) times\b"
+    r"|\ban? (?:minute|hour|day|month|year)\b"
+    r"|(?-i:\b(?=[IVXLCDM]{2,}\b)(?=[IVXLCDM]*[IVX])"
+    r"M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})\b)"
     # A version after v with more than one digit: the versions the documents name have one.
     r"|\bv\d{2,}\b", re.I)
 _ORDINAL_OR_DIGITS = re.compile(r"\d+(?:st|nd|rd|th)?", re.I)
@@ -847,6 +854,12 @@ ROLES_MANIFEST = REPO_ROOT / "vectors" / "v2" / "roles" / "manifest.json"
 LABELS = ("vectors", "harness", "not testable")
 #: Identifiers no run of an implementation can show, each with the reason.
 NOT_TESTABLE = {
+    "VF-4": ("the Sigstore library the reference uses refuses every bundle that is not about "
+             "its envelope with the same code (SIGNATURE_INVALID) after the verifier's own "
+             "check, so no receipt tells the reference without the check from the reference "
+             "with it; the vectors settled-bundle-about-* hold every checker to it, and the "
+             "check makes a checker on a library that compares only the payload hash give the "
+             "same verdict (the differential sweep shows it)"),
     "VF-3": ("every payload has one base64 form (RF-2), checked before the Sigstore library "
              "reads the bundle, so the payload the library verifies is always the one the "
              "rules read: no receipt tells a verifier that compares them from one that does "

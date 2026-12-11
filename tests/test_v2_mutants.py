@@ -86,12 +86,23 @@ NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "bundle-binding-stage-4", "r3-stage-4", "r2-stage-6", "r6-stage-6",
          "r19-stage-6", "framing-stage-2", "oversize-stage-2", "media-type-prefix",
          "ascii-fold-misses-z", "bundle-base64-unchecked", "material-members-free", "bundle-numbers-free",
-         "kind-version-unchecked", "plane-id-unchecked", "negative-zero-read")
+         "kind-version-unchecked", "plane-id-unchecked", "negative-zero-read",
+         "payload-type-stage-2", "media-type-stage-2", "payload-bytes-stage-2",
+         "payload-name-stage-2", "line-bytes-stage-2", "line-json-stage-2",
+         "statement-members-stage-3", "predicate-type-string-stage-3",
+         "signed-entry-timestamp-free", "signed-timestamp-free", "first-item-only",
+         "second-log-entry-read", "second-signature-read", "timestamp-beside-log-entry",
+         "hex-any-case", "pem-crlf-read", "body-canonical-free",
+         "checkpoint-extra-lines-free", "checkpoint-any-dash",
+         "identity-free", "trust-root-free", "retired-root-entries-used",
+         "key-file-extra-read", "route-not-allowed-unchecked", "default-routes-all",
+         "plane-id-trimmed", "negative-zero-integer-only", "check-copy-free",
+         "body-json-lenient", "gate-codes-unknown")
 
 
 def test_every_named_breakage_is_a_mutant_with_a_proof():
     names = {m.name for m in M.MUTANTS}
-    assert len(NAMED) == 60
+    assert len(NAMED) == 90
     assert [n for n in NAMED if n not in names] == []
     assert set(NAMED) == set(M.NAMED)
 

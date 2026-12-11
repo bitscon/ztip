@@ -33,9 +33,9 @@ def _differential():
 
 #: Cases of the sweep, by route and statement kind. A change here is a change of the sweep.
 CASES = {
-    "level-1": {"enrollment": 235, "completion": 502, "acceptance": 353},
-    "plane-witnessed": {"completion": 487, "witness": 278, "acceptance": 359},
-    "public-good": {"completion": 487, "acceptance": 314, "bundle": 356},
+    "level-1": {"enrollment": 235, "completion": 513, "acceptance": 353},
+    "plane-witnessed": {"completion": 498, "witness": 278, "acceptance": 359},
+    "public-good": {"completion": 498, "acceptance": 314, "bundle": 394, "root": 25},
 }
 
 #: Cases of two faults at once, for each route, in the comparison.
@@ -47,7 +47,7 @@ def test_the_sweep_covers_every_field_of_every_statement():
         found = list(W.cases(route))
         assert dict(collections.Counter(c["kind"] for c in found)) == kinds, route
         assert len({c["id"] for c in found}) == len(found), route
-        for kind in set(kinds) - {"bundle"}:
+        for kind in set(kinds) - {"bundle", "root"}:  # neither is one line of the receipt
             ids = {c["id"] for c in found if c["kind"] == kind}
             assert f"{route}/{kind}/line-left-out" in ids
             for fault in W.LINE_FAULTS:

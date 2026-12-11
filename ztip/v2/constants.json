@@ -6,7 +6,7 @@
     {"name": "MAX_SIGNERS", "value": 8, "unit": "count", "meaning": "level-2 signing workflows a contract allows", "stated": ["| `MAX_SIGNERS` | {} |", "approved, 1 to {} (R26)."]},
     {"name": "MAX_SIGNER_DIGESTS", "value": 64, "unit": "count", "meaning": "approved commits of each signing workflow", "stated": ["| `MAX_SIGNER_DIGESTS` | {} |", "approved, 1 to {} (`MAX_SIGNER_DIGESTS`)."]},
     {"name": "MAX_REPOSITORIES", "value": 256, "unit": "count", "meaning": "repositories one gate key is enrolled for", "stated": ["| `MAX_REPOSITORIES` | {} |"]},
-    {"name": "MAX_ISSUER_CODES", "value": 7, "unit": "count", "meaning": "reason codes in a completion: the issuer vocabulary's size", "stated": ["| `MAX_ISSUER_CODES` | {} |", "issuer vocabulary has {},"]},
+    {"name": "MAX_ISSUER_CODES", "value": 10, "unit": "count", "meaning": "reason codes in a completion: the issuer vocabulary's size", "stated": ["| `MAX_ISSUER_CODES` | {} |", "issuer vocabulary has {},"]},
     {"name": "MAX_ACCEPTANCE_CODES", "value": 64, "unit": "count", "meaning": "reason codes in an acceptance", "stated": ["| `MAX_ACCEPTANCE_CODES` | {} |"]},
     {"name": "MAX_SOFTWARE_ENTRIES", "value": 16, "unit": "count", "meaning": "members of a software-version map", "stated": ["map holds at most {} entries"]},
     {"name": "MAX_DIGEST_ALGORITHMS", "value": 8, "unit": "count", "meaning": "algorithms in one digest set", "stated": ["set at most {} algorithms,"]},
@@ -31,7 +31,7 @@
     {"name": "MAX_REVOCATION_AGE_DAYS", "value": 36500, "unit": "days", "meaning": "longest --revocation-max-age", "stated": ["clock (0 to {}; default"]},
     {"name": "REVOCATION_LIST_INTERVAL_DAYS", "value": 1, "unit": "days", "meaning": "a plane serves a fresh revocation list at least this often", "stated": ["a fresh list at least {},"]},
     {"name": "ENROLLMENT_VALIDITY_DAYS", "value": 90, "unit": "days", "meaning": "default validity of a gate-key enrollment", "stated": ["validity. {} after", "machine, replaced every {},"]},
-    {"name": "PUBLIC_KEY_BYTES", "value": 32, "unit": "bytes", "meaning": "an Ed25519 public key", "stated": ["of the raw {} public", "| The raw {} public", "of the raw {} Ed25519", "base64 of the raw {})"]},
+    {"name": "PUBLIC_KEY_BYTES", "value": 32, "unit": "bytes", "meaning": "an Ed25519 public key", "stated": ["of the raw {} public", "| The raw {} public", "of the raw {} Ed25519", "base64 of the raw {})", "one line of base64 of the raw {}, with"]},
     {"name": "SIGNATURE_BYTES", "value": 64, "unit": "bytes", "meaning": "an Ed25519 signature"},
     {"name": "SMALL_ORDER_ENCODING_COUNT", "value": 8, "unit": "count", "meaning": "small-order Ed25519 encodings in the refused table", "stated": ["lists the {} small-order", "not one of the {}.", "the {} small-order encodings and", "one of the {} small-order"]},
     {"name": "SHA1_HEX_LENGTH", "value": 40, "unit": "characters", "meaning": "a SHA-1 git object id in hex", "stated": ["its `gitTree` is {} hex", ".1.13), {} or 64", "SHA-1 repository gives {} lowercase", "as 20 bytes ({} hex,", "tree id is {} hexadecimal", "as a 20-byte ({} hex"]},
@@ -48,7 +48,7 @@
     {"name": "REPORT_WIDTH", "value": 79, "unit": "columns", "meaning": "widest line of the text report", "stated": ["kept within {} columns:"]},
     {"name": "EXIT_ACCEPTED", "value": 0, "unit": "exit", "meaning": "exit status for ACCEPTED", "stated": ["| {} | `ACCEPTED` |", "and exits {} only when every vector it ran", "verdict maps to: {} for", "there is no verdict, and {} means", "Here, exit code {} means", "standard error; never {}, and", "and exits {}, 1, 3 or 4", "exits {} only when every vector passed", "is still `ACCEPTED` (exit {})", "exit code {} means `ACCEPTED` and nothing else", "and more), and exits {} only when", "a REFUSED verdict exits {} |"]},
     {"name": "EXIT_REFUSED", "value": 1, "unit": "exit", "meaning": "exit status for REFUSED; the runner's exit when a case differs", "stated": ["| {} | `REFUSED` |", "at least one; {} when any differs", "{} for `REFUSED`,", "REFUSED (exit {})", "exits 0, {}, 3 or 4", "the runner exits {};", "and the runner exits {}):", "or refuses: exit {} and one JSON", "or refuse with exit {} and one JSON"]},
-    {"name": "EXIT_BAD_INPUT", "value": 2, "unit": "exit", "meaning": "exit status for bad input, help and version", "stated": ["| {} | bad input |", "{} for `BAD_INPUT`", "the bare UUID) is bad input (exit {})", "; {} for bad input", "the version and exit {}:", "Bad input (exit {})", "(and exit {});", "stops the command (exit {})", "witness key is bad input (exit {})", "\"BAD_INPUT\", ...}` (exit {})", "which print and exit {} |"]},
+    {"name": "EXIT_BAD_INPUT", "value": 2, "unit": "exit", "meaning": "exit status for bad input, help and version", "stated": ["| {} | bad input |", "{} for `BAD_INPUT`", "the bare UUID) is bad input (exit {})", "; {} for bad input", "the version and exit {}:", "Bad input (exit {})", "(and exit {});", "stops the command (exit {})", "witness key is bad input (exit {})", "\"BAD_INPUT\", ...}` (exit {})", "which print and exit {} |", "bad input (exit {})"]},
     {"name": "EXIT_INCOMPLETE", "value": 3, "unit": "exit", "meaning": "exit status for INCOMPLETE", "stated": ["| {} | `INCOMPLETE` |", "{} for `INCOMPLETE`", "exits 0, 1, {} or 4"]},
     {"name": "EXIT_PARTIAL", "value": 4, "unit": "exit", "meaning": "exit status for PARTIAL", "stated": ["| {} | `PARTIAL` |", "and {} for `PARTIAL`", "1, 3 or {} for"]},
     {"name": "EXIT_INTERNAL_ERROR", "value": 5, "unit": "exit", "meaning": "exit status for an internal error: no verdict", "stated": ["| {} | internal error |", "; {} for an internal error", "the exit is {} and one line", "\"INTERNAL_ERROR\", ...}` (exit {})", "\"exitCode\": {}, ...}"]},
@@ -61,7 +61,7 @@
     {"name": "RUNNER_MAX_JOBS", "value": 16, "unit": "count", "meaning": "most runs at once", "stated": ["runs up to {} vectors"]}
   ],
   "figures": [
-    {"name": "MIN_LENGTH", "value": 1, "unit": "count", "meaning": "shortest identifier, numeric id or signer list: none is empty", "stated": ["digit | {} to 128 | `namePart`", "| {} to 128 | `gateId`", "| {} to 256 | `repositoryName`", "| {} to 64 | `eventKind`", "| {} to 64 | `label`", "| {} to 2048 | `httpsUri`", "| {} to 1024 | `pathPattern`", "| {} to 255 | `gitRef`", "as a string of {} to 20 digits", "approved, {} to 8 (R26)", "approved, {} to 64 (`MAX_SIGNER_DIGESTS`)"]},
+    {"name": "MIN_LENGTH", "value": 1, "unit": "count", "meaning": "shortest identifier, numeric id or signer list: none is empty", "stated": ["digit | {} to 128 | `namePart`", "| {} to 128 | `gateId`", "| {} to 256 | `repositoryName`", "| {} to 64 | `eventKind`", "| {} to 64 | `label`", "| {} to 2048 | `httpsUri`", "| {} to 1024 | `pathPattern`", "| {} to 255 | `gitRef`", "as a string of {} to 20 digits", "approved, {} to 8 (R26)", "approved, {} to 64 (`MAX_SIGNER_DIGESTS`)", "an optional fraction of {} to 9"]},
     {"name": "NUMERIC_ID_MAX_DIGITS", "value": 20, "unit": "characters", "meaning": "longest numeric repository or owner id", "stated": ["a string of 1 to {} digits"]},
     {"name": "FIRST_ISSUER_PROFILE", "value": 1, "unit": "count", "meaning": "the first issuer profile, and the default minIssuerProfile", "stated": ["implements, starting at {}.", "| `minIssuerProfile` | no | {} |"]},
     {"name": "NONCE_BYTES", "value": 32, "unit": "bytes", "meaning": "random bytes in a nonce", "stated": ["| yes | {} random"]},
@@ -82,6 +82,12 @@
     {"name": "EXAMPLE_JOBS", "value": 4, "unit": "count", "meaning": "runs at once in the example runner command", "stated": ["--vectors vectors/v2 --jobs {}"]},
     {"name": "DUPLICATE", "value": 2, "unit": "count", "meaning": "two of one thing a verifier never chooses between: statements of one known kind, or member names equal when ASCII letter case is ignored", "stated": ["**{} statements of one known kind are refused**", "no completion, or {} statements of one known kind", "MUST refuse {} member names in one object"]},
     {"name": "BASE64_QUANTUM", "value": 4, "unit": "count", "meaning": "characters in one base64 quantum: padded base64 is a multiple of it", "stated": ["a multiple of {} characters"]},
-    {"name": "LEVEL_1_RECEIPT_LINES", "value": 3, "unit": "count", "meaning": "lines of a level-1 receipt: enrollment, completion, acceptance", "stated": ["a receipt holds at most {} lines, and fewer", "a level-1 pass, {} lines."]}
+    {"name": "LEVEL_1_RECEIPT_LINES", "value": 3, "unit": "count", "meaning": "lines of a level-1 receipt: enrollment, completion, acceptance", "stated": ["a receipt holds at most {} lines, and fewer", "a level-1 pass, {} lines."]},
+    {"name": "HASH_BYTES", "value": 32, "unit": "bytes", "meaning": "a SHA-256 hash in a Sigstore bundle: a log id, a root hash, a proof hash", "stated": ["\"of {}\" one that", "decodes to exactly {}.", "`keyId` (base64 of {})", "`rootHash` (base64 of {})", "base64 values of {} each", "the root hash: base64 of {};"]},
+    {"name": "WHOLE_NUMBER_BITS", "value": 64, "unit": "bits", "meaning": "the integers protobuf's JSON mapping writes as strings of digits", "stated": ["JSON mapping of a {}-bit integer"]},
+    {"name": "HEX_DIGEST_CHARACTERS", "value": 64, "unit": "characters", "meaning": "a SHA-256 hash written in hex in a log entry's body", "stated": ["`value` ({} hex characters)"]},
+    {"name": "PEM_LINE_CHARACTERS", "value": 64, "unit": "characters", "meaning": "the base64 lines of a certificate in PEM (RFC 7468)", "stated": ["in lines of {} characters", "the last one {} or fewer"]},
+    {"name": "NOTE_KEY_HINT_BYTES", "value": 4, "unit": "bytes", "meaning": "the key hint before a signed note's signature", "stated": ["base64 of more than {} (a", "(a {} key hint"]},
+    {"name": "TIME_FRACTION_MAX_DIGITS", "value": 9, "unit": "characters", "meaning": "longest fraction of a second in a trusted root's time (protobuf's JSON mapping)", "stated": ["fraction of 1 to {} digits"]}
   ]
 }

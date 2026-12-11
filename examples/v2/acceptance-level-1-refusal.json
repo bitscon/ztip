@@ -34,7 +34,7 @@
       {
         "name": "completion",
         "digest": {
-          "sha256": "0035a8a46c36295d96f1317d9f0505a37e239984af7cf40cf377d86bf417f706"
+          "sha256": "ddd9f8ff38191eacf56cda952a8e45e5e18b1fe17c82597e1858c4113cc462b7"
         },
         "uri": "https://plane.example/receipts/5c30a8704c24ff843918d5405d7c3bf0c1d0818e/completion"
       }

@@ -13,7 +13,8 @@
     "reasonCodes": [],
     "assurance": {
       "level": "level-1",
-      "cleanCopy": true
+      "cleanCopy": true,
+      "checkCopy": "per-check"
     },
     "issuer": {
       "id": "zti-gate:gate-01",

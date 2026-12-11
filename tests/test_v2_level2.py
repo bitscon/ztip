@@ -127,7 +127,7 @@ def ok(result):
 
 def test_the_level_2_names():
     assert SIGNING_ROUTES == ("github", "plane-witnessed", "public-good")
-    assert DEFAULT_SIGNING_ROUTES == frozenset({"github", "plane-witnessed"})
+    assert DEFAULT_SIGNING_ROUTES == frozenset({"plane-witnessed"})
     assert LEVEL2_TRIGGERS == ("pull_request", "merge_group", "push", "workflow_dispatch")
     assert GITHUB_TOKEN_ISSUER == "https://token.actions.githubusercontent.com"
     assert BINDING_WITNESSED == "plane-witnessed"
@@ -137,7 +137,7 @@ def test_the_level_2_names():
 
 def test_the_level_2_reason_codes_exist():
     new = {"SIGNER_NOT_ALLOWED", "RUNNER_NOT_HOSTED", "TRIGGER_NOT_ALLOWED", "RUN_MISMATCH",
-           "SIGNING_ROUTE_NOT_ALLOWED", "WITNESS_MISMATCH"}
+           "SIGNING_ROUTE_NOT_ALLOWED", "ROUTE_NOT_ALLOWED", "WITNESS_MISMATCH"}
     assert new <= codes.ACCEPTANCE_REASON_CODES
 
 
@@ -158,9 +158,10 @@ def test_the_level_2_contract_examples_are_valid_and_read():
         assert version.terms.repository_owner_id == "200002"
         assert dict(level2.signers) == {SIGNER: frozenset(level2.signers[0][1])}
         assert level2.runner_environment == "github-hosted"
-    assert ContractVersion.from_bytes(contract_bytes("github")).terms.level2.signing_route is None
-    assert ContractVersion.from_bytes(contract_bytes("public-good")).terms.level2.signing_route \
-        == "public-good"
+    assert ContractVersion.from_bytes(contract_bytes("github")).terms.level2.signing_routes \
+        == frozenset({"github", "plane-witnessed"})
+    assert ContractVersion.from_bytes(contract_bytes("public-good")).terms.level2.signing_routes \
+        == frozenset({"public-good"})
 
 
 def test_level_2_contract_defaults():
@@ -168,8 +169,12 @@ def test_level_2_contract_defaults():
     del doc["level2"]["triggers"]
     terms = ContractTerms.from_document(doc)
     assert terms.level2.triggers == frozenset(LEVEL2_TRIGGERS)
-    assert terms.level2.allowed_routes == DEFAULT_SIGNING_ROUTES
-    doc["level2"]["signingRoute"] = "public-good"
+    assert terms.level2.allowed_routes == frozenset({"github", "plane-witnessed"})
+    del doc["level2"]["allowedSigningRoutes"]
+    terms = ContractTerms.from_document(doc)
+    assert terms.level2.signing_routes is None
+    assert terms.level2.allowed_routes == DEFAULT_SIGNING_ROUTES == frozenset({"plane-witnessed"})
+    doc["level2"]["allowedSigningRoutes"] = ["public-good"]
     assert ContractTerms.from_document(doc).level2.allowed_routes == frozenset({"public-good"})
 
 
@@ -177,7 +182,10 @@ def test_level_2_contract_defaults():
     ("a trigger that runs base-branch context", ["level2", "triggers"], ["pull_request_target"]),
     ("workflow_run", ["level2", "triggers"], ["workflow_run"]),
     ("a self-hosted runner", ["level2", "runnerEnvironment"], "self-hosted"),
-    ("an unknown route", ["level2", "signingRoute"], "buyer-run"),
+    ("an unknown route", ["level2", "allowedSigningRoutes"], ["buyer-run"]),
+    ("no route", ["level2", "allowedSigningRoutes"], []),
+    ("a route listed twice", ["level2", "allowedSigningRoutes"], ["github", "github"]),
+    ("a route list that is not a list", ["level2", "allowedSigningRoutes"], "github"),
     ("no signers", ["level2", "signers"], []),
     ("a signer without digests", ["level2", "signers", 0, "digests"], []),
     ("a signer digest that is not a commit id", ["level2", "signers", 0, "digests"], ["v1"]),
@@ -202,9 +210,13 @@ def test_the_contract_schema_refuses(label, path, value):
      .append({"uri": SIGNER + "x", "digests": ["e" * 40]}), True),
     ("a trigger removed", lambda d: d["level2"]["triggers"].pop(), True),
     ("a trigger added", lambda d: d["level2"]["triggers"].append("push"), False),
-    ("the route narrowed", lambda d: d["level2"].update(signingRoute="github"), True),
-    ("the route changed to public-good", lambda d: d["level2"].update(signingRoute="public-good"),
-     True),
+    ("a route removed", lambda d: d["level2"].update(allowedSigningRoutes=["github"]), True),
+    ("a route added", lambda d: d["level2"].update(
+        allowedSigningRoutes=["github", "plane-witnessed", "public-good"]), False),
+    ("the routes changed to public-good", lambda d: d["level2"].update(
+        allowedSigningRoutes=["public-good"]), True),
+    ("the route list removed (plane-witnessed alone)",
+     lambda d: d["level2"].pop("allowedSigningRoutes"), True),
     ("the level 2 block removed", lambda d: d.pop("level2"), True),
     ("the owner id changed", lambda d: d["repository"].update(ownerId="999"), True),
     ("an unknown member in the level 2 block", lambda d: d["level2"].update(extra=1), True),
@@ -468,19 +480,21 @@ def test_r29_online_the_nonce_record_binds_the_run():
 
 
 def test_r30_the_route_policy():
-    """Default: GitHub's own instance or plane-witnessed; public-good only when the
-    contract says so in words; an explicit route allows only itself."""
+    """The licensee chooses: a contract without allowedSigningRoutes accepts plane-witnessed
+    alone, and a list accepts exactly the routes it names."""
     allowed = {
-        None: {"github", "plane-witnessed"},
-        "github": {"github"},
-        "plane-witnessed": {"plane-witnessed"},
-        "public-good": {"public-good"},
+        None: {"plane-witnessed"},
+        ("github",): {"github"},
+        ("plane-witnessed",): {"plane-witnessed"},
+        ("public-good",): {"public-good"},
+        ("github", "public-good"): {"github", "public-good"},
+        ("github", "plane-witnessed", "public-good"): set(SIGNING_ROUTES),
     }
     for contract_route, expected in allowed.items():
         doc = json.loads(contract_bytes("github"))
-        doc["level2"].pop("signingRoute", None)
+        doc["level2"].pop("allowedSigningRoutes", None)
         if contract_route:
-            doc["level2"]["signingRoute"] = contract_route
+            doc["level2"]["allowedSigningRoutes"] = list(contract_route)
         version = ContractVersion.from_bytes(json.dumps(doc).encode())
         for route in SIGNING_ROUTES:
             case = route
@@ -491,7 +505,7 @@ def test_r30_the_route_policy():
                                              contracts=ContractHistory((version,)))
             assert result.ok is (route in expected), (contract_route, route, result)
             if not result.ok:
-                assert result.codes == ("SIGNING_ROUTE_NOT_ALLOWED",)
+                assert result.codes == ("ROUTE_NOT_ALLOWED",)
 
 
 @pytest.mark.parametrize("label,case,change", [
@@ -671,10 +685,10 @@ def test_a_level_2_receipt_is_never_accepted_without_each_certificate_rule(
 def test_the_level_2_refusal_is_refused(signatures_verified):
     result = evaluate(inputs("refusal"))
     assert result.outcome == REFUSED
-    assert "SIGNING_ROUTE_NOT_ALLOWED" in result.codes
+    assert result.codes == ("ROUTE_NOT_ALLOWED",)
     acceptance = statements("refusal")[1]
     assert acceptance["predicate"]["verificationResult"] == "FAILED"
-    assert acceptance["predicate"][ZTIP + "reasonCodes"] == ["SIGNING_ROUTE_NOT_ALLOWED"]
+    assert acceptance["predicate"][ZTIP + "reasonCodes"] == ["ROUTE_NOT_ALLOWED"]
 
 
 def test_a_level_2_pass_judged_as_another_repository_is_refused(signatures_verified):
@@ -740,7 +754,8 @@ def test_the_documents_explain_the_routes_and_say_every_receipt_names_its_route(
     text = (DOCS / "contract-terms-v1.md").read_text("utf-8")
     for route in SIGNING_ROUTES:
         assert f"`{route}`" in text
-    assert "only when the contract says so" in text
+    assert "absent the contract accepts `plane-witnessed` only" in text
+    assert "accepted only\nwhen the list names them" in text
     assert "every receipt names its route" in (DOCS / "completion-v1.md").read_text("utf-8")
 
 

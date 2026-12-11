@@ -87,8 +87,9 @@ READING_ORDER = (
     ("envelope-shape", "the envelope's shape: a canonical base64 `payload` (RF-2), at least "
      "one signature, no more than `MAX_SIGNATURES` (`RECEIPT_TOO_LARGE`), each `sig` "
      "canonical base64, a `keyid` that is a string", C.ENVELOPE_INVALID, 2),
-    ("bundle-material", "the bundle's verification material: its members, its base64 values "
-     "and its whole numbers (RF-2, RF-13)", C.ENVELOPE_INVALID, 2),
+    ("bundle-material", "the bundle profile: its members at every depth, one signature, one log "
+     "entry or one timestamp, its base64 values, whole numbers and hex, the log entry's body "
+     "and the checkpoint (RF-2, RF-13 to RF-15)", C.ENVELOPE_INVALID, 2),
     ("type-values", "the bundle's `mediaType`, then the envelope's `payloadType`, exactly "
      "(RF-12)", C.ENVELOPE_INVALID, 3),
     ("payload-bytes", "the payload's bytes (RF-9)", C.ENVELOPE_INVALID, 1),
@@ -269,9 +270,9 @@ def _read_line(number: int, raw: bytes) -> Line:
     if shape is not None:
         return refused(2, f"{shape[1]} (RF-2, RF-10)", obj, shape[0])
     if bundle is not None:
-        problem = material_problem(obj.get("verificationMaterial"))
+        problem = bundle_problem(obj)
         if problem is not None:
-            return refused(2, f"is a Sigstore bundle that {problem}", obj)
+            return refused(2, f"is a Sigstore bundle whose {problem}", obj)
     # Stage 3: the type values.
     if bundle is not None and obj.get("mediaType") != SIGSTORE_BUNDLE_MEDIA_TYPE:
         media_type = obj.get("mediaType")
@@ -402,15 +403,14 @@ def non_ascii_name(value: Any) -> str | None:
     return None
 
 
-def read_payload(data: bytes | None) -> tuple[Any, int, str | None, str]:
+def read_payload(data: bytes) -> tuple[Any, int, str | None, str]:
     """Read a payload as one in-toto statement, in RF-9's fixed order. Returns
     ``(statement, stage, code, problem)``: the statement when nothing is wrong, else the
-    first fault's stage, code and why. The order: the bytes (1, ``ENVELOPE_INVALID``),
+    first fault's stage, code and why. ``data`` is the payload's bytes: the envelope's shape
+    check (stage 2) has already refused a payload that is not base64. The order: the bytes (1, ``ENVELOPE_INVALID``),
     strict JSON (1, ``STATEMENT_INVALID``), the member names (1, ``ENVELOPE_INVALID``), a
     JSON object (2, ``STATEMENT_INVALID``), the statement's members (2,
     ``ENVELOPE_INVALID``) and a ``predicateType`` string (2, ``STATEMENT_INVALID``)."""
-    if data is None:
-        return None, 2, C.ENVELOPE_INVALID, "is not base64"
     problem = encoding_problem(data)
     if problem:
         return None, 1, C.ENVELOPE_INVALID, f"{problem}: a payload is UTF-8 JSON (RF-9)"
@@ -479,63 +479,194 @@ def decode_base64(value: Any) -> bytes | None:
     return data or None
 
 
-#: The members of a bundle's verification material, object by object (RF-13): no others
-#: are read. Each entry maps a member to what it holds: the name of an object kind here,
-#: ``("list", kind)`` for a list of them, ``"base64"`` (RF-2), ``"number"`` (a whole
-#: number written as a string of digits) or ``None`` (the library's to read).
-MATERIAL = {
-    "verificationMaterial": {"certificate": "certificate", "tlogEntries": ("list", "entry"),
-                             "timestampVerificationData": "timestamps"},
-    "certificate": {"rawBytes": "base64"},
-    "entry": {"logIndex": "number", "logId": "logId", "kindVersion": "kindVersion",
-              "integratedTime": "number", "inclusionPromise": "promise",
-              "inclusionProof": "proof", "canonicalizedBody": "base64"},
-    "logId": {"keyId": "base64"},
-    "kindVersion": {"kind": None, "version": None},
-    "promise": {"signedEntryTimestamp": "base64"},
-    "proof": {"logIndex": "number", "rootHash": "base64", "treeSize": "number",
-              "hashes": ("list", "base64"), "checkpoint": "checkpoint"},
-    "checkpoint": {"envelope": None},
-    "timestamps": {"rfc3161Timestamps": ("list", "timestamp")},
-    "timestamp": {"signedTimestamp": "base64"},
+#: The bundle profile (receipt-file.md, The bundle profile, RF-13): object by object, each
+#: member and what it holds. Every member is required and no other is allowed. What a member
+#: holds: another object of the profile (its name), ``("one", kind)`` a list of exactly one
+#: such object, ``BASE64`` a value in RF-2's form, ``(BASE64, n)`` one that decodes to n bytes,
+#: ``("hashes", n)`` a list (possibly empty) of those, ``NUMBER`` a whole number written as a
+#: string of digits, ``("exact", text)`` exactly that string, ``BODY`` the log entry's body
+#: (RF-14) and ``NOTE`` the checkpoint (RF-15).
+BASE64, NUMBER, BODY, NOTE = "base64", "number", "body", "note"
+PROFILE = {
+    "log form": {"certificate": "certificate", "tlogEntries": ("one", "entry")},
+    "timestamp form": {"certificate": "certificate", "timestampVerificationData": "timestamps"},
+    "certificate": {"rawBytes": BASE64},
+    "entry": {"logIndex": NUMBER, "logId": "logId", "kindVersion": "kindVersion",
+              "integratedTime": NUMBER, "inclusionPromise": "promise",
+              "inclusionProof": "proof", "canonicalizedBody": BODY},
+    "logId": {"keyId": (BASE64, 32)},
+    "kindVersion": {"kind": ("exact", "dsse"), "version": ("exact", "0.0.1")},
+    "promise": {"signedEntryTimestamp": BASE64},
+    "proof": {"logIndex": NUMBER, "rootHash": (BASE64, 32), "treeSize": NUMBER,
+              "hashes": ("hashes", 32), "checkpoint": "checkpoint"},
+    "checkpoint": {"envelope": NOTE},
+    "timestamps": {"rfc3161Timestamps": ("one", "timestamp")},
+    "timestamp": {"signedTimestamp": BASE64},
+}
+#: The log entry's body (RF-14), in the same terms; ``PEM`` is base64 of one certificate in PEM.
+PEM = "pem"
+BODY_PROFILE = {
+    "body": {"apiVersion": ("exact", "0.0.1"), "kind": ("exact", "dsse"), "spec": "spec"},
+    "spec": {"envelopeHash": "hash", "payloadHash": "hash", "signatures": ("one", "signature")},
+    "hash": {"algorithm": ("exact", "sha256"), "value": "hex"},
+    "signature": {"signature": BASE64, "verifier": PEM},
 }
 _WHOLE_NUMBER = re.compile(r"0|[1-9][0-9]*")
+_HEX_64 = re.compile(r"[0-9a-f]{64}")
+_PEM_BEGIN = b"-----BEGIN CERTIFICATE-----\n"
+_PEM_END = b"-----END CERTIFICATE-----\n"
+_PEM_LINE = re.compile(rb"[A-Za-z0-9+/=]{1,64}")
+#: The em dash that opens a signed note's signature line (U+2014).
+NOTE_DASH = "\u2014 "
 
 
-def _material_value_problem(value: Any, holds: Any, where: str) -> str | None:
-    if holds is None:
+def pem_certificate(data: Any) -> bytes | None:
+    """The DER bytes of one certificate in the PEM form RF-14 allows, or None: the BEGIN
+    line, base64 (RF-2's form) in lines of 64 characters (the last one 64 or fewer), the END
+    line, every line ending in one LF, and nothing else."""
+    if not isinstance(data, bytes) or not data.startswith(_PEM_BEGIN) \
+            or not data.endswith(_PEM_END):
         return None
-    if holds == "base64":
-        return None if decode_base64(value) is not None else (
-            f"{where} is not non-empty, padded, canonical standard base64 (RF-2)")
-    if holds == "number":
-        return None if isinstance(value, str) and _WHOLE_NUMBER.fullmatch(value) else (
-            f"{where} is not a whole number written as a string of digits (RF-13)")
-    if isinstance(holds, tuple):
-        if not isinstance(value, list):
-            return None   # another JSON type: the library's to refuse
-        for index, item in enumerate(value):
-            problem = _material_value_problem(item, holds[1], f"{where}[{index}]")
-            if problem:
-                return problem
+    middle = data[len(_PEM_BEGIN):len(data) - len(_PEM_END)]
+    lines = middle.split(b"\n")
+    if len(lines) < 2 or lines[-1] != b"":
         return None
-    return material_problem(value, holds, where)
+    lines = lines[:-1]
+    if any(len(line) != 64 for line in lines[:-1]) \
+            or not all(_PEM_LINE.fullmatch(line) for line in lines):
+        return None
+    return decode_base64(b"".join(lines).decode("ascii"))
 
 
-def material_problem(value: Any, kind: str = "verificationMaterial",
-                     where: str = "verificationMaterial") -> str | None:
-    """Why a bundle's verification material is not as RF-2 and RF-13 require, or None: a
-    member outside its object's own, a base64 value in another form than RF-2's, or a whole
-    number that is not a string of digits. An object of another JSON type, or a missing
-    member, is the Sigstore library's to refuse."""
-    if not isinstance(value, dict) or not isinstance(kind, str):
+def canonical_body(body: dict) -> bytes:
+    """The canonical form of a log entry body that is in its profile (RFC 8785: members
+    sorted by name, no white space; its values hold no character JSON would escape)."""
+    return json.dumps(body, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False).encode("utf-8")
+
+
+def body_problem(data: bytes | None, where: str) -> str | None:
+    """Why the decoded ``canonicalizedBody`` is not as RF-14 requires, or None."""
+    try:
+        body = jsonio.loads(data)
+    except jsonio.JSONFormatError as exc:
+        return f"{where} is not one strict JSON object: {exc} (RF-14)"
+    problem = _profile_problem(body, "body", where, BODY_PROFILE)
+    if problem:
+        return problem
+    if canonical_body(body) != data:
+        return f"{where} is not exactly its canonical form (RF-14)"
+    return None
+
+
+def note_problem(note: Any, where: str) -> str | None:
+    """Why a checkpoint's signed note is not as RF-15 requires, or None: the origin, the tree
+    size, the root hash, an empty line and one signature line, each ending in one LF."""
+    if not isinstance(note, str) or not note.endswith("\n"):
+        return f"{where} is not a signed note ending in a line end (RF-15)"
+    lines = note[:-1].split("\n")
+    if len(lines) != 5:
+        return (f"{where} has {len(lines)} lines; a checkpoint has three lines of note, an "
+                "empty line and one signature line (RF-15)")
+    origin, size, root, empty, signature = lines
+    if not origin or not all(" " <= c <= "~" for c in origin):
+        return f"{where} has an origin line outside 0x20 to 0x7E (RF-15)"
+    if not _WHOLE_NUMBER.fullmatch(size) or not size.isascii():
+        return f"{where} has a tree size that is not a whole number (RF-15)"
+    found = decode_base64(root)
+    if found is None or len(found) != 32:
+        return f"{where} has a root hash that is not base64 of 32 bytes (RF-15)"
+    if empty != "":
+        return f"{where} has no empty line before its signature line (RF-15)"
+    if not signature.startswith(NOTE_DASH):
+        return f"{where} has a signature line that does not open with the em dash (RF-15)"
+    name, space, value = signature[len(NOTE_DASH):].partition(" ")
+    if not name or not space or not all("!" <= c <= "~" and c != "+" for c in name):
+        return f"{where} has a signature line without a key name (RF-15)"
+    found = decode_base64(value)
+    if found is None or len(found) <= 4:
+        return (f"{where} has a signature line whose signature is not base64 of a key hint "
+                "and a signature (RF-15)")
+    return None
+
+
+def _value_problem(value: Any, holds: Any, where: str, profile: dict) -> str | None:
+    """Why ``value`` is not what ``holds`` says (see :data:`PROFILE`), or None."""
+    if isinstance(holds, str) and holds in profile:
+        return _profile_problem(value, holds, where, profile)
+    if holds == BASE64 or (isinstance(holds, tuple) and holds[0] == BASE64):
+        data = decode_base64(value)
+        if data is None:
+            return f"{where} is not non-empty, padded, canonical standard base64 (RF-2)"
+        if isinstance(holds, tuple) and len(data) != holds[1]:
+            return f"{where} is not base64 of {holds[1]} bytes (RF-13)"
         return None
-    allowed = MATERIAL[kind]
-    for name, item in value.items():
-        if not member(name, allowed):
-            return (f"has {where} with the member {_show(name)}, which is not one of "
-                    + ", ".join(allowed) + " (RF-13)")
-        problem = _material_value_problem(item, allowed[name], f"{where}.{name}")
+    if holds == NUMBER:
+        if isinstance(value, str) and _WHOLE_NUMBER.fullmatch(value) and value.isascii():
+            return None
+        return f"{where} is not a whole number written as a string of digits (RF-13)"
+    if holds == "hex":
+        if isinstance(value, str) and _HEX_64.fullmatch(value) and value.isascii():
+            return None
+        return f"{where} is not 64 lower-case hex characters (RF-14)"
+    if holds == BODY:
+        problem = _value_problem(value, BASE64, where, profile)
+        return problem or body_problem(decode_base64(value), where)
+    if holds == PEM:
+        problem = _value_problem(value, BASE64, where, profile)
+        if problem:
+            return problem
+        if pem_certificate(decode_base64(value)) is None:
+            return f"{where} is not one certificate in PEM with LF line ends (RF-14)"
+        return None
+    if holds == NOTE:
+        return note_problem(value, where)
+    kind, detail = holds
+    if kind == "exact":
+        return None if value == detail else f"{where} is not exactly {detail} (RF-13, RF-14)"
+    if not isinstance(value, list):
+        return f"{where} is not a list (RF-13)"
+    if kind == "one" and len(value) != 1:
+        return f"{where} holds {len(value)} items, not exactly one (RF-13)"
+    for index, item in enumerate(value):
+        problem = _value_problem(item, (BASE64, detail) if kind == "hashes" else detail,
+                                 f"{where}[{index}]", profile)
         if problem:
             return problem
     return None
+
+
+def _profile_problem(value: Any, kind: str, where: str, profile: dict) -> str | None:
+    """Why ``value`` is not an object of the profile's ``kind``, or None: exactly its
+    members, each present, each holding what the profile says."""
+    if not isinstance(value, dict):
+        return f"{where} is not an object (RF-13)"
+    allowed = profile[kind]
+    for name in value:
+        if not member(name, allowed):
+            return (f"{where} has the member {_show(name)}, which is not one of "
+                    + ", ".join(allowed) + " (RF-13)")
+    for name, holds in allowed.items():
+        if not member(name, value):
+            return f"{where} has no {name} member (RF-13)"
+        problem = _value_problem(value[name], holds, f"{where}.{name}", profile)
+        if problem:
+            return problem
+    return None
+
+
+def bundle_problem(bundle: dict) -> str | None:
+    """Why a Sigstore bundle is not in the bundle profile (RF-13 to RF-15), or None: its
+    envelope has exactly one signature entry, and its verification material is the log
+    form or the timestamp form exactly, every value in its form. Checked at stage 2, before
+    any library reads the bundle."""
+    if not isinstance(bundle.get("mediaType"), str):
+        return "mediaType is not a string (RF-13)"
+    signatures = bundle["dsseEnvelope"].get("signatures")
+    if isinstance(signatures, list) and len(signatures) != 1:
+        return (f"has {len(signatures)} signature entries on its envelope; a bundle's "
+                "envelope has exactly one (RF-13)")
+    material = bundle.get("verificationMaterial")
+    form = "log form" if isinstance(material, dict) and "tlogEntries" in material \
+        else "timestamp form"
+    return _profile_problem(material, form, "verificationMaterial", PROFILE)

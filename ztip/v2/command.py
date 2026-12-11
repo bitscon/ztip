@@ -50,6 +50,7 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from .certificates import trusted_root_problem
 from .display import show
 from .limits import (
     MAX_REVOCATION_AGE_DAYS,
@@ -288,6 +289,10 @@ def gather(args: argparse.Namespace) -> dict:
     if args.sigstore_root:
         roots[ROUTE_PUBLIC_GOOD] = _read(args.sigstore_root, MAX_TRUSTED_ROOT_BYTES,
                                          "Sigstore trusted root")
+        problem = trusted_root_problem(roots[ROUTE_PUBLIC_GOOD])
+        if problem:
+            raise BadInput(f"the Sigstore trusted root {args.sigstore_root!r} is not in the "
+                           f"form the verifier reads (VF-5): {problem}")
     try:
         anchors = TrustAnchors(plane_key=plane_key, witness_key=witness_key,
                                sigstore_roots=roots)

@@ -79,6 +79,7 @@ from .statements import (
     COMPLETION_PREDICATE,
     CURRENT_CONTRACT_EXTENSION,
     DEFAULT_REQUIRED_LEVEL,
+    DEFAULT_SIGNING_ROUTES,
     EARLY_WARNING,
     GATE_KEY_PREDICATE,
     GITHUB_TOKEN_ISSUER,
@@ -1774,11 +1775,12 @@ def r30_signing_route(completion: Any, *, certificate: CertificateIdentity | Non
 
     Routes: ``github`` and ``public-good`` sign with a certificate
     (``oidc-certificate`` binding); ``plane-witnessed`` with the plane's witness
-    key (``plane-witnessed`` binding). A contract that names a route allows only
-    that one; a contract that names none allows ``github`` and
-    ``plane-witnessed``. ``public-good`` publishes the repository's name, branch
-    names and commit ids in a public log forever, so it is allowed only when the
-    contract says so in words. Holds trivially below level 2.
+    key (``plane-witnessed`` binding). A route that disagrees with the binding or
+    with the trust root that verified the identity is ``SIGNING_ROUTE_NOT_ALLOWED``.
+    The licensee chooses the routes a contract accepts (``level2.allowedSigningRoutes``;
+    plane-witnessed alone when absent); a route it does not list is
+    ``ROUTE_NOT_ALLOWED``. Both are reported when both hold. Holds trivially below
+    level 2.
     """
     rule = "R30"
     if not _level_2(completion):
@@ -1791,23 +1793,24 @@ def r30_signing_route(completion: Any, *, certificate: CertificateIdentity | Non
     problems = []
     if BINDING_OF_ROUTE[route] != btype:
         problems.append(f"route {route} does not sign with a {_safe(btype)} binding")
-    if not isinstance(certificate, CertificateIdentity):
-        if problems:
-            return _refuse(rule, [C.SIGNING_ROUTE_NOT_ALLOWED], "; ".join(problems))
-        return _no_certificate(rule, C.SIGNING_ROUTE_NOT_ALLOWED)
-    if certificate.route != route:
+    if isinstance(certificate, CertificateIdentity) and certificate.route != route:
         problems.append(f"the identity was verified on route {_safe(certificate.route)}, "
                         f"not {route}")
+    codes = [C.SIGNING_ROUTE_NOT_ALLOWED] if problems else []
     terms = _named_terms(completion, contracts)
     if terms is not None:
-        if terms.level2 is None:
-            problems.append("the named contract allows no level-2 route")
-        elif route not in terms.level2.allowed_routes:
-            problems.append(f"the contract does not allow route {route}"
-                            + (": public-good only when the contract says so"
-                               if route == "public-good" else ""))
+        # A contract without level2.allowedSigningRoutes (or without a level2 block)
+        # accepts plane-witnessed alone.
+        listed = terms.level2.signing_routes if terms.level2 is not None else None
+        if route not in (listed if listed is not None else DEFAULT_SIGNING_ROUTES):
+            problems.append(f"the contract does not list route {route} in "
+                            "level2.allowedSigningRoutes"
+                            + (" (absent: plane-witnessed only)" if listed is None else ""))
+            codes.append(C.ROUTE_NOT_ALLOWED)
     if problems:
-        return _refuse(rule, [C.SIGNING_ROUTE_NOT_ALLOWED], "; ".join(problems))
+        return _refuse(rule, codes, "; ".join(problems))
+    if not isinstance(certificate, CertificateIdentity):
+        return _no_certificate(rule, C.SIGNING_ROUTE_NOT_ALLOWED)
     if terms is None:
         return _not_checked(rule, "the named contract's text is not in hand")
     return _ok(rule, f"route {route} named, and allowed by the contract")
@@ -1907,7 +1910,7 @@ RULES: tuple[Rule, ...] = (
     Rule("R27", (C.RUNNER_NOT_HOSTED,), r27_runner),
     Rule("R28", (C.TRIGGER_NOT_ALLOWED,), r28_trigger),
     Rule("R29", (C.RUN_MISMATCH, C.SUBJECT_MISMATCH), r29_run),
-    Rule("R30", (C.SIGNING_ROUTE_NOT_ALLOWED,), r30_signing_route),
+    Rule("R30", (C.SIGNING_ROUTE_NOT_ALLOWED, C.ROUTE_NOT_ALLOWED), r30_signing_route),
     Rule("R31", (C.WITNESS_MISMATCH,), r31_witness),
 )
 

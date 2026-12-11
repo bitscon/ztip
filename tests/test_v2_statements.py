@@ -145,7 +145,8 @@ def test_the_worked_examples_say_what_the_design_says():
         {"digest": {"gitTree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d"}}]
     assert passed["predicate"]["result"] == "PASSED"
     assert passed["predicate"]["reasonCodes"] == []
-    assert passed["predicate"]["assurance"] == {"level": "level-1", "cleanCopy": True}
+    assert passed["predicate"]["assurance"] == {"level": "level-1", "cleanCopy": True,
+                                                   "checkCopy": "per-check"}
     assert refused["subject"] == [
         {"digest": {"gitTree": "5c30a8704c24ff843918d5405d7c3bf0c1d0818e"}}]
     assert refused["predicate"]["result"] == "FAILED"

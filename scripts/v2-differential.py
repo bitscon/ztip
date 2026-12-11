@@ -82,6 +82,11 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
             path = work / f"{route}-{number}.intoto.jsonl"
             path.write_bytes(W.receipt(case["case"]))
             argv = [str(path)] + text_args(vector, VECTORS)[1:] + ["--json"]
+            root = case["case"].get("_root")
+            if root is not None:   # judged with this trusted root instead of the vector's
+                root_path = work / f"{route}-{number}.root.json"
+                root_path.write_bytes(root)
+                argv[argv.index("--sigstore-root") + 1] = str(root_path)
             planned.append((case["id"], argv))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         theirs = list(pool.map(lambda item: other(checker, item[1]), planned))

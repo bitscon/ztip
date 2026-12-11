@@ -73,7 +73,7 @@ failed on every proof of every mutant.
 |---|---|---|---|
 | a member name given twice in one object is kept (the last one wins) | `keep-duplicate-members` | `settled-member-duplicate-*` | `RF-3` |
 | member names that are equal when ASCII letter case is ignored are kept side by side | `no-case-folding` | `settled-member-case-folded-in-payload-*` | `RF-4` |
-| nesting one level past the limit is read | `depth-limit-65` | `settled-depth-one-past-in-bundle-*` | `RF-6` |
+| nesting one level past the limit is read | `depth-limit-65` | `settled-stage-depth-and-payload-object-*` | `RF-6` |
 | only the first signature entry of a line is tried | `first-signature-only` | `settled-second-signature-*` | `RF-7` |
 | only the last signature entry of a line is tried | `last-signature-only` | `settled-first-signature-*` | `RF-7` |
 | the text report shows values as they came | `unescaped-display` | `settled-hostile-display-*` | `VF-1` |
@@ -102,7 +102,7 @@ failed on every proof of every mutant.
 | member names holding DEL are read | `names-allow-del` | `settled-non-ascii-name-control-del-*` | `RF-9` |
 | the encoding check lets UTF-8-encoded surrogates through | `utf8-surrogatepass` | `settled-encoding-surrogate-in-payload-*` | `RF-9` |
 | member names inside a bundle's verificationMaterial are not checked | `verification-material-names-free` | `settled-stage-material-name-and-payload-object-*` | `RF-9` |
-| the verdict reports the codes of every stage, not only the first that refused | `stage-order-off` | `settled-certificate-two-uris-*`, `settled-base64-unpadded-*` | `AR-12` |
+| the verdict reports the codes of every stage, not only the first that refused | `stage-order-off` | `settled-stage-payload-type-and-array-*`, `settled-base64-unpadded-*` | `AR-12` |
 | COMPLETION_FAILED and a FAILED acceptance's codes are added whatever stage refused first | `verdict-codes-always` | `settled-completion-failed-own-code-*` | `AR-3`, `AR-12` |
 | a completion whose enrollment line is missing is refused by R2 (stage 5) instead of by the bindings (stage 6) | `r2-missing-enrollment-refuses` | `sweep-enrollment-line-missing-*` | `AR-12` |
 | member names are compared with Unicode case folding, not ASCII letter case only | `rf4-unicode-fold` | `settled-member-kelvin-in-payload-*`, `settled-member-sharp-s-in-payload-*` | `RF-4` |
@@ -125,12 +125,42 @@ failed on every proof of every mutant.
 | a line over its byte cap is a stage 2 fault, not stage 1 | `oversize-stage-2` | `settled-stage-long-line-and-payload-object-*` | `AR-12` |
 | a bundle's mediaType is read as the v0.3 type when it only begins with it | `media-type-prefix` | `settled-media-type-suffix-*` | `RF-12` |
 | the ASCII letter-case fold leaves out Z | `ascii-fold-misses-z` | `settled-member-case-folded-z-*` | `RF-4` |
-| the base64 values of a bundle's verification material are not checked before the library reads them | `bundle-base64-unchecked` | `settled-bundle-base64-raw-bytes-space-*`, `settled-bundle-base64-hash-pad-bits-*` | `RF-2` |
-| any member name is read in a bundle's verification material | `material-members-free` | `settled-bundle-member-snake-case-*` | `RF-13` |
+| the base64 values of a bundle's verification material are read leniently before the library reads them | `bundle-base64-unchecked` | `settled-bundle-base64-raw-bytes-space-*`, `settled-bundle-base64-hash-pad-bits-*` | `RF-2` |
+| any member name is read in a bundle's verification material and its log entry's body | `material-members-free` | `settled-bundle-member-unknown-*` | `RF-13` |
 | a whole number of a log entry is read in any form | `bundle-numbers-free` | `settled-bundle-number-leading-zero-*` | `RF-13` |
-| a log entry's kindVersion is not checked: it is taken from the entry's body | `kind-version-unchecked` | `settled-bundle-kind-version-empty-*`, `settled-bundle-kind-version-other-version-*` | `VF-4` |
+| the exact values of a bundle's verification material (its log entry's kindVersion) are not checked | `kind-version-unchecked` | `settled-bundle-kind-version-other-version-*`, `settled-bundle-kind-version-kind-upper-case-*` | `RF-13` |
 | a plane id in another form than the documents give is used as given | `plane-id-unchecked` | `settled-plane-id-upper-case-*` | `CF-2`, `CF-3` |
 | a zero written with a minus sign is read as zero | `negative-zero-read` | `settled-negative-zero-*` | `RF-5` |
+| a payloadType other than the one read is a stage 2 fault, not stage 3 | `payload-type-stage-2` | `settled-stage-payload-type-and-array-*` | `AR-12`, `RF-12` |
+| a bundle's mediaType other than v0.3 is a stage 2 fault, not stage 3 | `media-type-stage-2` | `settled-stage-media-type-and-array-*` | `AR-12`, `RF-12` |
+| a payload's bytes outside UTF-8 are a stage 2 fault, not stage 1 | `payload-bytes-stage-2` | `settled-stage-payload-bom-and-array-*` | `AR-12`, `RF-9` |
+| a payload's member name outside printable ASCII is a stage 2 fault, not stage 1 | `payload-name-stage-2` | `settled-stage-payload-name-and-array-*` | `AR-12`, `RF-9` |
+| a line's bytes outside UTF-8 are a stage 2 fault, not stage 1 | `line-bytes-stage-2` | `settled-stage-line-bytes-and-array-*` | `AR-12`, `RF-9` |
+| a line that is not strict JSON is a stage 2 fault, not stage 1 | `line-json-stage-2` | `settled-stage-line-json-and-array-*` | `AR-12`, `RF-3` |
+| a statement's member outside its own is a stage 3 fault, not stage 2 | `statement-members-stage-3` | `settled-stage-statement-member-and-array-*` | `AR-12`, `RF-10` |
+| a statement without a predicateType string is a stage 3 fault, not stage 2 | `predicate-type-string-stage-3` | `settled-stage-no-predicate-type-and-payload-type-*` | `AR-12`, `RF-12` |
+| a log entry's signedEntryTimestamp is not checked as base64 | `signed-entry-timestamp-free` | `settled-bundle-base64-promise-space-*` | `RF-2` |
+| a signed timestamp's signedTimestamp is not checked as base64 | `signed-timestamp-free` | `settled-bundle-github-signed-timestamp-url-safe-*` | `RF-2` |
+| only the first item of a list of the bundle profile is checked | `first-item-only` | `settled-bundle-base64-second-hash-*` | `RF-2` |
+| a bundle may hold more than one log entry | `second-log-entry-read` | `settled-bundle-profile-second-log-entry-*` | `RF-13` |
+| a bundle's envelope may hold more than one signature entry | `second-signature-read` | `settled-bundle-profile-second-signature-*` | `RF-13` |
+| a signed timestamp beside a log entry in a bundle's verification material is ignored | `timestamp-beside-log-entry` | `settled-bundle-profile-timestamp-beside-log-entry-*` | `RF-13` |
+| a hash value of the log entry's body is read in upper case too | `hex-any-case` | `settled-bundle-body-payload-hash-upper-case-*` | `RF-14` |
+| the body's certificate in PEM is read with CR LF line ends | `pem-crlf-read` | `settled-bundle-body-verifier-crlf-*` | `RF-14` |
+| the log entry's body is not held to its canonical form | `body-canonical-free` | `settled-bundle-body-not-canonical-*`, `settled-bundle-body-escaped-slash-*` | `RF-14` |
+| a checkpoint's extension lines and its second signature line are skipped, not refused | `checkpoint-extra-lines-free` | `settled-bundle-checkpoint-extension-line-*`, `settled-bundle-checkpoint-second-signature-*` | `RF-15` |
+| a checkpoint's signature line may open with an ASCII dash | `checkpoint-any-dash` | `settled-bundle-checkpoint-ascii-dash-*` | `RF-15` |
+| the certificate's identity is not held to the one URI form | `identity-free` | `settled-certificate-identity-space-*`, `settled-certificate-identity-before-scheme-*`, `settled-certificate-identity-nul-github-*` | `VF-8` |
+| a Sigstore trusted root outside its profile is handed to the library | `trust-root-free` | `settled-trust-root-snake-case-*`, `settled-trust-root-log-twice-*` | `VF-5` |
+| a trusted root's authorities and keys are used outside their validity windows | `retired-root-entries-used` | `settled-trust-root-retired-authority-*`, `settled-trust-root-retired-log-key-*` | `VF-6` |
+| a key file with a second block or other text after its block is read | `key-file-extra-read` | `settled-key-file-two-blocks-*`, `settled-key-file-text-after-*` | `VF-7` |
+| a signing route the contract does not list is not refused | `route-not-allowed-unchecked` | `refuse-route-not-allowed-*`, `settled-route-unlisted-public-good-*` | `R30` |
+| a contract that lists no signing routes allows every route | `default-routes-all` | `settled-route-default-public-good-*` | `R30` |
+| a plane id with white space around it is trimmed and used | `plane-id-trimmed` | `settled-plane-id-trailing-space-*` | `CF-2`, `CF-3` |
+| a zero written with a minus sign is refused only as an integer | `negative-zero-integer-only` | `settled-negative-zero-float-*` | `RF-5` |
+| cleanCopy true is read beside checkCopy per-run | `check-copy-free` | `settled-check-copy-per-run-clean-*` | `R0` |
+| the log entry's body is read with a lenient JSON reader and not held to its canonical form | `body-json-lenient` | `settled-bundle-body-duplicate-kind-*` | `RF-14` |
+| the gate's newer failure reasons are not in the completion's enum | `gate-codes-unknown` | `settled-completion-failed-leftovers-remain-*` | `R0` |
 <!-- end of generated: mutant table -->
 
 ### What a pass shows, identifier by identifier
@@ -156,8 +186,8 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `AR-11` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `partial-turns-pass-into-partial` |
 | `AR-8` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `revocation-only-incomplete` |
 | `AR-9` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `unverified-certificate-partial` |
-| `AR-12` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-stage-order) | vectors | mutants `bundle-binding-stage-4`, `envelope-shape-stage-3`, `framing-stage-2`, `name-stage-2`, `not-object-stage-1`, `oversize-stage-2`, `predicate-type-stage-2`, `r19-stage-6`, `r2-missing-enrollment-refuses`, `r2-stage-6`, `r3-stage-4`, `r5-judges-schema-invalid`, `r6-stage-6`, `stage-order-off`, `verdict-codes-always` |
-| `R0` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R0-off` |
+| `AR-12` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-stage-order) | vectors | mutants `bundle-binding-stage-4`, `envelope-shape-stage-3`, `framing-stage-2`, `line-bytes-stage-2`, `line-json-stage-2`, `media-type-stage-2`, `name-stage-2`, `not-object-stage-1`, `oversize-stage-2`, `payload-bytes-stage-2`, `payload-name-stage-2`, `payload-type-stage-2`, `predicate-type-stage-2`, `predicate-type-string-stage-3`, `r19-stage-6`, `r2-missing-enrollment-refuses`, `r2-stage-6`, `r3-stage-4`, `r5-judges-schema-invalid`, `r6-stage-6`, `stage-order-off`, `statement-members-stage-3`, `verdict-codes-always` |
+| `R0` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `check-copy-free`, `gate-codes-unknown`, `rule-R0-off` |
 | `R1` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R1-off` |
 | `R2` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R2-off` |
 | `R3` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R3-off` |
@@ -188,12 +218,12 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `R27` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R27-off` |
 | `R28` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R28-off` |
 | `R29` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R29-off` |
-| `R30` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R30-off` |
+| `R30` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `default-routes-all`, `route-not-allowed-unchecked`, `rule-R30-off` |
 | `R31` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R31-off` |
 | `AR-10` | [acceptance-rules.md](docs/v2/acceptance-rules.md#which-contract-version-a-rule-reads) | vectors | mutants `current-contract-last-listed` |
 | `CF-1` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `contract-flag-once` |
-| `CF-2` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `json-codes-renamed`, `plane-id-unchecked` |
-| `CF-3` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `accepted-exits-3`, `plane-id-unchecked` |
+| `CF-2` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `json-codes-renamed`, `plane-id-trimmed`, `plane-id-unchecked` |
+| `CF-3` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `accepted-exits-3`, `plane-id-trimmed`, `plane-id-unchecked` |
 | `CF-4` | [conformance.md](docs/v2/conformance.md#roles-other-than-the-verifier) | harness | cases `plane:accept-early-warning-sha256`, `plane:accept-level-1-sha1`, `plane:current-contract-sha1`, `plane:enroll-bad-proof`, `plane:enroll-mixed-order`, `plane:enroll-no-proof`, `plane:enroll-non-canonical`, `plane:enroll-small-order`, `plane:enroll-valid`, `plane:key-revoked-sha1`, `plane:nonce-expired-sha1`, `plane:nonce-twice-sha1`, `plane:refuse-completion-failed-sha1`, `plane:refuse-level-overclaimed-sha1` |
 | `CF-5` | [conformance.md](docs/v2/conformance.md#roles-other-than-the-verifier) | harness | cases `issuer:refuse-definition-from-tree-sha1`, `issuer:refuse-not-clean-copy-sha1`, `issuer:refuse-over-ceiling-sha1`, `issuer:sign-early-warning-sha256`, `issuer:sign-failed-check-sha1`, `issuer:sign-level-1-sha1` |
 | `GK-1` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-non-canonical`, `plane:enroll-small-order` |
@@ -202,22 +232,28 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `GK-4` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-bad-proof`, `plane:enroll-no-proof` |
 | `GK-5` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | not testable | a mixed-order key cannot be told from an honest one by any table, and the statement binds only a verifier whose library tests subgroup membership |
 | `RF-1` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `line-digest-of-rewritten-line` |
-| `RF-12` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `media-type-folded`, `media-type-prefix`, `predicate-type-ascii-case`, `predicate-type-folded`, `predicate-type-http-scheme`, `predicate-type-trailing-slash`, `predicate-type-trimmed`, `unknown-line-ignored` |
-| `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `bundle-any-binding`, `bundle-any-kind`, `extra-carrier-members-allowed`, `extra-statement-members-allowed`, `no-carrier-line-ignored` |
+| `RF-12` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `media-type-folded`, `media-type-prefix`, `media-type-stage-2`, `payload-type-stage-2`, `predicate-type-ascii-case`, `predicate-type-folded`, `predicate-type-http-scheme`, `predicate-type-string-stage-3`, `predicate-type-trailing-slash`, `predicate-type-trimmed`, `unknown-line-ignored` |
+| `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `bundle-any-binding`, `bundle-any-kind`, `extra-carrier-members-allowed`, `extra-statement-members-allowed`, `no-carrier-line-ignored`, `statement-members-stage-3` |
 | `RF-11` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `every-rule-runs-without-one-reading`, `no-completion-not-a-kind-problem` |
-| `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#encoding-and-member-names) | vectors | mutants `encoding-check-off`, `names-allow-controls`, `names-allow-del`, `names-checked-top-level-only`, `non-ascii-names-read`, `utf8-surrogatepass`, `verification-material-names-free` |
-| `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `base64-padding-optional`, `bundle-base64-unchecked`, `url-safe-base64-read` |
-| `RF-13` | [receipt-file.md](docs/v2/receipt-file.md#the-bundles-verification-material) | vectors | mutants `bundle-numbers-free`, `material-members-free` |
-| `RF-3` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `keep-duplicate-members` |
+| `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#encoding-and-member-names) | vectors | mutants `encoding-check-off`, `line-bytes-stage-2`, `names-allow-controls`, `names-allow-del`, `names-checked-top-level-only`, `non-ascii-names-read`, `payload-bytes-stage-2`, `payload-name-stage-2`, `utf8-surrogatepass`, `verification-material-names-free` |
+| `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `base64-padding-optional`, `bundle-base64-unchecked`, `first-item-only`, `signed-entry-timestamp-free`, `signed-timestamp-free`, `url-safe-base64-read` |
+| `RF-13` | [receipt-file.md](docs/v2/receipt-file.md#the-bundle-profile) | vectors | mutants `bundle-numbers-free`, `kind-version-unchecked`, `material-members-free`, `second-log-entry-read`, `second-signature-read`, `timestamp-beside-log-entry` |
+| `RF-14` | [receipt-file.md](docs/v2/receipt-file.md#the-log-entrys-body) | vectors | mutants `body-canonical-free`, `body-json-lenient`, `hex-any-case`, `pem-crlf-read` |
+| `RF-15` | [receipt-file.md](docs/v2/receipt-file.md#the-checkpoint) | vectors | mutants `checkpoint-any-dash`, `checkpoint-extra-lines-free` |
+| `RF-3` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `keep-duplicate-members`, `line-json-stage-2` |
 | `RF-4` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `ascii-fold-misses-z`, `no-case-folding`, `rf4-unicode-fold` |
-| `RF-5` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `negative-zero-read`, `non-finite-numbers-read` |
+| `RF-5` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `negative-zero-integer-only`, `negative-zero-read`, `non-finite-numbers-read` |
 | `RF-6` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `depth-limit-65` |
 | `RF-7` | [receipt-file.md](docs/v2/receipt-file.md#signatures) | vectors | mutants `first-signature-only`, `last-signature-only` |
 | `RF-8` | [receipt-file.md](docs/v2/receipt-file.md#known-limits-with-common-tools) | vectors | mutants `rule-R5-off` |
+| `VF-7` | [verifier.md](docs/v2/verifier.md#inputs) | vectors | mutants `key-file-extra-read` |
 | `VF-1` | [verifier.md](docs/v2/verifier.md#output) | vectors | mutants `unescaped-display` |
 | `VF-2` | [verifier.md](docs/v2/verifier.md#exit-codes) | vectors | mutants `exit-zero-on-refused` |
 | `VF-3` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | not testable | every payload has one base64 form (RF-2), checked before the Sigstore library reads the bundle, so the payload the library verifies is always the one the rules read: no receipt tells a verifier that compares them from one that does not |
-| `VF-4` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | vectors | mutants `kind-version-unchecked` |
+| `VF-8` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | vectors | mutants `identity-free` |
+| `VF-4` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | not testable | the Sigstore library the reference uses refuses every bundle that is not about its envelope with the same code (SIGNATURE_INVALID) after the verifier's own check, so no receipt tells the reference without the check from the reference with it; the vectors settled-bundle-about-* hold every checker to it, and the check makes a checker on a library that compares only the payload hash give the same verdict (the differential sweep shows it) |
+| `VF-5` | [verifier.md](docs/v2/verifier.md#the-sigstore-trusted-root) | vectors | mutants `trust-root-free` |
+| `VF-6` | [verifier.md](docs/v2/verifier.md#the-sigstore-trusted-root) | vectors | mutants `retired-root-entries-used` |
 <!-- end of generated: identifier list -->
 
 ### Which vectors are normative

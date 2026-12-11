@@ -35,6 +35,9 @@
       "merge_group"
     ],
     "runnerEnvironment": "github-hosted",
-    "signingRoute": "public-good"
+    "allowedSigningRoutes": [
+      "github",
+      "plane-witnessed"
+    ]
   }
 }

@@ -240,9 +240,6 @@ REVIEWED = {
         "a JSON object member name from the json module: always a str",
     ("jsonio.py", "_pairs", "folded.add(ascii_fold(key))"):
         "a JSON object member name, ASCII letters folded: always a str",
-    ("model.py", "Level2Terms.allowed_routes", "{self.signing_route}"):
-        "_level2_terms, the one place that builds the terms, refuses a signingRoute "
-        "that is not a string; None returns before this line",
     ("keys.py", "is_unsafe_key", "bytes(raw) in UNSAFE_KEYS"):
         "raw is checked to be bytes in the same expression",
     ("model.py", "ContractTerms.level2_tightenings", "(uri, d) not in allowed"):
@@ -299,6 +296,16 @@ REVIEWED = {
     ("schema.py", "_errors", "name not in value"): "a member name the package's schema requires",
     ("schema.py", "_errors", "name in properties"): "a JSON object member name: always a str",
     ("schema.py", "_errors", "properties[name]"): "a JSON object member name: always a str",
+    ("certificates.py", "_root_object_problem", "TRUSTED_ROOT[kind]"):
+        "a kind of the package's own trusted root profile",
+    ("certificates.py", "_root_object_problem", "bare not in value"):
+        "a member name of the package's own trusted root profile",
+    ("certificates.py", "_root_object_problem", "value[bare]"):
+        "a member name of the package's own trusted root profile",
+    ("receipt.py", "_profile_problem", "profile[kind]"):
+        "a kind of the package's own bundle profile",
+    ("receipt.py", "pem_certificate", "lines[-1]"):
+        "the last item of a list split from bytes: a split list is never empty",
     ("verdict.py", "evaluate", "_APPLY[rule.id]"): OWN,
     ("verdict.py", "_at_stage", "R.RULE_STAGE[result.rule]"): "a rule id of the package",
     ("verdict.py", "_at_stage", "R.STAGES[first]"): "a stage number of the package's own faults",

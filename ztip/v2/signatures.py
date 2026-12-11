@@ -82,6 +82,9 @@ def load_public_key(data: bytes) -> bytes:
         raise KeyFormatError(f"a key file is at most {MAX_KEY_FILE_BYTES} bytes")
     text = data.strip()
     if text.startswith(b"-----BEGIN PUBLIC KEY-----"):
+        if text.count(b"-----BEGIN") != 1 or not text.endswith(b"-----END PUBLIC KEY-----"):
+            raise KeyFormatError("a key file holds exactly one PEM PUBLIC KEY block and "
+                                 "nothing else but white space (VF-7)")
         try:
             key = serialization.load_pem_public_key(text)
         except Exception as exc:   # any library error (an unsupported algorithm too)

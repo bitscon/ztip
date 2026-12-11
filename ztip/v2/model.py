@@ -42,7 +42,8 @@ KNOWN_CONTRACT_KEYS = frozenset({
     "level2",
 })
 KNOWN_REPOSITORY_KEYS = frozenset({"name", "uri", "id", "ownerId"})
-KNOWN_LEVEL2_KEYS = frozenset({"signers", "triggers", "runnerEnvironment", "signingRoute"})
+KNOWN_LEVEL2_KEYS = frozenset({"signers", "triggers", "runnerEnvironment",
+                               "allowedSigningRoutes"})
 KNOWN_SIGNER_KEYS = frozenset({"uri", "digests"})
 KNOWN_CHECK_KEYS = frozenset({"id", "definition"})
 KNOWN_DEFINITION_KEYS = frozenset({"sha256"})
@@ -71,20 +72,20 @@ class Level2Terms:
     commit ids of that workflow the operator approved. ``triggers`` are the events
     a run may be triggered by (all four of ``LEVEL2_TRIGGERS`` when the contract
     does not narrow them). ``runner_environment`` is always ``github-hosted``.
-    ``signing_route`` is the route the contract names, or ``None``: then GitHub's
-    own instance or plane-witnessed, never public-good.
+    ``signing_routes`` are the routes the contract lists in
+    ``allowedSigningRoutes``, or ``None`` when it lists none: then plane-witnessed only.
     """
 
     signers: tuple[tuple[str, frozenset[str]], ...]
     triggers: frozenset[str]
     runner_environment: str
-    signing_route: str | None
+    signing_routes: frozenset[str] | None
 
     @property
     def allowed_routes(self) -> frozenset[str]:
-        if self.signing_route is None:
+        if self.signing_routes is None:
             return DEFAULT_SIGNING_ROUTES
-        return frozenset({self.signing_route})
+        return self.signing_routes
 
     def allows_signer(self, uri: Any, digest: Any) -> bool:
         return isinstance(uri, str) and isinstance(digest, str) and any(
@@ -123,8 +124,8 @@ class ContractTerms:
             found.append("an approved signing workflow or workflow commit removed")
         if older.triggers - current.triggers:
             found.append("a trigger removed")
-        if current.allowed_routes != older.allowed_routes:
-            found.append("the signing route changed")
+        if older.allowed_routes - current.allowed_routes:
+            found.append("a signing route removed")
         if current.runner_environment != older.runner_environment:
             found.append("the runner environment changed")
         return found
@@ -537,11 +538,13 @@ def _level2_terms(value: Any) -> tuple[Level2Terms, set[str]]:
                                                         "level2.signers[].digests"))))
     triggers = value.get("triggers", list(LEVEL2_TRIGGERS))
     runner = value.get("runnerEnvironment", HOSTED_RUNNER)
-    route = value.get("signingRoute")
-    if not isinstance(runner, str) or (route is not None and not isinstance(route, str)):
-        raise ValueError("runnerEnvironment and signingRoute must be strings")
+    routes = value.get("allowedSigningRoutes")
+    if not isinstance(runner, str):
+        raise ValueError("runnerEnvironment must be a string")
+    listed = None if routes is None else frozenset(
+        _strings(routes, "level2.allowedSigningRoutes"))
     return Level2Terms(tuple(signers), frozenset(_strings(triggers, "level2.triggers")),
-                       runner, route), unknown
+                       runner, listed), unknown
 
 
 def _list(value: Any, name: str) -> list:

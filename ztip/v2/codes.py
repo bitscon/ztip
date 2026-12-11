@@ -26,7 +26,11 @@ key a revocation list names, that is a small-order or non-canonical Ed25519 key
 Level 2 adds six, for the signing identity of a completion the build server
 issued: ``SIGNER_NOT_ALLOWED`` (R26), ``RUNNER_NOT_HOSTED`` (R27),
 ``TRIGGER_NOT_ALLOWED`` (R28), ``RUN_MISMATCH`` (R29), ``SIGNING_ROUTE_NOT_ALLOWED``
-(R30) and ``WITNESS_MISMATCH`` (R31).
+(R30) and ``WITNESS_MISMATCH`` (R31); and ``ROUTE_NOT_ALLOWED`` (R30), a route the
+contract's ``level2.allowedSigningRoutes`` does not list.
+
+The issuer vocabulary has three codes from the gate service: ``LEFTOVERS_REMAIN``,
+``SERVICE_MANAGER_REACHABLE`` and ``TOO_MANY_ENTRIES``.
 """
 
 ISSUER_REASON_CODES = frozenset({
@@ -37,6 +41,9 @@ ISSUER_REASON_CODES = frozenset({
     "NO_CHECKS_DEFINED",
     "CONTRACT_UNENFORCEABLE",
     "ENFORCEMENT_NOT_CONTINUOUS",
+    "LEFTOVERS_REMAIN",
+    "SERVICE_MANAGER_REACHABLE",
+    "TOO_MANY_ENTRIES",
 })
 
 STATEMENT_INVALID = "STATEMENT_INVALID"
@@ -84,6 +91,7 @@ RUNNER_NOT_HOSTED = "RUNNER_NOT_HOSTED"
 TRIGGER_NOT_ALLOWED = "TRIGGER_NOT_ALLOWED"
 RUN_MISMATCH = "RUN_MISMATCH"
 SIGNING_ROUTE_NOT_ALLOWED = "SIGNING_ROUTE_NOT_ALLOWED"
+ROUTE_NOT_ALLOWED = "ROUTE_NOT_ALLOWED"
 WITNESS_MISMATCH = "WITNESS_MISMATCH"
 
 ACCEPTANCE_REASON_CODES = frozenset({
@@ -132,5 +140,6 @@ ACCEPTANCE_REASON_CODES = frozenset({
     TRIGGER_NOT_ALLOWED,
     RUN_MISMATCH,
     SIGNING_ROUTE_NOT_ALLOWED,
+    ROUTE_NOT_ALLOWED,
     WITNESS_MISMATCH,
 })

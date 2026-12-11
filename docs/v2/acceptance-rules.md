@@ -71,7 +71,7 @@ A verifier judges a receipt stage by stage, in this order:
 | Stage | What it judges | Rules |
 |---|---|---|
 | Stage 1: bytes and encoding | the size caps of the file and of a line; lines ending in a single LF, no CR, no empty line; UTF-8 with no byte order mark and no NUL; one strict JSON value, no duplicate member names; printable ASCII member names (RF-1 to RF-9) | R1; R0 for a payload that is not one strict JSON value |
-| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; every base64 value in its one form, the bundle's included; the members and whole numbers of the bundle's verification material; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10, RF-13) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |
+| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; every base64 value in its one form, the bundle's included; the bundle profile: its members at every depth, its whole numbers and hex, its log entry's body and its checkpoint; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10, RF-13 to RF-15) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |
 | Stage 3: type values | the `payloadType`, the bundle's `mediaType` and the `predicateType`, each compared exactly (RF-12); a bundle holding anything but a completion bound by `oidc-certificate` (RF-10) | R1 |
 | Stage 4: statement schema | one completion and at most one statement of each kind; the line kinds the binding uses; every statement and contract text against its schema; statement types, the subject, identifiers | R0, R4, R5, R17 |
 | Stage 5: signatures and keys | every signature under the role's key; the enrollment and revocation at the plane's time | R2, R3, R22.signature |
@@ -192,7 +192,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R27 | Level 2: the Runner Environment (.1.11) is `github-hosted` | `RUNNER_NOT_HOSTED` | the completion; the certificate's claims | same |
 | R28 | Level 2: the Build Trigger (.1.20) is one the named contract's `level2.triggers` allows (by default `pull_request`, `merge_group`, `push`, `workflow_dispatch`; never `pull_request_target` or `workflow_run`) | `TRIGGER_NOT_ALLOWED` | the completion; the certificate's claims; the named contract text | same |
 | R29 | Level 2: the completion's `source.run` is the run in the Run Invocation URI (.1.21), a run of the certificate's own repository, and the run the plane bound the nonce to; `source.ref` is the Source Repository Ref (.1.14); `source.commit` is the Source Repository Digest (.1.13), and so is the commit the acceptance records with the run (`.../ztip/run` `commit`); a commit the verifier resolved the tree in hand from, when given, is that commit too | `RUN_MISMATCH`, `SUBJECT_MISMATCH` | the completion; the certificate's claims; the acceptance; the plane's nonce record; optionally the commit the tree was resolved from | the acceptance's `.../ztip/run` stands for the nonce record and records the commit, so the auditor's own commit is not needed |
-| R30 | Level 2: the completion names its signing route; the route agrees with the binding (`github` and `public-good` with `oidc-certificate`, `plane-witnessed` with `plane-witnessed`) and with the trust root that verified the identity; the named contract allows it (`level2.signingRoute`, or by default `github` or `plane-witnessed`; `public-good` only when the contract says so) | `SIGNING_ROUTE_NOT_ALLOWED` | the completion; the certificate's claims and the route that verified them; the named contract text | same |
+| R30 | Level 2: the completion names a known signing route, and the route agrees with the binding (`github` and `public-good` with `oidc-certificate`, `plane-witnessed` with `plane-witnessed`) and with the trust root that verified the identity (`SIGNING_ROUTE_NOT_ALLOWED`); and the named contract accepts the route: it is one of the contract's `level2.allowedSigningRoutes`, which when absent is `plane-witnessed` alone (`ROUTE_NOT_ALLOWED`). Both codes are reported when both hold | `SIGNING_ROUTE_NOT_ALLOWED`, `ROUTE_NOT_ALLOWED` | the completion; the certificate's claims and the route that verified them; the named contract text | same |
 | R31 | Level 2, `plane-witnessed` route: the witness line's subject and the token's audience are the SHA-256 of the completion's exact payload; the token issuer is GitHub Actions'; the witness is the expected plane; it witnessed while the token was valid, after the completion was issued and no later than the acceptance (with skew) | `WITNESS_MISMATCH` | the completion and its payload digest; the witness line; the expected plane; the acceptance | same |
 
 `COMPLETION_FAILED` is not a rule's code: the verdict adds it whenever the completion
@@ -302,9 +302,9 @@ that against the code in hand.
   claims match the contract; they cannot show that GitHub issued an honest token, and a
   trust root snapshot does not show revocations since it was taken. A merge that bypassed
   the plane's check is not visible in any receipt.
-- **The default route.** Under a contract that names no route, a verifier accepts both
-  `github` and `plane-witnessed`: it cannot tell whether GitHub's own instance was available
-  to the organisation.
+- **The default route.** Under a contract that lists no routes, a verifier accepts
+  `plane-witnessed` only; `github` and `public-good` are accepted only where the licensee
+  listed them in `level2.allowedSigningRoutes`.
 
 ## What the rules replace
 

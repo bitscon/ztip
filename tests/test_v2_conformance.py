@@ -300,7 +300,9 @@ def test_a_copy_with_one_rule_broken_is_caught(tmp_path):
     assert done.returncode == 1, done.stdout[-2000:] + done.stderr[-2000:]
     differ = sorted(line.split()[1] for line in done.stdout.splitlines()
                     if line.startswith("DIFF"))
-    assert differ == ["refuse-not-clean-copy-sha1", "refuse-not-clean-copy-sha256"]
+    assert differ == ["refuse-not-clean-copy-sha1", "refuse-not-clean-copy-sha256",
+                      "settled-check-copy-per-run-not-clean-sha1",
+                      "settled-check-copy-per-run-not-clean-sha256"]
     assert "got      ACCEPTED [] exit 0" in done.stdout
     assert done.stdout.rstrip().splitlines()[-1].startswith("summary: ")
 
@@ -354,10 +356,16 @@ def test_bad_input_to_the_runner_exits_2(args):
     assert done.returncode == 2, done.stdout + done.stderr
 
 
-def test_the_runner_never_runs_the_github_vectors():
+def test_the_runner_runs_only_the_github_vectors_that_need_no_live_claims():
+    # A github vector is normative only where the verdict is settled before any claim is
+    # matched against the live signing workflow: the bundle's own form (stage 2) and a
+    # certificate identity no verifier can read (VF-8).
     manifest = json.loads((VECTORS / "manifest.json").read_text())["vectors"]
     github = [v for v in manifest if v["route"] == "github"]
-    assert github and all(v["normative"] is False for v in github)
+    normative = [v["id"] for v in github if v["normative"] is True]
+    assert github and normative and len(normative) < len(github)
+    assert all(i.startswith(("settled-bundle-github-", "settled-certificate-identity-nul-github-"))
+               for i in normative), normative
 
 
 # -- statements nothing proved before -----------------------------------------------------------

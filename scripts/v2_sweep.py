@@ -37,8 +37,12 @@ from __future__ import annotations
 import base64
 import binascii
 import copy
+import functools
+import importlib.util
 import json
 import random
+import sys
+from pathlib import Path
 from typing import Any, Callable, Iterator
 
 import v2_test_signing as S
@@ -251,6 +255,8 @@ def cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
                 yield _case(base, route, kind, path, name, _value_change(kind, path, new))
     if route == "public-good":
         yield from bundle_cases(fmt)
+        yield from row_cases(fmt)
+        yield from root_cases(fmt)
 
 
 def bundle_cases(fmt: str = "sha1") -> Iterator[dict]:
@@ -296,6 +302,102 @@ def bundle_cases(fmt: str = "sha1") -> Iterator[dict]:
     for name, keyid in KEYID_FAULTS.items():
         path = ("dsseEnvelope", "signatures", 0, "keyid")
         yield _case(base, route, "bundle", path, name, _bundle_change(path, keyid))
+
+
+@functools.lru_cache(maxsize=1)
+def _builder():
+    """The vector builder (scripts/build-v2-vectors.py): the sweep makes every bundle, log
+    body, checkpoint and trusted-root change of the vectors too, with the same code."""
+    spec = importlib.util.spec_from_file_location(
+        "ztip_build_v2_vectors", Path(__file__).with_name("build-v2-vectors.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _doc_change(change: Callable[[dict], None]) -> Callable[[dict], None]:
+    """A change to the completion line's bundle as a document (``change`` edits it in
+    place; a change to the log entry's body signs the entry again around it)."""
+    def edit(line: bytes) -> bytes:
+        doc = json.loads(line)
+        change(doc)
+        return S.compact(doc)
+
+    def apply(case: dict) -> None:
+        case.setdefault("_edit", []).append(edit)
+    return apply
+
+
+def _unknown_key_line(text: str) -> str:
+    """The checkpoint with one more signature line, by a key the trusted root does not
+    name (its name and its signature are test-only)."""
+    return text + "\u2014 test-only-unknown-key " + base64.b64encode(b"\x00" * 68).decode() + "\n"
+
+
+def row_cases(fmt: str = "sha1") -> Iterator[dict]:
+    """The public-good bundle's cases that add or rebuild rather than change a value (review
+    rows of the bundle profile, RF-13 to RF-15, and of VF-4): one more member in every
+    object of the bundle; every bundle, log body and checkpoint change of the vectors, the
+    log entry signed again around a changed body; and a checkpoint signature line by a key
+    the trusted root does not name. Ids ``public-good/bundle/<path>/added-member`` and
+    ``public-good/bundle/profile-<name>``."""
+    route = "public-good"
+    base = S.passing(route, fmt)
+    bundle = json.loads(S.assemble(base).splitlines()[0])
+    objects = [()] + [path for where, path in _places(bundle)
+                      if where == "member" and isinstance(_get(bundle, path), dict)]
+    for path in objects:
+        yield _case(base, route, "bundle", path + ("extra",), "added-member",
+                    _bundle_change(path + ("extra",), "x"))
+    builder = _builder()
+    for name, entry in builder.PROFILE_CASES.items():
+        if (entry[4] if len(entry) > 4 else route) != route:
+            continue
+        yield _case(base, route, "bundle", (), f"profile-{name}", _doc_change(entry[1]))
+    yield _case(base, route, "bundle", (), "profile-checkpoint-unknown-key",
+                _doc_change(builder.checkpoint_change(_unknown_key_line)))
+
+
+def _root_value(edit: Callable[[str], str], *where) -> Callable[[dict], None]:
+    def change(doc: dict) -> None:
+        node = doc
+        for step in where[:-1]:
+            node = node[step]
+        node[where[-1]] = edit(node[where[-1]])
+    return change
+
+
+def root_cases(fmt: str = "sha1") -> Iterator[dict]:
+    """The public-good receipt judged with a changed trusted root (VF-5, VF-6): every
+    trusted-root change of the vectors, and the review's other rows (UTF-16, not JSON, a log
+    key or log id in URL-safe base64, a log key with a line break, no transparency log).
+    Ids ``public-good/root/<name>``; the case's ``_root`` is the root file's bytes."""
+    route = "public-good"
+    base = S.passing(route, fmt)
+    builder = _builder()
+    root = S.trusted_root()
+    changes = {name: entry[1] for name, entry in builder.ROOT_CASES.items()}
+    url_safe = BASE64_FAULTS["url-safe"]
+    changes.update({
+        "utf-16": lambda b: b.decode("utf-8").encode("utf-16"),
+        "not-json": lambda b: b"not json\n",
+        "log-key-line-break": builder._root_doc(_root_value(
+            lambda s: _middle(s, "\n"), "tlogs", 0, "publicKey", "rawBytes")),
+        "log-key-url-safe": builder._root_doc(_root_value(
+            url_safe, "tlogs", 0, "publicKey", "rawBytes")),
+        "log-id-url-safe": builder._root_doc(_root_value(
+            url_safe, "tlogs", 0, "logId", "keyId")),
+        "no-tlogs": builder._root_doc(lambda d: d.update(tlogs=[])),
+    })
+    for name, change in changes.items():
+        data = change(root)
+        if data == root:
+            continue
+
+        def apply(case: dict, data: bytes = data) -> None:
+            case["_root"] = data
+        yield _case(base, route, "root", (), name, apply)
 
 
 #: The completion member whose value decides whether its line is a Sigstore bundle.
@@ -349,6 +451,7 @@ def receipt(case: dict) -> bytes:
     statement ``None``) is not written; the others are as :func:`assemble` writes them,
     with the line signers and the bundle edits the case names."""
     case = dict(case)
+    case.pop("_root", None)   # the trusted root a case is judged with: not in the receipt
     options: dict = {}
     signers = case.pop("_signers", None)
     if signers:
@@ -373,5 +476,6 @@ def receipt(case: dict) -> bytes:
 
 __all__ = ["ROUTES", "KINDS", "STRING_FAULTS", "MEMBER_FAULTS", "BASE64_FAULTS",
            "INTEGER_FAULTS",
-           "KEYID_FAULTS", "LINE_FAULTS", "cases", "bundle_cases", "pairs", "receipt",
+           "KEYID_FAULTS", "LINE_FAULTS", "cases", "bundle_cases", "row_cases", "root_cases",
+           "pairs", "receipt",
            "standard_base64"]

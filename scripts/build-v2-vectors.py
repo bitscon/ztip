@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v2_test_signing as S  # noqa: E402
 import v2_role_cases as ROLES  # noqa: E402
 import v2_sweep as SWEEP  # noqa: E402
+from v2_mock_sigstore import MockInstance  # noqa: E402
 from ztip.v2.limits import MAX_LINE_BYTES  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -361,10 +362,16 @@ def v_signer_not_allowed(fmt):
     return {"case": case}
 
 
-def v_signing_route_not_allowed(fmt):
+def v_route_not_allowed(fmt):
     case = S.level2("public-good", fmt)
     case["contracts"] = []
     with_contract(case, S.contract_bytes("plane-witnessed"))
+    return {"case": case}
+
+
+def v_signing_route_not_allowed(fmt):
+    case = S.level2("plane-witnessed", fmt)
+    case["completion"]["predicate"]["issuer"]["signingRoute"] = "github"
     return {"case": case}
 
 
@@ -489,7 +496,10 @@ REFUSALS = {
                           "valid signature by the wrong role", v_signature_invalid),
     "SIGNER_NOT_ALLOWED": ("R26", "public-good: the signing workflow's commit is not one the "
                            "contract allows", v_signer_not_allowed),
-    "SIGNING_ROUTE_NOT_ALLOWED": ("R30", "public-good under a contract that names no route",
+    "ROUTE_NOT_ALLOWED": ("R30", "public-good under a contract whose allowedSigningRoutes lists "
+                          "github and plane-witnessed only", v_route_not_allowed),
+    "SIGNING_ROUTE_NOT_ALLOWED": ("R30", "a plane-witnessed completion that names the github "
+                                  "route, which its binding and the witness do not match",
                                   v_signing_route_not_allowed),
     "STATEMENT_INVALID": ("R0", "the completion's executorClaim is not in its schema's enum",
                           v_statement_invalid),
@@ -661,6 +671,16 @@ HIDDEN_COMPLETION_CODES = ["ENVELOPE_INVALID"]
 #: so only R0 and R1 run (RF-11).
 NO_COMPLETION_CODES = ["STATEMENT_INVALID"]
 BUNDLE_V03 = "application/vnd.dev.sigstore.bundle.v0.3+json"
+_MATERIAL: list = []
+
+
+def material() -> dict:
+    """The verification material of the passing public-good bundle: in the bundle profile
+    (RF-13), so that a bundle built around another envelope is read past stage 2."""
+    if not _MATERIAL:
+        line = S.assemble(S.passing("public-good", "sha1")).splitlines()[0]
+        _MATERIAL.append(json.loads(line)["verificationMaterial"])
+    return copy.deepcopy(_MATERIAL[0])
 
 
 def h_line_again(number: int):
@@ -816,7 +836,8 @@ def h_hidden_encoding(encoding: str, bom: bool, form: str = "envelope"):
         payload_type = "application/json" if form == "other-payload-type" else S.PAYLOAD_TYPE
         line = S.envelope(payload, S.GATE, payload_type=payload_type)
         if form == "bundle":
-            line = {"mediaType": BUNDLE_V03, "dsseEnvelope": line}
+            line = {"mediaType": BUNDLE_V03, "dsseEnvelope": line,
+                    "verificationMaterial": material()}
         return _one_more(case, line)
     return build
 
@@ -871,7 +892,8 @@ def h_non_ascii_name(form: str):
                               S.GATE)
         elif form == "dotted-i-bundle":
             line = {"mediaType": BUNDLE_V03, "dsseEnvelope": S.envelope(
-                S.render(_renamed(failed, "pred" + DOTTED_CAPITAL_I + "cateType")), S.GATE)}
+                S.render(_renamed(failed, "pred" + DOTTED_CAPITAL_I + "cateType")), S.GATE),
+                "verificationMaterial": material()}
         elif form == "dotless-i-signatures":
             line = {"payloadType": env["payloadType"], "payload": env["payload"],
                     "s" + DOTLESS_I + "gnatures": env["signatures"]}
@@ -925,7 +947,8 @@ def h_bundle_payload(payload_of):
     def build(fmt):
         case = S.level1(fmt)
         return _one_more(case, {"mediaType": BUNDLE_V03,
-                                "dsseEnvelope": S.envelope(payload_of(case), S.GATE)})
+                                "dsseEnvelope": S.envelope(payload_of(case), S.GATE),
+                                "verificationMaterial": material()})
     return build
 
 
@@ -1103,7 +1126,8 @@ def h_bundle_acceptance(fmt):
     bundle carries only a completion bound by oidc-certificate (RF-10)."""
     case = S.level1(fmt)
     lines = S.assemble(case).split(b"\n")[:-1]
-    lines[-1] = S.compact({"mediaType": BUNDLE_V03, "dsseEnvelope": json.loads(lines[-1])})
+    lines[-1] = S.compact({"mediaType": BUNDLE_V03, "dsseEnvelope": json.loads(lines[-1]),
+                           "verificationMaterial": material()})
     return {"case": case, "receipt": b"".join(line + b"\n" for line in lines)}
 
 
@@ -1209,7 +1233,7 @@ def h_bundle_own_completion(route: str, media_type: str = BUNDLE_V03):
     def build(fmt):
         case = S.passing(route, fmt)
         return _one_more(case, {"mediaType": media_type, "dsseEnvelope": S.envelope(
-            S.render(_failed_completion(case)), S.GATE)})
+            S.render(_failed_completion(case)), S.GATE), "verificationMaterial": material()})
     return build
 
 
@@ -1248,9 +1272,10 @@ SETTLED = {
                             s_failed_codes_sorted, "REFUSED", ["NONCE_REUSED", "TIME_INVALID"],
                             ["AR-4", "AR-5"]),
     "certificate-two-uris": ("public-good: the certificate's alternative name holds two URIs, "
-                             "not exactly one: R7 refuses at stage 6, so R26 (stage 7) adds "
-                             "nothing", s_two_uris, "REFUSED",
-                             ["REPOSITORY_MISMATCH"], ["R7", "AR-12"]),
+                             "not exactly one: the certificate's identity is not in its form, "
+                             "refused at stage 5 before any claim is read",
+                             s_two_uris, "REFUSED", ["SIGNATURE_INVALID"],
+                             ["VF-8", "R2", "AR-12"]),
     "revocations-future": ("the revocation list is dated a second past the verifier's clock "
                            "plus the five-minute skew", s_revocations_future, "REFUSED",
                            ["TIME_INVALID"], ["R3"]),
@@ -1882,12 +1907,12 @@ SETTLED = {
 
 # -- the bundle's values, the stage order's boundaries, and the inputs ------------------------
 
-def h_bundle(change, name: str = ""):
-    """The passing public-good receipt whose completion bundle is changed by ``change`` (a
+def h_bundle(change, name: str = "", route: str = "public-good"):
+    """The passing receipt of ``route`` whose completion bundle is changed by ``change`` (a
     function of the bundle object) after it is signed; every digest is taken after, so the
     receipt differs from the passing one in that one place."""
     def build(fmt):
-        case = S.passing("public-good", fmt)
+        case = S.passing(route, fmt)
 
         def edit(line: bytes) -> bytes:
             doc = json.loads(line)
@@ -2003,7 +2028,7 @@ BUNDLE_EXPECT = {
     "base64-": ("REFUSED", ["ENVELOPE_INVALID"], ["RF-2", "R1", "AR-12"]),
     "member-": ("REFUSED", ["ENVELOPE_INVALID"], ["RF-13", "R1", "AR-12"]),
     "number-": ("REFUSED", ["ENVELOPE_INVALID"], ["RF-13", "R1", "AR-12"]),
-    "kind-version-": ("REFUSED", ["SIGNATURE_INVALID"], ["VF-4", "R2"]),
+    "kind-version-": ("REFUSED", ["ENVELOPE_INVALID"], ["RF-13", "R1", "AR-12"]),
     "keyid-": ("ACCEPTED", [], ["RF-7", "R2"]),
 }
 
@@ -2111,6 +2136,12 @@ STAGE_PAIRS = {
             "dsseEnvelope": S.envelope(S.render(_failed_completion(c)), S.GATE),
             "verificationMaterial": {"n" + "\u00f6" + "te": 1}}), edit=ARRAY),
         "REFUSED", ["ENVELOPE_INVALID"], ["RF-9"]),
+    "depth-and-payload-object": (
+        "one more line of arrays nested one level past the limit (stage 1) and a completion "
+        "payload that is not an object (stage 2): only stage 1 is reported",
+        h_stage(extra=lambda c: b"[" * (DEPTH_LIMIT + 1) + b"]" * (DEPTH_LIMIT + 1),
+                edit=ARRAY),
+        "REFUSED", ["ENVELOPE_INVALID"], ["RF-6"]),
     "unpadded-and-payload-object": (
         "one more line whose payload is unpadded base64 (stage 2) and a completion payload "
         "that is not an object (stage 2): both are reported",
@@ -2130,7 +2161,9 @@ STAGE_PAIRS = {
         "and a completion without its issuer (stage 4): only stage 3 is reported",
         h_stage(extra=lambda c: S.compact({"mediaType": BUNDLE_V03, "dsseEnvelope":
                                            S.envelope(S.render(_failed_completion(c)),
-                                                      S.GATE)}), drop_issuer=True),
+                                                      S.GATE),
+                                           "verificationMaterial": material()}),
+                drop_issuer=True),
         "REFUSED", ["ENVELOPE_INVALID"]),
     "schema-and-revocation": (
         "a completion without its issuer (stage 4) and a revocation list of another plane "
@@ -2183,6 +2216,555 @@ SETTLED.update({
                             "writes, so bad input (exit 2), never compared",
                             h_stage(args={"--plane-id": S.PLANE_ID.upper()}),
                             "BAD_INPUT", [], ["CF-2", "CF-3"]),
+})
+
+
+# -- owner decision 29: the licensee chooses the signing routes a contract accepts ------------
+
+def route_contract(kind: str, routes) -> bytes:
+    """The level-2 example contract of ``kind`` whose ``level2.allowedSigningRoutes`` is
+    ``routes`` (``None``: the member is absent, so plane-witnessed alone is accepted)."""
+    doc = json.loads(S.contract_bytes(kind))
+    if routes is None:
+        doc["level2"].pop("allowedSigningRoutes", None)
+    else:
+        doc["level2"]["allowedSigningRoutes"] = list(routes)
+    return (json.dumps(doc, indent=2) + "\n").encode()
+
+
+def h_route(route: str, routes):
+    """The passing ``route`` receipt under a contract that lists ``routes``."""
+    def build(fmt):
+        case = S.level2(route, fmt)
+        case["contracts"] = []
+        with_contract(case, route_contract(route, routes))
+        return {"case": case}
+    return build
+
+
+ALL_ROUTES = ("plane-witnessed", "github", "public-good")
+GITHUB = {"normative": False}
+#: name: (description, builder, verdict, codes, identifiers[, options]).
+ROUTE_CASES = {
+    "route-default-plane-witnessed": (
+        "a plane-witnessed receipt under a contract without allowedSigningRoutes: the default "
+        "accepts plane-witnessed", h_route("plane-witnessed", None), "ACCEPTED", [], ["R30"]),
+    "route-default-public-good": (
+        "a public-good receipt under a contract without allowedSigningRoutes: the default "
+        "accepts plane-witnessed alone", h_route("public-good", None), "REFUSED",
+        ["ROUTE_NOT_ALLOWED"], ["R30", "AR-12"]),
+    "route-default-github": (
+        "a github receipt under a contract without allowedSigningRoutes: the default accepts "
+        "plane-witnessed alone (non-normative: the github route's timestamp is a placeholder)",
+        h_route("github", None), "REFUSED", ["ROUTE_NOT_ALLOWED"], [], GITHUB),
+    "route-all-plane-witnessed": (
+        "a plane-witnessed receipt under a contract that lists all three routes",
+        h_route("plane-witnessed", ALL_ROUTES), "ACCEPTED", [], ["R30"]),
+    "route-all-public-good": (
+        "a public-good receipt under a contract that lists all three routes",
+        h_route("public-good", ALL_ROUTES), "ACCEPTED", [], ["R30"]),
+    "route-all-github": (
+        "a github receipt under a contract that lists all three routes: allowed, and the "
+        "signature not checked (non-normative)", h_route("github", ALL_ROUTES), "INCOMPLETE",
+        [], [], GITHUB),
+    "route-only-github": (
+        "a github receipt under a contract that lists github alone (non-normative)",
+        h_route("github", ["github"]), "INCOMPLETE", [], [], GITHUB),
+    "route-unlisted-plane-witnessed": (
+        "a plane-witnessed receipt under a contract that lists public-good alone",
+        h_route("plane-witnessed", ["public-good"]), "REFUSED", ["ROUTE_NOT_ALLOWED"],
+        ["R30", "AR-12"]),
+    "route-unlisted-public-good": (
+        "a public-good receipt under a contract that lists github and plane-witnessed",
+        h_route("public-good", ["github", "plane-witnessed"]), "REFUSED",
+        ["ROUTE_NOT_ALLOWED"], ["R30", "AR-12"]),
+    "route-unlisted-github": (
+        "a github receipt under a contract that lists plane-witnessed and public-good "
+        "(non-normative)", h_route("github", ["plane-witnessed", "public-good"]), "REFUSED",
+        ["ROUTE_NOT_ALLOWED"], [], GITHUB),
+}
+
+
+# -- the strict bundle profile (RF-13 to RF-15, VF-4, VF-8) -------------------------------
+
+def _resign_entry(doc: dict, body: bytes, extra_note_lines: tuple = (),
+                  kind_version: dict | None = None) -> None:
+    """Replace the bundle's log entry by one around ``body``, signed again by the test log
+    key (a new signed entry timestamp, root and checkpoint over the same sibling)."""
+    entry = _entry(doc)
+    mock = MockInstance("public-good")
+    for serial in (S._SERIALS["public-good"], S._SERIALS["public-good"] + 1):
+        new = mock.entry_for_body(body, int(entry["integratedTime"]), serial, extra_note_lines)
+        if new["inclusionProof"]["hashes"] == entry["inclusionProof"]["hashes"]:
+            new["kindVersion"] = kind_version or entry["kindVersion"]
+            doc["verificationMaterial"]["tlogEntries"][0] = new
+            return
+    raise SystemExit("no serial gives this log entry's sibling")
+
+
+def _body(doc: dict) -> bytes:
+    return base64.b64decode(_entry(doc)["canonicalizedBody"])
+
+
+def _canonical(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def body_change(change, kind_version: dict | None = None):
+    """A bundle change: the log entry's body changed by ``change`` (bytes to bytes), and the
+    entry signed again around it."""
+    def apply(doc: dict) -> None:
+        body = _body(doc)
+        new = change(body)
+        if new == body:
+            raise SystemExit("the body change changes nothing")
+        _resign_entry(doc, new, kind_version=kind_version)
+    return apply
+
+
+def _body_doc(edit):
+    def change(body: bytes) -> bytes:
+        doc = json.loads(body)
+        edit(doc)
+        return _canonical(doc)
+    return change
+
+
+def _pem_crlf(doc: dict) -> None:
+    item = doc["spec"]["signatures"][0]
+    item["verifier"] = S.b64(base64.b64decode(item["verifier"]).replace(b"\n", b"\r\n"))
+
+
+def _upper_payload_hash(body: bytes) -> bytes:
+    value = json.loads(body)["spec"]["payloadHash"]["value"]
+    return body.replace(value.encode(), value.upper().encode())
+
+
+def _ca_pem() -> str:
+    from cryptography.hazmat.primitives import serialization
+    return S.b64(MockInstance("public-good").ca_cert.public_bytes(serialization.Encoding.PEM))
+
+
+def _note(doc: dict) -> str:
+    return _entry(doc)["inclusionProof"]["checkpoint"]["envelope"]
+
+
+def checkpoint_change(how):
+    """A bundle change: the checkpoint's text changed by ``how`` (text to text)."""
+    def apply(doc: dict) -> None:
+        checkpoint = _entry(doc)["inclusionProof"]["checkpoint"]
+        checkpoint["envelope"] = how(checkpoint["envelope"])
+    return apply
+
+
+def _second_note_line(text: str) -> str:
+    note = text.split("\n\n")[0] + "\n"
+    return text + MockInstance("public-good").note_line(note) + "\n"
+
+
+def _material(change):
+    def apply(doc: dict) -> None:
+        change(doc["verificationMaterial"])
+    return apply
+
+
+def _identity(spell):
+    def build(fmt, route="public-good"):
+        case = S.level2(route, fmt)
+        case["certificate"]["identity"] = spell(case["certificate"]["identity"])
+        return {"case": case}
+    return build
+
+
+def _github_identity(spell):
+    def build(fmt):
+        return _identity(spell)(fmt, "github")
+    return build
+
+
+PROFILE_REFUSED = ("REFUSED", ["ENVELOPE_INVALID"])
+#: name: (what, change, identifiers[, verdict and codes][, route]).
+PROFILE_CASES = {
+    "profile-timestamp-beside-log-entry": (
+        "a timestampVerificationData with one timestamp added beside the log entry",
+        _material(lambda m: m.update(timestampVerificationData={"rfc3161Timestamps": [
+            {"signedTimestamp": S.b64(b"any bytes at all")}]})), ["RF-13"]),
+    "profile-second-signature": (
+        "the envelope's signature entry given twice", _set_at(
+            ("dsseEnvelope", "signatures"), lambda s: s + s), ["RF-13"]),
+    "profile-second-log-entry": (
+        "the log entry given twice", _set_at(VM + ("tlogEntries",), lambda e: e + e),
+        ["RF-13"]),
+    "profile-no-material": ("the verification material removed", _drop_at(VM), ["RF-13"]),
+    "profile-no-promise": ("the log entry's inclusionPromise removed",
+                           _drop_at(TLOG + ("inclusionPromise",)), ["RF-13"]),
+    "profile-key-id-short": ("the log id 31 bytes long", _set_at(
+        TLOG + ("logId", "keyId"), lambda v: S.b64(base64.b64decode(v)[:31])), ["RF-13"]),
+    "base64-promise-space": ("the signed entry timestamp with a space inside", _set_at(
+        TLOG + ("inclusionPromise", "signedEntryTimestamp"), lambda s: _middle(s, " ")),
+        ["RF-2"]),
+    "base64-second-hash": ("a second inclusion proof hash, AAA_, outside the standard "
+                           "alphabet", _set_at(TLOG + ("inclusionProof", "hashes"),
+                                               lambda h: h + ["AAA_"]), ["RF-2"]),
+    "body-payload-hash-upper-case": (
+        "the log entry's body with its payload hash in upper-case hex, signed again",
+        body_change(_upper_payload_hash), ["RF-14"]),
+    "body-two-signatures": (
+        "the log entry's body holding its signature twice, signed again", body_change(
+            _body_doc(lambda d: d["spec"].update(signatures=d["spec"]["signatures"] * 2))),
+        ["RF-14"]),
+    "body-verifier-crlf": (
+        "the log entry's body with CR LF line ends in its certificate's PEM, signed again",
+        body_change(_body_doc(_pem_crlf)), ["RF-14"]),
+    "body-snake-case": (
+        "the log entry's body with payloadHash written payload_hash, signed again", body_change(
+            _body_doc(lambda d: d["spec"].update(payload_hash=d["spec"].pop("payloadHash")))),
+        ["RF-14"]),
+    "body-extra-member": (
+        "the log entry's body with one more member in its spec, signed again", body_change(
+            _body_doc(lambda d: d["spec"].update(extra="x"))), ["RF-14"]),
+    "body-not-canonical": (
+        "the log entry's body with a space after each separator, signed again", body_change(
+            lambda b: json.dumps(json.loads(b), sort_keys=True).encode()), ["RF-14"]),
+    "body-duplicate-kind": (
+        "the log entry's body giving kind twice (other, then dsse), signed again",
+        body_change(lambda b: b.replace(b'"kind":"dsse"', b'"kind":"other","kind":"dsse"', 1)),
+        ["RF-14"]),
+    "body-version-0-0-2": (
+        "the log entry's body and kindVersion at version 0.0.2, signed again", body_change(
+            _body_doc(lambda d: d.update(apiVersion="0.0.2")),
+            kind_version={"kind": "dsse", "version": "0.0.2"}), ["RF-13", "RF-14"]),
+    "body-escaped-slash": (
+        "the log entry's body with every slash escaped, the same JSON, signed again",
+        body_change(lambda b: b.replace(b"/", b"\\/")), ["RF-14"]),
+    "about-payload-hash-other": (
+        "the log entry's body naming another payload's hash, signed again", body_change(
+            _body_doc(lambda d: d["spec"]["payloadHash"].update(
+                value=hashlib.sha256(b"another payload").hexdigest()))), ["VF-4"],
+        ("REFUSED", ["SIGNATURE_INVALID"])),
+    "about-signature-other": (
+        "the log entry's body naming another signature, signed again", body_change(
+            _body_doc(lambda d: d["spec"]["signatures"][0].update(
+                signature=S.b64(bytes(70))))), ["VF-4"], ("REFUSED", ["SIGNATURE_INVALID"])),
+    "about-verifier-other": (
+        "the log entry's body naming another certificate (the authority's), signed again",
+        body_change(_body_doc(lambda d: d["spec"]["signatures"][0].update(
+            verifier=_ca_pem()))), ["VF-4"], ("REFUSED", ["SIGNATURE_INVALID"])),
+    "checkpoint-second-signature": (
+        "the checkpoint with a second signature line, by a key the trusted root names",
+        checkpoint_change(_second_note_line), ["RF-15"]),
+    "checkpoint-crlf": ("the checkpoint with CR LF line ends", checkpoint_change(
+        lambda t: t.replace("\n", "\r\n")), ["RF-15"]),
+    "checkpoint-extension-line": (
+        "the checkpoint with one more note line", checkpoint_change(
+            lambda t: t.replace("\n\n", "\nTimestamp: 1\n\n", 1)), ["RF-15"]),
+    "checkpoint-ascii-dash": (
+        "the checkpoint's signature line opened by an ASCII dash", checkpoint_change(
+            lambda t: t.replace("\u2014", "-")), ["RF-15"]),
+    "github-signed-timestamp-url-safe": (
+        "github: the signed timestamp AAA_, outside the standard alphabet", _set_at(
+            VM + ("timestampVerificationData", "rfc3161Timestamps", 0, "signedTimestamp"),
+            lambda s: "AAA_"), ["RF-2"], PROFILE_REFUSED, "github"),
+    "github-no-certificate": (
+        "github: the certificate removed", _drop_at(VM + ("certificate",)), ["RF-13"],
+        PROFILE_REFUSED, "github"),
+    "github-log-entry-added": (
+        "github: an empty list of log entries added beside the timestamp",
+        _material(lambda m: m.update(tlogEntries=[])), ["RF-13"], PROFILE_REFUSED, "github"),
+}
+
+
+def _profile_settled() -> dict:
+    found = {}
+    for name, entry in PROFILE_CASES.items():
+        what, change, proves = entry[:3]
+        verdict, codes = entry[3] if len(entry) > 3 else PROFILE_REFUSED
+        route = entry[4] if len(entry) > 4 else "public-good"
+        where = (" at stage 2, by the verifier's own check before any library reads the bundle"
+                 if codes == ["ENVELOPE_INVALID"] else
+                 ": the verifier's own check that the log entry is about this envelope, at "
+                 "stage 5")
+        found[f"bundle-{name}"] = (f"{route}: {what}: refused{where}",
+                                   h_bundle(change, name, route), verdict, codes,
+                                   proves + ["R1" if codes == ["ENVELOPE_INVALID"] else "R2",
+                                             "AR-12"])
+    for name, spell in (("nul", lambda u: u + "\x00"), ("before-scheme", lambda u: "0" + u),
+                        ("space", lambda u: u.replace("/", "/ ", 1))):
+        found[f"certificate-identity-{name}"] = (
+            f"public-good: the certificate's identity URI {name.replace('-', ' ')}: not in "
+            "its form, refused at stage 5 before any claim is read", _identity(spell),
+            "REFUSED", ["SIGNATURE_INVALID"], ["VF-8", "R2", "AR-12"])
+    found["certificate-identity-nul-github"] = (
+        "github: the certificate's identity URI with a NUL after it: refused at stage 5 "
+        "before any claim is read", _github_identity(lambda u: u + "\x00"), "REFUSED",
+        ["SIGNATURE_INVALID"], ["VF-8", "R2", "AR-12"])
+    return found
+
+
+# -- the trusted root (VF-5, VF-6) and the key file (VF-7) --------------------------------
+
+def h_root(change):
+    """The passing public-good receipt, judged with a trusted root changed by ``change``
+    (bytes to bytes)."""
+    def build(fmt):
+        case = S.passing("public-good", fmt)
+        data = change(S.trusted_root())
+        if data == S.trusted_root():
+            raise SystemExit("the trusted root change changes nothing")
+        return {"case": case, "files": {"root.json": data},
+                "args": {"--sigstore-root": "root.json"}}
+    return build
+
+
+def _root_doc(edit):
+    def change(data: bytes) -> bytes:
+        doc = json.loads(data)
+        edit(doc)
+        return (json.dumps(doc, indent=2) + "\n").encode()
+    return change
+
+
+RETIRED = "2026-02-01T00:00:00Z"
+ROOT_CASES = {
+    "retired-authority": ("the certificate authority's validFor ends before the signing time",
+                          _root_doc(lambda d: d["certificateAuthorities"][0]["validFor"].update(
+                              end=RETIRED)), "REFUSED", ["SIGNATURE_INVALID"], ["VF-6", "R2"]),
+    "retired-log-key": ("the transparency log key's validFor ends before the signing time",
+                        _root_doc(lambda d: d["tlogs"][0]["publicKey"]["validFor"].update(
+                            end=RETIRED)), "REFUSED", ["SIGNATURE_INVALID"], ["VF-6", "R2"]),
+    "retired-ct-log": ("the certificate transparency log's validFor ends before the signing "
+                       "time", _root_doc(lambda d: d["ctlogs"][0]["publicKey"]["validFor"].update(
+                           end=RETIRED)), "REFUSED", ["SIGNATURE_INVALID"], ["VF-6", "R2"]),
+    "certificate-url-safe": ("the authority's certificate in URL-safe base64", _root_doc(
+        lambda d: d["certificateAuthorities"][0]["certChain"]["certificates"][0].update(
+            rawBytes=_url_safe(d["certificateAuthorities"][0]["certChain"]["certificates"][0][
+                "rawBytes"]))), "BAD_INPUT", [], ["VF-5"]),
+    "log-key-unpadded": ("the log key without its padding", _root_doc(
+        lambda d: d["tlogs"][0]["publicKey"].update(
+            rawBytes=d["tlogs"][0]["publicKey"]["rawBytes"].rstrip("=") or "x")),
+        "BAD_INPUT", [], ["VF-5"]),
+    "log-key-space": ("the log key with a space inside", _root_doc(
+        lambda d: d["tlogs"][0]["publicKey"].update(
+            rawBytes=_middle(d["tlogs"][0]["publicKey"]["rawBytes"], " "))), "BAD_INPUT", [],
+        ["VF-5"]),
+    "log-id-other": ("the log's keyId of another log", _root_doc(
+        lambda d: d["tlogs"][0]["logId"].update(keyId=d["ctlogs"][0]["logId"]["keyId"])),
+        "BAD_INPUT", [], ["VF-5"]),
+    "extra-member": ("one more top-level member", _root_doc(lambda d: d.update(extra=1)),
+                     "BAD_INPUT", [], ["VF-5"]),
+    "media-type-other": ("another media type", _root_doc(lambda d: d.update(
+        mediaType="application/vnd.dev.sigstore.trustedroot.v0.2+json")), "BAD_INPUT", [],
+        ["VF-5"]),
+    "media-type-missing": ("no media type", _root_doc(lambda d: d.pop("mediaType")),
+                           "BAD_INPUT", [], ["VF-5"]),
+    "hash-sha384": ("the log's hashAlgorithm SHA2_384", _root_doc(
+        lambda d: d["tlogs"][0].update(hashAlgorithm="SHA2_384")), "BAD_INPUT", [], ["VF-5"]),
+    "key-details-p384": ("the log key's keyDetails PKIX_ECDSA_P384_SHA_384", _root_doc(
+        lambda d: d["tlogs"][0]["publicKey"].update(keyDetails="PKIX_ECDSA_P384_SHA_384")),
+        "BAD_INPUT", [], ["VF-5"]),
+    "snake-case": ("the log key's rawBytes named raw_bytes", _root_doc(
+        lambda d: d["tlogs"][0]["publicKey"].update(
+            raw_bytes=d["tlogs"][0]["publicKey"].pop("rawBytes"))), "BAD_INPUT", [], ["VF-5"]),
+    "log-twice": ("the transparency log listed twice", _root_doc(
+        lambda d: d.update(tlogs=d["tlogs"] * 2)), "BAD_INPUT", [], ["VF-5"]),
+    "no-ctlogs": ("no certificate transparency log", _root_doc(lambda d: d.update(ctlogs=[])),
+                  "BAD_INPUT", [], ["VF-5"]),
+    "byte-order-mark": ("a byte order mark before it", lambda b: b"\xef\xbb\xbf" + b,
+                        "BAD_INPUT", [], ["VF-5"]),
+    "trailing-bytes": ("bytes after it", lambda b: b + b"x", "BAD_INPUT", [], ["VF-5"]),
+    "duplicate-member": ("its media type member given twice", lambda b: b.replace(
+        b'"mediaType"', b'"mediaType": "x",\n  "mediaType"', 1), "BAD_INPUT", [], ["VF-5"]),
+    "empty": ("an empty file", lambda b: b"", "BAD_INPUT", [], ["VF-5"]),
+}
+
+
+def h_key_file(change):
+    """The passing level-1 receipt, judged with the plane's key file changed by ``change``."""
+    def build(fmt):
+        return {"case": S.level1(fmt), "files": {"plane.pem": change(S.public_pem(S.PLANE))},
+                "args": {"--plane-key": "plane.pem"}}
+    return build
+
+
+def _anchor_settled() -> dict:
+    found = {}
+    for name, (what, change, verdict, codes, proves) in ROOT_CASES.items():
+        why = "bad input (exit 2): the trusted root is not in its form" \
+            if verdict == "BAD_INPUT" else "a retired authority or key is never trusted"
+        found[f"trust-root-{name}"] = (f"public-good, the trusted root changed: {what}: {why}",
+                                       h_root(change), verdict, codes, proves)
+    for name, what, change in (
+            ("two-blocks", "the plane's key file holding its PEM block twice",
+             lambda pem: pem + pem),
+            ("text-after", "the plane's key file with text after its END line",
+             lambda pem: pem + b"and some text\n")):
+        found[f"key-file-{name}"] = (f"{what}: a key file holds exactly one key, so bad input "
+                                     "(exit 2)", h_key_file(change), "BAD_INPUT", [], ["VF-7"])
+    found["key-file-leading-space-read"] = (
+        "the plane's key file with white space before its PEM block: read",
+        h_key_file(lambda pem: b"  \n" + pem), "ACCEPTED", [], ["VF-7"])
+    return found
+
+
+# -- one check of the reading order beside a fault of the next stage ----------------------
+
+def h_stages(*extras, base=None, edit=None, args=None):
+    """A passing receipt (level 1, or ``base``) with one more line for each of ``extras``
+    (functions of the case giving the line's bytes), the completion line edited by ``edit``
+    and the inputs ``args``."""
+    def build(fmt):
+        built = base(fmt) if base else {"case": S.level1(fmt)}
+        case = built["case"]
+        options = {"extra_lines": tuple(extra(case) for extra in extras)}
+        if edit:
+            options["edit"] = {"completion": edit}
+        built = dict(built, receipt=S.assemble(case, **options))
+        if args:
+            built["args"] = dict(built.get("args", {}), **args)
+        return built
+    return build
+
+
+def _array_line(case: dict) -> bytes:
+    """A line whose payload is ``[1]``: not a JSON object, a stage 2 fault."""
+    return S.compact(S.envelope(b"[1]", S.GATE))
+
+
+def _statement_line(edit=None, payload_type=None, prefix: bytes = b""):
+    def line(case: dict) -> bytes:
+        statement = _failed_completion(case)
+        if edit:
+            edit(statement)
+        options = {"payload_type": payload_type} if payload_type else {}
+        return S.compact(S.envelope(prefix + S.render(statement), S.GATE, **options))
+    return line
+
+
+def _upper_media_type(line: bytes) -> bytes:
+    doc = json.loads(line)
+    doc["mediaType"] = doc["mediaType"].upper()
+    return S.compact(doc)
+
+
+def _public_good(fmt):
+    return {"case": S.passing("public-good", fmt)}
+
+
+#: name: (what it shows, builder, verdict, codes, identifiers besides AR-12). Each places one
+#: check of the reading order beside a fault of the next or the last stage, so a verifier that
+#: moves that check to another stage reports other codes.
+READING_PAIRS = {
+    "payload-type-and-array": (
+        "one more line whose payloadType is application/json (stage 3) and one whose payload "
+        "is [1] (stage 2): only stage 2 is reported",
+        h_stages(_statement_line(payload_type="application/json"), _array_line),
+        "REFUSED", ["STATEMENT_INVALID"], ["RF-12"]),
+    "media-type-and-array": (
+        "public-good: the bundle's mediaType in upper case (stage 3) and one more line whose "
+        "payload is [1] (stage 2): only stage 2 is reported",
+        h_stages(_array_line, base=_public_good, edit=_upper_media_type),
+        "REFUSED", ["STATEMENT_INVALID"], ["RF-12"]),
+    "payload-bom-and-array": (
+        "one more line whose payload starts with a byte order mark (stage 1) and one whose "
+        "payload is [1] (stage 2): only stage 1 is reported",
+        h_stages(_statement_line(prefix=b"\xef\xbb\xbf"), _array_line),
+        "REFUSED", ["ENVELOPE_INVALID"], ["RF-9"]),
+    "payload-name-and-array": (
+        "one more line whose payload has a member name outside ASCII (stage 1) and one whose "
+        "payload is [1] (stage 2): only stage 1 is reported",
+        h_stages(_statement_line(lambda s: s["predicate"].update({"\u00e9": 1})),
+                 _array_line), "REFUSED", ["ENVELOPE_INVALID"], ["RF-9"]),
+    "line-bytes-and-array": (
+        "one more line that is not UTF-8 (stage 1) and one whose payload is [1] (stage 2): "
+        "only stage 1 is reported", h_stages(lambda c: b'{"x":"\xff"}', _array_line),
+        "REFUSED", ["ENVELOPE_INVALID"], ["RF-9"]),
+    "line-json-and-array": (
+        "one more line that is not strict JSON (stage 1) and one whose payload is [1] (stage "
+        "2): only stage 1 is reported", h_stages(lambda c: b'{"x":', _array_line),
+        "REFUSED", ["ENVELOPE_INVALID"], ["RF-3"]),
+    "statement-member-and-array": (
+        "one more line whose statement has a member outside its own (stage 2) and one whose "
+        "payload is [1] (stage 2): both are reported",
+        h_stages(_statement_line(lambda s: s.update(extra=1)), _array_line),
+        "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"], ["RF-10"]),
+    "no-predicate-type-and-payload-type": (
+        "one more line whose statement has no predicateType (stage 2) and one whose "
+        "payloadType is application/json (stage 3): only stage 2 is reported",
+        h_stages(_statement_line(lambda s: s.pop("predicateType")),
+                 _statement_line(payload_type="application/json")),
+        "REFUSED", ["STATEMENT_INVALID"], ["RF-12"]),
+}
+
+
+def _reading_settled() -> dict:
+    return {f"stage-{name}": (what, builder, verdict, codes, ["AR-12"] + proves)
+            for name, (what, builder, verdict, codes, proves) in READING_PAIRS.items()}
+
+
+SETTLED.update({name: entry for name, entry in ROUTE_CASES.items()})
+SETTLED.update(_profile_settled())
+SETTLED.update(_anchor_settled())
+SETTLED.update(_reading_settled())
+
+
+def s_check_copy(value, clean=True):
+    """A level-1 completion whose assurance.checkCopy is ``value`` (removed when None) and
+    whose cleanCopy is ``clean``."""
+    def build(fmt):
+        case = S.level1(fmt)
+        assurance = case["completion"]["predicate"]["assurance"]
+        assurance["cleanCopy"] = clean
+        if value is None:
+            del assurance["checkCopy"]
+        else:
+            assurance["checkCopy"] = value
+        return {"case": case}
+    return build
+
+
+def s_failed_with(code: str):
+    """The completion failed with the gate's own reason ``code``; the plane filed it
+    FAILED."""
+    def build(fmt):
+        case = v_completion_failed(fmt)["case"]
+        case["completion"]["predicate"]["reasonCodes"] = [code]
+        return {"case": case}
+    return build
+
+
+SETTLED.update({
+    "check-copy-per-run-clean": ("the completion says its checks ran on one copy for the "
+                                 "whole run (checkCopy per-run) and claims cleanCopy true: "
+                                 "only per-check may carry cleanCopy true, so the completion "
+                                 "is not in its schema", s_check_copy("per-run"), "REFUSED",
+                                 ["STATEMENT_INVALID"], ["R0"]),
+    "check-copy-missing": ("the completion has no assurance.checkCopy: it is required",
+                           s_check_copy(None), "REFUSED", ["STATEMENT_INVALID"], ["R0"]),
+    "check-copy-other": ("the completion's checkCopy is per-job, not per-check or per-run",
+                         s_check_copy("per-job"), "REFUSED", ["STATEMENT_INVALID"], ["R0"]),
+    "check-copy-per-run-not-clean": ("the completion's checks ran on one copy for the whole "
+                                     "run (per-run) and it says cleanCopy false: in its "
+                                     "schema, and refused by R16 alone",
+                                     s_check_copy("per-run", False), "REFUSED",
+                                     ["NOT_CLEAN_COPY"], ["R0", "R16"]),
+})
+SETTLED.update({
+    f"completion-failed-{code.lower().replace('_', '-')}": (
+        f"the completion failed with the gate's own reason {code}, one of its failure "
+        "reasons: the completion is in its schema and the verdict is COMPLETION_FAILED",
+        s_failed_with(code), "REFUSED", ["COMPLETION_FAILED"], ["R0", "AR-3"])
+    for code in ("LEFTOVERS_REMAIN", "SERVICE_MANAGER_REACHABLE", "TOO_MANY_ENTRIES")})
+SETTLED.update({
+    "negative-zero-float": ("the completion's payload with one more top-level member _x "
+                            "written -0.0: not one strict JSON statement, refused at stage 1 "
+                            "before its members are read",
+                            h_stage(edit=_resigned_completion(
+                                lambda p: p.replace(b"{", b'{"_x": -0.0, ', 1))),
+                            "REFUSED", ["STATEMENT_INVALID"], ["RF-5", "AR-12"]),
+    "plane-id-trailing-space": ("the plane id given with a space after it: not the form the "
+                                "plane writes, so bad input (exit 2), never trimmed",
+                                h_stage(args={"--plane-id": S.PLANE_ID + " "}),
+                                "BAD_INPUT", [], ["CF-2", "CF-3"]),
 })
 
 
@@ -2383,7 +2965,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
         if value is True:       # a switch
             args[flag] = True
             continue
-        if flag in ("--other-receipt", "--revocations") or flag == "--check-output":
+        if flag in ("--other-receipt", "--revocations", "--sigstore-root", "--plane-key") \
+                or flag == "--check-output":
             if flag == "--check-output":
                 check_id, _, name = value.partition("=")
                 value = f"{check_id}=inputs/{vid}-{name}"
@@ -2426,12 +3009,15 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
                                   codes=[code], how=how, description=description, fmt=fmt,
                                   files=files, requirements=HOW_PROVES.get(how, [])
                                   + CODE_PROVES.get(code, [])))
-    for name, (description, builder, verdict, codes, proves) in SETTLED.items():
+    for name, entry in SETTLED.items():
+        description, builder, verdict, codes, proves = entry[:5]
+        options = entry[5] if len(entry) > 5 else {}
         for fmt in S.FORMATS:
             vectors.append(vector(f"settled-{name}-{fmt}", builder(fmt), code=None,
                                   verdict=verdict, codes=codes, how="settled",
                                   description=description, fmt=fmt, files=files,
-                                  requirements=proves))
+                                  requirements=proves,
+                                  normative=options.get("normative", True)))
     for name, (stage, route, which, codes) in PINNED.items():
         for fmt in S.FORMATS:
             vectors.append(vector(f"sweep-{name}-{fmt}", pinned_builder(route, which)(fmt),
@@ -2471,14 +3057,18 @@ def readme(vectors: list[dict]) -> str:
         "verify only against `trust/public-good-trusted-root.json` here, and need the optional",
         "Sigstore library (`ztip[sigstore]`).",
         "",
-        "The GitHub-route vectors (`incomplete-github-*`) are structure only and non-normative",
+        "The GitHub-route vectors (`incomplete-github-*`, `settled-route-*-github-*`) are",
+        "structure only and non-normative",
         "(`\"normative\": false` in the manifest). They carry a test-only placeholder where a",
         "signed RFC 3161 timestamp would be, so a verifier that checks timestamps refuses them,",
         "and this verifier, which does not check that route, gives INCOMPLETE. They show the",
         "bundle's shape and the claims the rules read, nothing more: the in-process stand-in",
         "has no timestamp authority, and no timestamp-capable verifier was available offline",
         "to prove one it issued. Regenerate them with a real signed timestamp under the",
-        "stand-in's own root when the timestamp-capable helper exists.",
+        "stand-in's own root when the timestamp-capable helper exists. The vectors",
+        "`settled-bundle-github-*` and `settled-certificate-identity-nul-github-*` are",
+        "normative: each is refused at stage 2 (the bundle profile) or by the certificate's",
+        "identity form (VF-8), before the placeholder timestamp is read.",
         "",
         "Every list of codes is sorted: that is the order the verifier prints them in.",
         "",

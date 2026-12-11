@@ -3,7 +3,7 @@
   "subject": [
     {
       "digest": {
-        "sha256": "5e3a51e2546bc6df7ad932bde8b57e7c702012aedc57281fe4aa2ef9bd74ce00"
+        "sha256": "d1f953c3f1bb3b957977b6e895412e252032b50684ccfceb1d6ebd7eb78b9ecb"
       }
     }
   ],
@@ -15,7 +15,7 @@
     },
     "token": {
       "issuer": "https://token.actions.githubusercontent.com",
-      "audience": "sha256:5e3a51e2546bc6df7ad932bde8b57e7c702012aedc57281fe4aa2ef9bd74ce00",
+      "audience": "sha256:d1f953c3f1bb3b957977b6e895412e252032b50684ccfceb1d6ebd7eb78b9ecb",
       "digest": {
         "sha256": "b7119323493a5d433885ad626ba39622a456b1cdbd35b3b0c26d7375e9a07f26"
       },

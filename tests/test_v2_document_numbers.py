@@ -175,6 +175,10 @@ ADDED = [
     ("A list holds a handful of keys.", "a handful of"),
     ("A list holds several keys.", "several"),
     ("A list holds a few keys.", "a few"),
+    ("A list is fetched three times.", "three times"),
+    ("A key is trusted for an hour.", "an hour"),
+    ("A key is trusted for a day.", "a day"),
+    ("Its part XVI holds the keys.", "XVI"),
 ]
 
 

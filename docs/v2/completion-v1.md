@@ -51,6 +51,7 @@ reads the subject itself (RF-8). Details: [receipt file](receipt-file.md#known-l
 | `assurance` | yes | The level claimed and how the checks ran. |
 | `assurance.level` | yes | `early-warning`, `level-1` or `level-2`. Never above the signing key's ceiling (R8). |
 | `assurance.cleanCopy` | yes | True only if every check ran on a fresh copy of exactly the subject tree. At `level-1` and `level-2` it is true, or R16 refuses. |
+| `assurance.checkCopy` | yes | How the copies the checks ran on were made: `per-check` (each check ran on its own fresh copy of the subject tree) or `per-run` (the checks of one run shared one copy, so a check could change what a later check saw). Only `per-check` may carry `cleanCopy` true: a completion with `cleanCopy` true and `checkCopy` `per-run` does not match the schema (`STATEMENT_INVALID`, R0). |
 | `issuer` | yes | Who ran the checks and signed. |
 | `issuer.id` | yes | `zti-gate:<gate id>` for a key-signed issuer (early warning, level 1), or the workflow identity URI (level 2), the identity the signing certificate was issued to; R7 refuses any other. |
 | `issuer.profile` | yes | Integer version of the ZTIP issuer rules this issuer implements, starting at 1. A contract can set a minimum (R20). |
@@ -116,10 +117,10 @@ never by the agent or a developer's machine. It names its signing route in
 `issuer.signingRoute`, so every receipt names its route, and carries `source`: the commit
 and ref the run was for, and the run's id and attempt. Its `repository.binding.type` is
 `oidc-certificate` on the `github` and `public-good` routes and `plane-witnessed` on the
-`plane-witnessed` route; there is no enrollment line. `assurance.cleanCopy` is true (each
-check ran on a fresh runner holding exactly the tree). The rules that judge the signing
+`plane-witnessed` route; there is no enrollment line. `assurance.cleanCopy` is true and
+`assurance.checkCopy` is `per-check` (each check ran on a fresh runner holding exactly the tree). The rules that judge the signing
 identity are R7 and R26 to R31 ([acceptance rules](acceptance-rules.md)); which routes a
-repository allows is its contract's `level2.signingRoute`
+repository accepts is its contract's `level2.allowedSigningRoutes`
 ([contract terms](contract-terms-v1.md#level-2)).
 
 ## Issuer reason codes
@@ -135,6 +136,9 @@ Written by the issuer into a `FAILED` completion:
 | `NO_CHECKS_DEFINED` | The contract defines no check, so nothing can be verified. |
 | `CONTRACT_UNENFORCEABLE` | The contract asks for something this issuer cannot enforce. |
 | `ENFORCEMENT_NOT_CONTINUOUS` | The enforcement point was not live for the whole work window. |
+| `LEFTOVERS_REMAIN` | Something a check left behind (a process, or a file outside its copy) was still there after the check ended, so it could reach a later check or the result. |
+| `SERVICE_MANAGER_REACHABLE` | A check could reach the host's service manager, through which it could start work that outlives the check. |
+| `TOO_MANY_ENTRIES` | Something the issuer has to read whole to decide held more entries than the issuer's cap, so it was not read and the result is not trusted. |
 
 The acceptance codes a verifier writes are in [acceptance-rules.md](acceptance-rules.md).
 
@@ -148,8 +152,8 @@ The acceptance codes a verifier writes are in [acceptance-rules.md](acceptance-r
 - `examples/v2/completion-level-2-github.json`, `-public-good.json` and
   `-plane-witnessed.json`: one level-2 pass per signing route.
 - `examples/v2/completion-level-2-refusal.json`: a level-2 completion signed on the
-  `public-good` route under a contract that does not allow it; the plane refused it
-  (`SIGNING_ROUTE_NOT_ALLOWED`).
+  `public-good` route under a contract that does not list it; the plane refused it
+  (`ROUTE_NOT_ALLOWED`).
 
 Every digest in them is computed from bytes in `examples/v2/`, and each is the payload of
 a line in a worked receipt file ([receipt file](receipt-file.md#worked-examples)). Only

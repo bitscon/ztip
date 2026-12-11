@@ -20,14 +20,14 @@
     "policy": {
       "uri": "https://plane.example/contracts/example-org/example-repo/v1",
       "digest": {
-        "sha256": "b05420063ae5534968c6e93e0417e039e390d5dc4fbe91240d0379c24f1f4f7a"
+        "sha256": "7c4c3729c9fd7c99a8850fee9983e32ebfa7f008d31aed732b1d3db9ca3d2778"
       }
     },
     "inputAttestations": [
       {
         "name": "completion",
         "digest": {
-          "sha256": "23bd8bd0d514436e14fa32c9beb69a80a56e62ffdf88d0a8e2c0a5a846b61c93"
+          "sha256": "50b593938b66e62f0ae326fe42bea98b6962c131dff2a8dab41e03c292f0c9bd"
         },
         "uri": "https://plane.example/receipts/9d3e6c2b5f7a1d4e0c8b3f6a2d5e7b9c1d3f4a6b/completion"
       }
@@ -37,14 +37,14 @@
       "FAILED"
     ],
     "https://zerotrustintelligence.io/ztip/reasonCodes": [
-      "SIGNING_ROUTE_NOT_ALLOWED"
+      "ROUTE_NOT_ALLOWED"
     ],
     "https://zerotrustintelligence.io/ztip/nonce": "7fn6Ajn7LR2iiouEKkdHg43IoAXcHxbBIWtm6X4K5SU",
     "https://zerotrustintelligence.io/ztip/nonceIssuedOn": "2026-12-03T17:40:00Z",
     "https://zerotrustintelligence.io/ztip/currentContract": {
       "number": 1,
       "digest": {
-        "sha256": "b05420063ae5534968c6e93e0417e039e390d5dc4fbe91240d0379c24f1f4f7a"
+        "sha256": "7c4c3729c9fd7c99a8850fee9983e32ebfa7f008d31aed732b1d3db9ca3d2778"
       }
     },
     "https://zerotrustintelligence.io/ztip/run": {

@@ -4,6 +4,7 @@
     "_type": "https://in-toto.io/Statement/v1",
     "predicate": {
       "assurance": {
+        "checkCopy": "per-check",
         "cleanCopy": false,
         "level": null
       },

@@ -86,10 +86,12 @@ ROUTE_GITHUB = "github"
 ROUTE_WITNESSED = "plane-witnessed"
 ROUTE_PUBLIC_GOOD = "public-good"
 SIGNING_ROUTES = (ROUTE_GITHUB, ROUTE_WITNESSED, ROUTE_PUBLIC_GOOD)
-#: The routes a contract allows when it names none: GitHub's own instance where
-#: the organisation has it, otherwise plane-witnessed. Public-good is allowed
-#: only when the contract says so in words.
-DEFAULT_SIGNING_ROUTES = frozenset({ROUTE_GITHUB, ROUTE_WITNESSED})
+#: The routes a contract accepts when its ``level2.allowedSigningRoutes`` is absent:
+#: plane-witnessed only. The licensee lists github or public-good to accept them.
+DEFAULT_SIGNING_ROUTES = frozenset({ROUTE_WITNESSED})
+#: The values of ``assurance.checkCopy``; only per-check may carry cleanCopy true.
+CHECK_COPY_PER_CHECK = "per-check"
+CHECK_COPY_PER_RUN = "per-run"
 #: Which binding type each route signs with.
 BINDING_OF_ROUTE = {ROUTE_GITHUB: BINDING_CERTIFICATE, ROUTE_PUBLIC_GOOD: BINDING_CERTIFICATE,
                     ROUTE_WITNESSED: BINDING_WITNESSED}

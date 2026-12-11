@@ -41,7 +41,10 @@ verifier is given it directly.
 
 from __future__ import annotations
 
+import datetime as dt
+import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -49,7 +52,7 @@ from cryptography import x509
 
 from . import jsonio
 from .model import CertificateIdentity
-from .receipt import decode_base64
+from .receipt import decode_base64, pem_certificate
 from .statements import GITHUB_TOKEN_ISSUER, ROUTE_GITHUB, ROUTE_PUBLIC_GOOD
 
 #: Why a certificate-route signature was not checked; each makes the verdict
@@ -199,6 +202,9 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
     bundle's envelope; the library's verified payload must be exactly these.
     Never raises: anything the library raises is a refusal.
     """
+    problem = certificate_problem(bundle)
+    if problem is not None:
+        return BundleCheck("refused", problem)
     if route == ROUTE_GITHUB:
         return BundleCheck("not_checked",
                            "not checked: needs the timestamp-capable helper (GitHub's own "
@@ -230,11 +236,14 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
                                           f"installed but cannot be used ({_short(exc)}); "
                                           f"this verifier needs sigstore{SIGSTORE_REQUIREMENT}",
                            NEEDS_SIGSTORE_LIBRARY)
-    problem = kind_version_problem(bundle)
+    problem = about_problem(bundle, payload)
     if problem is not None:
         return BundleCheck("refused", problem)
+    windowed, why = windowed_root(bundle, trusted_root)
+    if windowed is None:
+        return BundleCheck("refused", why)
     try:
-        root = TrustedRoot(trustroot_v1.TrustedRoot.from_json(trusted_root))
+        root = TrustedRoot(trustroot_v1.TrustedRoot.from_json(windowed))
         verifier = Verifier(trusted_root=root)
         parsed = Bundle.from_json(_json_text(library_bundle(bundle)))
         # The library checks the token issuer as well; every other identity claim
@@ -263,32 +272,214 @@ def library_bundle(bundle: Any) -> Any:
     return copied
 
 
-def kind_version_problem(bundle: Any) -> str | None:
-    """Why a log entry's ``kindVersion`` does not hold (VF-4), or None: it must be an
-    object whose ``kind`` and ``version`` are strings equal to the ``kind`` and
-    ``apiVersion`` of the entry's ``canonicalizedBody``, read as one strict JSON object.
-    A bundle without a list of log entries, or an entry that is not an object, is the
-    library's to refuse."""
-    material = bundle.get("verificationMaterial") if isinstance(bundle, Mapping) else None
-    entries = material.get("tlogEntries") if isinstance(material, Mapping) else None
-    for index, entry in enumerate(entries if isinstance(entries, list) else ()):
-        if not isinstance(entry, Mapping):
-            continue
-        kind_version = entry.get("kindVersion")
-        if not isinstance(kind_version, Mapping) or not isinstance(
-                kind_version.get("kind"), str) or not isinstance(kind_version.get("version"),
-                                                                 str):
-            return (f"log entry {index} has no kindVersion holding a kind and a version "
-                    "(VF-4)")
-        data = decode_base64(entry.get("canonicalizedBody"))
-        try:
-            body = jsonio.loads(data) if data is not None else None
-        except jsonio.JSONFormatError:
-            body = None
-        if not isinstance(body, dict) or body.get("kind") != kind_version["kind"] \
-                or body.get("apiVersion") != kind_version["version"]:
-            return (f"log entry {index}'s kindVersion is not the kind and apiVersion of its "
-                    "body (VF-4)")
+#: The form of a certificate's identity URI (VF-8): https, a host of ASCII labels joined by
+#: single dots, then a path of the characters listed.
+IDENTITY_URI = re.compile(r"https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*/[A-Za-z0-9\-._~/@:+=]+")
+
+
+def certificate_problem(bundle: Any) -> str | None:
+    """Why a certificate-route bundle's leaf certificate is not readable or its identity is
+    not in its form (VF-8), or None: one DER X.509 certificate the certificate library reads,
+    whose subject alternative name holds exactly one general name, a URI of
+    :data:`IDENTITY_URI`. Never raises."""
+    try:
+        der = certificate_der(bundle)
+        if der is None:
+            return "the bundle holds no certificate"
+        certificate = x509.load_der_x509_certificate(der)
+        names = list(certificate.extensions.get_extension_for_class(
+            x509.SubjectAlternativeName).value)
+        list(certificate.extensions)   # every extension must read
+        certificate.not_valid_before_utc
+    except Exception as exc:   # the library's errors on hostile input are many
+        return f"no readable certificate ({_short(exc)}) (VF-8)"
+    if len(names) != 1 or not isinstance(names[0], x509.UniformResourceIdentifier) \
+            or not IDENTITY_URI.fullmatch(names[0].value):
+        return ("the certificate's subject alternative name is not exactly one URI in the "
+                "form VF-8 gives (VF-8)")
+    return None
+
+
+def about_problem(bundle: Any, payload: bytes | None) -> str | None:
+    """Why the log entry is not about this envelope (VF-4), or None: its body's payload hash
+    is the payload's SHA-256, its signature is the envelope's ``sig`` and its verifier is the
+    bundle's own certificate in PEM. The bundle is already in its profile (RF-13, RF-14)."""
+    try:
+        entry = bundle["verificationMaterial"]["tlogEntries"][0]
+        body = json.loads(decode_base64(entry["canonicalizedBody"]))
+        signature = body["spec"]["signatures"][0]
+        if payload is None or body["spec"]["payloadHash"]["value"] \
+                != hashlib.sha256(payload).hexdigest():
+            return "the log entry's payload hash is not the payload's (VF-4)"
+        if signature["signature"] != bundle["dsseEnvelope"]["signatures"][0]["sig"]:
+            return "the log entry's signature is not the envelope's (VF-4)"
+        if pem_certificate(decode_base64(signature["verifier"])) != certificate_der(bundle):
+            return "the log entry's certificate is not the bundle's (VF-4)"
+    except (KeyError, IndexError, TypeError, ValueError):
+        return "the log entry is not readable (VF-4)"
+    return None
+
+
+_ROOT_TIME = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})"
+                        r"(?:\.([0-9]{1,9}))?Z")
+
+
+def root_time(text: Any) -> tuple[int, int] | None:
+    """A trusted root's time (VF-5) as (seconds since 1970, nanoseconds), or None."""
+    if not isinstance(text, str) or not text.isascii():
+        return None
+    found = _ROOT_TIME.fullmatch(text)
+    if not found:
+        return None
+    try:
+        when = dt.datetime(*(int(part) for part in found.groups()[:6]),
+                           tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+    fraction = (found.group(7) or "").ljust(9, "0")
+    return int(when.timestamp()), int(fraction)
+
+
+def _within(valid_for: Any, *times: int) -> bool:
+    start = root_time(valid_for.get("start")) if isinstance(valid_for, Mapping) else None
+    if start is None:
+        return False
+    end = root_time(valid_for["end"]) if "end" in valid_for else None
+    return all(start <= (when, 0) and (end is None or (when, 0) <= end) for when in times)
+
+
+def windowed_root(bundle: Any, trusted_root: bytes) -> tuple[bytes | None, str]:
+    """The trusted root as the library is handed it (VF-6): only the certificate
+    authorities, certificate transparency logs and transparency logs whose ``validFor``
+    holds both the leaf certificate's ``notBefore`` and the log entry's ``integratedTime``.
+    ``(None, why)`` when no authority or log of a kind is left."""
+    try:
+        root = jsonio.loads(trusted_root)
+        not_before = int(x509.load_der_x509_certificate(
+            certificate_der(bundle)).not_valid_before_utc.timestamp())
+        integrated = int(bundle["verificationMaterial"]["tlogEntries"][0]["integratedTime"])
+    except Exception as exc:   # a bundle in its profile and a root in its form read
+        return None, f"the trusted root or the bundle cannot be read ({_short(exc)})"
+    for kind in ("certificateAuthorities", "ctlogs", "tlogs"):
+        root[kind] = [item for item in root[kind]
+                      if _within(item.get("validFor") if kind == "certificateAuthorities"
+                                 else item["publicKey"].get("validFor"),
+                                 not_before, integrated)]
+        if not root[kind]:
+            return None, (f"no {kind} entry of the trusted root is valid at the "
+                          "certificate's notBefore and the log entry's integratedTime: a "
+                          "retired authority or key is never trusted (VF-6)")
+    return json.dumps(root).encode(), ""
+
+
+_TRUSTED_ROOT_MEDIA_TYPE = "application/vnd.dev.sigstore.trustedroot+json;version=0.1"
+#: The trusted root profile (verifier.md, The Sigstore trusted root, VF-5): object by object,
+#: each member and what it holds; ``?`` marks an optional member.
+TRUSTED_ROOT = {
+    "root": {"mediaType": ("exact", _TRUSTED_ROOT_MEDIA_TYPE), "tlogs": ("some", "log"),
+             "certificateAuthorities": ("some", "authority"), "ctlogs": ("some", "log"),
+             "timestampAuthorities?": ("any", "authority")},
+    "log": {"baseUrl": "text", "hashAlgorithm": ("exact", "SHA2_256"),
+            "publicKey": "publicKey", "logId": "logId"},
+    "publicKey": {"rawBytes": "p256", "keyDetails": ("exact", "PKIX_ECDSA_P256_SHA_256"),
+                  "validFor": "validFor"},
+    "logId": {"keyId": "keyId"},
+    "authority": {"subject": "subject", "uri": "text", "certChain": "certChain",
+                  "validFor": "validFor"},
+    "subject": {"organization": "text", "commonName": "text"},
+    "certChain": {"certificates": ("some", "certificate")},
+    "certificate": {"rawBytes": "der"},
+    "validFor": {"start": "time", "end?": "time"},
+}
+
+
+def _root_value_problem(value: Any, holds: Any, where: str) -> str | None:
+    if isinstance(holds, str) and holds in TRUSTED_ROOT:
+        return _root_object_problem(value, holds, where)
+    if isinstance(holds, tuple):
+        kind, detail = holds
+        if kind == "exact":
+            return None if value == detail else f"{where} is not exactly {detail}"
+        if not isinstance(value, list) or (kind == "some" and not value):
+            return f"{where} is not a list" + (" of at least one item" if kind == "some" else "")
+        for index, item in enumerate(value):
+            problem = _root_value_problem(item, detail, f"{where}[{index}]")
+            if problem:
+                return problem
+        return None
+    if holds == "text":
+        return None if isinstance(value, str) and all(" " <= c <= "~" for c in value) \
+            else f"{where} is not a string of printable ASCII"
+    if holds == "time":
+        return None if root_time(value) is not None else f"{where} is not an RFC 3339 UTC time"
+    data = decode_base64(value)
+    if data is None:
+        return f"{where} is not non-empty, padded, canonical standard base64 (RF-2)"
+    try:
+        if holds == "p256":
+            from cryptography.hazmat.primitives import serialization
+            from cryptography.hazmat.primitives.asymmetric import ec
+            key = serialization.load_der_public_key(data)
+            if not isinstance(key, ec.EllipticCurvePublicKey) \
+                    or not isinstance(key.curve, ec.SECP256R1) \
+                    or key.public_bytes(serialization.Encoding.DER,
+                                        serialization.PublicFormat.SubjectPublicKeyInfo) != data:
+                return f"{where} is not the DER of an ECDSA P-256 public key"
+        elif holds == "der":
+            x509.load_der_x509_certificate(data)
+    except Exception:   # the library's errors on hostile input are many
+        return f"{where} does not read as its kind"
+    return None
+
+
+def _root_object_problem(value: Any, kind: str, where: str) -> str | None:
+    if not isinstance(value, Mapping):
+        return f"{where} is not an object"
+    members = TRUSTED_ROOT[kind]
+    allowed = {name.rstrip("?") for name in members}
+    for name in value:
+        if not isinstance(name, str) or name not in allowed:
+            return f"{where} has the member {json.dumps(str(name))[:80]}, not one of its own"
+    for name, holds in members.items():
+        bare = name.rstrip("?")
+        if bare not in value:
+            if name.endswith("?"):
+                continue
+            return f"{where} has no {bare} member"
+        problem = _root_value_problem(value[bare], holds, f"{where}.{bare}")
+        if problem:
+            return problem
+    if kind == "log":
+        key = decode_base64(value["publicKey"]["rawBytes"])
+        if decode_base64(value["logId"]["keyId"]) != hashlib.sha256(key).digest():
+            return f"{where}.logId.keyId is not the SHA-256 of its public key"
+    if kind == "validFor" and "end" in value \
+            and root_time(value["end"]) < root_time(value["start"]):
+        return f"{where}.end is before its start"
+    return None
+
+
+def trusted_root_problem(data: bytes) -> str | None:
+    """Why a Sigstore trusted root file is not in the form verifier.md gives (VF-5), or None.
+    Checked by the verifier itself before any library reads the file; anything else is bad
+    input."""
+    from .receipt import encoding_problem, non_ascii_name
+    problem = encoding_problem(data)
+    if problem:
+        return problem
+    try:
+        root = jsonio.loads(data)
+    except jsonio.JSONFormatError as exc:
+        return f"not one strict JSON object: {exc}"
+    if non_ascii_name(root) is not None:
+        return "a member name is not printable ASCII"
+    problem = _root_object_problem(root, "root", "the root")
+    if problem:
+        return problem
+    for kind in ("tlogs", "ctlogs"):
+        ids = [item["logId"]["keyId"] for item in root[kind]]
+        if len(set(ids)) != len(ids):
+            return f"two {kind} entries have the same keyId"
     return None
 
 

@@ -70,4 +70,4 @@ the plane's summary for the level-1 pass example, and
 its `FAILED` summary for the refusal. Their digests are computed: each is line 3 of a worked
 receipt file ([receipt file](receipt-file.md#worked-examples)). At level 2:
 `examples/v2/acceptance-level-2-github.json`, `-public-good.json`, `-plane-witnessed.json`
-(passes) and `-refusal.json` (`FAILED` with `SIGNING_ROUTE_NOT_ALLOWED`).
+(passes) and `-refusal.json` (`FAILED` with `ROUTE_NOT_ALLOWED`).

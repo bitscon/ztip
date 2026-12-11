@@ -107,9 +107,16 @@ def envelope_line(statement, payload_type="application/vnd.in-toto+json", **extr
     return json.dumps(envelope, separators=(",", ":")).encode()
 
 
+#: Verification material in the bundle profile (RF-13, the timestamp form): test-only
+#: values, never verified here.
+MATERIAL = {"certificate": {"rawBytes": "dGVzdC1vbmx5"},
+            "timestampVerificationData": {"rfc3161Timestamps": [
+                {"signedTimestamp": "dGVzdC1vbmx5"}]}}
+
+
 def bundle_line(statement, media_type, payload_type="application/vnd.in-toto+json"):
     bundle = {"mediaType": media_type,
-              "verificationMaterial": {"certificate": {"rawBytes": "dGVzdC1vbmx5"}},
+              "verificationMaterial": MATERIAL,
               "dsseEnvelope": json.loads(envelope_line(statement, payload_type))}
     return json.dumps(bundle, separators=(",", ":")).encode()
 
@@ -324,8 +331,8 @@ def test_an_exact_bundle_whose_envelope_holds_no_statement_is_refused(signatures
     envelope = {"payloadType": "application/vnd.in-toto+json",
                 "payload": base64.b64encode(payload).decode(),
                 "signatures": [{"sig": "dGVzdC1vbmx5"}]}
-    data = PASS + json.dumps({"mediaType": BUNDLE_V03, "dsseEnvelope": envelope}).encode() \
-        + b"\n"
+    data = PASS + json.dumps({"mediaType": BUNDLE_V03, "dsseEnvelope": envelope,
+                              "verificationMaterial": MATERIAL}).encode() + b"\n"
     parsed = parse(data)
     assert parsed.lines[-1].kinds == () and parsed.lines[-1].statement is None
     code = "ENVELOPE_INVALID" if b"-" in payload else "STATEMENT_INVALID"
@@ -342,6 +349,9 @@ def test_a_loosely_encoded_payload_is_refused_unread(signatures_verified, label,
     # RF-2: only padded, canonical base64 is read. Any other form refuses the line at stage 2,
     # and the FAILED completion in it is not counted (AR-12).
     raw = json.dumps(failed_completion()).encode()
+    if len(raw) % 3 == 0:   # so that its base64 is padded, and the loose form differs
+        raw += b" "
+    assert encode_payload(raw) != base64.b64encode(raw).decode(), label
     envelope = {"payloadType": "application/vnd.in-toto+json", "payload": encode_payload(raw),
                 "signatures": [{"sig": "dGVzdC1vbmx5"}]}
     data = PASS + json.dumps(envelope).encode() + b"\n"

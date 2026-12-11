@@ -1050,6 +1050,7 @@ def test_a_verified_certificate_route_still_says_ok(tmp_path):
 
 def test_an_older_sigstore_library_is_named_with_the_version_needed(monkeypatch):
     monkeypatch.setattr(certificates, "_installed_sigstore", lambda: "3.6.1")
+    monkeypatch.setattr(certificates, "certificate_problem", lambda bundle: None)
     check = certificates.verify_bundle({}, route="public-good", trusted_root=b"{}",
                                        payload_type="x", payload=b"x")
     assert check.status == "not_checked" and check.needs == certificates.NEEDS_SIGSTORE_LIBRARY
@@ -1202,10 +1203,14 @@ def test_the_github_vectors_are_marked_structure_only():
     readme = (REPO_ROOT / "vectors" / "v2" / "README.md").read_text("utf-8")
     assert "structure only" in readme and "non-normative" in readme
     manifest = json.loads((REPO_ROOT / "vectors" / "v2" / "manifest.json").read_text())
-    github = [v for v in manifest["vectors"] if "github" in v["id"]]
+    # Refused before the placeholder timestamp is read: the bundle profile (stage 2) and
+    # the certificate's identity form (VF-8) hold on the github route as on any other.
+    before = ("settled-bundle-github-", "settled-certificate-identity-nul-github-")
+    github = [v for v in manifest["vectors"] if "github" in v["id"]
+              and not v["id"].startswith(before)]
     assert github and all(v.get("normative") is False for v in github)
     assert all(v.get("normative", True) is True for v in manifest["vectors"]
-               if "github" not in v["id"])
+               if "github" not in v["id"] or v["id"].startswith(before))
 
 
 def test_evaluate_never_raises_on_hostile_side_inputs():

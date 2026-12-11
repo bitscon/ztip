@@ -20,21 +20,21 @@
     "policy": {
       "uri": "https://plane.example/contracts/example-org/example-repo/v1",
       "digest": {
-        "sha256": "b05420063ae5534968c6e93e0417e039e390d5dc4fbe91240d0379c24f1f4f7a"
+        "sha256": "7c4c3729c9fd7c99a8850fee9983e32ebfa7f008d31aed732b1d3db9ca3d2778"
       }
     },
     "inputAttestations": [
       {
         "name": "completion",
         "digest": {
-          "sha256": "137ea9eea5f68033facde33888aa3f5684cef39245e7c3aa87d38350c9fa495a"
+          "sha256": "974fbcd4815b6ba8488575db598f2d4125eb9ee3e1a75856b5623abf1568a1a9"
         },
         "uri": "https://plane.example/receipts/8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a/completion"
       },
       {
         "name": "witness",
         "digest": {
-          "sha256": "9b22ea216d00585cbe68f725ab259730e72ade5d515fbec9e2de5fa867e072c2"
+          "sha256": "837c6973ca08d8eba56c504efa506456d6946e15ad3f91b743b83086a7e2f876"
         },
         "uri": "https://plane.example/receipts/8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a/witness"
       }
@@ -49,7 +49,7 @@
     "https://zerotrustintelligence.io/ztip/currentContract": {
       "number": 1,
       "digest": {
-        "sha256": "b05420063ae5534968c6e93e0417e039e390d5dc4fbe91240d0379c24f1f4f7a"
+        "sha256": "7c4c3729c9fd7c99a8850fee9983e32ebfa7f008d31aed732b1d3db9ca3d2778"
       }
     },
     "https://zerotrustintelligence.io/ztip/run": {

@@ -44,7 +44,7 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `level2.signers[].digests` | yes, in the block | | The commit ids of that workflow the operator approved, 1 to 64 (`MAX_SIGNER_DIGESTS`). R26 refuses a certificate whose Build Signer Digest is not one of them. |
 | `level2.triggers` | no | all four | The events a level-2 run may be triggered by: any of `pull_request`, `merge_group`, `push`, `workflow_dispatch` (R28). `pull_request_target` and `workflow_run` can never be listed. |
 | `level2.runnerEnvironment` | no | `github-hosted` | Always `github-hosted`: self-hosted runners cannot reach level 2 (R27). |
-| `level2.signingRoute` | no | `github` or `plane-witnessed` | The one signing route this repository allows (R30); see below. |
+| `level2.allowedSigningRoutes` | no | `["plane-witnessed"]` | The signing routes the licensee accepts for this repository: one to three of `plane-witnessed`, `github` and `public-good`, each at most once (R30); see below. |
 
 Any other member is allowed in the document, but a current version that carries one counts
 as tightening every older version: a rule that does not know what a member means cannot tell
@@ -78,13 +78,13 @@ it, so an auditor gives the id whenever the contract carries one.
 A level-2 completion is issued by the build server: a trusted reusable workflow, pinned by
 commit, on GitHub's hosted runners. The contract's `level2` block says which workflow, at
 which commits, triggered by which events, may sign for this repository, and which signing
-route it uses. With no `level2` block, no level-2 completion is accepted for the repository
+routes the licensee accepts. With no `level2` block, no level-2 completion is accepted for the repository
 (R26). The repository's numeric id and owner id (`repository.id`, `repository.ownerId`)
 are required at level 2: they survive renames, and R7 refuses a certificate that carries
 other ones.
 
-**Signing routes.** The route is per repository and named in the contract; every receipt
-names its route (`issuer.signingRoute` in the completion):
+**Signing routes.** All three routes stay, and the licensee chooses which of them a
+contract accepts; every receipt names its route (`issuer.signingRoute` in the completion):
 
 | Route | Who stamps the signature | What it reveals publicly |
 |---|---|---|
@@ -92,14 +92,18 @@ names its route (`issuer.signingRoute` in the completion):
 | `plane-witnessed` | the plane's level-2 witness key, after the plane checked the build's GitHub sign-in token itself and recorded it in a [witness statement](witness-v1.md) | nothing; the plane operator is trusted for the identity step, and the verdict says so |
 | `public-good` | the public Sigstore instance (a Fulcio certificate and an entry in its public log) | forever: the organisation and repository names, both numeric ids, the workflow paths, the branch name, the commit id and a run link; nothing can remove a log entry |
 
-When `level2.signingRoute` is absent the default applies: GitHub's own instance where the
-organisation has it, otherwise plane-witnessed. A verifier cannot tell whether GitHub's
-instance was available, so under the default it accepts either of those two and never
-`public-good`. `public-good` is accepted only when the contract says so, in
-`level2.signingRoute`, in words; a contract that names a route accepts only that route.
-Changing the route, removing an approved workflow or workflow commit, removing a trigger or
-removing the `level2` block tightens the contract (R11); adding a workflow commit or a
-trigger loosens it.
+The contract lists the routes it accepts in `level2.allowedSigningRoutes`. When the member is
+absent the contract accepts `plane-witnessed` only: the route that reveals nothing publicly
+and needs nothing from GitHub's own instance. `github` and `public-good` are accepted only
+when the list names them, and a list that names `public-good` says in words that the
+repository's names and commit ids may be published forever. R30 refuses a completion whose
+route the named contract does not list (`ROUTE_NOT_ALLOWED`). A list that is empty, names a
+route twice or names any other value does not match the schema (R0). Removing a route from
+the list (or listing one where the default stood), removing an approved workflow or workflow
+commit, removing a trigger or removing the `level2` block tightens the contract (R11); adding
+a route, a workflow commit or a trigger loosens it. `level2.signingRoute`, the one-route
+member of earlier drafts, is not read: like any member the rules do not know, a current
+version that carries it counts as tightening every older version.
 
 ## Path patterns
 
@@ -123,5 +127,5 @@ are enforced, if at all, by the gate at run time and by the hosting platform's o
 rules. In the acceptance rules they matter only when the contract changes (R11).
 
 Examples: [`examples/v2/contracts/contract-terms-v7.json`](../../examples/v2/contracts/contract-terms-v7.json)
-(level 1); `examples/v2/contracts/contract-terms-level-2.json` (level 2, default route) and
-`contract-terms-level-2-public-good.json` (level 2, `public-good` named in words).
+(level 1); `examples/v2/contracts/contract-terms-level-2.json` (level 2, `github` and `plane-witnessed`
+listed) and `contract-terms-level-2-public-good.json` (level 2, `public-good` listed).

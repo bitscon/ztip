@@ -13,7 +13,8 @@
     "reasonCodes": [],
     "assurance": {
       "level": "level-2",
-      "cleanCopy": true
+      "cleanCopy": true,
+      "checkCopy": "per-check"
     },
     "issuer": {
       "id": "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1",
@@ -33,7 +34,7 @@
     "contract": {
       "version": "v1",
       "digest": {
-        "sha256": "e93279ff05dc97e90536f48848b737b009ee676adbccf23eceda3d7d5462a7ed"
+        "sha256": "c04cc504b661584e033d2736eef337f0cf3adaf0fda799e2f35b77464a3b04de"
       }
     },
     "checks": [

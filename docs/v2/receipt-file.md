@@ -96,7 +96,7 @@ members, and refuses every other line (RF-10):
 | Carrier | Its members, and no others | Accepted for |
 |---|---|---|
 | A DSSE envelope whose `payloadType` is exactly `application/vnd.in-toto+json`, with a payload in the one base64 form RF-2 allows (below) holding one strict JSON statement | `payloadType`, `payload`, `signatures`; each signature entry `sig` and, if present, `keyid` | every line |
-| A Sigstore bundle of media type exactly `application/vnd.dev.sigstore.bundle.v0.3+json` whose `dsseEnvelope` is such an envelope | `mediaType`, `dsseEnvelope` and, if present, `verificationMaterial` with the members of [the bundle's verification material](#the-bundles-verification-material) | a completion bound by `oidc-certificate` only |
+| A Sigstore bundle of media type exactly `application/vnd.dev.sigstore.bundle.v0.3+json` whose `dsseEnvelope` is such an envelope with one signature entry | `mediaType`, `dsseEnvelope` and `verificationMaterial`, in [the bundle profile](#the-bundle-profile) | a completion bound by `oidc-certificate` only |
 
 The statement such an envelope holds is a JSON object whose members are among the four of an
 in-toto Statement v1: `_type`, `subject`, `predicateType` and `predicate`. A statement with any
@@ -115,7 +115,7 @@ statement in it that this verifier would not judge:
 | A DSSE envelope with the in-toto type in another letter case, with white space around it, or with a parameter (`; charset=utf-8`) | media types are compared case-insensitively, and many readers trim or drop parameters |
 | A DSSE envelope with any other `payloadType` (`application/json`, `text/plain`, ...) | in-toto tells consumers to rely on `predicateType`, not on the media type |
 | A base64 value (a `payload`, a `sig`, or one in a bundle's verification material) in the URL-safe alphabet, without its padding, with non-zero pad bits, with white space or line breaks in it, or with characters outside the alphabet (RF-2) | DSSE readers accept either alphabet; lenient decoders skip white space, missing padding and unknown characters, and ignore pad bits; and the two Sigstore libraries differ: one refuses the URL-safe alphabet and reads white space, the other the reverse |
-| A bundle whose verification material has a member outside [its own](#the-bundles-verification-material) (`raw_bytes`, a certificate chain, a public key), or a whole number in it written in another form than a string of digits (RF-13) | protobuf's JSON readers take the snake_case field names too, and the libraries read numbers differently |
+| A bundle outside [the bundle profile](#the-bundle-profile): a member outside its own (`raw_bytes`, a certificate chain, a public key, a `timestampVerificationData` beside a log entry), a member missing, a second signature, log entry or timestamp, a whole number written in another form than a string of digits, hex in upper case (RF-13); a log entry body that is not exactly its canonical form (RF-14); a checkpoint with a second signature line or any other departure from its form (RF-15) | protobuf's JSON readers take the snake_case field names too; the libraries read numbers differently; one Sigstore library verifies every timestamp it is given and the other ignores them; one compares the body's hex text and whole signature list and the other only its decoded payload hash; and they read a checkpoint's extra signature lines differently |
 | A payload in UTF-16 or UTF-32, or after a byte order mark (RF-9) | Python's `json.loads` on bytes, and other readers, detect all three encodings |
 | A Sigstore bundle of an older or other spelling: `application/vnd.dev.sigstore.bundle+json;version=0.1`, `application/vnd.dev.sigstore.bundle+json;version=0.2`, `application/vnd.dev.sigstore.bundle+json;version=0.3`, the v0.3 type in another letter case, with spaces, or any other media type | Sigstore's bundle format requires clients to accept the three older spellings, and a reader that looks for `dsseEnvelope` reads any of them |
 | A statement whose `predicateType` is a known type in another letter case, with white space or a control character beside it, or spelled with characters outside ASCII (a ligature, a dotted or dotless i, a full-width letter, a zero-width space) (RF-12) | readers that compare types as URIs without letter case, that trim, case fold or normalise them, or that stop at a NUL, read it as the known type |
@@ -161,7 +161,7 @@ apart (`settled-stage-*`, listed with the stage order).
 | the bundle's members, and its `dsseEnvelope` is an object (RF-10) | `ENVELOPE_INVALID` | stage 2 |
 | the envelope's members and each signature entry's (RF-10) | `ENVELOPE_INVALID` | stage 2 |
 | the envelope's shape: a canonical base64 `payload` (RF-2), at least one signature, no more than `MAX_SIGNATURES` (`RECEIPT_TOO_LARGE`), each `sig` canonical base64, a `keyid` that is a string | `ENVELOPE_INVALID` | stage 2 |
-| the bundle's verification material: its members, its base64 values and its whole numbers (RF-2, RF-13) | `ENVELOPE_INVALID` | stage 2 |
+| the bundle profile: its members at every depth, one signature, one log entry or one timestamp, its base64 values, whole numbers and hex, the log entry's body and the checkpoint (RF-2, RF-13 to RF-15) | `ENVELOPE_INVALID` | stage 2 |
 | the bundle's `mediaType`, then the envelope's `payloadType`, exactly (RF-12) | `ENVELOPE_INVALID` | stage 3 |
 | the payload's bytes (RF-9) | `ENVELOPE_INVALID` | stage 1 |
 | the payload is strict JSON (RF-3 to RF-6) | `STATEMENT_INVALID` | stage 1 |
@@ -185,8 +185,9 @@ Every base64 value in a receipt line has exactly one accepted form. The values a
 envelope's `payload` and each signature entry's `sig`, and in a Sigstore bundle every base64
 value of its verification material: the certificate's `rawBytes`, and in each log entry
 `logId.keyId`, `inclusionPromise.signedEntryTimestamp`, `inclusionProof.rootHash`, each item
-of `inclusionProof.hashes` and `canonicalizedBody`, and each `signedTimestamp` of
-`timestampVerificationData.rfc3161Timestamps`. A value is accepted only when it is:
+of `inclusionProof.hashes` and `canonicalizedBody`, each `signedTimestamp` of
+`timestampVerificationData.rfc3161Timestamps`; and inside the log entry's body its signature's
+`signature` and `verifier` (RF-14). A value is accepted only when it is:
 
 - a non-empty JSON string in the standard alphabet of RFC 4648 (`A-Z a-z 0-9 + /`), never the
   URL-safe one;
@@ -208,34 +209,89 @@ the acceptance's nonce is unpadded URL-safe base64 by its schema, and is read. V
 `settled-base64-unpadded-*`, `settled-bundle-base64-*` (one value of the bundle in a refused
 form each); every other vector is the standard alphabet, padded.
 
-## The bundle's verification material
+## The bundle profile
 
-A Sigstore bundle's `verificationMaterial` holds only the members below, with exactly these
-names, in each object at its place:
+A Sigstore bundle in a receipt line has exactly one form, and a verifier checks every part of
+it itself, at stage 2, before any library reads the bundle: no library decides first. The
+media type is exactly `application/vnd.dev.sigstore.bundle.v0.3+json` (RF-12, stage 3); no
+other version of the bundle format is read.
 
-| Object | Its members, and no others |
+The bundle holds exactly the members below, at every depth: each one present, of the JSON type
+named, and no others. "Base64" is a value in the one form of [Base64](#base64), and "of 32
+bytes" one that decodes to exactly 32 bytes. "Whole number" is a JSON string of ASCII digits
+with no sign, no white space and no leading zero unless the number is zero (protobuf's JSON
+mapping of a 64-bit integer). "Hex" is lower-case hexadecimal (`0-9 a-f`) only.
+
+| Object | Its members, each required, and no others |
 |---|---|
-| `verificationMaterial` | `certificate`, `tlogEntries`, `timestampVerificationData` |
-| `certificate` | `rawBytes` |
-| each item of `tlogEntries` | `logIndex`, `logId`, `kindVersion`, `integratedTime`, `inclusionPromise`, `inclusionProof`, `canonicalizedBody` |
-| `logId` | `keyId` |
-| `kindVersion` | `kind`, `version` |
-| `inclusionPromise` | `signedEntryTimestamp` |
-| `inclusionProof` | `logIndex`, `rootHash`, `treeSize`, `hashes`, `checkpoint` |
-| `checkpoint` | `envelope` |
-| `timestampVerificationData` | `rfc3161Timestamps` |
-| each item of `rfc3161Timestamps` | `signedTimestamp` |
+| the bundle | `mediaType` (a string), `dsseEnvelope` (an object), `verificationMaterial` (an object) |
+| `dsseEnvelope` | the envelope's members (RF-10), with exactly one signature entry |
+| `verificationMaterial`, log form | `certificate` (an object) and `tlogEntries` (a list of exactly one object) |
+| `verificationMaterial`, timestamp form | `certificate` (an object) and `timestampVerificationData` (an object) |
+| `certificate` | `rawBytes` (base64) |
+| the item of `tlogEntries` | `logIndex` (a whole number), `logId` (an object), `kindVersion` (an object), `integratedTime` (a whole number), `inclusionPromise` (an object), `inclusionProof` (an object), `canonicalizedBody` (base64: the body of RF-14) |
+| `logId` | `keyId` (base64 of 32 bytes) |
+| `kindVersion` | `kind` (exactly `dsse`) and `version` (exactly `0.0.1`) |
+| `inclusionPromise` | `signedEntryTimestamp` (base64) |
+| `inclusionProof` | `logIndex` (a whole number), `rootHash` (base64 of 32 bytes), `treeSize` (a whole number), `hashes` (a list, possibly empty, of base64 values of 32 bytes each), `checkpoint` (an object) |
+| `checkpoint` | `envelope` (a string: the signed note of RF-15) |
+| `timestampVerificationData` | `rfc3161Timestamps` (a list of exactly one object) |
+| the item of `rfc3161Timestamps` | `signedTimestamp` (base64) |
 
-Each whole number in it (`logIndex`, `integratedTime` and `treeSize`, wherever they stand) is
-written as protobuf's JSON mapping writes such a number: a JSON string of ASCII digits, with
-no sign, no white space and no leading zero unless the number is zero. A verifier MUST
-refuse with `ENVELOPE_INVALID` (R1), at stage 2 and before any library reads the bundle, a
-bundle with any other member in one of these objects, or a whole number in any other form.
-[RF-13] So `raw_bytes` (protobuf's JSON readers take the snake_case field names too), a
-certificate chain or a public key in place of the certificate, and a log index written as a
-JSON number, with a leading zero or with a sign, are refused. A member of this table that is
-missing, or an object or a list of another JSON type, is the Sigstore library's to refuse
-(`SIGNATURE_INVALID`, R2). Vectors `settled-bundle-member-*` and `settled-bundle-number-*`.
+The log form serves the `public-good` route, whose time comes from the log entry; the
+timestamp form serves the `github` route, which keeps no log. A verifier MUST refuse with
+`ENVELOPE_INVALID` (R1), at stage 2 and before any library reads the bundle, a bundle that
+departs from this table in any way: a member missing, null or of another JSON type; a member
+outside it (`timestampVerificationData` beside a log entry, `raw_bytes`, a certificate chain
+or a public key in place of the certificate); a second signature entry on its envelope, a
+second log entry or a second timestamp; a value in another form; hex in upper case. [RF-13] On
+the `public-good` route a bundle of the timestamp form is not verified (`SIGNATURE_INVALID`,
+R2). Vectors `settled-bundle-member-*`, `settled-bundle-number-*`,
+`settled-bundle-profile-*`.
+
+### The log entry's body
+
+The log entry's `canonicalizedBody` decodes to the bytes of the entry the log signed. A
+verifier reads them as one strict JSON object (RF-3 to RF-6) holding exactly:
+
+| Object | Its members, each required, and no others |
+|---|---|
+| the body | `apiVersion` (exactly `0.0.1`), `kind` (exactly `dsse`), `spec` (an object) |
+| `spec` | `envelopeHash` (an object), `payloadHash` (an object), `signatures` (a list of exactly one object) |
+| `envelopeHash` and `payloadHash` | `algorithm` (exactly `sha256`) and `value` (64 hex characters) |
+| the item of `signatures` | `signature` (base64) and `verifier` (base64 of one certificate in PEM, below) |
+
+The certificate in PEM is the line `-----BEGIN CERTIFICATE-----`, then the certificate's DER
+bytes in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer,
+then the line `-----END CERTIFICATE-----`, every line ending in one LF and nothing else: no
+CR, no header, no white space, no other text. The body's bytes are exactly its canonical form
+(RFC 8785, which for these members and values is: members sorted by name, no white space and
+no escape in any string). So the body is exactly
+`{"apiVersion":"0.0.1","kind":"dsse","spec":{"envelopeHash":{"algorithm":"sha256","value":"..."},"payloadHash":{"algorithm":"sha256","value":"..."},"signatures":[{"signature":"...","verifier":"..."}]}}`
+with its four values written in. A verifier MUST refuse a body in any other form with
+`ENVELOPE_INVALID` (R1), at stage 2 and before any library reads it. [RF-14] Whether the body is about this
+envelope (its payload hash, its signature and its certificate) is the verifier's own check at
+stage 5 ([verifier](verifier.md#the-certificates-claims), VF-4). Vectors
+`settled-bundle-body-*`.
+
+### The checkpoint
+
+The inclusion proof's `checkpoint.envelope` is a signed note in exactly this form, each line
+ending in one LF and nothing after the last:
+
+1. the origin: one or more characters from `0x20` to `0x7E`;
+2. the tree size: a whole number, as above;
+3. the root hash: base64 of 32 bytes;
+4. an empty line;
+5. one signature line: the em dash (`U+2014`, the UTF-8 bytes `0xE2 0x80 0x94`), one space, the key
+   name (one or more characters from `0x21` to `0x7E`, `+` excepted), one space, and base64 of
+   more than 4 bytes (a 4-byte key hint, then the signature).
+
+No other line, no CR, no extension line, and no second signature line, even by a key the
+trusted root names: a verifier MUST refuse any other note with `ENVELOPE_INVALID` (R1), at
+stage 2 and before any library reads it. [RF-15] Whether the note's size and root hash are the
+proof's and its signature verifies under the log's key is the Sigstore library's to judge
+(`SIGNATURE_INVALID`, R2). Vectors `settled-bundle-checkpoint-*`.
 
 ## Strict JSON
 
@@ -289,7 +345,7 @@ and uniqueness is checked in linear time. The values are in
 | `MAX_CHECKS` | 256 | checks in a contract and results in a completion: GitHub Actions runs at most 256 jobs from one matrix, and level 2 runs one job per check |
 | `MAX_PATH_PATTERNS` | 256 | each of `forbiddenPaths` and `allowedPaths`; real contracts list far fewer |
 | `MAX_REPOSITORIES` | 256 | repositories one gate key is enrolled for; a gate serves one developer machine |
-| `MAX_ISSUER_CODES` | 7 | reason codes in a completion: the issuer vocabulary has seven, each listed once |
+| `MAX_ISSUER_CODES` | 10 | reason codes in a completion: the issuer vocabulary has ten, each listed once |
 | `MAX_ACCEPTANCE_CODES` | 64 | reason codes in an acceptance: each once, with room above the vocabulary |
 | `MAX_SIGNERS` | 8 | level 2: signing workflows one contract allows |
 | `MAX_SIGNER_DIGESTS` | 64 | level 2: approved commits of one signing workflow; years of releases, and retired ones can be removed |
@@ -393,7 +449,7 @@ verifying it) found three things the library leaves to the implementer:
 Level 2, one pass per signing route and one refusal:
 `examples/v2/receipt-level-2-github.intoto.jsonl`, `...-public-good...`,
 `...-plane-witnessed...` and `...-refusal...` (a `public-good` completion under a contract
-that names no route, so the plane refused it with `SIGNING_ROUTE_NOT_ALLOWED`). On the
+that does not list that route, so the plane refused it with `ROUTE_NOT_ALLOWED`). On the
 certificate routes the completion line is a Sigstore bundle whose certificate is a test-only
 placeholder, since examples have no certificate authority: what a signature verifier would
 read from the certificate is in `examples/v2/certificates/`, the explicit input the

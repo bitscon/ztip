@@ -67,7 +67,7 @@
       "enum": ["early-warning", "level-1", "level-2"]
     },
     "signingRoute": {
-      "description": "Level 2: who stamped the build server's signature. github: GitHub's own signing instance. plane-witnessed: the plane's level-2 witness key, after the plane checked the build's sign-in token. public-good: the public Sigstore instance, only when the contract says so.",
+      "description": "Level 2: who stamped the build server's signature. github: GitHub's own signing instance. plane-witnessed: the plane's level-2 witness key, after the plane checked the build's sign-in token. public-good: the public Sigstore instance. A contract accepts a route only when its level2.allowedSigningRoutes lists it (plane-witnessed alone when absent).",
       "enum": ["github", "plane-witnessed", "public-good"]
     },
     "numericId": {

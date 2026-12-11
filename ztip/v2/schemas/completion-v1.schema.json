@@ -18,7 +18,10 @@
         "COMPLETION_UNVERIFIED",
         "CONTRACT_UNENFORCEABLE",
         "ENFORCEMENT_NOT_CONTINUOUS",
+        "LEFTOVERS_REMAIN",
         "NO_CHECKS_DEFINED",
+        "SERVICE_MANAGER_REACHABLE",
+        "TOO_MANY_ENTRIES",
         "VERIFY_FAILED",
         "VERIFY_UNAVAILABLE"
       ]
@@ -34,17 +37,20 @@
         "result": {"$ref": "common.schema.json#/$defs/verdict"},
         "reasonCodes": {
           "type": "array",
-          "maxItems": 7,
+          "maxItems": 10,
           "uniqueItems": true,
           "items": {"$ref": "#/$defs/issuerReasonCode"}
         },
         "assurance": {
           "type": "object",
-          "required": ["level", "cleanCopy"],
+          "required": ["level", "cleanCopy", "checkCopy"],
           "properties": {
             "level": {"$ref": "common.schema.json#/$defs/level"},
-            "cleanCopy": {"type": "boolean"}
-          }
+            "cleanCopy": {"type": "boolean"},
+            "checkCopy": {"enum": ["per-check", "per-run"]}
+          },
+          "if": {"properties": {"cleanCopy": {"const": true}}, "required": ["cleanCopy"]},
+          "then": {"properties": {"checkCopy": {"const": "per-check"}}}
         },
         "issuer": {
           "type": "object",

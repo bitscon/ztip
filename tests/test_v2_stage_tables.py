@@ -5,6 +5,8 @@ faulty at each step gives that step's code and stage."""
 from __future__ import annotations
 
 import base64
+import contextlib
+import io
 import json
 import re
 import sys
@@ -18,7 +20,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import v2_test_signing as S  # noqa: E402
 
 from ztip.v2 import codes as C  # noqa: E402
-from ztip.v2 import receipt, rules  # noqa: E402
+from ztip.v2 import command, conformance, receipt, rules  # noqa: E402
 
 DOCS = REPO_ROOT / "docs" / "v2"
 
@@ -123,6 +125,7 @@ FAULTY = {
     "predicate-type-string": _raw_payload(b'{"predicateType": 1}'),
     "predicate-type-value": _raw_payload(b'{"predicateType": "x"}'),
     "bundle-binding": {"mediaType": _BUNDLE["mediaType"],
+                       "verificationMaterial": _BUNDLE["verificationMaterial"],
                        "dsseEnvelope": _envelope(_PAYLOAD)},
 }
 
@@ -138,6 +141,37 @@ def test_the_reader_gives_each_step_its_code_and_stage(step, text, code, stage):
     assert (line.code, line.stage) == (code, stage), (step, line.envelope_problems,
                                                       line.statement_problems)
     assert line.kind is None
+
+
+_VECTORS = REPO_ROOT / "vectors" / "v2"
+#: A line whose payload is [1]: a stage 2 fault (STATEMENT_INVALID).
+_ARRAY_LINE = _line(_envelope(b"[1]"))
+
+
+def _codes(tmp_path: Path, data: bytes) -> tuple:
+    """The codes the verifier gives ``data`` judged as the passing level-1 vector."""
+    vector = next(v for v in conformance.load_manifest(_VECTORS)
+                  if v["id"] == "pass-level-1-sha1")
+    path = tmp_path / "receipt.intoto.jsonl"
+    path.write_bytes(data)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        command.main([str(path)] + conformance.text_args(vector, _VECTORS)[1:] + ["--json"])
+    return tuple(json.loads(out.getvalue())["codes"])
+
+
+@pytest.mark.parametrize("step,text,code,stage", receipt.READING_ORDER,
+                         ids=[s for s, _, _, _ in receipt.READING_ORDER])
+def test_each_reading_step_beside_a_stage_2_fault_reports_only_the_first_stage(
+        tmp_path, step, text, code, stage):
+    """Each reading step's fault on one more line, beside one more line whose payload is
+    [1] (stage 2): only the earlier stage's codes are reported, both when the stages are
+    the same (AR-12). A step judged at the wrong stage gives other codes."""
+    passing = (_VECTORS / next(v for v in conformance.load_manifest(_VECTORS)
+                               if v["id"] == "pass-level-1-sha1")["receipt"]).read_bytes()
+    data = passing + _line(FAULTY[step]) + b"\n" + _ARRAY_LINE + b"\n"
+    wanted = {1: {code}, 2: {code, C.STATEMENT_INVALID}}.get(stage, {C.STATEMENT_INVALID})
+    assert _codes(tmp_path, data) == tuple(sorted(wanted)), step
 
 
 def test_the_codes_are_the_reader_s_only():

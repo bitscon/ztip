@@ -183,6 +183,12 @@ class MockInstance:
             root["ctlogs"].append(self._log_instance(self.ct_key, self.ct_id, start))
         return root
 
+    def note_line(self, note: str, key_name: str = "ztip-test-only-other-key") -> str:
+        """A checkpoint signature line over ``note`` by this instance's certificate
+        transparency key (a key the trusted root names, but not as the log's)."""
+        signature = _sign(self.ct_key, note.encode())
+        return "\u2014 " + key_name + " " + _b64(self.ct_id[:4] + signature)
+
     @staticmethod
     def _log_instance(key, log_id: bytes, start: str) -> dict:
         return {"baseUrl": LOCAL_ADDRESS, "hashAlgorithm": "SHA2_256",
@@ -278,7 +284,14 @@ class MockInstance:
                 "signatures": [{"signature": _b64(signature), "verifier": _b64(pem)}],
             },
         })
-        integrated = int(signed_at.timestamp())
+        return self.entry_for_body(body, int(signed_at.timestamp()), serial)
+
+    def entry_for_body(self, body: bytes, integrated: int, serial: int,
+                       extra_note_lines: tuple = ()) -> dict:
+        """A log entry around the exact ``body`` bytes, signed by this instance's log key: a
+        new signed entry timestamp, a new root over the same sibling and a new signed
+        checkpoint, so a body changed on purpose differs from a passing one only there.
+        ``extra_note_lines`` are signature lines appended to the checkpoint."""
         # A two-leaf log: a fixed first entry, then this one at index 1.
         index, size = 1, 2
         sibling = _leaf_hash(b"ztip test-only mock log: first entry " + str(serial).encode())
@@ -286,8 +299,9 @@ class MockInstance:
         origin = f"ztip test-only mock {self.name} log - {int.from_bytes(self.log_id[:8], 'big')}"
         note = f"{origin}\n{size}\n{_b64(root)}\n"
         note_signature = _sign(self.log_key, note.encode())
-        checkpoint = (note + "\n— " + origin.split(" - ")[0].replace(" ", "-") + " "
-                      + _b64(self.log_id[:4] + note_signature) + "\n")
+        checkpoint = (note + "\n\u2014 " + origin.split(" - ")[0].replace(" ", "-") + " "
+                      + _b64(self.log_id[:4] + note_signature) + "\n"
+                      + "".join(line + "\n" for line in extra_note_lines))
         promise = _sign(self.log_key, _canonical({
             "body": _b64(body), "integratedTime": integrated,
             "logID": self.log_id.hex(), "logIndex": index}))

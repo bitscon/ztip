@@ -534,4 +534,8 @@ def test_the_library_must_have_verified_the_payload_the_rules_read():
                                 ("application/json", payload)):
         check = certificates.verify_bundle(line.bundle, route="public-good", trusted_root=root,
                                            payload_type=payload_type, payload=other)
-        assert check.status == "refused" and "not the one the rules read" in check.detail
+        # A payload other than the bundle's is refused by the verifier's own check that
+        # the log entry is about this envelope (VF-4); a payload type other than the
+        # bundle's, by the library's verified payload type.
+        assert check.status == "refused" and ("not the one the rules read" in check.detail
+                                              or "(VF-4)" in check.detail), check

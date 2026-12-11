@@ -193,18 +193,75 @@ def envelope_line(payload: bytes, secret: bytes) -> bytes:
 SIGSTORE_BUNDLE = "application/vnd.dev.sigstore.bundle.v0.3+json"
 
 
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+def _test_only(what: str, size: int | None = None) -> bytes:
+    """Test-only placeholder bytes: ``size`` bytes when given (a hash's length), else a
+    sentence saying what they stand for."""
+    text = f"TEST ONLY: not {what}.".encode("ascii")
+    return hashlib.sha256(text).digest()[:size] if size else text
+
+
+def _pem(der: bytes) -> bytes:
+    """``der`` written in PEM as RF-14 allows: lines of 64 characters, each ending in LF."""
+    text = _b64(der)
+    lines = [text[i:i + 64] for i in range(0, len(text), 64)]
+    return ("-----BEGIN CERTIFICATE-----\n" + "".join(line + "\n" for line in lines)
+            + "-----END CERTIFICATE-----\n").encode("ascii")
+
+
+#: The examples' log entry: when it was written (2026-12-03T15:04:51Z) and its place.
+EXAMPLE_INTEGRATED_TIME = "1796310291"
+EXAMPLE_LOG_INDEX = "1"
+
+
+def _log_entry(dsse: dict, certificate: bytes) -> dict:
+    """A log entry in the bundle profile (RF-13 to RF-15) whose body is about ``dsse``; its
+    log id, promise, proof and checkpoint signature are test-only placeholders."""
+    body = {"apiVersion": "0.0.1", "kind": "dsse", "spec": {
+        "envelopeHash": {"algorithm": "sha256", "value": sha256(_test_only("an envelope"))},
+        "payloadHash": {"algorithm": "sha256",
+                        "value": sha256(base64.b64decode(dsse["payload"]))},
+        "signatures": [{"signature": dsse["signatures"][0]["sig"],
+                        "verifier": _b64(_pem(certificate))}]}}
+    root = _b64(_test_only("a root hash", 32))
+    note = ("TEST ONLY log\n2\n" + root + "\n\n\u2014 test-only-log "
+            + _b64(_test_only("a key hint and a signature")) + "\n")
+    return {
+        "logIndex": EXAMPLE_LOG_INDEX,
+        "logId": {"keyId": _b64(_test_only("a log id", 32))},
+        "kindVersion": {"kind": "dsse", "version": "0.0.1"},
+        "integratedTime": EXAMPLE_INTEGRATED_TIME,
+        "inclusionPromise": {"signedEntryTimestamp": _b64(_test_only("a signed entry timestamp"))},
+        "inclusionProof": {"logIndex": EXAMPLE_LOG_INDEX, "rootHash": root, "treeSize": "2",
+                           "hashes": [_b64(_test_only("a proof hash", 32))],
+                           "checkpoint": {"envelope": note}},
+        "canonicalizedBody": _b64(json.dumps(body, sort_keys=True,
+                                             separators=(",", ":")).encode("ascii")),
+    }
+
+
 def bundle_line(payload: bytes, case_name: str) -> bytes:
-    """A Sigstore bundle line holding the completion's envelope. The certificate is a
-    test-only placeholder: the examples have no certificate authority."""
+    """A Sigstore bundle line holding the completion's envelope, in the bundle profile: the
+    log form on the public-good route, the timestamp form on the github route. The
+    certificate, the log entry's signatures and the signed timestamp are test-only
+    placeholders: the examples have no certificate authority, log or timestamp authority."""
     placeholder = ("TEST ONLY: not a certificate. What a verifier would read from the "
                    f"certificate is in examples/v2/certificates/certificate-level-2-{case_name}"
                    ".json.").encode("ascii")
+    dsse = envelope(payload, EPHEMERAL_SECRET, with_keyid=False)
+    material = {"certificate": {"rawBytes": _b64(placeholder)}}
+    if json.loads(payload)["predicate"]["issuer"]["signingRoute"] == "public-good":
+        material["tlogEntries"] = [_log_entry(dsse, placeholder)]
+    else:
+        material["timestampVerificationData"] = {"rfc3161Timestamps": [
+            {"signedTimestamp": _b64(_test_only("a signed timestamp"))}]}
     bundle = {
         "mediaType": SIGSTORE_BUNDLE,
-        "verificationMaterial": {
-            "certificate": {"rawBytes": base64.b64encode(placeholder).decode("ascii")},
-        },
-        "dsseEnvelope": envelope(payload, EPHEMERAL_SECRET, with_keyid=False),
+        "verificationMaterial": material,
+        "dsseEnvelope": dsse,
     }
     return json.dumps(bundle, separators=(",", ":")).encode("ascii")
 
@@ -298,7 +355,7 @@ def completion(case: dict, defs: dict, contract_digest: str, enrollment_digest: 
         "predicate": {
             "result": case["result"],
             "reasonCodes": case["issuerCodes"],
-            "assurance": {"level": "level-1", "cleanCopy": True},
+            "assurance": {"level": "level-1", "cleanCopy": True, "checkCopy": "per-check"},
             "issuer": {
                 "id": "zti-gate:gate-01",
                 "profile": 1,
@@ -409,14 +466,14 @@ def nonce_for(label: str) -> str:
     return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
-def contract_level2(defs: dict, route: str | None) -> dict:
+def contract_level2(defs: dict, routes: list | None) -> dict:
     level2 = {
         "signers": [{"uri": SIGNER, "digests": [SIGNER_DIGEST]}],
         "triggers": ["pull_request", "merge_group"],
         "runnerEnvironment": "github-hosted",
     }
-    if route is not None:
-        level2["signingRoute"] = route
+    if routes is not None:
+        level2["allowedSigningRoutes"] = routes
     return {
         "repository": {"name": "example-org/example-repo", "uri": REPO_URI, "id": REPO_ID,
                        "ownerId": OWNER_ID},
@@ -483,7 +540,7 @@ def completion_level2(name: str, case: dict, defs: dict, contract_digest: str) -
         "predicate": {
             "result": "PASSED",
             "reasonCodes": [],
-            "assurance": {"level": "level-2", "cleanCopy": True},
+            "assurance": {"level": "level-2", "cleanCopy": True, "checkCopy": "per-check"},
             "issuer": {"id": SIGNER, "profile": 1, "software": {"example-signer": "2.0.1"},
                        "signingRoute": case["route"]},
             "repository": {"name": "example-org/example-repo",
@@ -548,7 +605,7 @@ def acceptance_level2(name: str, case: dict, contract_digest: str, completion_di
             "inputAttestations": inputs,
             "verificationResult": "PASSED" if passed else "FAILED",
             "verifiedLevels": ["ZTIP_COMPLETION_LEVEL_2" if passed else "FAILED"],
-            ZTIP + "reasonCodes": [] if passed else ["SIGNING_ROUTE_NOT_ALLOWED"],
+            ZTIP + "reasonCodes": [] if passed else ["ROUTE_NOT_ALLOWED"],
             ZTIP + "nonce": nonce_for("level-2 " + name),
             ZTIP + "nonceIssuedOn": _t(case, "0:00"),
             ZTIP + "currentContract": {"number": 1, "digest": {"sha256": contract_digest}},
@@ -574,9 +631,10 @@ def build_level2(files: dict, material: dict, defs: dict) -> None:
         files[MATERIAL / file_name] = data
         material[file_name] = sha256(data)
     contracts = {}
-    for label, route in (("default", None), ("public-good", "public-good")):
+    for label, routes in (("default", ["github", "plane-witnessed"]),
+                          ("public-good", ["public-good"])):
         suffix = "" if label == "default" else "-public-good"
-        data = render(contract_level2(defs, route))
+        data = render(contract_level2(defs, routes))
         files[EXAMPLES / "contracts" / f"contract-terms-level-2{suffix}.json"] = data
         contracts[label] = sha256(data)
     for name, case in LEVEL2_CASES.items():
