@@ -380,7 +380,7 @@ def test_a_hostile_contract_at_its_cap_is_judged_within_the_budget(member):
         result = evaluate(Inputs(receipt=receipt(enrollment, completion, acceptance),
                                  repository=REPO, plane_id=PLANE,
                                  contracts=ContractHistory((version,)), tree=TREE))
-    assert result.outcome == REFUSED and "STATEMENT_INVALID" in result.codes
+    assert result.outcome == REFUSED and "CONTRACT_INVALID" in result.codes
 
 
 def test_a_long_string_is_refused_on_its_length_before_its_pattern():

@@ -255,8 +255,7 @@ def _python_template(package_root: Path) -> list[str]:
 def _run_runner(*args, env=None):
     code = (f"import sys; sys.path.insert(0, {str(REPO_ROOT)!r}); "
             "from ztip import cli; sys.exit(cli.main())")
-    from conftest import RUNNER_FLAGS
-    return subprocess.run([sys.executable, "-c", code, "conformance", *RUNNER_FLAGS, *args],
+    return subprocess.run([sys.executable, "-c", code, "conformance", *args],
                           cwd=REPO_ROOT, capture_output=True, text=True, timeout=900, env=env)
 
 
@@ -358,18 +357,26 @@ def test_bad_input_to_the_runner_exits_2(args):
 
 
 def test_the_runner_runs_only_the_github_vectors_that_need_no_live_claims():
-    # A github vector is normative only where the verdict is settled before any claim is
-    # matched against the live signing workflow: the bundle's own form (stage 2), a
-    # certificate identity no verifier can read (VF-8), a leaf outside the profile (VF-10)
-    # and a bundle in the other route's form (RF-13).
+    # A github vector is normative only where the verdict is settled before the signed
+    # timestamp's signature is read: refused at stage 2 (the bundle's own form, the leaf
+    # profile, the identity form, the token's form, imprint or time: VF-8, VF-10 to VF-13)
+    # or by the route's form (RF-13), or INCOMPLETE because the default route list holds
+    # github. The vectors that wait on the token's signature are non-normative.
     manifest = json.loads((VECTORS / "manifest.json").read_text())["vectors"]
     github = [v for v in manifest if v["route"] == "github"]
-    normative = [v["id"] for v in github if v["normative"] is True]
+    normative = [v for v in github if v["normative"] is True]
     assert github and normative and len(normative) < len(github)
-    assert all(i.startswith(("settled-bundle-github-", "settled-certificate-identity-nul-github-",
-                             "settled-certificate-profile-p384-github-",
-                             "settled-bundle-route-form-github-"))
-               for i in normative), normative
+    for v in normative:
+        settled = (v["expect"]["codes"] == ["ENVELOPE_INVALID"]
+                   or (v["id"].startswith("settled-bundle-route-form-github-")
+                       and v["expect"]["codes"] == ["SIGNATURE_INVALID"])
+                   or (v["id"].startswith("settled-route-default-github-")
+                       and v["expect"]["verdict"] == "INCOMPLETE"))
+        assert settled, v["id"]
+    waiting = ("incomplete-github-", "settled-route-all-github-", "settled-route-only-github-",
+               "settled-route-unlisted-github-")
+    assert not [v["id"] for v in normative if v["id"].startswith(waiting)]
+    assert all(v["normative"] is False for v in github if v["id"].startswith(waiting))
 
 
 # -- statements nothing proved before -----------------------------------------------------------

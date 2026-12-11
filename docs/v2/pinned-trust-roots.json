@@ -64,9 +64,28 @@
         "validFor": {
           "start": "2026-01-01T00:00:00Z"
         }
+      },
+      {
+        "certificates": [
+          "9ff015e905fc896403ce7750f5b117a8b5d3424959a982c8b78c12cf6fe5cb2a",
+          "96050e9347baf5abe4a284b0d10343560ae5843dc6b3664307072a1037945638"
+        ],
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z",
+          "end": "2026-01-02T00:00:00Z"
+        }
       }
     ],
-    "timestampAuthorities": [],
+    "timestampAuthorities": [
+      {
+        "certificates": [
+          "418835fe63f620413c71619e699a4d60ca7ee236d996e942ab71a3d2b5772d76"
+        ],
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      }
+    ],
     "tlogs": [
       {
         "publicKey": "843f8b9c29d6f68906ceeeedd930b5f63bd942e27d7557e37a65c202da829af0",

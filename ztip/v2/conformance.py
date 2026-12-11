@@ -97,116 +97,72 @@ class BadInput(Exception):
     """Something the caller gave cannot be used: exit 2."""
 
 
-# -- the user's service manager ---------------------------------------------------------
+# -- containment -------------------------------------------------------------------------
 #
-# A process the implementation asks the user's service manager to start (``systemd-run
-# --user``, or the session bus) is nobody's descendant here, so neither the watcher nor the
-# runner sees or kills it. Before a run the runner checks, from the environment the
-# implementation gets, whether that manager can be reached; where it can, the
-# implementation runs in a process and mount namespace of its own, in which the manager's
-# folders are hidden, or it is not started at all (``--uncontained`` aside).
+# Every run of the implementation is contained (conformance.md): it starts through
+# ``contain.py``, which sets "no new privileges", a Landlock rule set (nothing written
+# outside a folder of the run's own and /dev/null, no TCP) and a seccomp filter (no socket,
+# no ptrace and the like) before the implementation's first instruction. So no process it
+# starts can have the user's service manager, a scheduler or a remote shell start a
+# process that outlives its vector, nor leave a file one would start later. Before the
+# first vector the runner checks that the containment holds; where it cannot be installed
+# or does not hold, no vector starts. There is no flag that runs uncontained.
 
-#: Probes, in a child with the implementation's environment, the sockets a user's service
-#: manager and session bus listen on; prints the first that takes a connection.
-_PROBE = r'''
-import os, socket
-paths = []
-for part in os.environ.get("DBUS_SESSION_BUS_ADDRESS", "").split(";"):
-    if part.startswith("unix:"):
-        for item in part[5:].split(","):
-            if item.startswith("path="):
-                paths.append(item[5:])
-            elif item.startswith("abstract="):
-                paths.append("\0" + item[9:])
-for folder in (os.environ.get("XDG_RUNTIME_DIR"), "/run/user/%d" % os.getuid()):
-    if folder:
-        paths += [os.path.join(folder, "bus"), os.path.join(folder, "systemd", "private")]
-for path in paths:
-    try:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-            s.settimeout(2)
-            s.connect(path)
-            print(path.replace("\0", "@"))
-            break
-    except OSError:
-        pass
+#: The helper every run starts through.
+CONTAIN = Path(__file__).with_name("contain.py")
+#: Run contained: must make no socket, must not write outside its folder, must write
+#: inside it. Prints "held" when all three hold.
+_CHECK = r'''
+import os, socket, sys
+inside, outside = sys.argv[1], sys.argv[2]
+try:
+    socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).close()
+    sys.exit("a socket could be made")
+except PermissionError:
+    pass
+try:
+    open(outside, "w").close()
+    sys.exit("a file outside the run's folder could be written")
+except PermissionError:
+    pass
+with open(os.path.join(inside, "probe"), "w") as f:
+    f.write("probe")
+print("held")
 '''
-#: Mounts an empty, tiny tmpfs over each folder named before ``--``, then runs the rest.
-_HIDE = ('while [ "$1" != -- ]; do mount -t tmpfs -o size=4k,mode=0700 ztip-hidden "$1" '
-         '|| exit 125; shift; done; shift; exec "$@"')
-#: Run the implementation even where it can reach the service manager and no namespace can
-#: be made (``--uncontained``); the results then say so.
-UNCONTAINED = False
 _CONTAINMENT: dict = {}
 
 
-def _reachable(prefix: list[str], env: dict | None = None) -> str | None:
-    """The service-manager socket a child started with ``prefix`` can reach, or None
-    (also when the probe itself cannot run)."""
-    try:
-        done = subprocess.run([*prefix, sys.executable, "-I", "-S", "-c", _PROBE],
-                              stdin=subprocess.DEVNULL, capture_output=True, timeout=30,
-                              env=env)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    found = done.stdout.decode("ascii", "replace").strip()
-    return found or None
+def contained(folder: str, command: list[str]) -> list[str]:
+    """``command`` as it is started: through the containment helper, writable ``folder``."""
+    return [sys.executable, "-I", "-S", str(CONTAIN), folder, "--", *command]
 
 
-def _namespace_prefix() -> list[str] | None:
-    """The command that runs the implementation in a process and mount namespace of its
-    own, with the user's runtime folders hidden, or None where none can be made."""
-    import shutil
-    unshare, shell = shutil.which("unshare"), shutil.which("sh")
-    if not sys.platform.startswith("linux") or not unshare or not shell:
-        return None
-    folders = [f for f in dict.fromkeys((os.environ.get("XDG_RUNTIME_DIR"),
-                                         f"/run/user/{os.getuid()}")) if f and os.path.isdir(f)]
-    prefix = [unshare, "--user", "--map-root-user", "--pid", "--fork", "--mount",
-              "--mount-proc", "--kill-child", shell, "-c", _HIDE, "sh", *folders, "--"]
-    try:
-        works = subprocess.run([*prefix, "true"], stdin=subprocess.DEVNULL,
-                               capture_output=True, timeout=30).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return prefix if works and _reachable(prefix) is None else None
-
-
-def containment(uncontained: bool | None = None) -> tuple[list[str], dict | None, str]:
-    """How runs start: ``(prefix, env, refusal)``. ``prefix`` goes before the
-    implementation's command, ``env`` is its environment (None: the runner's own), and
-    ``refusal``, when not empty, is why no vector may start. Decided once per runner."""
-    uncontained = UNCONTAINED if uncontained is None else uncontained
-    if uncontained not in _CONTAINMENT:
-        reached = _reachable([])
-        if reached is None:
-            _CONTAINMENT[uncontained] = ([], None, "")
-        else:
-            prefix = _namespace_prefix()
-            if prefix is not None:
-                _CONTAINMENT[uncontained] = (prefix, None, "")
-            elif uncontained:
-                env = {k: v for k, v in os.environ.items()
-                       if k not in ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")}
-                _CONTAINMENT[uncontained] = ([], env, "")
-            else:
-                _CONTAINMENT[uncontained] = ([], None, (
-                    f"not run: the implementation could reach the user's service manager "
-                    f"({show(reached, 80)}), through which a process it started would outlive "
-                    "its vector, and this machine gives the runner no process and mount "
-                    "namespace of its own to run it in; run where it can (unprivileged user "
-                    "namespaces), or pass --uncontained to run anyway, not contained"))
-    return _CONTAINMENT[uncontained]
-
-
-def contained_note() -> str:
-    """A line for the results when runs are not contained, else empty."""
-    prefix, env, refusal = containment()
-    if env is not None:
-        return ("NOT CONTAINED: the implementation could reach the user's service manager and "
-                "no namespace could be made; a process it had the manager start would "
-                "outlive its vector (--uncontained)")
-    return ""
+def containment() -> str:
+    """Why no vector may start here (the containment cannot be installed or does not
+    hold), or "" when every run is contained. Decided once per runner."""
+    if "refusal" not in _CONTAINMENT:
+        import shutil
+        import tempfile
+        base = tempfile.mkdtemp(prefix="ztip-contain-")
+        try:
+            inside = os.path.join(base, "run")
+            os.mkdir(inside)
+            outside = os.path.join(base, "outside")
+            done = subprocess.run(contained(inside, [sys.executable, "-I", "-S", "-c", _CHECK,
+                                                     inside, outside]),
+                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+            said = (done.stderr or done.stdout).decode("ascii", "replace").strip()
+            held = done.returncode == 0 and done.stdout.strip() == b"held" \
+                and not os.path.exists(outside)
+            _CONTAINMENT["refusal"] = "" if held else (
+                "not run: the runner cannot contain the implementation here: "
+                + show(said or f"the check ended with status {done.returncode}", 160))
+        except (OSError, subprocess.SubprocessError) as exc:
+            _CONTAINMENT["refusal"] = ("not run: the runner cannot contain the implementation "
+                                       f"here: {show(str(exc), 160)}")
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+    return _CONTAINMENT["refusal"]
 
 
 @dataclass(frozen=True)
@@ -410,16 +366,31 @@ def run_bounded(command: list[str], *, cwd: Path, timeout: float,
         late = "stopped: the run's total time ran out"
         if timeout <= 0:
             return Outcome(None, b"", b"", "not run: the run's total time ran out")
-    prefix, env, refusal = containment()
+    refusal = containment()
     if refusal:
         return Outcome(None, b"", b"", refusal)
+    import shutil
+    import tempfile
+    folder = tempfile.mkdtemp(prefix="ztip-run-")
+    try:
+        return _run_contained(command, folder, cwd=cwd, timeout=timeout, late=late,
+                              max_stdout=max_stdout, max_stderr=max_stderr)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _run_contained(command: list[str], folder: str, *, cwd: Path, timeout: float, late: str,
+                   max_stdout: int, max_stderr: int) -> Outcome:
+    """:func:`run_bounded`'s run, contained, with ``folder`` its own and in ``TMPDIR``."""
+    env = dict(os.environ, TMPDIR=folder)
     status_r, status_w = os.pipe()
     reaper = _become_subreaper()
     try:
         with _REAPER_LOCK:
             before = _own_children() if reaper else set()
             proc = subprocess.Popen([sys.executable, "-I", "-S", str(WATCHER), str(status_w),
-                                     *prefix, *command], cwd=cwd, stdin=subprocess.DEVNULL,
+                                     *contained(folder, command)], cwd=cwd,
+                                    stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                     start_new_session=True, close_fds=True,
                                     pass_fds=(status_w,), env=env)
@@ -708,8 +679,6 @@ def as_text(results: list[Result], routes: list[str], what: str = "normative vec
             lines.append(f"      got      {_shown(r.got)}")
             lines.append(f"      {show(r.problem, 120)}")
     passed = sum(1 for r in results if r.passed)
-    if contained_note():
-        lines.append(contained_note())
     lines.append(f"summary: {passed} of {len(results)} {what} passed; routes: "
                  f"{', '.join(routes)}")
     return "\n".join(lines) + "\n"
@@ -727,7 +696,7 @@ def as_json(results: list[Result], routes: list[str], mode: str = "verifier") ->
         "passed": sum(1 for r in results if r.passed),
         "ran": len(results),
         "routes": routes,
-        "contained": not contained_note(),
+        "contained": not containment(),
         "results": [{"case": r.vector, "vector": r.vector, "route": r.route, "result":
                      "pass" if r.passed else "differs", "expected": triple(r.expected),
                      "got": triple(r.got), "problem": r.problem} for r in results],
@@ -762,10 +731,6 @@ def build_parser() -> argparse.ArgumentParser:
                    help=f"the longest one run may take (default {DEFAULT_TIMEOUT:g})")
     p.add_argument("--total-timeout", type=float, default=DEFAULT_TOTAL, metavar="SECONDS",
                    help=f"the longest the whole run may take (default {DEFAULT_TOTAL:g})")
-    p.add_argument("--uncontained", action="store_true",
-                   help="run even where the implementation can reach the user's service "
-                        "manager and no namespace can be made; the results say NOT "
-                        "CONTAINED")
     p.add_argument("--list", action="store_true",
                    help="print the vectors or cases that would run, and run none")
     p.add_argument("--json", action="store_true", help="print the results as JSON")
@@ -806,9 +771,6 @@ def main(argv: list[str]) -> int:
         if not 0 < args.total_timeout <= RUNNER_MAX_TOTAL_SECONDS:
             raise BadInput(f"--total-timeout is 0 to {RUNNER_MAX_TOTAL_SECONDS} seconds")
         folder = Path(args.vectors).resolve()
-        global UNCONTAINED
-        # A caller in the same process may have set it already; the flag only adds.
-        UNCONTAINED = UNCONTAINED or bool(args.uncontained)
         if args.mode == "verifier":
             routes = args.route or [r for r in ROUTES if r != "github"]
             if args.list:

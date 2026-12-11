@@ -2,12 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contract-terms-v1.schema.json",
   "title": "ZTIP contract terms, v1",
-  "description": "The members of a published contract that the ZTIP acceptance rules read. The contract digest is the SHA-256 of the exact bytes the plane serves. Members other than these are allowed, but a current contract carrying one counts as tightening every older version (fail closed).",
+  "description": "The members of a published contract that the ZTIP acceptance rules read. The contract digest is the SHA-256 of the exact bytes the plane serves. Closed at every level: a member not named here, or a value not listed, is refused (CONTRACT_INVALID); an absent member takes its default.",
   "type": "object",
+  "additionalProperties": false,
   "required": ["repository", "checks"],
   "properties": {
     "repository": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["name", "uri"],
       "properties": {
         "name": {"$ref": "identifiers.schema.json#/$defs/repositoryName"},
@@ -22,10 +24,16 @@
       "maxItems": 256,
       "items": {
         "type": "object",
+        "additionalProperties": false,
         "required": ["id", "definition"],
         "properties": {
           "id": {"$ref": "identifiers.schema.json#/$defs/namePart"},
-          "definition": {"$ref": "common.schema.json#/$defs/sha256DigestSet"}
+          "definition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sha256"],
+            "properties": {"sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"}}
+          }
         }
       }
     },
@@ -48,6 +56,7 @@
     "level2": {
       "description": "What a level-2 completion's signing identity must be: the signing workflows the operator approved, the triggers, hosted runners, and the signing routes the licensee accepts.",
       "type": "object",
+      "additionalProperties": false,
       "required": ["signers"],
       "properties": {
         "signers": {
@@ -56,6 +65,7 @@
           "maxItems": 8,
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "required": ["uri", "digests"],
             "properties": {
               "uri": {"$ref": "common.schema.json#/$defs/httpsUri"},

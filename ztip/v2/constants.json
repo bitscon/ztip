@@ -1,5 +1,5 @@
 {
-  "note": "ZTIP 2.0 constants: every limit, size, time and count the documents in docs/v2 state. The code reads the constants from here (ztip/v2/limits.py). Figures are numbers the documents give that the code does not use (examples, sizes of real files, other systems' limits). Under stated, each entry lists where the documents give it, {} standing for the number; scripts/build-conformance-index.py --check fails when a stated place is missing or holds another value, and when any number in docs/v2 or in the ZTIP 2.0 part of CONFORMANCE.md is at no stated place. Units: bytes, seconds, minutes, days, count, characters, columns, exit (an exit status).",
+  "note": "ZTIP 2.0 constants: every limit, size, time and count the documents in docs/v2 state. The code reads the constants from here (ztip/v2/limits.py). Figures are numbers the documents give that the code does not use (examples, sizes of real files, other systems' limits). Under stated, each entry lists where the documents give it, {} standing for the number; scripts/build-conformance-index.py --check fails when a stated place is missing or holds another value, and when any number in docs/v2 or in the ZTIP 2.0 part of CONFORMANCE.md is at no stated place. Units: bytes, seconds, minutes, days, count, characters, columns, exit (an exit status). Under algorithms, each entry names a digest the documents keep and lists where they give it; --check fails when a place is missing or names another algorithm.",
   "constants": [
     {"name": "MAX_CHECKS", "value": 256, "unit": "count", "meaning": "checks in one contract version, and results in one completion", "stated": ["| `MAX_CHECKS` | {} |", "the schemas allow ({} checks,", "(R13). At most {} (`MAX_CHECKS`)."]},
     {"name": "MAX_PATH_PATTERNS", "value": 256, "unit": "count", "meaning": "patterns in forbiddenPaths and in allowedPaths, each", "stated": ["| `MAX_PATH_PATTERNS` | {} |", "the change may not touch, at most {}.", {"text": "may touch, at most {}.", "in": "contract-terms-v1.md"}]},
@@ -58,7 +58,12 @@
     {"name": "RUNNER_MAX_TIMEOUT_SECONDS", "value": 3600, "unit": "seconds", "meaning": "longest --timeout", "stated": ["(`--timeout`, 60 seconds by default, {} at"]},
     {"name": "RUNNER_DEFAULT_TOTAL_SECONDS", "value": 3600, "unit": "seconds", "meaning": "default time a whole runner run may take", "stated": ["`--total-timeout` ({} by default"]},
     {"name": "RUNNER_MAX_TOTAL_SECONDS", "value": 86400, "unit": "seconds", "meaning": "longest --total-timeout", "stated": ["`--total-timeout` (3600 seconds by default, {} at"]},
-    {"name": "RUNNER_MAX_JOBS", "value": 16, "unit": "count", "meaning": "most runs at once", "stated": ["runs up to {} vectors"]}
+    {"name": "RUNNER_MAX_JOBS", "value": 16, "unit": "count", "meaning": "most runs at once", "stated": ["runs up to {} vectors"]},
+    {"name": "LEAF_SERIAL_MAX_BYTES", "value": 21, "unit": "bytes", "meaning": "longest serial number of a leaf certificate or a time-stamp token (RFC 5280: 20 octets of value, one of sign)", "stated": ["an `INTEGER`, zero or positive, of at most {} bytes |"]},
+    {"name": "LEAF_ISSUER_MAX_NAMES", "value": 8, "unit": "count", "meaning": "relative distinguished names in a leaf's issuer", "stated": ["at least one and at most {} relative distinguished names"]},
+    {"name": "LEAF_NAME_MAX_CHARACTERS", "value": 64, "unit": "characters", "meaning": "longest value of an attribute of a leaf's issuer (RFC 5280's upper bound for a common name)", "stated": ["at least one and at most {} printable ASCII characters"]},
+    {"name": "ECDSA_INTEGER_MAX_BYTES", "value": 49, "unit": "bytes", "meaning": "longest integer of an ECDSA signature value: P-384's 48 bytes and a sign byte", "stated": ["each positive, of at most {} bytes, and nothing else"]},
+    {"name": "LEAF_KEY_ID_MAX_BYTES", "value": 64, "unit": "bytes", "meaning": "longest subject or authority key identifier of a leaf", "stated": ["an `OCTET STRING` of at least one and at most {} bytes", "the key identifier (`[0]`) of at least one and at most {} bytes"]}
   ],
   "figures": [
     {"name": "MIN_LENGTH", "value": 1, "unit": "count", "meaning": "shortest identifier, numeric id or signer list: none is empty", "stated": ["digit | {} to 128 | `namePart`", "| {} to 128 | `gateId`", "| {} to 256 | `repositoryName`", "| {} to 64 | `eventKind`", "| {} to 64 | `label`", "| {} to 2048 | `httpsUri`", "| {} to 1024 | `pathPattern`", "| {} to 255 | `gitRef`", "as a string of {} to 20 digits", "approved, {} to 8 (R26)", "approved, {} to 64 (`MAX_SIGNER_DIGESTS`)", "an optional fraction of {} to 9"]},
@@ -105,6 +110,12 @@
     {"name": "NEXT_LINE", "value": 133, "unit": "code point", "meaning": "NEL, a Unicode space a key file never holds", "stated": ["a no-break space, {} or any"]},
     {"name": "UTF8STRING_TAG", "value": 12, "unit": "byte", "meaning": "the DER tag of a UTF8String", "stated": ["(tag `{}`, the"]},
     {"name": "ROOT_YEAR_FIRST", "value": 1970, "unit": "year", "meaning": "the first year a trusted root time may name (VF-5)", "stated": ["in the years {} to"]},
-    {"name": "ROOT_YEAR_LAST", "value": 9999, "unit": "year", "meaning": "the last year a trusted root time may name (VF-5)", "stated": ["in the years 1970 to {}"]}
+    {"name": "ROOT_YEAR_LAST", "value": 9999, "unit": "year", "meaning": "the last year a trusted root time may name (VF-5)", "stated": ["in the years 1970 to {}"]},
+    {"name": "UTC_TIME_YEAR_FIRST", "value": 1950, "unit": "year", "meaning": "the first year a UTCTime names (RFC 5280)", "stated": ["(the years {} to 2049)"]},
+    {"name": "UTC_TIME_YEAR_LAST", "value": 2049, "unit": "year", "meaning": "the last year a UTCTime names (RFC 5280)", "stated": ["(the years 1950 to {})"]}
+  ],
+  "algorithms": [
+    {"name": "PINNED_DIGEST", "value": "SHA-256", "meaning": "the digest that pins a trusted root's certificates and log keys, names a log, and that a log entry's payload hash, a signed certificate timestamp and a line digest use", "stated": ["MUST be the hex {} of the envelope's payload", "the hash algorithm {} and the signature", "The log's id MUST be the {} of the public key", "(base64 of exactly the {} of the bytes `rawBytes` decodes to)", "certificate authority and timestamp authority by the {} of each certificate", "certificate transparency log by the {} of its", "| List | Entry | {} of the DER, in chain order |", "A line's digest is the {} of the exact bytes"]},
+    {"name": "LOG_HASH_ALGORITHM", "value": "SHA2_256", "meaning": "the one hashAlgorithm a trusted root's log may name", "stated": ["`hashAlgorithm` (exactly `{}`)"]}
   ]
 }

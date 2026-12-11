@@ -25,7 +25,7 @@ Install it from the public package index pinned by hash, never from the party be
 |---|---|---|
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
 | `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 2), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
-| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 2). [VF-7] Vectors `settled-key-file-*`. |
+| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 2). [VF-7] The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to an Ed25519 SubjectPublicKeyInfo: the bytes `302a300506032b6570032100` (hexadecimal), then the bytes of the raw 32 public key. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 2), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). An id that is given is compared at every level. Vectors `settled-level-1-no-repository-id-*` (whose `limits` line the conformance runner checks), `settled-level-1-wrong-repository-id-*` and `settled-level-2-no-repository-id-*`. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
@@ -171,8 +171,8 @@ library accepts the key, so a verifier refuses it and an issuer never enrolls on
 |---|---|---|
 | Gate key (early warning, level 1) | Every signature under the plane's acceptance key and the enrolled gate key; the enrollment's window and the gate key's revocation at `timeVerified`; every other rule | Whether the plane is honest (it is a trust root by construction below level 2); at early warning, that anyone but the developer's account signed |
 | `plane-witnessed` | The witness key's signatures on the completion and the witness line, the plane's on the acceptance; the witness key's revocation; the witnessed claims by R7 and R26 to R31 | The build's identity independently of the plane: the plane checked the build's token, and the receipt carries the plane's word for it |
-| `public-good` | The bundle's profile, the log entry's body against the envelope, the certificate's identity form and the trusted root against the pinned one and its validity windows, and the leaf certificate's profile, by the verifier itself (RF-13 to RF-15, VF-4 to VF-6, VF-8 to VF-10); certificate chain, signed certificate timestamp, log entry (inclusion proof, checkpoint and promise) and signature, by the Sigstore library (`ztip[sigstore]`); then ZTIP's own payload type, statement, subject and certificate rules on the same certificate | Revocations in the trust root since the snapshot the verifier was given. Without the library or the trust root the signature is not checked and the verdict is `INCOMPLETE` |
-| `github` | The bundle's profile and form, the certificate's identity form and its profile, by the verifier itself (RF-13, VF-8, VF-10); the certificate's claims are read and judged by the rules, and printed as "claims read, certificate NOT verified", never as `ok` or "signed"; nothing else about the bundle is verified | The certificate chain and the signed timestamp: GitHub's own instance writes timestamp-only bundles, which the Python Sigstore library cannot verify, and this package does not verify certificates or timestamps itself. The verdict is `INCOMPLETE` ("not checked: needs the timestamp-capable helper") until that helper exists |
+| `public-good` | The bundle's profile, the log entry's body against the envelope, the leaf certificate's profile, identity form and signed certificate timestamp's form and time, and the trusted root against the pinned one and its validity windows, by the verifier itself (RF-13 to RF-15, VF-4 to VF-6, VF-8 to VF-11); certificate chain, signed certificate timestamp, log entry (inclusion proof, checkpoint and promise) and signature, by the Sigstore library (`ztip[sigstore]`); then ZTIP's own payload type, statement, subject and certificate rules on the same certificate | Revocations in the trust root since the snapshot the verifier was given. Without the library or the trust root the signature is not checked and the verdict is `INCOMPLETE` |
+| `github` | The bundle's profile and form, the leaf certificate's profile and identity form, and the signed timestamp's form, imprint and time, by the verifier itself (RF-13, VF-8, VF-10, VF-12); the certificate's claims are read and judged by the rules, and printed as "claims read, certificate NOT verified", never as `ok` or "signed"; nothing else about the bundle is verified | The certificate chain and the signed timestamp: GitHub's own instance writes timestamp-only bundles, which the Python Sigstore library cannot verify, and this package does not verify certificates or timestamps itself. The verdict is `INCOMPLETE` ("not checked: needs the timestamp-capable helper") until that helper exists |
 
 On every route the verdict also never shows whether the checks test anything useful,
 failed receipts never submitted to the plane, or merges that bypassed the plane's check.
@@ -180,14 +180,13 @@ failed receipts never submitted to the plane, or merges that bypassed the plane'
 ## The certificate's claims
 
 On the `github` and `public-good` routes the leaf certificate in the completion's Sigstore
-bundle carries the signing identity. The verifier reads it with the `cryptography` package;
-any exception the library raises on it (a duplicate extension, a general-name type it does
-not support such as `x400Address` or `ediPartyName`, malformed DER, anything) means "no
-readable certificate", which is refused with `SIGNATURE_INVALID` (VF-8), never a crash.
+bundle carries the signing identity. The verifier reads its claims only once the leaf is in
+its [profile](#the-leaf-certificate-profile) (VF-10): the identity URI (VF-8) and the Fulcio
+extensions of this table, and nothing else of the leaf as a claim.
 
 | Claim | Where in the certificate | Rule |
 |---|---|---|
-| Identity (the signing workflow) | the subject alternative name: exactly one general name, a URI in the form of VF-8; anything else is refused `SIGNATURE_INVALID` | R7, R26 |
+| Identity (the signing workflow) | the subject alternative name: exactly one general name, a URI in the form of VF-8; anything else is refused `ENVELOPE_INVALID` (R1), at stage 2 | R7, R26 |
 | `issuer` (the token issuer) | extension `1.3.6.1.4.1.57264.1.8` | R26 |
 | `buildSignerUri` | `1.3.6.1.4.1.57264.1.9` | R26 |
 | `buildSignerDigest` | `1.3.6.1.4.1.57264.1.10` | R26 |
@@ -213,32 +212,16 @@ by ZTIP's own rules on the same certificate the library verified. A verifier MUS
 ZTIP's rules to the very certificate and the very payload bytes the Sigstore library
 verified, never to a second reading of the bundle. [VF-3]
 
-A verifier MUST refuse with `SIGNATURE_INVALID` (R2), at stage 5, a completion on the
-`github` or `public-good` route whose leaf certificate it cannot read, or whose identity is not
-in its form: the certificate is one DER X.509 certificate the certificate library reads
-without error, and its subject alternative name holds exactly one general name, a URI
-of the form `https://`, a host of one or more labels of ASCII letters, digits and `-` joined
-by single dots, then `/` and one or more characters from `A-Z a-z 0-9 - . _ ~ / @ : + =`. [VF-8]
-Two names, another name type, no subject alternative name, a NUL or a space in the URI, or a
-character before its scheme are each refused so, on both routes, before any claim is read,
-and rules R7 and R26 to R30 give no code for it. So two verifiers whose certificate libraries
-read names differently give the same code. Vectors `settled-certificate-identity-*`.
-
-A verifier MUST also hold the leaf certificate on the `github` and `public-good` routes, itself
-and before the Sigstore library reads it, to the profile of a code-signing certificate from a
-Sigstore certificate authority, and refuse with `SIGNATURE_INVALID` (R2), at stage 5, a leaf
-that departs from it: its public key is an ECDSA key on the curve P-256, so the envelope's
-signature is ECDSA P-256 with SHA-256; it has a key usage extension with the digital signature
-bit and no other; an extended key usage extension holding exactly one purpose, code signing
-(`1.3.6.1.5.5.7.3.3`); its subject alternative name extension marked critical; no basic
-constraints extension, or one whose `CA` is false; no name constraints extension; and no
-critical extension other than key usage, extended key usage, basic constraints and subject
-alternative name; and, on the `public-good` route, a log entry whose `integratedTime` lies
-within the leaf's validity, `notBefore` and `notAfter` included. [VF-10] So a leaf on P-384 or RSA,
-without its code-signing purpose or with `anyExtendedKeyUsage` beside it, a leaf that is a
-certificate authority or carries name constraints, or whose names are not marked critical, is
-refused the same way by two verifiers whose libraries read leaves differently. Vectors
-`settled-certificate-profile-*`.
+A verifier MUST refuse with `ENVELOPE_INVALID` (R1), at stage 2 and before any library reads
+the leaf, a completion on the `github` or `public-good` route whose leaf certificate's identity
+is not in its form: its subject alternative name holds exactly one general name, a URI of the
+form `https://`, a host of one or more labels of ASCII letters, digits and `-` joined by single
+dots, then `/` and one or more characters from `A-Z a-z 0-9 - . _ ~ / @ : + =`. [VF-8] Two
+names, another name type, no subject alternative name, a NUL or a space in the URI, a
+character before its scheme, an empty label (`github..com`, `.github.com`, `github.com.`) or
+an empty path (`https://github.com/`) are each refused so, on both routes, before any claim is
+read, and rules R7 and R26 to R30 give no code for it. So two verifiers whose certificate
+libraries read names differently give the same code. Vectors `settled-certificate-identity-*`.
 
 The library is handed the bundle only after the verifier's own checks: the bundle is in its
 profile (RF-2, RF-13 to RF-15), and the signature entry's `keyid` is removed (RF-7). The
@@ -251,6 +234,94 @@ RF-14 says), byte for byte; a bundle that fails this is not verified, and the co
 refused with `SIGNATURE_INVALID` (R2). [VF-4] The body's `envelopeHash` is not compared: Sigstore
 clients hash the envelope as they serialised it, which the bundle does not carry, so its value
 cannot be computed again; its form is RF-14's. Vectors `settled-bundle-about-*`.
+
+## The leaf certificate profile
+
+On the `github` and `public-good` routes the completion's bundle carries one leaf
+certificate (`verificationMaterial.certificate.rawBytes`). A verifier MUST hold it, itself
+and before any certificate or Sigstore library reads it, to the one profile of this section,
+and MUST refuse a completion whose leaf departs from it in any way with `ENVELOPE_INVALID`
+(R1), at stage 2. [VF-10] The verifier reads the leaf with its own DER reader: one certificate and
+nothing after it, every length in its shortest form, no indefinite length, every value in the
+one encoding DER gives it, and no part, tag or byte the tables below do not name.
+
+| Part | The one form accepted |
+|---|---|
+| the certificate | a `SEQUENCE` of the to-be-signed part, the signature algorithm and the signature, and nothing else (a `BIT STRING` of no unused bits holding one ECDSA signature value, below) |
+| the to-be-signed part | a `SEQUENCE` of exactly: version, serial number, signature algorithm, issuer, validity, subject, subject public key, extensions, in that order |
+| version | `[0]` holding the `INTEGER` that names X.509 (version 3), always written |
+| serial number | an `INTEGER`, zero or positive, of at most 21 bytes |
+| signature algorithm | `ecdsa-with-SHA256` (`1.2.840.10045.4.3.2`) or `ecdsa-with-SHA384` (`1.2.840.10045.4.3.3`), with no parameters; the to-be-signed part's and the certificate's are the same bytes |
+| issuer | a name of at least one and at most 8 relative distinguished names, each holding exactly one attribute: an object identifier and a `PrintableString` or `UTF8String` of at least one and at most 64 printable ASCII characters |
+| validity | `notBefore`, then `notAfter`, each a `UTCTime` of exactly `YYMMDDHHMMSSZ` (the years 1950 to 2049) naming a real instant, `notBefore` no later than `notAfter` |
+| subject | the empty name: a `SEQUENCE` holding nothing |
+| subject public key | an ECDSA key on the curve P-256: the algorithm `id-ecPublicKey` (`1.2.840.10045.2.1`) with the named curve `prime256v1` (`1.2.840.10045.3.1.7`), and the key a `BIT STRING` of no unused bits holding a point on the curve in its uncompressed form (RFC 5480) |
+| unique identifiers | none |
+| extensions | `[3]` holding a `SEQUENCE` of one or more extensions; each an object identifier, the critical flag (absent when false, the `BOOLEAN` true when true) and an `OCTET STRING`; no object identifier twice; only the extensions of the next table, each with its flag and value |
+| an ECDSA signature value | a `SEQUENCE` of two `INTEGER`s, each positive, of at most 49 bytes, and nothing else |
+
+| Extension | Object identifier | Critical | Its value, exactly | Present |
+|---|---|---|---|---|
+| key usage | `2.5.29.15` | yes | a `BIT STRING` with the digital signature bit set and no other, in its DER form | always |
+| extended key usage | `2.5.29.37` | no | code signing (`1.3.6.1.5.5.7.3.3`) and no other purpose: the bytes `300a06082b06010505070303` (hexadecimal) | always |
+| subject alternative name | `2.5.29.17` | yes | a `SEQUENCE` of exactly one general name, a URI (`[6]`) in the form of VF-8 | always |
+| subject key identifier | `2.5.29.14` | no | an `OCTET STRING` of at least one and at most 64 bytes | may be |
+| authority key identifier | `2.5.29.35` | no | a `SEQUENCE` holding only the key identifier (`[0]`) of at least one and at most 64 bytes | always (a chain is built from it) |
+| signed certificate timestamps | `1.3.6.1.4.1.11129.2.4.2` | no | the list of VF-11 | in the log form (`public-good`) always; in the timestamp form (`github`) never |
+| Fulcio's | `1.3.6.1.4.1.57264.1.1` to `.1.6` and `.1.8` to `.1.22` | no | any bytes: those the [claims table](#the-certificates-claims) names are read as it says; the others are not read | may be |
+
+So a basic constraints extension (even `CA` false), name constraints, a TLS feature, a
+freshest CRL, an issuer alternative name, a certificate policy, any extension this table does
+not name, critical or not, a critical extended key usage, a key usage not marked critical, a
+compressed or off-curve key, a key on another curve or of another type, a `BOOLEAN` false
+written out, and a value in a second encoding are each refused there, the same way by two
+verifiers whose certificate libraries read certificates differently. Vectors
+`settled-certificate-profile-*` and `settled-certificate-der-*`.
+
+**The validity window.** The leaf's `notBefore` and `notAfter` are compared, in whole
+seconds and both ends included, with each time the bundle carries, and with nothing else:
+in the log form, the log entry's `integratedTime` and the signed certificate timestamp's time
+(VF-11); in the timestamp form, the signed timestamp's `genTime` (VF-12). Each MUST lie within
+the window, or the completion is refused with `ENVELOPE_INVALID` (R1), at stage 2. [VF-13] The
+verifier's own clock (`--now`) is not compared with the window: a Sigstore leaf lives for
+minutes, and the time it was used is the time the log or the timestamp authority gives.
+Vectors `settled-certificate-time-*`.
+
+**The signed certificate timestamp.** In the log form the leaf carries exactly one signed
+certificate timestamp (RFC 6962). The extension's value is an `OCTET STRING` holding the
+timestamp list of RFC 6962 (section 3.3) holding exactly one timestamp: the list's length, the one
+timestamp's length, then the timestamp: its version `v1`, the log's id, its time (milliseconds
+since the Unix epoch), an empty extension list, the hash algorithm SHA-256 and the signature
+algorithm ECDSA, and the signature's length followed by an ECDSA signature value as above;
+every length exact, nothing after. The log's id MUST be the SHA-256 of the public key of a
+certificate transparency log of the [pinned trusted root](#the-pinned-trusted-root) (with
+`--sigstore-test-instance`, also of the test-only list), and its time, cut to whole seconds,
+lies within the leaf's validity window. [VF-11] A second timestamp (the same one twice, or one from a
+log not pinned beside the right one), a timestamp with extensions, from a log not pinned, or
+dated outside the window, is refused with `ENVELOPE_INVALID` (R1), at stage 2.
+Whether its signature verifies is the Sigstore library's (stage 5). Vectors
+`settled-certificate-sct-*`.
+
+**The signed timestamp.** In the timestamp form (the `github` route) the one
+`signedTimestamp` decodes to one RFC 3161 time-stamp token, in exactly this form, read by the
+verifier's own DER reader as the leaf is:
+
+| Part | The one form accepted |
+|---|---|
+| the token | a `SEQUENCE`: the object identifier `signedData` (`1.2.840.113549.1.7.2`), then `[0]` holding the signed data; nothing after |
+| the signed data | a `SEQUENCE`: the `INTEGER` that names its CMS (version 3); a `SET` of exactly one digest algorithm; the content; then optionally `[0]` (certificates, not read); then a `SET` of exactly one signer, a `SEQUENCE` (not read); nothing else |
+| a digest algorithm | a `SEQUENCE`: SHA-256 (`2.16.840.1.101.3.4.2.1`), SHA-384 (`2.16.840.1.101.3.4.2.2`) or SHA-512 (`2.16.840.1.101.3.4.2.3`), then either nothing or one `NULL` |
+| the content | a `SEQUENCE`: the object identifier `id-ct-TSTInfo` (`1.2.840.113549.1.9.16.1.4`), then `[0]` holding one `OCTET STRING` holding the time-stamp information |
+| the time-stamp information | a `SEQUENCE`: the `INTEGER` `1`; the policy (an object identifier); the message imprint; the serial number (as the leaf's); `genTime`; then optionally, in this order: the accuracy (a `SEQUENCE`, not read), ordering (only ever the `BOOLEAN` true), a nonce (an `INTEGER`), the authority's name (`[0]`, not read); and no extensions |
+| the message imprint | a `SEQUENCE`: a digest algorithm as above, then an `OCTET STRING` of that digest's length holding the digest of the envelope's signature (its one `sig`, decoded) |
+| `genTime` | a `GeneralizedTime` of exactly `YYYYMMDDHHMMSS`, then an optional fraction of 1 to 9 digits (after `.`, not ending in `0`), then `Z`, naming a real instant in the years 1970 to 9999 |
+
+A verifier MUST refuse a token in any other form, an imprint of another value, or a
+`genTime` outside the leaf's validity window with `ENVELOPE_INVALID` (R1), at stage 2.
+[VF-12] Whether the
+token's signature verifies under a pinned timestamp authority is the timestamp-capable
+helper's, which is not built: on the `github` route the verdict stays `INCOMPLETE`. Vectors
+`settled-certificate-timestamp-*`.
 
 ## The Sigstore trusted root
 
@@ -330,6 +401,8 @@ The public-good list is Sigstore's public-good trusted root as the Sigstore libr
 | public-good | `ctlogs` (certificate transparency log key) | `086092f02852ff6845d1d16b27849c456718ac163dc338d26de6bc2206366f72` | 2021-03-14T00:00:00Z to 2022-10-31T23:59:59.999Z |
 | public-good | `ctlogs` (certificate transparency log key) | `dd3d306ac6c7113263191e1c99673702a24a5eb8de3cadff878a72802f29ee8e` | 2022-10-20T00:00:00Z to no end |
 | test-only | `certificateAuthorities` (certificate authority) | `7c6914b2f6e7f0a1c5352104a86d7140439256079587dc1e28082f10ab801314` | 2026-01-01T00:00:00Z to no end |
+| test-only | `certificateAuthorities` (a second certificate authority, for the vectors of VF-9 only) | `9ff015e905fc896403ce7750f5b117a8b5d3424959a982c8b78c12cf6fe5cb2a`<br>`96050e9347baf5abe4a284b0d10343560ae5843dc6b3664307072a1037945638` | 2026-01-01T00:00:00Z to 2026-01-02T00:00:00Z |
+| test-only | `timestampAuthorities` (timestamp authority, for the vectors of VF-9 only) | `418835fe63f620413c71619e699a4d60ca7ee236d996e942ab71a3d2b5772d76` | 2026-01-01T00:00:00Z to no end |
 | test-only | `tlogs` (transparency log key) | `843f8b9c29d6f68906ceeeedd930b5f63bd942e27d7557e37a65c202da829af0` | 2026-01-01T00:00:00Z to no end |
 | test-only | `ctlogs` (certificate transparency log key) | `1cb737746767c054c293d6d7b98b942d3a77ab910df8774c5ef213a47d1197b8` | 2026-01-01T00:00:00Z to no end |
 
@@ -347,8 +420,9 @@ this document and of the verifier; until then a receipt signed under the new one
   Python package `sigstore>=4.6,<5`), and only against the in-process stand-in's trusted
   root (`scripts/v2_mock_sigstore.py`). A second implementation, and a real public-good
   root, have not been run against them.
-- The GitHub-route vectors are structure only and non-normative: their signed timestamp is a
-  placeholder ([vectors](../../vectors/v2/README.md)).
+- The GitHub-route vectors that pass stage 2 are non-normative: their signed timestamp is
+  issued by the stand-in's test-only timestamp authority and read in its form, but no
+  implementation verifies its signature yet ([vectors](../../vectors/v2/README.md)).
 - Mixed-order keys are not tested. A key that is an honest key plus a small-order component
   has a valid encoding that is neither one of the eight small-order encodings nor
   non-canonical, so a table cannot catch it, and this reference holds no curve arithmetic to

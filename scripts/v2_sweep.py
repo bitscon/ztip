@@ -267,8 +267,18 @@ def cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
     """Every case of the sweep for one passing route: ``{"id", "kind", "path",
     "fault", "case", "apply"}`` (``case`` is the changed case, ready for :func:`receipt`;
     ``apply`` makes the same change to a copy of the passing case). A change that leaves
-    the value as it was is skipped. On the public-good route the bundle's cases
+    the value as it was is skipped, and so is one the builder undoes when it links the
+    lines again (a digest it writes itself): its receipt is the passing one, judged with the
+    passing trusted root. On the public-good route the bundle's cases
     (:func:`bundle_cases`) follow the statements'."""
+    passing = receipt(S.passing(route, fmt))
+    for case in _cases(route, fmt):
+        if "_root" not in case["case"] and receipt(case["case"]) == passing:
+            continue
+        yield case
+
+
+def _cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
     base = S.passing(route, fmt)
     for kind in KINDS:
         statement = base.get(kind)
@@ -447,7 +457,10 @@ def root_cases(fmt: str = "sha1") -> Iterator[dict]:
 ROW_VECTORS = ("settled-trust-root-", "settled-certificate-profile-",
                "settled-certificate-identity-", "settled-bundle-checkpoint-signed-",
                "settled-bundle-body-verifier-", "settled-key-file-",
-               "settled-witness-key-file-", "settled-bundle-route-form-", "settled-route-")
+               "settled-witness-key-file-", "settled-bundle-route-form-", "settled-route-",
+               "settled-certificate-der-", "settled-certificate-sct-",
+               "settled-certificate-time-", "settled-certificate-timestamp-",
+               "settled-contract-closed-", "refuse-contract-invalid-")
 
 
 def vector_rows(manifest: list[dict]) -> list[dict]:
@@ -474,7 +487,12 @@ def _overlap(one: dict, two: dict) -> bool:
     if not one["path"] or not two["path"]:
         return True
     shorter = min(len(one["path"]), len(two["path"]))
-    return one["path"][:shorter] == two["path"][:shorter]
+    if one["path"][:shorter] == two["path"][:shorter]:
+        return True
+    # Two items of one list: removing one shifts the other, so they are made together only
+    # when neither is removed; they are counted as overlapping, the same either way.
+    split = next(i for i in range(shorter) if one["path"][i] != two["path"][i])
+    return isinstance(one["path"][split], int) and isinstance(two["path"][split], int)
 
 
 def pairs(route: str, count: int, fmt: str = "sha1", seed: int = 0) -> Iterator[dict]:
@@ -494,8 +512,11 @@ def pairs(route: str, count: int, fmt: str = "sha1", seed: int = 0) -> Iterator[
             continue
         seen.add(key)
         changed = copy.deepcopy(base)
-        one["apply"](changed)
-        two["apply"](changed)
+        try:
+            one["apply"](changed)
+            two["apply"](changed)
+        except (IndexError, KeyError, TypeError):
+            continue   # the first change took away the place of the second
         made += 1
         yield {"id": f"{route}/pair/{one['id']}+{two['id']}", "kind": "pair",
                "path": (), "fault": "pair", "case": changed}

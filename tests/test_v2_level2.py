@@ -31,7 +31,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 from _v2_receipts import PLANE, OTHER_PLANE, ZTIP  # noqa: E402
-from ztip.v2 import codes, rules, schema  # noqa: E402
+from ztip.v2 import certificates, codes, rules, schema  # noqa: E402
 from ztip.v2.model import (  # noqa: E402
     CertificateIdentity, ContractHistory, ContractTerms, ContractVersion, JudgedRepository,
     NonceRecord,
@@ -42,6 +42,15 @@ from ztip.v2.statements import (  # noqa: E402
     RUN_EXTENSION, SIGNING_ROUTES, WITNESS_PREDICATE,
 )
 from ztip.v2.verdict import ACCEPTED, REFUSED, Inputs, evaluate  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def placeholder_leaf_read(monkeypatch):
+    """The examples carry a test-only placeholder where the certificate goes
+    (receipt-file.md), and a verifier refuses it at stage 2 (VF-10). These tests judge what
+    the level 2 rules make of the certificate claims given beside it, so the stage 2 leaf
+    check is left out here; test_v2_bundle_profile holds the placeholder refused."""
+    monkeypatch.setattr(certificates, "stage_two_check", lambda bundle, **_: None)
 
 EXAMPLES = REPO_ROOT / "examples" / "v2"
 DOCS = REPO_ROOT / "docs" / "v2"
@@ -192,6 +201,9 @@ def test_level_2_contract_defaults():
     ("a signer that is not https", ["level2", "signers", 0, "uri"], "http://github.com/x"),
     ("an owner id that is not digits", ["repository", "ownerId"], "example-org"),
     ("a repeated trigger", ["level2", "triggers"], ["push", "push"]),
+    # R12: a member the contract schema does not list is refused, never read as absent.
+    ("an unknown member in the level 2 block", ["level2", "extra"], 1),
+    ("an unknown member in a signer", ["level2", "signers", 0, "extra"], 1),
 ])
 def test_the_contract_schema_refuses(label, path, value):
     doc = json.loads(contract_bytes("github"))
@@ -219,8 +231,6 @@ def test_the_contract_schema_refuses(label, path, value):
      lambda d: d["level2"].pop("allowedSigningRoutes"), False),
     ("the level 2 block removed", lambda d: d.pop("level2"), True),
     ("the owner id changed", lambda d: d["repository"].update(ownerId="999"), True),
-    ("an unknown member in the level 2 block", lambda d: d["level2"].update(extra=1), True),
-    ("an unknown member in a signer", lambda d: d["level2"]["signers"][0].update(extra=1), True),
 ])
 def test_tightening_sees_the_level_2_terms(label, change, tightened):
     older = ContractTerms.from_document(json.loads(contract_bytes("github")))

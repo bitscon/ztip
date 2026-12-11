@@ -18,9 +18,10 @@ What it makes, and what a real instance makes, are the same shapes:
 * a DSSE envelope signed by the leaf key (ECDSA P-256, SHA-256, deterministic);
 * on the public-good stand-in, a ``dsse`` 0.0.1 log entry with a canonicalized
   body, an inclusion promise and an inclusion proof whose signed checkpoint the
-  log key signed; on the GitHub stand-in, no log entry and a test-only
-  placeholder where a signed RFC 3161 timestamp would be (this package does not
-  verify that route, so nothing reads it);
+  log key signed; on the GitHub stand-in, no log entry and an RFC 3161
+  time-stamp token in the form the verifier reads (VF-12), signed by the
+  stand-in's own timestamp authority (this package does not verify that route's
+  signatures);
 * a trusted root (``application/vnd.dev.sigstore.trustedroot+json;version=0.1``)
   naming those keys.
 
@@ -42,6 +43,11 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+
+try:
+    import v2_der as D
+except ImportError:   # imported as a module of the scripts folder
+    from . import v2_der as D
 
 BUNDLE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle.v0.3+json"
 TRUSTED_ROOT_MEDIA_TYPE = "application/vnd.dev.sigstore.trustedroot+json;version=0.1"
@@ -169,6 +175,22 @@ def _utf8string(text: str) -> bytes:
     return b"\x0c" + length + value
 
 
+def pem_certificate(der: bytes) -> bytes:
+    """A certificate in PEM as RF-14 writes it: lines of 64 base64 characters, LF."""
+    text = base64.b64encode(der).decode()
+    lines = [text[i:i + 64] for i in range(0, len(text), 64)]
+    return ("-----BEGIN CERTIFICATE-----\n" + "".join(line + "\n" for line in lines)
+            + "-----END CERTIFICATE-----\n").encode()
+
+
+def _with_extension(tbs: bytes, extension: bytes) -> bytes:
+    """The to-be-signed part ``tbs`` with ``extension`` (DER) added last."""
+    items = D.children(D.content(tbs))
+    block = D.children(D.content(D.content(items[-1])))
+    items[-1] = D.tlv(items[-1][0], D.seq(*block, extension))
+    return D.rewrap(tbs, items)
+
+
 def _octet_string(value: bytes) -> bytes:
     if len(value) < 0x80:
         return b"\x04" + bytes([len(value)]) + value
@@ -232,6 +254,38 @@ class MockInstance:
             .sign(self.ca_key, hashes.SHA256(), ecdsa_deterministic=True))
         self.log_id = hashlib.sha256(_der(self.log_key.public_key())).digest()
         self.ct_id = hashlib.sha256(_der(self.ct_key.public_key())).digest()
+        # A second authority of two certificates whose window has an end, and a timestamp
+        # authority: pinned on the test-only list (VF-9), named by pinned_root() only.
+        self.second_root_key = test_only_key(label + " second authority root")
+        self.second_key = test_only_key(label + " second authority")
+        self.second_root_cert = self._authority(self.second_root_key, "second authority root")
+        self.second_cert = self._authority(self.second_key, "second authority",
+                                           self.second_root_cert, self.second_root_key)
+        self.tsa_key = test_only_key(label + " timestamp authority")
+        self.tsa_cert = self._authority(self.tsa_key, "timestamp authority", timestamps=True)
+
+    SECOND_END = "2026-01-02T00:00:00Z"
+
+    def _authority(self, key, what: str, issuer=None, issuer_key=None,
+                   timestamps: bool = False) -> x509.Certificate:
+        name = x509.Name([
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "ztip test-only mock " + self.label),
+            x509.NameAttribute(NameOID.COMMON_NAME, "ztip test-only mock " + what)])
+        builder = (
+            x509.CertificateBuilder()
+            .subject_name(name).issuer_name(issuer.subject if issuer is not None else name)
+            .public_key(key.public_key())
+            .serial_number(int.from_bytes(hashlib.sha256((self.label + what).encode())
+                                          .digest()[:8], "big"))
+            .not_valid_before(self.START)
+            .not_valid_after(self.START + dt.timedelta(days=3650)))
+        if timestamps:
+            builder = builder.add_extension(x509.ExtendedKeyUsage(
+                [ExtendedKeyUsageOID.TIME_STAMPING]), critical=True)
+        else:
+            builder = builder.add_extension(x509.BasicConstraints(ca=True, path_length=1),
+                                            critical=True)
+        return builder.sign(issuer_key or key, hashes.SHA256(), ecdsa_deterministic=True)
 
     # -- the trust root ---------------------------------------------------------------
 
@@ -255,6 +309,28 @@ class MockInstance:
             root["tlogs"].append(self._log_instance(self.log_key, self.log_id, start))
             root["ctlogs"].append(self._log_instance(self.ct_key, self.ct_id, start))
         return root
+
+    def pinned_root(self) -> dict:
+        """The trusted root of every entry the test-only pinned list holds (VF-9): the
+        default root, the second authority (two certificates, a window with an end) and the
+        timestamp authority."""
+        root = self.trusted_root()
+        start = self.START.strftime("%Y-%m-%dT%H:%M:%SZ")
+        root["certificateAuthorities"].append(self.authority_entry(
+            [self.second_cert, self.second_root_cert], "second authority",
+            {"start": start, "end": self.SECOND_END}))
+        root["timestampAuthorities"].append(self.authority_entry(
+            [self.tsa_cert], "timestamp authority", {"start": start}))
+        return root
+
+    def authority_entry(self, chain, what: str, valid_for: dict) -> dict:
+        return {"subject": {"organization": "ztip test-only mock " + self.label,
+                            "commonName": "ztip test-only mock " + what},
+                "uri": LOCAL_ADDRESS,
+                "certChain": {"certificates": [
+                    {"rawBytes": _b64(c.public_bytes(serialization.Encoding.DER))}
+                    for c in chain]},
+                "validFor": dict(valid_for)}
 
     def note_line(self, note: str, key_name: str = "ztip-test-only-other-key") -> str:
         """A checkpoint signature line over ``note`` by this instance's certificate
@@ -284,25 +360,33 @@ class MockInstance:
         signature = sign_with(leaf_key, pae(payload_type, payload))
         envelope = {"payload": _b64(payload), "payloadType": payload_type,
                     "signatures": [{"sig": _b64(signature)}]}
-        material = {"certificate": {"rawBytes": _b64(
-            certificate.public_bytes(serialization.Encoding.DER))}}
+        material = {"certificate": {"rawBytes": _b64(certificate)}}
         if self.name == "public-good":
             material["tlogEntries"] = [self._log_entry(payload, signature, certificate,
                                                        signed_at, serial)]
         else:
             material["timestampVerificationData"] = {"rfc3161Timestamps": [
-                {"signedTimestamp": _b64(b"TEST ONLY: placeholder, not a signed timestamp")}]}
+                {"signedTimestamp": _b64(self.timestamp(signature, signed_at,
+                                                        leaf.get("timestamp")))}]}
         return {"mediaType": BUNDLE_MEDIA_TYPE, "verificationMaterial": material,
                 "dsseEnvelope": envelope}
 
     def _leaf(self, key, identity: str, claims: dict, signed_at: dt.datetime,
-              serial: int, leaf: dict | None = None) -> x509.Certificate:
-        """The leaf certificate. ``leaf`` changes its profile: ``key_usage`` (an
+              serial: int, leaf: dict | None = None) -> bytes:
+        """The leaf certificate's DER. ``leaf`` changes its profile: ``key_usage`` (an
         ``x509.KeyUsage``, or None for none) and ``key_usage_critical``, ``purposes`` (the
         extended key usage's purposes, or None for none), ``san_critical``,
         ``basic_constraints`` (an ``x509.BasicConstraints``), ``name_constraints``
         (true for one), ``extra`` (more ``(extension, critical)`` pairs), ``hash`` (the
-        authority's signature hash), ``not_after`` (seconds after ``signed_at``)."""
+        authority's signature hash), ``not_after`` (seconds after ``signed_at``),
+        ``tbs_edit`` (a function of the to-be-signed part's elements, as raw DER, giving
+        them back changed; the signed certificate timestamp is made over the changed part),
+        ``scts`` (a function of ``make``, which makes one signed certificate timestamp with
+        the options of :meth:`_sct`, giving the list's timestamps: on github none unless
+        given), ``sct_value_edit`` (a function of the extension's value bytes) and
+        ``outer_algorithm`` (the certificate's own signature algorithm, as DER),
+        ``cert_edit`` (a function of the whole certificate's DER), ``not_before`` (seconds
+        before ``signed_at``) and ``timestamp`` (the options of :meth:`timestamp`)."""
         leaf = leaf or {}
         usage = leaf.get("key_usage", x509.KeyUsage(True, False, False, False, False, False,
                                                      False, False, False))
@@ -313,7 +397,7 @@ class MockInstance:
             .issuer_name(self.ca_cert.subject)
             .public_key(key.public_key())
             .serial_number(serial)
-            .not_valid_before(signed_at - dt.timedelta(seconds=30))
+            .not_valid_before(signed_at - dt.timedelta(seconds=leaf.get("not_before", 30)))
             .not_valid_after(signed_at + dt.timedelta(seconds=leaf.get("not_after", 600))))
         if usage is not None:
             builder = builder.add_extension(usage, critical=leaf.get("key_usage_critical", True))
@@ -343,31 +427,91 @@ class MockInstance:
                 builder = builder.add_extension(x509.UnrecognizedExtension(
                     x509.ObjectIdentifier(_FULCIO + number), _utf8string(claims[name])),
                     critical=False)
-        if self.name != "public-good":
-            return builder.sign(self.ca_key, digest, ecdsa_deterministic=True)
-        precertificate = builder.sign(self.ca_key, digest, ecdsa_deterministic=True)
-        sct = self._sct(precertificate.tbs_certificate_bytes, signed_at)
-        listed = struct.pack("!H", len(sct)) + sct
-        extension = _octet_string(struct.pack("!H", len(listed)) + listed)
-        final = builder.add_extension(x509.UnrecognizedExtension(_SCT_OID, extension),
-                                      critical=False).sign(self.ca_key, digest,
-                                                           ecdsa_deterministic=True)
-        if final.tbs_precertificate_bytes != precertificate.tbs_certificate_bytes:
-            raise AssertionError("the precertificate does not match the certificate")
-        return final
+        tbs = builder.sign(self.ca_key, digest, ecdsa_deterministic=True).tbs_certificate_bytes
+        if leaf.get("tbs_edit") is not None:
+            tbs = D.rewrap(tbs, leaf["tbs_edit"](D.children(D.content(tbs))))
+        scts = leaf.get("scts")
+        if scts is None and self.name == "public-good":
+            scts = lambda make: [make()]   # noqa: E731
+        made = scts(lambda **options: self._sct(tbs, signed_at, **options)) \
+            if scts is not None else None
+        if made is not None:
+            listed = b"".join(struct.pack("!H", len(s)) + s for s in made)
+            value = _octet_string(struct.pack("!H", len(listed)) + listed)
+            if leaf.get("sct_value_edit") is not None:
+                value = leaf["sct_value_edit"](value)
+            tbs = _with_extension(tbs, D.seq(D.oid(_SCT_OID.dotted_string), D.octet(value)))
+        algorithm = leaf.get("outer_algorithm") or D.children(D.content(tbs))[2]
+        signature = self.ca_key.sign(tbs, ec.ECDSA(digest, deterministic_signing=True))
+        certificate = D.seq(tbs, algorithm, D.tlv(0x03, b"\x00" + signature))
+        if leaf.get("cert_edit") is not None:
+            certificate = leaf["cert_edit"](certificate)
+        return certificate
 
-    def _sct(self, tbs: bytes, signed_at: dt.datetime) -> bytes:
+    def _sct(self, tbs: bytes, signed_at: dt.datetime, *, offset_ms: int = 0,
+             ct_key=None, extensions: bytes = b"", version: int = 0) -> bytes:
+        """One signed certificate timestamp over the precertificate ``tbs``: at
+        ``signed_at`` plus ``offset_ms``, by ``ct_key`` (default this instance's), with
+        ``extensions`` and ``version``."""
+        ct_key = ct_key or self.ct_key
+        ct_id = hashlib.sha256(_der(ct_key.public_key())).digest()
         issuer_key_hash = hashlib.sha256(_der(self.ca_key.public_key())).digest()
-        millis = int(signed_at.timestamp() * 1000)
-        signed = struct.pack("!BBQH", 0, 0, millis, 1) + issuer_key_hash + \
-            len(tbs).to_bytes(3, "big") + tbs + struct.pack("!H", 0)
-        signature = _sign(self.ct_key, signed)
-        return (struct.pack("!B", 0) + self.ct_id + struct.pack("!QH", millis, 0)
+        millis = int(signed_at.timestamp() * 1000) + offset_ms
+        signed = struct.pack("!BBQH", version, 0, millis, 1) + issuer_key_hash + \
+            len(tbs).to_bytes(3, "big") + tbs + struct.pack("!H", len(extensions)) + extensions
+        signature = _sign(ct_key, signed)
+        return (struct.pack("!B", version) + ct_id + struct.pack("!Q", millis)
+                + struct.pack("!H", len(extensions)) + extensions
                 + struct.pack("!BBH", 4, 3, len(signature)) + signature)
 
-    def _log_entry(self, payload: bytes, signature: bytes, certificate: x509.Certificate,
+    def timestamp(self, signature: bytes, signed_at: dt.datetime, ts: dict | None = None) -> bytes:
+        """An RFC 3161 time-stamp token over the envelope's ``signature``, in the form of
+        VF-12, signed by this instance's timestamp authority. ``ts`` changes it: ``algorithm``
+        (the digest's object identifier), ``null`` (write the algorithm's NULL),
+        ``imprint`` (the digest's bytes), ``offset`` (seconds after ``signed_at``),
+        ``fraction`` (the digits of a fraction of a second),
+        ``gen_time`` (its text), ``after`` (more elements after genTime), ``info_edit``
+        and ``edit`` (functions of the time-stamp information's and the token's DER)."""
+        ts = dict(ts or {})
+        algorithm = ts.get("algorithm", "2.16.840.1.101.3.4.2.1")
+        hasher = {"1.3.14.3.2.26": hashlib.sha1,
+                  "2.16.840.1.101.3.4.2.1": hashlib.sha256,
+                  "2.16.840.1.101.3.4.2.2": hashlib.sha384,
+                  "2.16.840.1.101.3.4.2.3": hashlib.sha512}[algorithm]
+        algorithm_id = D.seq(D.oid(algorithm), *([D.tlv(0x05, b"")] if ts.get("null") else []))
+        imprint = ts.get("imprint", hasher(signature).digest())
+        when = signed_at + dt.timedelta(seconds=ts.get("offset", 0))
+        fraction = ("." + ts["fraction"]) if ts.get("fraction") else ""
+        gen_time = ts.get("gen_time", when.strftime("%Y%m%d%H%M%S") + fraction + "Z")
+        info = D.seq(D.integer(1), D.oid("1.3.6.1.4.1.57264.99.2"),
+                     D.seq(algorithm_id, D.octet(imprint)), D.integer(1),
+                     D.generalized_time(gen_time), *ts.get("after", ()))
+        if ts.get("info_edit") is not None:
+            info = ts["info_edit"](info)
+        content = D.seq(D.oid("1.2.840.113549.1.9.16.1.4"), D.explicit(0, D.octet(info)))
+        attributes = sorted([
+            D.seq(D.oid("1.2.840.113549.1.9.3"), D.set_of(D.oid("1.2.840.113549.1.9.16.1.4"))),
+            D.seq(D.oid("1.2.840.113549.1.9.4"), D.set_of(D.octet(hashlib.sha256(info).digest()))),
+        ])
+        signed_attributes = D.set_of(*attributes)
+        signer = D.seq(
+            D.integer(1),
+            D.seq(self.tsa_cert.issuer.public_bytes(), D.integer(self.tsa_cert.serial_number)),
+            D.seq(D.oid("2.16.840.1.101.3.4.2.1")),
+            D.tlv(0xA0, D.content(signed_attributes)),
+            D.seq(D.oid("1.2.840.10045.4.3.2")),
+            D.octet(_sign(self.tsa_key, signed_attributes)))
+        signed_data = D.seq(D.integer(3), D.set_of(algorithm_id), content,
+                            D.tlv(0xA0, self.tsa_cert.public_bytes(serialization.Encoding.DER)),
+                            D.set_of(signer))
+        token = D.seq(D.oid("1.2.840.113549.1.7.2"), D.explicit(0, signed_data))
+        if ts.get("edit") is not None:
+            token = ts["edit"](token)
+        return token
+
+    def _log_entry(self, payload: bytes, signature: bytes, certificate: bytes,
                    signed_at: dt.datetime, serial: int) -> dict:
-        pem = certificate.public_bytes(serialization.Encoding.PEM)
+        pem = pem_certificate(certificate)
         envelope_text = json.dumps({"payload": _b64(payload), "payloadType": PAYLOAD_TYPE,
                                     "signatures": [{"sig": _b64(signature)}]})
         body = _canonical({

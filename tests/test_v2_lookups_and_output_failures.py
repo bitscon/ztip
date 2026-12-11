@@ -184,18 +184,61 @@ OWN = "the key is a value of the package's own making, never read from an input"
 CONSTANT = "the key is a constant string of the package"
 PROC = "a process id the watcher parsed with int() from /proc, never read from an input"
 REVIEWED = {
-    ("conformance.py", "run_bounded", "got[stream]"): OWN,
-    ("conformance.py", "containment", "_CONTAINMENT[uncontained]"): "a bool",
-    ("conformance.py", "containment", "uncontained not in _CONTAINMENT"): "a bool",
-    ("conformance.py", "_namespace_prefix",
-     "dict.fromkeys((os.environ.get('XDG_RUNTIME_DIR'), f'/run/user/{os.getuid()}'))"):
-        "the environment's str or None, and an f-string",
-    ("certificates.py", "leaf_problem", "extension.oid not in _LEAF_CRITICAL"):
-        "an ObjectIdentifier the certificate library gives",
-    ("conformance.py", "run_bounded", "caps[stream]"): OWN,
-    ("conformance.py", "run_bounded", "names[stream]"): OWN,
-    ("conformance.py", "run_bounded", "got[proc.stdout]"): OWN,
-    ("conformance.py", "run_bounded", "got[proc.stderr]"): OWN,
+    ('contain.py', 'filter_program', 'ARCHITECTURES[arch]'):
+        'platform.machine(), a str',
+    ('contain.py', 'seccomp', 'ARCHITECTURES[arch]'):
+        'platform.machine(), a str',
+    ('contain.py', 'install', 'arch not in ARCHITECTURES'):
+        'platform.machine(), a str',
+    ('leaf.py', '_read', 'data[at]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', '_read', 'data[at + 1]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', '_read', 'data[at + 2]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', '_oid_well_formed', 'value[-1]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', '_oid_well_formed', 'value[i]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', '_oid_well_formed', 'value[i - 1]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', '<module>', "{oid('1.2.840.10045.4.3.2'), oid('1.2.840.10045.4.3.3')}"):
+        'OWN_TAG',
+    ('leaf.py', 'read_leaf', 'algorithm.whole not in _ALGORITHM_IDS'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_extensions', 'parts[-1]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', '_extensions', 'name.whole in found'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_extensions', 'found[name.whole]'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_extensions', 'name in FULCIO'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_extensions', 'name not in wanted'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_extensions', 'wanted[name]'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_extensions', 'name not in found'):
+        'CONST_TAG',
+    ('leaf.py', 'read_sct', 'sct[1:33] not in set(log_ids)'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_digest_algorithm', 'parts[0].whole not in DIGESTS'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', '_digest_algorithm', 'DIGESTS[parts[0].whole]'):
+        "bytes the package's own DER reader cut from the input: hashable, compared by value",
+    ('leaf.py', 'read_timestamp', 'parts[-1]'):
+        'an int index the DER reader computed and bounds-checked, into bytes',
+    ('leaf.py', 'read_timestamp', 'order.get(element.tag)'):
+        'a tag byte, an int the DER reader read',
+    ('rules.py', 'r0_statements', 'stages.add((4, C.CONTRACT_INVALID))'):
+        'CONST_TAG',
+    ('signatures.py', '_pem_block_key', 'lines[-1]'):
+        'an index into a list the function made',
+    ("conformance.py", "_run_contained", "got[stream]"): OWN,
+    ("conformance.py", "_run_contained", "caps[stream]"): OWN,
+    ("conformance.py", "_run_contained", "names[stream]"): OWN,
+    ("conformance.py", "_run_contained", "got[proc.stdout]"): OWN,
+    ("conformance.py", "_run_contained", "got[proc.stderr]"): OWN,
     ("conformance.py", "display_problem", "lines[-1]"): OWN,
     ("conformance.py", "_kill_session", "f.read().rsplit(b')', 1)[-1]"): OWN,
     ("conformance.py", "_children_table", "f.read().rsplit(b')', 1)[-1]"): OWN,
@@ -204,8 +247,8 @@ REVIEWED = {
     ("conformance.py", "_sweep", "pid not in tree"): PROC,
     ("conformance.py", "_sweep", "tree.add(pid)"): PROC,
     ("conformance.py", "_sweep", "table[pid]"): PROC,
-    ("conformance.py", "run_bounded", "_WATCHERS.add(proc.pid)"): OWN,
-    ("conformance.py", "run_bounded", "_WATCHERS.discard(proc.pid)"): OWN,
+    ("conformance.py", "_run_contained", "_WATCHERS.add(proc.pid)"): OWN,
+    ("conformance.py", "_run_contained", "_WATCHERS.discard(proc.pid)"): OWN,
     ("verdict.py", "evaluate", "r.rule in UNREAD_RULES"): OWN,
     ("roles.py", "_accept", "p.get(ZTIP + 'currentContract')"): CONSTANT,
     ("roles.py", "_accept", "p.get(ZTIP + 'reasonCodes')"): CONSTANT,
@@ -251,18 +294,6 @@ REVIEWED = {
         "raw is checked to be bytes in the same expression",
     ("model.py", "ContractTerms.level2_tightenings", "(uri, d) not in allowed"):
         "contract signer URIs and digests, checked to be str when the terms were read",
-    ("model.py", "ContractTerms.from_document", "k not in KNOWN_CONTRACT_KEYS"):
-        "a JSON object member name: always a str",
-    ("model.py", "ContractTerms.from_document", "k not in KNOWN_REPOSITORY_KEYS"):
-        "a JSON object member name: always a str",
-    ("model.py", "ContractTerms.from_document", "k not in KNOWN_CHECK_KEYS"):
-        "a JSON object member name: always a str",
-    ("model.py", "ContractTerms.from_document", "k not in KNOWN_DEFINITION_KEYS"):
-        "a JSON object member name: always a str",
-    ("model.py", "_level2_terms", "k not in KNOWN_LEVEL2_KEYS"):
-        "a JSON object member name: always a str",
-    ("model.py", "_level2_terms", "k not in KNOWN_SIGNER_KEYS"):
-        "a JSON object member name: always a str",
     ("receipt.py", "parse", "kinds.get(kind, 0)"):
         "a line kind the reader assigned from its own table",
     ("receipt.py", "parse", "kinds[kind]"): "a line kind the reader assigned from its own table",

@@ -29,7 +29,6 @@ import re
 from typing import Any, Iterable, Mapping
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .keys import (
@@ -66,6 +65,39 @@ def is_key_id(value: Any) -> bool:
     return isinstance(value, str) and _FINGERPRINT.fullmatch(value) is not None
 
 
+#: The one form of a key file's PEM block (VF-7): the first line, base64 lines, the last line,
+#: each line before the last ending in LF or CR LF.
+_PEM_BLOCK = re.compile(rb"-----BEGIN PUBLIC KEY-----\r?\n((?:[A-Za-z0-9+/=]+\r?\n)+)"
+                        rb"-----END PUBLIC KEY-----")
+#: The DER an Ed25519 SubjectPublicKeyInfo begins with, before its 32-byte key.
+ED25519_SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
+
+
+def _pem_block_key(text: bytes) -> bytes:
+    """The raw key of a PEM ``PUBLIC KEY`` block in the one form VF-7 gives, read by this
+    module itself: base64 lines of 64 characters, the last one 64 or fewer, no empty line,
+    header or white space inside, decoding to the 44 bytes of an Ed25519
+    SubjectPublicKeyInfo. Raises :class:`KeyFormatError` for anything else."""
+    found = _PEM_BLOCK.fullmatch(text)
+    if found is None:
+        raise KeyFormatError("a key file holds exactly one PEM PUBLIC KEY block in its one form "
+                             "and nothing else but white space (VF-7)")
+    lines = found.group(1).replace(b"\r\n", b"\n").split(b"\n")[:-1]
+    if any(len(line) != 64 for line in lines[:-1]) or len(lines[-1]) > 64:
+        raise KeyFormatError("the PEM block's base64 is not in lines of 64 characters (VF-7)")
+    joined = b"".join(lines)
+    try:
+        der = base64.b64decode(joined, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise KeyFormatError("the PEM block's base64 is not in its one form (VF-7)") from exc
+    if base64.b64encode(der) != joined:
+        raise KeyFormatError("the PEM block's base64 is not in its one form (VF-7)")
+    if len(der) != len(ED25519_SPKI_PREFIX) + PUBLIC_KEY_BYTES \
+            or not der.startswith(ED25519_SPKI_PREFIX):
+        raise KeyFormatError("the PEM public key is not an Ed25519 key (VF-7)")
+    return der[len(ED25519_SPKI_PREFIX):]
+
+
 def load_public_key(data: bytes) -> bytes:
     """The raw 32-byte Ed25519 public key in a key file.
 
@@ -85,16 +117,7 @@ def load_public_key(data: bytes) -> bytes:
         raise KeyFormatError("a key file's lines end in LF or CR LF, never CR alone (VF-7)")
     text = data.strip(b" \t\r\n")
     if text.startswith(b"-----BEGIN PUBLIC KEY-----"):
-        if text.count(b"-----BEGIN") != 1 or not text.endswith(b"-----END PUBLIC KEY-----"):
-            raise KeyFormatError("a key file holds exactly one PEM PUBLIC KEY block and "
-                                 "nothing else but white space (VF-7)")
-        try:
-            key = serialization.load_pem_public_key(text)
-        except Exception as exc:   # any library error (an unsupported algorithm too)
-            raise KeyFormatError("not a PEM public key of a supported type") from exc
-        if not isinstance(key, Ed25519PublicKey):
-            raise KeyFormatError("the PEM public key is not an Ed25519 key")
-        raw = key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        raw = _pem_block_key(text)
     else:
         try:
             raw = base64.b64decode(text, validate=True)

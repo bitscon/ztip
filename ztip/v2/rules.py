@@ -189,11 +189,12 @@ def r0_statements(*, receipt: Receipt | None = None, completion: Any = None,
     for version in (contracts.versions if isinstance(contracts, ContractHistory) else ()):
         problems.extend(f"contract {_safe(version.digest)}: {p}" for p in version.problems)
         if version.problems:
-            stages.add((4, C.STATEMENT_INVALID))
+            stages.add((4, C.CONTRACT_INVALID))
     if problems:
         shown = "; ".join(problems[:5]) + ("; ..." if len(problems) > 5 else "")
-        return RuleResult(rule, REFUSED, (C.STATEMENT_INVALID,), shown, None,
-                          {"stages": tuple(sorted(stages or {(4, C.STATEMENT_INVALID)}))})
+        stages = stages or {(4, C.STATEMENT_INVALID)}
+        return RuleResult(rule, REFUSED, tuple(sorted({code for _, code in stages})), shown,
+                          None, {"stages": tuple(sorted(stages))})
     return _ok(rule)
 
 
@@ -1885,7 +1886,7 @@ class Rule:
 
 
 RULES: tuple[Rule, ...] = (
-    Rule("R0", (C.STATEMENT_INVALID,), r0_statements),
+    Rule("R0", (C.STATEMENT_INVALID, C.CONTRACT_INVALID), r0_statements),
     Rule("R1", (C.ENVELOPE_INVALID, C.RECEIPT_TOO_LARGE), r1_receipt),
     Rule("R2", (C.SIGNATURE_INVALID, C.KEY_INVALID), r2_signatures, True),
     Rule("R3", (C.KEY_REVOKED, C.KEY_EXPIRED, C.KEY_INVALID, C.TIME_INVALID), r3_key_status,

@@ -189,7 +189,10 @@ def test_every_field_set_to_every_json_type_is_refused_never_raised_on(kind, pat
                 # ENVELOPE_INVALID), before any schema is read (AR-12).
                 assert result.codes
             else:
-                assert "STATEMENT_INVALID" in result.codes, (value, result.codes)
+                # A contract outside its schema is CONTRACT_INVALID (R12), a statement
+                # STATEMENT_INVALID.
+                code = "CONTRACT_INVALID" if kind == "contract" else "STATEMENT_INVALID"
+                assert code in result.codes, (value, result.codes)
         assert result.outcome in (REFUSED, ACCEPTED) or result.not_checked
         if result.outcome == REFUSED:
             assert result.codes

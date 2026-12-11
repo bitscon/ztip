@@ -648,6 +648,9 @@ NOT_A_QUANTITY = [re.compile(p) for p in (
     r"\bJSON Schema \d{4}-\d{2}\b", r"\b\d+\.x\b",        # versions of other things
     LIBRARY_BOUND,                                       # a library's version bounds
     r"2\^255 - 19\b", r"\b[xy] = [01]\b",                # curve arithmetic
+    r"(?<= )\[\d\](?= )",                                   # DER context tags (in code)
+    r"\(version \d\)",                                    # the X.509 version a field names
+    r"\b(?:Landlock )?ABI \d+\b",                          # Landlock's interface versions
     r"\(33 min 38 s\)",                                 # the example report line's duration
 )]
 
@@ -779,6 +782,36 @@ def reference_problems(statements: list, docs: Path = DOCS,
             if m.group(0) not in defined:
                 problems.append(Problem(f"{name}:{line}", f"names {m.group(0)}, which no "
                                         "document defines"))
+    return problems
+
+
+#: A digest or algorithm name as the documents write it.
+_ALGORITHM = r"(?P<algorithm>SHA-?[0-9]+|SHA2_[0-9]+|sha[0-9]+)"
+
+
+def algorithm_problems(docs: Path = DOCS, table: Path | None = None,
+                       conformance: Path | None = None) -> list[Problem]:
+    """Every place the table's ``algorithms`` list for a digest is in the documents and
+    names that digest: the masking of algorithm names above keeps the number check from
+    reading them, so this check reads them instead."""
+    table = table or CONSTANTS
+    problems: list[Problem] = []
+    read = list(_number_units(docs, conformance or CONFORMANCE_MD))
+    for entry in json.loads(table.read_text("utf-8")).get("algorithms", []):
+        for stated in entry["stated"]:
+            head, tail = stated.split("{}")
+            pattern = re.compile(re.escape(head) + _ALGORITHM + re.escape(tail))
+            found = False
+            for name, line, text in read:
+                for m in pattern.finditer(text):
+                    found = True
+                    if m.group("algorithm") != entry["value"]:
+                        problems.append(Problem(f"{name}:{line}", f"names "
+                                                f"{m.group('algorithm')} for {entry['name']}, "
+                                                f"but constants.json holds {entry['value']}"))
+            if not found:
+                problems.append(Problem(f"constants.json {entry['name']}", "stated at "
+                                        f"{stated!r}, which is in no document"))
     return problems
 
 
@@ -1098,6 +1131,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     problems += code_problems(statements, docs)
     problems += refusal_problems()
     problems += number_problems(docs, CONFORMANCE_MD, CONSTANTS)
+    problems += algorithm_problems(docs, CONSTANTS, CONFORMANCE_MD)
     problems += reference_problems(statements, docs, CONFORMANCE_MD)
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)

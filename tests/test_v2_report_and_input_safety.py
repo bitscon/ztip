@@ -1052,7 +1052,7 @@ def test_a_verified_certificate_route_still_says_ok(tmp_path):
 def test_an_older_sigstore_library_is_named_with_the_version_needed(monkeypatch):
     monkeypatch.setattr(certificates, "_installed_sigstore", lambda: "3.6.1")
     monkeypatch.setattr(certificates, "certificate_problem", lambda bundle: None)
-    monkeypatch.setattr(certificates, "integrated_time_problem", lambda bundle: None)
+    monkeypatch.setattr(certificates, "stage_two_check", lambda bundle, **kw: None)
     log_form = {"verificationMaterial": {"tlogEntries": []}}
     check = certificates.verify_bundle(log_form, route="public-good", trusted_root=b"{}",
                                        payload_type="x", payload=b"x")
@@ -1202,22 +1202,19 @@ def test_the_one_library_limit_is_recorded():
     assert "one Sigstore library" in doc
 
 
-def test_the_github_vectors_are_marked_structure_only():
+def test_only_github_vectors_that_wait_on_the_timestamp_are_non_normative():
     readme = (REPO_ROOT / "vectors" / "v2" / "README.md").read_text("utf-8")
-    assert "structure only" in readme and "non-normative" in readme
+    assert "non-normative" in readme and "timestamp-capable helper" in readme
     manifest = json.loads((REPO_ROOT / "vectors" / "v2" / "manifest.json").read_text())
-    # Refused before the placeholder timestamp is read: the bundle profile (stage 2), the
-    # certificate's identity form (VF-8), the leaf profile (VF-10) and the route's form
-    # (RF-13) hold on the github route as on any other; the last is a plane-witnessed
-    # receipt that names github.
-    before = ("settled-bundle-github-", "settled-certificate-identity-nul-github-",
-              "settled-certificate-profile-p384-github-", "settled-bundle-route-form-",
-              "settled-route-named-github-")
-    github = [v for v in manifest["vectors"] if "github" in v["id"]
-              and not v["id"].startswith(before)]
-    assert github and all(v.get("normative") is False for v in github)
-    assert all(v.get("normative", True) is True for v in manifest["vectors"]
-               if "github" not in v["id"] or v["id"].startswith(before))
+    waiting = ("incomplete-github-", "settled-route-all-github-", "settled-route-only-github-",
+               "settled-route-unlisted-github-")
+    for v in manifest["vectors"]:
+        reads = v["id"].startswith(("settled-certificate-timestamp-",
+                                    "settled-certificate-time-gen-time-")) \
+            and "-read-" in v["id"]
+        assert v["normative"] is not (v["id"].startswith(waiting) or reads), v["id"]
+        if not v["normative"]:
+            assert v["route"] == "github" and v["expect"]["codes"] != ["ENVELOPE_INVALID"]
 
 
 def test_evaluate_never_raises_on_hostile_side_inputs():

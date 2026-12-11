@@ -269,6 +269,13 @@ def _context(inputs: Inputs) -> _Context:
             payload_type=line.envelope.get("payloadType")
             if isinstance(line.envelope, Mapping) else None,
             payload=payload, test_instance=inputs.anchors.sigstore_test_instance is True)
+    elif line is not None and line.bundle is not None:
+        anchors = inputs.anchors if isinstance(inputs.anchors, TrustAnchors) else None
+        bundle_check = certificates.stage_two_check(
+            line.bundle, route=route,
+            trusted_root=anchors.sigstore_roots.get(route)
+            if anchors is not None and isinstance(route, str) else None,
+            test_instance=anchors is not None and anchors.sigstore_test_instance is True)
     others, refused_others = _other_receipts(inputs)
     return _Context(
         inputs=inputs,

@@ -33,6 +33,7 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `checks` | yes | | The checks a completion answers, each exactly once (R13). At most 256 (`MAX_CHECKS`). |
 | `checks[].id` | yes | | Check id, restricted characters. |
 | `checks[].definition` | yes | | `{"sha256": ...}` of the exact bytes of the check's definition. |
+| `checks[].definition.sha256` | yes | | The lowercase hex SHA-256 of those bytes; the only member `definition` holds. |
 | `forbiddenPaths` | no | none | Path patterns (below) the change may not touch, at most 256. Adding one tightens the contract (R11). |
 | `allowedPaths` | no | no allow-list | When present, the only path patterns (below) the change may touch, at most 256. Removing or rewording one, or introducing the list, tightens the contract (R11). |
 | `requireEnforcement` | no | `false` | When true, R21 refuses a completion without continuous runtime-enforcement evidence, which only a gate can write: a contract that sets it is unsatisfiable at level 2 for now, since a level-2 completion comes from the build server, not a gate, and R21 refuses any enforcement block from an issuer that is not a gate ([acceptance rules](acceptance-rules.md#runtime-enforcement-and-level-2)). Switching it on tightens the contract (R11). |
@@ -46,17 +47,24 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `level2.runnerEnvironment` | no | `github-hosted` | Always `github-hosted`: self-hosted runners cannot reach level 2 (R27). |
 | `level2.allowedSigningRoutes` | no | all three routes | The signing routes the licensee accepts for this repository: one to three of `plane-witnessed`, `github` and `public-good`, each at most once (R30). Absent, all three are accepted; the licensee narrows it by listing fewer. See below. |
 
-Any other member is allowed in the document, but a current version that carries one counts
-as tightening every older version: a rule that does not know what a member means cannot tell
-whether it loosens or tightens, so it fails closed. This holds at every level the rules
-read: the top level, the `repository` block, each check, and each check's `definition`.
-Changing the repository's name, address or id also counts as tightening.
+**Closed, and failing closed.** The members of this table are the only ones a contract text
+may hold, at every level: the top level, the `repository` block, each check, each check's
+`definition`, the `level2` block and each signer. A member the table does not name (a
+misspelt or look-alike name such as `allowedSigningRoute`, `allowedsigningroutes`, a name
+with a Cyrillic letter, a trailing space or a zero-width space, or the member of an earlier
+draft) and a value the table does not list (an unknown route, trigger or level, a number out
+of its range, a value of another type, `null`) are refused: R0 refuses a contract text in hand
+that does not match its schema with `CONTRACT_INVALID`, and a member that is there is never
+read as absent. A member that is absent takes its default. The same holds for the text's
+bytes: a contract that is not UTF-8 JSON as the receipt's lines are (RF-3 to RF-6, RF-9:
+no byte order mark, no duplicate member names, printable ASCII member names) is refused with
+`CONTRACT_INVALID`. Changing the repository's name, address or id counts as tightening.
 
 Integers (`minIssuerProfile`, `nonceLifetimeMinutes`) are JSON numbers written without a
 fraction: `1.0` is refused.
 
 A contract text is at most 1 MiB (`MAX_CONTRACT_BYTES`); a longer one is refused unread
-(R0). The largest contract the schema allows is under 600 KiB.
+(R0, `CONTRACT_INVALID`). The largest contract the schema allows is under 600 KiB.
 
 ## Which statements carry a repository id
 
@@ -99,13 +107,12 @@ absent (or the `level2` block is), the contract accepts all three routes; the li
 that by listing the routes it accepts. A licensee who does not want the repository's names and
 commit ids published forever lists the routes without `public-good`. R30 refuses a completion
 whose route the named contract does not list (`ROUTE_NOT_ALLOWED`). A list that is empty, names
-a route twice or names any other value does not match the schema (R0). Removing a route from
+a route twice or names any other value does not match the schema (R0, `CONTRACT_INVALID`). Removing a route from
 the routes accepted (so listing fewer than all three where the member was absent), removing an
 approved workflow or workflow commit, removing a trigger or removing the `level2` block
 tightens the contract (R11); adding a route (or removing the member, which accepts all three),
 a workflow commit or a trigger loosens it. `level2.signingRoute`, the one-route
-member of earlier drafts, is not read: like any member the rules do not know, a current
-version that carries it counts as tightening every older version.
+member of earlier drafts, is refused like any member the table does not name (`CONTRACT_INVALID`).
 
 ## Path patterns
 

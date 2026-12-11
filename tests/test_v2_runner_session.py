@@ -68,12 +68,12 @@ def _standin(pids: Path, leave: str, then: str, *, children: int = 1,
     if through_grandchild:
         child = ("        if os.fork() == 0:\n"
                  f"            {leave}\n"
-                 f"            open({str(pids)!r}, 'a').write(str(os.getpid()) + ' ')\n"
+                 f"            open(os.path.join(os.environ['TMPDIR'], 'pids'), 'a').write(str(os.getpid()) + ' ')\n"
                  f"            time.sleep({CHILD_SECONDS})\n"
                  "        os._exit(0)\n")
     else:
         child = (f"        {leave}\n"
-                 f"        open({str(pids)!r}, 'a').write(str(os.getpid()) + ' ')\n"
+                 f"        open(os.path.join(os.environ['TMPDIR'], 'pids'), 'a').write(str(os.getpid()) + ' ')\n"
                  f"        time.sleep({CHILD_SECONDS})\n"
                  "        os._exit(0)\n")
     return ("import os, sys, time\n"
@@ -105,10 +105,12 @@ def _run(capsys, folder: Path, template: str, timeout: str):
 
 
 @pytest.fixture
-def pids(tmp_path):
-    """Where a stand-in's children write their process ids; any still alive when the
-    test ends is killed, so a failing test leaves nothing running."""
-    where = tmp_path / "pids"
+def pids(run_folder_kept):
+    """Where a stand-in's children's process ids are kept: they write them in the run's own
+    folder, the only place a contained run may write, and the copy kept from it is read
+    here. Any still alive when the test ends is killed, so a failing test leaves nothing
+    running."""
+    where = run_folder_kept / "pids"
     yield where
     for word in (where.read_text().split() if where.exists() else ()):
         if _alive(int(word)):

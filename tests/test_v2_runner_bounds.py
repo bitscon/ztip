@@ -135,7 +135,8 @@ def _alive(pid: int) -> bool:
 
 
 def _forking(pids: Path, then: str) -> str:
-    """Two children that sleep CHILD_SECONDS and end by themselves; then ``then``."""
+    """Two children that sleep CHILD_SECONDS and end by themselves, their ids written in the
+    run's own folder; then ``then``."""
     return (
         "import os, sys, time\n"
         "started = []\n"
@@ -145,7 +146,7 @@ def _forking(pids: Path, then: str) -> str:
         f"        time.sleep({CHILD_SECONDS})\n"
         "        os._exit(0)\n"
         "    started.append(pid)\n"
-        f"with open({str(pids)!r}, 'w') as f:\n"
+        "with open(os.path.join(os.environ['TMPDIR'], 'pids'), 'w') as f:\n"
         "    f.write(' '.join(map(str, started)))\n"
         + then)
 
@@ -170,8 +171,8 @@ def _children_gone(pids: Path, within: float = 5.0) -> bool:
 
 
 @pytest.mark.skipif(not HAS_PROC, reason="needs /proc to see a process's state")
-def test_a_timeout_kills_everything_the_case_started(tmp_path, capsys):
-    pids = tmp_path / "pids"
+def test_a_timeout_kills_everything_the_case_started(tmp_path, capsys, run_folder_kept):
+    pids = run_folder_kept / "pids"
     folder, template, _ = _case(tmp_path, _forking(pids, f"time.sleep({CHILD_SECONDS})\n"))
     began = time.monotonic()
     code, results = _run(capsys, folder, template, "--timeout", "2")
@@ -181,10 +182,10 @@ def test_a_timeout_kills_everything_the_case_started(tmp_path, capsys):
 
 
 @pytest.mark.skipif(not HAS_PROC, reason="needs /proc to see a process's state")
-def test_what_an_implementation_leaves_running_ends_with_it(tmp_path, capsys):
+def test_what_an_implementation_leaves_running_ends_with_it(tmp_path, capsys, run_folder_kept):
     """The children hold the standard output open after the answer is given: the
     case is judged on the answer, at once, and the children do not outlive it."""
-    pids = tmp_path / "pids"
+    pids = run_folder_kept / "pids"
     then = f"sys.stdout.write({REPORT!r})\nsys.stdout.flush()\nos._exit({EXIT})\n"
     folder, template, _ = _case(tmp_path, _forking(pids, then))
     began = time.monotonic()
@@ -195,8 +196,8 @@ def test_what_an_implementation_leaves_running_ends_with_it(tmp_path, capsys):
 
 
 @pytest.mark.skipif(not HAS_PROC, reason="needs /proc to see a process's state")
-def test_output_over_the_cap_kills_everything_the_case_started(tmp_path, capsys):
-    pids = tmp_path / "pids"
+def test_output_over_the_cap_kills_everything_the_case_started(tmp_path, capsys, run_folder_kept):
+    pids = run_folder_kept / "pids"
     flood = _flooding(1, RUNNER_MAX_OUTPUT_BYTES).split("\n", 1)[1]
     folder, template, _ = _case(tmp_path, _forking(pids, flood + f"time.sleep({CHILD_SECONDS})\n"))
     code, results = _run(capsys, folder, template, "--timeout", "30")

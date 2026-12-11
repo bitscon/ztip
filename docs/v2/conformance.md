@@ -168,31 +168,38 @@ it leaves the process group or the session. The runner bounds every run:
   at the longest): a run still going then is stopped and fails its vector, a vector whose
   turn comes later is reported as not run, and the runner exits 1;
 - `--jobs` runs up to 16 vectors at once;
-- before the first run, the runner checks, in a child given the environment the
-  implementation gets, whether the user's service manager or session bus can be reached
-  (`DBUS_SESSION_BUS_ADDRESS`, and `bus` and `systemd/private` under `XDG_RUNTIME_DIR` and
-  `/run/user/<uid>`). A process the implementation has the service manager start
-  (`systemd-run --user`) is not its descendant, so where the manager can be reached the
-  runner starts the implementation only in a process and mount namespace of its own, made
-  with `unshare` (unprivileged user namespaces), in which those folders are hidden under an
-  empty file system and every process dies with the namespace. Where the manager can be
-  reached and no such namespace can be made, the runner refuses to start any vector and says
-  why in each vector's result ("not run: the implementation could reach the user's service
-  manager ..."); `--uncontained` runs them anyway, without the manager's two variables in the
-  implementation's environment, and the results then say `NOT CONTAINED` (`"contained":
-  false` in JSON): such a run does not show that nothing outlived its vector. Shown in
-  `tests/test_v2_runner_service_manager.py`.
+- every run of the implementation is contained, on every machine: the runner starts it
+  through `ztip/v2/contain.py`, which, before the implementation's first instruction, sets
+  "no new privileges" (a set-user or set-group program such as `crontab` or `at` runs
+  without its privileges), installs a Landlock rule set (Linux, unprivileged) under which
+  nothing may be written, made, removed or renamed outside a folder of the run's own (the
+  runner makes it, names it in `TMPDIR` and removes it after the run) and `/dev/null`, no TCP
+  connection may be made or port bound (Landlock ABI 4 and later) and, where the kernel has
+  them (ABI 6 and later), no abstract UNIX socket outside the run may be reached and no
+  signal sent outside it; and a seccomp filter under which no socket of any family can be
+  made (so no session bus, no `systemd/private`, no `systemd-run --user`, no remote shell to
+  the local host, no network), and no `ptrace`, `process_vm_writev`, `pidfd_getfd`,
+  `io_uring_setup` or `bpf`; a call of another architecture's numbering ends the process.
+  So the implementation can neither have the user's service manager, a job scheduler or a
+  remote shell start a process that outlives its vector, nor leave a file behind that one
+  would start later (a unit file, a shell start-up file, a crontab). Before the first vector
+  the runner checks, in a contained child, that a UNIX socket cannot be made and that a file
+  outside the run's folder cannot be written; where the containment cannot be installed
+  (no Landlock, no seccomp, an architecture it does not know) or does not hold, the runner
+  refuses to start any vector and says why in each vector's result ("not run: the runner
+  cannot contain the implementation here: ..."). There is no flag that runs an
+  implementation uncontained. Shown in `tests/test_v2_runner_service_manager.py`.
 
-What this does not reach: a process the implementation has another program start for it
-other than the user's service manager (a job scheduler, a remote shell, a system service) is
-not its descendant and is neither killed nor seen, and an implementation that kills the
-runner ends the run with no result.
+What this does not reach: a program the implementation can reach without a socket and
+without writing outside its folder (a device it may open, a shared memory segment another
+user's process reads) is not shut off; on a kernel without Landlock ABI 6 an implementation
+can still signal the runner, and one that kills the runner ends the run with no result.
 When more than one vector runs at once (`--jobs`), a process found after its watcher was killed
 fails the vector whose run ended first, which may be another vector of the same run. Where
 there is no `/proc` or no child subreaper (outside Linux), the watcher kills only the
-run's process group and cannot see a process that left it. The runner does not confine an
-implementation under test: whoever runs one they do not trust
-confines it by other means. These bounds are shown with forking stand-ins in
+run's process group and cannot see a process that left it. The runner's containment bounds what
+an implementation can leave behind; it reads every file the user can, so whoever runs one
+they do not trust with their files confines it by other means as well. These bounds are shown with forking stand-ins in
 `tests/test_v2_runner_session.py`.
 
 ### Roles other than the verifier

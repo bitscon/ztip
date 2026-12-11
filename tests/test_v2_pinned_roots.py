@@ -52,15 +52,16 @@ def test_the_test_only_list_is_the_stand_in_instance_and_starts_after_the_public
         from v2_mock_sigstore import MockInstance
     finally:
         sys.path.remove(str(ROOT / "scripts"))
-    root = MockInstance("public-good").trusted_root()
+    root = MockInstance("public-good").pinned_root()
     listed = certificates.pinned_roots()["testOnly"]
 
     def digest(raw):
         return hashlib.sha256(base64.b64decode(raw)).hexdigest()
 
-    assert [e["certificates"] for e in listed["certificateAuthorities"]] == [
-        [digest(c["rawBytes"]) for c in e["certChain"]["certificates"]]
-        for e in root["certificateAuthorities"]]
+    for kind in ("certificateAuthorities", "timestampAuthorities"):
+        assert [(e["certificates"], e["validFor"]) for e in listed[kind]] == [
+            ([digest(c["rawBytes"]) for c in e["certChain"]["certificates"]], e["validFor"])
+            for e in root[kind]]
     for kind in ("tlogs", "ctlogs"):
         assert [e["publicKey"] for e in listed[kind]] == [
             digest(e["publicKey"]["rawBytes"]) for e in root[kind]]

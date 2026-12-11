@@ -5,6 +5,7 @@ The receipt verifier, the Sigstore route and the vector builder never need the
 network; this makes that a property of the whole suite rather than a promise.
 """
 
+import shutil
 import socket
 
 import pytest
@@ -16,33 +17,6 @@ class NetworkUsed(AssertionError):
 
 def _refuse(*args, **kwargs):
     raise NetworkUsed("a test tried to use the network")
-
-
-#: Where the runner can neither contain an implementation nor find the user's service
-#: manager out of reach, the suite runs it uncontained and says so: the runner itself
-#: refuses there by default (docs/v2/conformance.md, runner bounds), and that refusal is
-#: shown by tests/test_v2_runner_service_manager.py, not by every runner test.
-def _host_cannot_contain() -> bool:
-    from ztip.v2 import conformance
-    return bool(conformance.containment(False)[2])
-
-
-RUN_UNCONTAINED = _host_cannot_contain()
-#: The flags a test that starts the runner as a separate program passes.
-RUNNER_FLAGS = ["--uncontained"] if RUN_UNCONTAINED else []
-
-
-def pytest_report_header(config):
-    if RUN_UNCONTAINED:
-        return ("runner tests: NOT CONTAINED (this machine gives no process and mount "
-                "namespace, and the user's service manager is reachable)")
-    return None
-
-
-@pytest.fixture(autouse=True)
-def _runner_containment(monkeypatch):
-    from ztip.v2 import conformance
-    monkeypatch.setattr(conformance, "UNCONTAINED", RUN_UNCONTAINED)
 
 
 @pytest.fixture(autouse=True)
@@ -140,3 +114,25 @@ def pytest_sessionfinish(session, exitstatus):
         else:
             print(message)
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+@pytest.fixture
+def run_folder_kept(tmp_path, monkeypatch):
+    """The runner gives each run a folder of its own (its TMPDIR), the only place a
+    contained run may write, and removes it after the run. This keeps what a run wrote
+    there, appended to files of the same names in the returned folder, before the removal."""
+    kept = tmp_path / "kept"
+    kept.mkdir()
+    remove = shutil.rmtree
+
+    def keeping(path, *args, **kwargs):
+        folder = Path(path)
+        if folder.name.startswith("ztip-run-") and folder.is_dir():
+            for item in folder.iterdir():
+                if item.is_file():
+                    with open(kept / item.name, "a") as out:
+                        out.write(item.read_text())
+        return remove(path, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "rmtree", keeping)
+    return kept

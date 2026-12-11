@@ -32,13 +32,22 @@ sys.path.insert(0, str(REPO_ROOT / "tests"))
 from _v2_receipts import (  # noqa: E402
     EXAMPLES, PLANE, REPO, contracts, load, receipt, statements,
 )
-from ztip.v2 import rules, schema  # noqa: E402
+from ztip.v2 import certificates, rules, schema  # noqa: E402
 from ztip.v2.model import (  # noqa: E402
     CertificateIdentity, ContractHistory, ContractVersion, JudgedRepository,
 )
 from ztip.v2.receipt import parse  # noqa: E402
 from ztip.v2.statements import RUN_EXTENSION, SESSION_EXTENSION  # noqa: E402
 from ztip.v2.verdict import ACCEPTED, REFUSED, Inputs, evaluate  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def placeholder_leaf_read(monkeypatch):
+    """The examples carry a test-only placeholder where the certificate goes
+    (receipt-file.md), and a verifier refuses it at stage 2 (VF-10). These tests judge what
+    the level 2 rules make of the certificate claims given beside it, so the stage 2 leaf
+    check is left out here; test_v2_bundle_profile holds the placeholder refused."""
+    monkeypatch.setattr(certificates, "stage_two_check", lambda bundle, **_: None)
 
 DOCS = REPO_ROOT / "docs" / "v2"
 PASS = (EXAMPLES / "receipt-level-1-pass.intoto.jsonl").read_bytes()

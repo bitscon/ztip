@@ -17,7 +17,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import v2_test_signing as S  # noqa: E402
 
-from ztip.v2 import certificates, receipt, schema, signatures  # noqa: E402
+from ztip.v2 import certificates, leaf, receipt, schema, signatures  # noqa: E402
 
 _BUNDLE = json.loads(S.assemble(S.passing("public-good", "sha1")).split(b"\n")[0])
 
@@ -130,16 +130,17 @@ def test_a_key_file_holds_exactly_one_key():
             signatures.load_public_key(data)
 
 
-def test_a_certificate_identity_outside_its_form_is_refused_before_any_claim():
+def test_a_certificate_identity_outside_its_form_is_not_in_the_profile():
     assert certificates.certificate_problem(_bundle()) is None
     bundle = _bundle()
     bundle["verificationMaterial"]["certificate"]["rawBytes"] = base64.b64encode(
         b"not a certificate").decode()
     assert certificates.certificate_problem(bundle)
-    assert certificates.IDENTITY_URI.fullmatch("https://github.com/o/r/.github/x.yml@refs/h")
+    assert leaf.IDENTITY_URI.fullmatch("https://github.com/o/r/.github/x.yml@refs/h")
     for uri in ("https://github.com/o r", "0https://github.com/o", "https://github.com/o\x00",
-                "http://github.com/o", "https://github.com"):
-        assert not certificates.IDENTITY_URI.fullmatch(uri), uri
+                "http://github.com/o", "https://github.com", "https://github..com/o",
+                "https://.github.com/o", "https://github.com./o", "https://github.com/"):
+        assert not leaf.IDENTITY_URI.fullmatch(uri), uri
 
 
 def test_only_a_per_check_copy_may_say_clean_copy():
@@ -157,3 +158,16 @@ def test_only_a_per_check_copy_may_say_clean_copy():
         else:
             assurance["checkCopy"] = copy_kind
         assert (schema.validate("completion", changed) == []) is valid, (copy_kind, clean)
+
+
+@pytest.mark.parametrize("case", ["github", "public-good", "refusal"])
+def test_the_examples_placeholder_certificate_is_refused_at_stage_2(case):
+    """The examples have no certificate authority, so their bundles carry a placeholder where
+    the certificate goes (receipt-file.md): a verifier refuses it by the leaf profile, at
+    stage 2, before any library (VF-10)."""
+    data = (REPO_ROOT / "examples" / "v2" / f"receipt-level-2-{case}.intoto.jsonl").read_bytes()
+    bundle = receipt.parse(data).line("completion").bundle
+    route = "github" if case == "github" else "public-good"
+    refused = certificates.stage_two_check(bundle, route=route, trusted_root=None,
+                                           test_instance=True)
+    assert refused is not None and refused.stage == 2 and "VF-10" in refused.detail

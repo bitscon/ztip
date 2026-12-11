@@ -342,7 +342,7 @@ Everything a verifier reads before it checks a signature is chosen by whoever ha
 the file, so every count and length is bounded. The byte and line caps are applied before
 any JSON is parsed: an oversized receipt is refused with `RECEIPT_TOO_LARGE` (R1) and a
 line over the cap is never read, while the other lines are (stage 1); a line with more
-signature entries than the cap is refused at stage 2 and not read. A contract text over its cap is refused unread (R0). The
+signature entries than the cap is refused at stage 2 and not read. A contract text over its cap is refused unread (R0, `CONTRACT_INVALID`). The
 item caps are `maxItems` in the schemas, every string in the schemas has a `maxLength`,
 and uniqueness is checked in linear time. The values are in
 [`ztip/v2/limits.py`](../../ztip/v2/limits.py); a test holds the schemas to them.
@@ -465,7 +465,9 @@ that does not list that route, so the plane refused it with `ROUTE_NOT_ALLOWED`)
 certificate routes the completion line is a Sigstore bundle whose certificate is a test-only
 placeholder, since examples have no certificate authority: what a signature verifier would
 read from the certificate is in `examples/v2/certificates/`, the explicit input the
-level-2 rules take. The level-2 contracts are `examples/v2/contracts/contract-terms-level-2.json`
+level-2 rules take. A verifier refuses that placeholder at stage 2 by the leaf profile
+([verifier](verifier.md), VF-10): these examples show the file's form and what the rules make
+of the claims, not a bundle that verifies. The level-2 contracts are `examples/v2/contracts/contract-terms-level-2.json`
 and `contract-terms-level-2-public-good.json`.
 
 Every digest in them is computed, not illustrative: each line's payload is, byte for byte,

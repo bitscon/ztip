@@ -49,10 +49,8 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from cryptography import x509
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
 
-from . import jsonio
+from . import jsonio, leaf
 from .model import CertificateIdentity
 from .receipt import decode_base64, pem_certificate
 from .statements import GITHUB_TOKEN_ISSUER, ROUTE_GITHUB, ROUTE_PUBLIC_GOOD
@@ -92,7 +90,7 @@ class BundleCheck:
     detail: str
     needs: str | None = None
     #: The stage of a refusal (``ztip.v2.rules.STAGES``): 5, or 2 for a trusted root that is
-    #: not the pinned one (VF-9).
+    #: not the pinned one (VF-9) or a leaf outside its profile (VF-8, VF-10 to VF-12).
     stage: int = 5
 
 
@@ -199,6 +197,24 @@ def _supported(installed: str) -> bool:
     return low <= tuple(numbers) < high
 
 
+def stage_two_check(bundle: Any, *, route: Any, trusted_root: bytes | None,
+                    test_instance: bool = False) -> BundleCheck | None:
+    """The stage 2 refusal of a completion's bundle, whatever its binding, or None: a trusted
+    root given for the public-good route holding an entry that is not pinned (VF-9), or, on
+    the github and public-good routes, a leaf outside its profile or a time outside its
+    validity (VF-8, VF-10 to VF-12). Nothing here calls a certificate or Sigstore library.
+    Never raises."""
+    if route == ROUTE_PUBLIC_GOOD and trusted_root is not None:
+        problem = pin_problem(trusted_root, test_instance=test_instance)
+        if problem is not None:
+            return BundleCheck("refused", problem, stage=2)
+    if route in (ROUTE_GITHUB, ROUTE_PUBLIC_GOOD):
+        problem = leaf.bundle_problem(bundle, ct_log_ids=ct_log_ids(test_instance=test_instance))
+        if problem is not None:
+            return BundleCheck("refused", problem, stage=2)
+    return None
+
+
 def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
                   payload_type: Any, payload: bytes | None,
                   test_instance: bool = False) -> BundleCheck:
@@ -210,10 +226,10 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
     ``test_instance`` adds the test-only pinned entries (VF-9). Never raises: anything
     the library raises is a refusal.
     """
-    if route == ROUTE_PUBLIC_GOOD and trusted_root is not None:
-        problem = pin_problem(trusted_root, test_instance=test_instance)
-        if problem is not None:
-            return BundleCheck("refused", problem, stage=2)
+    refused = stage_two_check(bundle, route=route, trusted_root=trusted_root,
+                              test_instance=test_instance)
+    if refused is not None:
+        return refused
     problem = certificate_problem(bundle)
     if problem is not None:
         return BundleCheck("refused", problem)
@@ -234,9 +250,6 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
     if route != ROUTE_PUBLIC_GOOD:
         return BundleCheck("refused", "the completion names no certificate signing route, so "
                                       "its bundle is not verified (RF-13)")
-    problem = integrated_time_problem(bundle)
-    if problem is not None:
-        return BundleCheck("refused", problem)
     if trusted_root is None:
         return BundleCheck("not_checked", "not checked: no Sigstore trusted root was given "
                                           "for the public-good route", NEEDS_TRUST_ROOT)
@@ -296,91 +309,27 @@ def library_bundle(bundle: Any) -> Any:
     return copied
 
 
-#: The form of a certificate's identity URI (VF-8): https, a host of ASCII labels joined by
-#: single dots, then a path of the characters listed.
-IDENTITY_URI = re.compile(r"https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*/[A-Za-z0-9\-._~/@:+=]+")
-
-
 def certificate_problem(bundle: Any) -> str | None:
-    """Why a certificate-route bundle's leaf certificate is not readable or its identity is
-    not in its form (VF-8), or None: one DER X.509 certificate the certificate library reads,
-    whose subject alternative name holds exactly one general name, a URI of
-    :data:`IDENTITY_URI`. Never raises."""
+    """Why a certificate-route bundle's leaf, already held to its profile at stage 2
+    (:mod:`ztip.v2.leaf`), is not one the certificate library reads, or None. Never
+    raises."""
     try:
         der = certificate_der(bundle)
         if der is None:
             return "the bundle holds no certificate"
         certificate = x509.load_der_x509_certificate(der)
-        names = list(certificate.extensions.get_extension_for_class(
-            x509.SubjectAlternativeName).value)
         list(certificate.extensions)   # every extension must read
         certificate.not_valid_before_utc
-    except Exception as exc:   # the library's errors on hostile input are many
-        return f"no readable certificate ({_short(exc)}) (VF-8)"
-    if len(names) != 1 or not isinstance(names[0], x509.UniformResourceIdentifier) \
-            or not IDENTITY_URI.fullmatch(names[0].value):
-        return ("the certificate's subject alternative name is not exactly one URI in the "
-                "form VF-8 gives (VF-8)")
-    return leaf_problem(certificate)
-
-
-#: The extensions a leaf may mark critical (VF-10).
-_LEAF_CRITICAL = frozenset({ExtensionOID.KEY_USAGE, ExtensionOID.EXTENDED_KEY_USAGE,
-                            ExtensionOID.BASIC_CONSTRAINTS,
-                            ExtensionOID.SUBJECT_ALTERNATIVE_NAME})
-
-
-def leaf_problem(certificate: x509.Certificate) -> str | None:
-    """Why a leaf certificate departs from the code-signing profile of VF-10, or None: an
-    ECDSA P-256 key; key usage digital signature alone; extended key usage code signing
-    alone; the subject alternative name marked critical; not a certificate authority; no
-    name constraints; no other critical extension. Never raises."""
-    try:
-        key = certificate.public_key()
-        if not isinstance(key, ec.EllipticCurvePublicKey) \
-                or not isinstance(key.curve, ec.SECP256R1):
-            return "the leaf certificate's key is not an ECDSA P-256 key (VF-10)"
-        extensions = certificate.extensions
-        found = {extension.oid: extension for extension in extensions}
-        usage = found.get(ExtensionOID.KEY_USAGE)
-        if usage is None or not usage.value.digital_signature or usage.value.key_agreement \
-                or any(getattr(usage.value, bit) for bit in (
-                    "content_commitment", "key_encipherment", "data_encipherment",
-                    "key_cert_sign", "crl_sign")):
-            return "the leaf certificate's key usage is not digital signature alone (VF-10)"
-        purposes = found.get(ExtensionOID.EXTENDED_KEY_USAGE)
-        if purposes is None or list(purposes.value) != [ExtendedKeyUsageOID.CODE_SIGNING]:
-            return ("the leaf certificate's extended key usage is not code signing alone "
-                    "(VF-10)")
-        if not found[ExtensionOID.SUBJECT_ALTERNATIVE_NAME].critical:
-            return ("the leaf certificate's subject alternative name is not marked critical "
-                    "(VF-10)")
-        constraints = found.get(ExtensionOID.BASIC_CONSTRAINTS)
-        if constraints is not None and constraints.value.ca:
-            return "the leaf certificate is a certificate authority (VF-10)"
-        if ExtensionOID.NAME_CONSTRAINTS in found:
-            return "the leaf certificate carries name constraints (VF-10)"
-        if any(extension.critical and extension.oid not in _LEAF_CRITICAL
-               for extension in extensions):
-            return "the leaf certificate marks another extension critical (VF-10)"
     except Exception as exc:   # the library's errors on hostile input are many
         return f"no readable certificate ({_short(exc)}) (VF-10)"
     return None
 
 
-def integrated_time_problem(bundle: Any) -> str | None:
-    """Why the log entry's ``integratedTime`` is not within the leaf's validity (VF-10),
-    ``notBefore`` and ``notAfter`` included, or None. The bundle is in its profile."""
-    try:
-        certificate = x509.load_der_x509_certificate(certificate_der(bundle))
-        when = int(bundle["verificationMaterial"]["tlogEntries"][0]["integratedTime"])
-        if certificate.not_valid_before_utc.timestamp() <= when \
-                <= certificate.not_valid_after_utc.timestamp():
-            return None
-    except Exception as exc:   # a bundle in its profile reads
-        return f"the log entry's integratedTime cannot be read ({_short(exc)}) (VF-10)"
-    return ("the log entry's integratedTime is outside the leaf certificate's validity "
-            "(VF-10)")
+def ct_log_ids(*, test_instance: bool = False) -> list[bytes]:
+    """The ids of the pinned certificate transparency logs (the SHA-256 of each key, VF-11);
+    ``test_instance`` adds the test-only list's."""
+    return [bytes.fromhex(item["publicKey"]) for listed in pinned_lists(test_instance)
+            for item in listed["ctlogs"]]
 
 
 def about_problem(bundle: Any, payload: bytes | None) -> str | None:
@@ -580,6 +529,14 @@ def pinned_roots() -> dict:
     return json.loads(Path(__file__).with_name(PINNED_FILE).read_text(encoding="utf-8"))
 
 
+def pinned_lists(test_instance: bool = False) -> list:
+    """The pinned lists in force: the public-good one, and the test-only one only with
+    ``test_instance`` (VF-9). The trusted root and the certificate transparency logs a
+    signed certificate timestamp may come from (VF-11) are both judged against these."""
+    pinned = pinned_roots()
+    return [pinned["publicGood"]] + ([pinned["testOnly"]] if test_instance else [])
+
+
 def _inside(window: Any, pinned: Any) -> bool:
     """True when ``window`` (a file's ``validFor``) lies inside the pinned one."""
     start, low = root_time(window.get("start")), root_time(pinned["start"])
@@ -606,8 +563,7 @@ def pin_problem(trusted_root: bytes, *, test_instance: bool = False) -> str | No
     """Why a trusted root (in its form, VF-5) holds an entry that is not pinned (VF-9), or
     None: every entry of its four lists is a pinned entry of the same list, its window
     inside the pinned one. ``test_instance`` adds the test-only list. Never raises."""
-    pinned = pinned_roots()
-    lists = [pinned["publicGood"]] + ([pinned["testOnly"]] if test_instance else [])
+    lists = pinned_lists(test_instance)
     try:
         root = jsonio.loads(trusted_root)
         for kind in _ROOT_KINDS:

@@ -26,29 +26,6 @@ from .statements import (
     WITNESS_PREDICATE,
 )
 
-#: The contract-terms members the acceptance rules know, at each level of the
-#: document. A current contract that carries any other member, at any of these
-#: levels, is treated as tightened (fail closed): a rule that does not know what a
-#: member means cannot tell whether it loosens or tightens.
-KNOWN_CONTRACT_KEYS = frozenset({
-    "repository",
-    "requiredLevel",
-    "checks",
-    "forbiddenPaths",
-    "allowedPaths",
-    "requireEnforcement",
-    "minIssuerProfile",
-    "nonceLifetimeMinutes",
-    "level2",
-})
-KNOWN_REPOSITORY_KEYS = frozenset({"name", "uri", "id", "ownerId"})
-KNOWN_LEVEL2_KEYS = frozenset({"signers", "triggers", "runnerEnvironment",
-                               "allowedSigningRoutes"})
-KNOWN_SIGNER_KEYS = frozenset({"uri", "digests"})
-KNOWN_CHECK_KEYS = frozenset({"id", "definition"})
-KNOWN_DEFINITION_KEYS = frozenset({"sha256"})
-
-
 class JudgedRepository(NamedTuple):
     """The repository being judged: a required input of every verdict.
 
@@ -112,7 +89,6 @@ class ContractTerms:
     require_enforcement: bool
     min_issuer_profile: int
     nonce_lifetime_minutes: int
-    unknown_keys: frozenset[str] = field(default_factory=frozenset)
     repository_owner_id: str | None = None
     level2: Level2Terms | None = None
 
@@ -134,11 +110,9 @@ class ContractTerms:
     def from_document(cls, doc: Any) -> "ContractTerms":
         if not isinstance(doc, Mapping):
             raise ValueError("contract terms must be a JSON object")
-        unknown = {k for k in doc if k not in KNOWN_CONTRACT_KEYS}
         repo = doc.get("repository")
         if not isinstance(repo, Mapping) or not isinstance(repo.get("name"), str):
             raise ValueError("contract terms must name the repository")
-        unknown |= {f"repository.{k}" for k in repo if k not in KNOWN_REPOSITORY_KEYS}
         checks = []
         for item in _list(doc.get("checks", []), "checks"):
             if not isinstance(item, Mapping):
@@ -147,9 +121,6 @@ class ContractTerms:
             digest = definition.get("sha256") if isinstance(definition, Mapping) else None
             if not isinstance(item.get("id"), str) or not isinstance(digest, str):
                 raise ValueError("each contract check needs an id and a definition digest")
-            unknown |= {f"checks[].{k}" for k in item if k not in KNOWN_CHECK_KEYS}
-            unknown |= {f"checks[].definition.{k}" for k in definition
-                        if k not in KNOWN_DEFINITION_KEYS}
             checks.append((item["id"], digest))
         level = doc.get("requiredLevel", DEFAULT_REQUIRED_LEVEL)
         if not isinstance(level, str):
@@ -163,8 +134,7 @@ class ContractTerms:
                              "requireEnforcement a boolean")
         level2 = None
         if "level2" in doc:
-            level2, more = _level2_terms(doc["level2"])
-            unknown |= more
+            level2 = _level2_terms(doc["level2"])
         return cls(
             repository_name=repo["name"],
             repository_uri=_opt_str(repo.get("uri")),
@@ -179,7 +149,6 @@ class ContractTerms:
             require_enforcement=enforce,
             min_issuer_profile=profile,
             nonce_lifetime_minutes=lifetime,
-            unknown_keys=frozenset(unknown),
             repository_owner_id=_opt_str(repo.get("ownerId")),
             level2=level2,
         )
@@ -223,8 +192,6 @@ class ContractTerms:
                 found.append("level-2 terms removed")
             else:
                 found.extend(self.level2_tightenings(older.level2))
-        if self.unknown_keys:
-            found.append("member the rule does not know: " + ", ".join(sorted(self.unknown_keys)))
         return found
 
 
@@ -529,15 +496,13 @@ class CertificateIdentity(NamedTuple):
                                route=ROUTE_WITNESSED)
 
 
-def _level2_terms(value: Any) -> tuple[Level2Terms, set[str]]:
+def _level2_terms(value: Any) -> Level2Terms:
     if not isinstance(value, Mapping):
         raise ValueError("level2 must be an object")
-    unknown = {f"level2.{k}" for k in value if k not in KNOWN_LEVEL2_KEYS}
     signers = []
     for item in _list(value.get("signers"), "level2.signers"):
         if not isinstance(item, Mapping) or not isinstance(item.get("uri"), str):
             raise ValueError("each level-2 signer needs a uri")
-        unknown |= {f"level2.signers[].{k}" for k in item if k not in KNOWN_SIGNER_KEYS}
         signers.append((item["uri"], frozenset(_strings(item.get("digests"),
                                                         "level2.signers[].digests"))))
     triggers = value.get("triggers", list(LEVEL2_TRIGGERS))
@@ -548,7 +513,7 @@ def _level2_terms(value: Any) -> tuple[Level2Terms, set[str]]:
     listed = None if routes is None else frozenset(
         _strings(routes, "level2.allowedSigningRoutes"))
     return Level2Terms(tuple(signers), frozenset(_strings(triggers, "level2.triggers")),
-                       runner, listed), unknown
+                       runner, listed)
 
 
 def _list(value: Any, name: str) -> list:

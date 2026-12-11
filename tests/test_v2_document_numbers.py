@@ -232,3 +232,22 @@ def test_every_reference_in_the_documents_names_a_defined_identifier(copy):
     statements, _ = CI.extract(copy / "docs" / "v2", CI.vocabulary())
     assert [str(p) for p in CI.reference_problems(statements, copy / "docs" / "v2",
                                                   copy / "CONFORMANCE.md")] == []
+
+
+def _algorithm_problems(root: Path) -> list:
+    return CI.algorithm_problems(docs=root / "docs" / "v2", table=root / "constants.json",
+                                 conformance=root / "CONFORMANCE.md")
+
+
+def test_the_documents_name_the_table_s_digests(copy):
+    assert [str(p) for p in _algorithm_problems(copy)] == []
+
+
+@pytest.mark.parametrize("old,new", [
+    ("by the SHA-256 of each certificate", "by the SHA-384 of each certificate"),
+    ("`hashAlgorithm` (exactly `SHA2_256`)", "`hashAlgorithm` (exactly `SHA2_384`)"),
+    ("The log's id MUST be the SHA-256 of", "The log's id MUST be the SHA-512 of"),
+])
+def test_a_changed_digest_name_fails_the_check(copy, old, new):
+    _edit(copy / "docs" / "v2" / "verifier.md", old, new)
+    assert _algorithm_problems(copy)

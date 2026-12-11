@@ -299,9 +299,13 @@ def test_public_good_a_certificate_from_another_authority_is_refused():
     certificate = case["certificate"]
     claims = dict(certificate["claims"], issuer=certificate["issuer"])
     payload = S.render(case["completion"])
+    # The leaf is in its profile (an SCT whose log id is the pinned log's), so the stage 2
+    # check passes it and the refusal is the library's: the chain is another authority's.
+    pinned_log = S.MockInstance("public-good").ct_key
     bundle = other.sign(payload, identity=certificate["identity"], claims=claims,
                         signed_at=S.parse_time(case["completion"]["predicate"]["issuedOn"]),
-                        serial=4242)
+                        serial=4242,
+                        leaf={"scts": lambda make: [make(ct_key=pinned_log)]})
     bundle["verificationMaterial"].pop("timestampVerificationData")
     good = S.assemble(case)
     bundle["verificationMaterial"]["tlogEntries"] = \
@@ -312,7 +316,10 @@ def test_public_good_a_certificate_from_another_authority_is_refused():
 
 @pytest.mark.requirement("AR-9")
 def test_public_good_without_a_trust_root_is_incomplete():
-    anchors = TrustAnchors(plane_key=S.public(S.PLANE), witness_key=S.public(S.WITNESS))
+    # The test-only pinned log is trusted only with the switch (VF-9, VF-11); without a
+    # trusted root the leaf is read and nothing is verified.
+    anchors = TrustAnchors(plane_key=S.public(S.PLANE), witness_key=S.public(S.WITNESS),
+                           sigstore_test_instance=True)
     verdict = judge(S.level2("public-good"), anchors=anchors, partial=True)
     assert verdict.outcome == INCOMPLETE
     assert next(r for r in verdict.results if r.rule == "R2").needs == rules.NEEDS_TRUST_ROOT

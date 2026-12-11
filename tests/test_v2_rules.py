@@ -195,7 +195,7 @@ def test_r0_refuses_a_contract_text_that_is_not_valid_contract_terms(completion)
     doc["checks"] = "unit-tests"
     contracts = history(version(doc, number=7))
     refused_with(rules.r0_statements(completion=completion, contracts=contracts),
-                 "STATEMENT_INVALID")
+                 "CONTRACT_INVALID")
 
 
 # -- R1 envelope shape -------------------------------------------------------------
@@ -675,12 +675,6 @@ def test_r11_loosening_or_no_change_keeps_an_older_receipt(completion, label, mu
     ("added forbidden path", lambda d: d["forbiddenPaths"].append("secrets/**")),
     ("removed allowed path", lambda d: d["allowedPaths"].pop()),
     ("reworded allowed path", lambda d: d["allowedPaths"].__setitem__(0, "src/**/*")),
-    ("unknown key", lambda d: d.update(maxDiffLines=200)),
-    ("unknown key inside a check", lambda d: d["checks"][0].update(timeoutSeconds=5)),
-    ("unknown key inside a definition", lambda d: d["checks"][0]["definition"].update(
-        sha512="3" * 128)),
-    ("unknown key inside the repository", lambda d: d["repository"].update(
-        branch="main")),
     ("repository id changed", lambda d: d["repository"].update(id="999")),
 ])
 @pytest.mark.requirement("R11")
@@ -688,6 +682,24 @@ def test_r11_tightening_turns_an_older_receipt_red(completion, label, mutate):
     refused_with(rules.r11_contract_not_tightened(completion,
                                                   contracts=_older_and_current(mutate)),
                  "CONTRACT_TIGHTENED")
+
+
+@pytest.mark.parametrize("label,mutate", [
+    ("unknown key", lambda d: d.update(maxDiffLines=200)),
+    ("look-alike key", lambda d: d.update(forbiddenPath=["docs/**"])),
+    ("unknown key inside a check", lambda d: d["checks"][0].update(timeoutSeconds=5)),
+    ("unknown key inside a definition", lambda d: d["checks"][0]["definition"].update(
+        sha512="3" * 128)),
+    ("unknown key inside the repository", lambda d: d["repository"].update(
+        branch="main")),
+])
+@pytest.mark.requirement("R0")
+def test_r0_refuses_a_contract_member_the_schema_does_not_list(completion, label, mutate):
+    """Present but unknown is refused, never read as absent (contract-terms-v1.md)."""
+    doc = terms_doc()
+    mutate(doc)
+    result = rules.r0_statements(completion=completion, contracts=history(version(doc)))
+    assert result.status == REFUSED and result.codes == ("CONTRACT_INVALID",), result
 
 
 @pytest.mark.requirement("R11")
@@ -1499,6 +1511,7 @@ DESIGN_ACCEPTANCE_CODES = {"KEY_INVALID", "ROUTE_NOT_ALLOWED",
     "ENVELOPE_INVALID", "SIGNATURE_INVALID", "KEY_REVOKED", "KEY_EXPIRED",
     "PREDICATE_UNKNOWN", "SUBJECT_INVALID", "SUBJECT_MISMATCH", "REPOSITORY_MISMATCH",
     "LEVEL_OVERCLAIMED", "LEVEL_INSUFFICIENT", "POLICY_NOT_PUBLISHED", "CONTRACT_UNKNOWN",
+    "CONTRACT_INVALID",
     "CONTRACT_TIGHTENED", "CONTRACT_UNVERIFIABLE", "RESULTS_DO_NOT_COVER_REQUEST",
     "CHECK_DEFINITION_MISMATCH", "CHECK_SOURCE_UNTRUSTED", "NO_CHECK_RESULTS",
     "RESULTS_CONTRADICT_STATUS", "REASON_CODES_INCONSISTENT", "NOT_CLEAN_COPY",
@@ -1655,7 +1668,7 @@ def test_every_identifier_field_refuses_shell_characters(statement, path, kind, 
     r0 = rules.r0_statements(completion=docs["completion"], enrollment=docs["enrollment"],
                              acceptance=docs["acceptance"], contracts=contracts,
                              witness=docs["witness"])
-    refused_with(r0, "STATEMENT_INVALID")
+    refused_with(r0, "CONTRACT_INVALID" if statement == "contract" else "STATEMENT_INVALID")
 
 
 def _identifier_paths(schema_doc, schemas):

@@ -32,10 +32,11 @@ def _differential():
 
 
 #: Cases of the sweep, by route and statement kind. A change here is a change of the sweep.
+#: A case whose receipt is byte for byte the passing one changes nothing and is left out.
 CASES = {
-    "level-1": {"enrollment": 239, "completion": 527, "acceptance": 362},
-    "plane-witnessed": {"completion": 516, "witness": 281, "acceptance": 368},
-    "public-good": {"completion": 516, "acceptance": 321, "bundle": 394, "root": 25},
+    "level-1": {"enrollment": 239, "completion": 510, "acceptance": 338},
+    "plane-witnessed": {"completion": 516, "witness": 243, "acceptance": 344},
+    "public-good": {"completion": 516, "acceptance": 309, "bundle": 394, "root": 25},
 }
 
 #: Cases of two faults at once, for each route, in the comparison.
@@ -107,7 +108,7 @@ def test_the_row_vectors_are_ones_the_comparison_runs():
 
 
 #: Row vectors the comparison runs with their own arguments.
-ROWS = 296
+ROWS = 584
 
 
 def test_pairs_are_drawn_the_same_way_every_time():
