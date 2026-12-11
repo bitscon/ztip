@@ -624,11 +624,6 @@ def h_raw_member(text: str):
     return build
 
 
-def _nested(arrays: int) -> str:
-    """A member whose value is ``arrays`` arrays deep, inside the line's own object."""
-    return '"nested":' + "[" * arrays + "]" * arrays
-
-
 def h_second_signature(fmt):
     case = S.level1(fmt)
     return {"case": case, "receipt": S.assemble(
@@ -663,16 +658,18 @@ def h_payload_other(fmt):
     return {"case": case, "receipt": S.assemble(case, lenient_payload=True)}
 
 
-#: What a passing receipt with one more line hiding a FAILED acceptance under look-alike
-#: member names gives: the line is refused (R1), and the acceptance it hides counts, so the
-#: receipt holds two acceptances (R0) and has no single reading: no other rule is run
-#: (RF-11).
-LOOKALIKE_CODES = ["ENVELOPE_INVALID", "STATEMENT_INVALID"]
+#: What a passing receipt with one more line that is not an exact carrier gives, whatever
+#: that line hides: the line is refused (R1) and nothing in it is read, so a statement in it
+#: counts for nothing and every rule runs on the lines that are read (RF-9, RF-10).
+LOOKALIKE_CODES = ["ENVELOPE_INVALID"]
 
-#: What a passing receipt with one more line hiding a FAILED completion gives: the line is
-#: refused (R1), the completion it hides counts, so the receipt holds two completions (R0),
-#: and no other rule is run (RF-11).
-HIDDEN_COMPLETION_CODES = ["ENVELOPE_INVALID", "STATEMENT_INVALID"]
+#: The same for a line hiding a FAILED completion.
+HIDDEN_COMPLETION_CODES = ["ENVELOPE_INVALID"]
+
+#: What a receipt with no line that is read as a completion gives: it has no single reading,
+#: so only R0 and R1 run (RF-11).
+NO_COMPLETION_CODES = ["STATEMENT_INVALID"]
+BUNDLE_V03 = "application/vnd.dev.sigstore.bundle.v0.3+json"
 
 
 def h_line_again(number: int):
@@ -804,6 +801,205 @@ def h_lookalike(form: str):
     return build
 
 
+def _encoded(text: str, encoding: str, bom: bool) -> bytes:
+    return (("\ufeff" if bom else "") + text).encode(encoding)
+
+
+def _one_more(case: dict, line) -> dict:
+    data = line if isinstance(line, bytes) else S.compact(line)
+    return {"case": case, "receipt": S.assemble(case) + data + b"\n"}
+
+
+def h_hidden_encoding(encoding: str, bom: bool, form: str = "envelope"):
+    """A receipt that passes, and one more line holding a FAILED completion signed by the
+    gate whose payload is in ``encoding``, with or without a byte order mark: in the exact
+    in-toto envelope (``envelope``), in an envelope of payload type application/json
+    (``other-payload-type``) or in an exact v0.3 bundle (``bundle``). A reader that detects
+    UTF-16 and UTF-32, as Python's json.loads does on bytes, finds it."""
+    def build(fmt):
+        case = S.level1(fmt)
+        text = S.render(_failed_completion(case)).decode("ascii")
+        payload = _encoded(text, encoding, bom)
+        payload_type = "application/json" if form == "other-payload-type" else S.PAYLOAD_TYPE
+        line = S.envelope(payload, S.GATE, payload_type=payload_type)
+        if form == "bundle":
+            line = {"mediaType": BUNDLE_V03, "dsseEnvelope": line}
+        return _one_more(case, line)
+    return build
+
+
+def h_hidden_invalid_utf8(fmt):
+    """One more line, the exact in-toto envelope whose payload, a FAILED completion signed by
+    the gate, holds a byte that is not UTF-8 inside a string."""
+    case = S.level1(fmt)
+    payload = S.render(_failed_completion(case)).replace(b'"FAILED"', b'"FAIL\xffED"', 1)
+    return _one_more(case, S.envelope(payload, S.GATE))
+
+
+def _junk_base64(text: str) -> str:
+    """``text`` with a character outside the base64 alphabet after every 40 characters,
+    which Python's default base64 decoder drops."""
+    return "*".join(text[i:i + 40] for i in range(0, len(text), 40))
+
+
+def h_hidden_junk_base64(fmt):
+    """One more line, an envelope of payload type application/json whose base64 payload, a
+    FAILED completion signed by the gate, has non-alphabet characters inserted."""
+    case = S.level1(fmt)
+    line = S.envelope(S.render(_failed_completion(case)), S.GATE,
+                      payload_type="application/json")
+    line["payload"] = _junk_base64(line["payload"])
+    return _one_more(case, line)
+
+
+#: Member names holding a character outside printable ASCII, each written as an escape.
+DOTLESS_I = "\u0131"
+DOTTED_CAPITAL_I = "\u0130"
+COMBINING_ACUTE = "\u0301"
+ZERO_WIDTH_SPACE = "\u200b"
+FULL_WIDTH_LOW_LINE = "\uff3f"
+
+
+def h_non_ascii_name(form: str):
+    """A receipt that passes, and one more line holding a FAILED completion signed by the
+    gate (or a FAILED acceptance signed by the plane) under a member name with a character
+    outside printable ASCII (``form``); ``deep`` puts such a name deep inside the passing
+    acceptance's own predicate instead, signed by the plane."""
+    def build(fmt):
+        case = S.level1(fmt)
+        if form == "deep":
+            case["acceptance"]["predicate"]["note"] = {
+                "inner": {"na" + ZERO_WIDTH_SPACE + "me": "a name with a zero-width space"}}
+            return {"case": case, "receipt": S.assemble(case)}
+        failed = _failed_completion(case)
+        env = S.envelope(S.render(_failed_acceptance(case)), S.PLANE)
+        if form == "dotless-i-statement":
+            line = S.envelope(S.render(_renamed(failed, "pred" + DOTLESS_I + "cateType")),
+                              S.GATE)
+        elif form == "dotted-i-bundle":
+            line = {"mediaType": BUNDLE_V03, "dsseEnvelope": S.envelope(
+                S.render(_renamed(failed, "pred" + DOTTED_CAPITAL_I + "cateType")), S.GATE)}
+        elif form == "dotless-i-signatures":
+            line = {"payloadType": env["payloadType"], "payload": env["payload"],
+                    "s" + DOTLESS_I + "gnatures": env["signatures"]}
+        elif form == "combining-mark":
+            line = {"payload" + COMBINING_ACUTE + "Type": env["payloadType"],
+                    "payload": env["payload"], "signatures": env["signatures"]}
+        elif form == "zero-width":
+            line = S.envelope(S.render(_renamed(
+                failed, "predicate" + ZERO_WIDTH_SPACE + "Type")), S.GATE)
+        elif form == "full-width-low-line":
+            line = {"mediaType": BUNDLE_V03, "dsse" + FULL_WIDTH_LOW_LINE + "Envelope": env}
+        else:
+            raise SystemExit(f"unknown form {form}")
+        return _one_more(case, line)
+    return build
+
+
+def h_extra_statement(statement: dict, extra: dict | None = None,
+                      signature_extra: dict | None = None):
+    """A receipt that passes, and one more line: ``statement`` in the exact envelope signed
+    by the plane, with ``extra`` members beside the envelope's and ``signature_extra``
+    beside its signature entry's."""
+    def build(fmt):
+        case = S.level1(fmt)
+        line = S.envelope(S.render(statement), S.PLANE)
+        line.update(extra or {})
+        line["signatures"][0].update(signature_extra or {})
+        return _one_more(case, line)
+    return build
+
+
+def h_bundle_payload(payload_of):
+    """A receipt that passes, and one more line: an exact v0.3 bundle whose envelope, signed
+    by the gate, carries the payload ``payload_of(case)`` gives."""
+    def build(fmt):
+        case = S.level1(fmt)
+        return _one_more(case, {"mediaType": BUNDLE_V03,
+                                "dsseEnvelope": S.envelope(payload_of(case), S.GATE)})
+    return build
+
+
+def h_other_payload_type(fmt):
+    """One more line: an envelope of payload type application/json whose payload is a JSON
+    object that is no statement, signed by the plane."""
+    case = S.level1(fmt)
+    return _one_more(case, S.envelope(S.render({"note": "an attestation of another kind"}),
+                                      S.PLANE, payload_type="application/json"))
+
+
+def h_without_line(number: int):
+    """A receipt that passes, without its line ``number``."""
+    def build(fmt):
+        case = S.level1(fmt)
+        lines = S.assemble(case).split(b"\n")[:-1]
+        del lines[number - 1]
+        return {"case": case, "receipt": b"".join(line + b"\n" for line in lines)}
+    return build
+
+
+def h_receipt(data: bytes):
+    """The receipt is exactly ``data``."""
+    def build(fmt):
+        return {"case": S.level1(fmt), "receipt": data}
+    return build
+
+
+def h_completion_member(name: str):
+    """The passing receipt, its completion signed by the gate with one more top-level
+    statement member ``name`` holding the predicate type again."""
+    def build(fmt):
+        case = S.level1(fmt)
+        case["completion"][name] = case["completion"]["predicateType"]
+        return {"case": case, "receipt": S.assemble(case)}
+    return build
+
+
+def h_junk_base64_alone(fmt):
+    """The receipt is one line: the completion in the in-toto envelope, signed by the gate,
+    its base64 payload with non-alphabet characters inserted."""
+    case = S.level1(fmt)
+    line = S.envelope(S.render(case["completion"]), S.GATE)
+    line["payload"] = _junk_base64(line["payload"])
+    return {"case": case, "receipt": S.compact(line) + b"\n"}
+
+
+def h_acceptance_payload(insert: bytes):
+    """The passing receipt, its acceptance's payload with ``insert`` written at the head of
+    its predicate object, signed by the plane: the line is an exact envelope, and only the
+    payload is at fault."""
+    def build(fmt):
+        case = S.level1(fmt)
+        lines = S.assemble(case).split(b"\n")[:-1]
+        payload = base64.b64decode(json.loads(lines[-1])["payload"])
+        head = b'"predicate": {'
+        if payload.count(head) != 1:
+            raise SystemExit("the acceptance payload has no single predicate object")
+        payload = payload.replace(head, head + insert, 1)
+        lines[-1] = S.compact(S.envelope(payload, S.PLANE))
+        return {"case": case, "receipt": b"".join(line + b"\n" for line in lines)}
+    return build
+
+
+def _nested_in_predicate(depth: int) -> bytes:
+    """A predicate member whose value makes the acceptance payload ``depth`` arrays and
+    objects deep: the statement and its predicate are two of them."""
+    arrays = depth - 2
+    return b'"nested": ' + b"[" * arrays + b"]" * arrays + b", "
+
+
+def h_revocations_non_ascii(fmt):
+    """The plane's revocation list, signed by the plane, with one more predicate member whose
+    name holds a character outside ASCII."""
+    case = S.level1(fmt)
+    data = S.revocation_list()
+    statement = json.loads(base64.b64decode(json.loads(data)["payload"]))
+    statement["predicate"]["n" + "\u00f6" + "te"] = "a name outside ASCII"
+    signed = S.compact(S.envelope(S.render(statement), S.PLANE)) + b"\n"
+    return {"case": case, "files": {"revocations": signed},
+            "args": {"--revocations": "revocations"}}
+
+
 def h_hostile_display(fmt):
     case = S.level1(fmt)
     case["completion"]["predicate"]["assurance"]["level"] = HOSTILE_LEVEL
@@ -904,11 +1100,13 @@ SETTLED = {
                                   "folding and not carrier names: refused",
                                   h_raw_member('"k":1,"\\u212a":2'), "REFUSED",
                                   ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-4"]),
-    "depth-at-limit": ("a line nested exactly 64 arrays and objects deep, the limit: read",
-                       h_raw_member(_nested(DEPTH_LIMIT - 1)), "ACCEPTED", [], ["RF-6"]),
-    "depth-one-past": ("a line nested 65 arrays and objects deep, one past the limit: refused",
-                       h_raw_member(_nested(DEPTH_LIMIT)), "REFUSED",
-                       ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-6"]),
+    "depth-at-limit": ("the acceptance's payload nested exactly 64 arrays and objects deep, "
+                       "the limit: read", h_acceptance_payload(_nested_in_predicate(
+                           DEPTH_LIMIT)), "ACCEPTED", [], ["RF-6"]),
+    "depth-one-past": ("the acceptance's payload nested 65 arrays and objects deep, one past "
+                       "the limit: not one strict JSON statement, refused",
+                       h_acceptance_payload(_nested_in_predicate(DEPTH_LIMIT + 1)), "REFUSED",
+                       ["ACCEPTANCE_MISSING", "STATEMENT_INVALID"], ["RF-6"]),
     "second-signature": ("the acceptance line carries two signatures and only the second is "
                          "the plane's: every signature entry is tried", h_second_signature,
                          "ACCEPTED", [], ["R2", "RF-7"]),
@@ -953,97 +1151,102 @@ SETTLED = {
                                  s_args(lambda fmt: S.level2("public-good", fmt),
                                         {"--repository-id": None}), "REFUSED",
                                  ["REPOSITORY_MISMATCH"], ["R7"]),
-    "number-not-finite": ("a line holding the number 1e400, which common parsers read as "
-                          "infinity: not one strict JSON object, refused",
-                          h_raw_member('"n":1e400'), "REFUSED",
-                          ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-5"]),
+    "number-not-finite": ("the acceptance's payload holding the number 1e400, which common "
+                          "parsers read as infinity: not one strict JSON statement, refused",
+                          h_acceptance_payload(b'"n": 1e400, '), "REFUSED",
+                          ["ACCEPTANCE_MISSING", "STATEMENT_INVALID"], ["RF-5"]),
+    "member-case-folded-in-payload": ("the acceptance's payload gives two member names equal "
+                                      "after case folding, note and Note: not one strict "
+                                      "JSON statement, refused",
+                                      h_acceptance_payload(b'"note": 1, "Note": 2, '),
+                                      "REFUSED", ["ACCEPTANCE_MISSING", "STATEMENT_INVALID"],
+                                      ["RF-4"]),
     "lookalike-envelope-members": ("one more line, a FAILED acceptance in an envelope whose "
                                    "members are spelled PayloadType, Payload and Signatures: "
-                                   "counted and refused, never ignored",
+                                   "refused, nothing in it read",
                                    h_lookalike("envelope-members"), "REFUSED", LOOKALIKE_CODES,
-                                   ["RF-9", "R0", "R1"]),
+                                   ["RF-9", "RF-10", "R1"]),
     "lookalike-bundle-member": ("one more line, a FAILED acceptance in a bundle whose envelope "
-                                "member is spelled DsseEnvelope: counted and refused",
+                                "member is spelled DsseEnvelope: refused, nothing in it read",
                                 h_lookalike("bundle-member"), "REFUSED", LOOKALIKE_CODES,
-                                ["RF-9", "R0", "R1"]),
+                                ["RF-9", "RF-10", "R1"]),
     "lookalike-hidden-bundle": ("one more line, an envelope of a predicate type ZTIP ignores "
                                 "that also holds a FAILED acceptance under dsse_envelope: "
-                                "counted and refused, never ignored",
+                                "refused, nothing in it read",
                                 h_lookalike("hidden-bundle"), "REFUSED", LOOKALIKE_CODES,
-                                ["RF-9", "R0", "R1"]),
+                                ["RF-9", "RF-10", "R1"]),
     "lookalike-hidden-predicate-type": ("one more line, an envelope of a predicate type ZTIP "
                                         "ignores whose members also make a FAILED acceptance "
-                                        "under predicate_type: counted and refused",
+                                        "under predicate_type: refused, nothing in it read",
                                         h_lookalike("hidden-predicate-type"), "REFUSED",
-                                        LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+                                        LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-statement-in-bundle": ("one more line, an exact v0.3 bundle whose envelope's "
                                       "statement is a FAILED completion spelling its "
-                                      "predicate type predicate_type: counted and refused",
+                                      "predicate type predicate_type: refused, nothing in it read",
                                       h_lookalike_statement("bundle", "predicate_type"),
-                                      "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "R0", "R1"]),
+                                      "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-statement-in-bundle-upper-case": ("one more line, an exact v0.3 bundle whose "
                                                  "envelope's statement is a FAILED completion "
                                                  "spelling its predicate type PREDICATETYPE: "
-                                                 "counted and refused",
+                                                 "refused, nothing in it read",
                                                  h_lookalike_statement("bundle",
                                                                        "PREDICATETYPE"),
                                                  "REFUSED", HIDDEN_COMPLETION_CODES,
-                                                 ["RF-9", "R0", "R1"]),
+                                                 ["RF-9", "RF-10", "R1"]),
     "lookalike-statement-other-payload-type": ("one more line, an envelope of payload type "
                                                "application/json whose statement is a FAILED "
                                                "completion spelling its predicate type "
-                                               "PredicateType: counted and refused",
+                                               "PredicateType: refused, nothing in it read",
                                                h_lookalike_statement("other-payload-type",
                                                                      "PredicateType"),
                                                "REFUSED", HIDDEN_COMPLETION_CODES,
-                                               ["RF-9", "R0", "R1"]),
+                                               ["RF-9", "RF-10", "R1"]),
     "lookalike-statement-in-envelope": ("one more line, the exact in-toto envelope whose "
                                         "statement is a FAILED completion spelling its "
-                                        "predicate type predicate_type: counted and refused",
+                                        "predicate type predicate_type: refused, nothing in it read",
                                         h_lookalike_statement("envelope", "predicate_type"),
                                         "REFUSED", HIDDEN_COMPLETION_CODES,
-                                        ["RF-9", "R0", "R1"]),
+                                        ["RF-9", "RF-10", "R1"]),
     "lookalike-long-s-bundle-member": ("one more line, a FAILED acceptance in a bundle whose "
                                        "envelope member is spelled with two long s letters "
                                        "(written as JSON escapes), which Unicode case folding "
-                                       "makes dsseEnvelope: counted and refused",
+                                       "makes dsseEnvelope: refused, nothing in it read",
                                        h_lookalike("long-s-bundle-member"), "REFUSED",
-                                       LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+                                       LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-long-s-signatures": ("one more line, a FAILED acceptance in an envelope whose "
                                     "signatures member alone is spelled with a long s: "
-                                    "counted and refused",
+                                    "refused, nothing in it read",
                                     h_lookalike("long-s-signatures"), "REFUSED",
-                                    LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+                                    LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-upper-snake-members": ("one more line, a FAILED acceptance in an envelope whose "
                                       "members are spelled PAYLOAD_TYPE, PAYLOAD and "
-                                      "SIGNATURES: counted and refused",
+                                      "SIGNATURES: refused, nothing in it read",
                                       h_lookalike("upper-snake-members"), "REFUSED",
-                                      LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+                                      LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-double-underscore": ("one more line, a FAILED acceptance in an envelope whose "
-                                    "payload type member is spelled payload__type: counted "
-                                    "and refused", h_lookalike("double-underscore"),
-                                    "REFUSED", LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+                                    "payload type member is spelled payload__type: refused, "
+                                    "nothing in it read", h_lookalike("double-underscore"),
+                                    "REFUSED", LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-full-width-member": ("one more line, a FAILED acceptance in an envelope whose "
                                     "payload type member is spelled in full-width letters "
                                     "(written as JSON escapes), which compatibility "
-                                    "normalisation makes payloadType: counted and refused",
+                                    "normalisation makes payloadType: refused, nothing in it read",
                                     h_lookalike("full-width-member"), "REFUSED",
-                                    LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+                                    LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-full-width-bundle-member": ("one more line, a FAILED acceptance in a bundle whose "
                                            "envelope member is spelled in full-width letters "
                                            "(written as JSON escapes): only compatibility "
-                                           "normalisation makes it dsseEnvelope; counted and "
-                                           "refused", h_lookalike("full-width-bundle-member"),
-                                           "REFUSED", LOOKALIKE_CODES, ["RF-9", "R0", "R1"]),
+                                           "normalisation makes it dsseEnvelope; refused, nothing in "
+                                           "it read", h_lookalike("full-width-bundle-member"),
+                                           "REFUSED", LOOKALIKE_CODES, ["RF-9", "RF-10", "R1"]),
     "lookalike-bare-statement": ("one more line, a bare FAILED acceptance spelling its "
-                                 "predicate type PredicateType: counted and refused",
+                                 "predicate type PredicateType: refused, nothing in it read",
                                  h_lookalike("bare-statement"), "REFUSED", LOOKALIKE_CODES,
-                                 ["RF-9", "R0", "R1"]),
-    "lookalike-kelvin-sign-not-a-carrier": ("one more line, an unknown statement in the exact "
-                                            "envelope with a member spelled with the Kelvin "
-                                            "sign (written as a JSON escape): it folds to k, "
-                                            "no carrier name has one, so the line is ignored",
-                                            h_lookalike_kelvin, "ACCEPTED", [], ["RF-9"]),
+                                 ["RF-9", "RF-10", "R1"]),
+    "lookalike-kelvin-sign": ("one more line, an unknown statement in the exact envelope with "
+                              "a member spelled with the Kelvin sign (written as a JSON "
+                              "escape): a member name outside printable ASCII, refused",
+                              h_lookalike_kelvin, "REFUSED", LOOKALIKE_CODES, ["RF-9", "R1"]),
     "two-completions": ("the completion line written twice: two completions, so the receipt "
                         "has no single reading, and no rule but R0 and R1 is run",
                         h_line_again(2), "REFUSED", ["STATEMENT_INVALID"], ["RF-11", "R0"]),
@@ -1062,6 +1265,184 @@ SETTLED = {
                                     h_extra_line('{"dsse-envelope":{"payload-type":"x"},'
                                                  '"predicate-type":"x"}'),
                                     "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "encoding-utf16le-bom": ("one more line, the exact in-toto envelope whose payload, a "
+                             "FAILED completion signed by the gate, is UTF-16 little-endian "
+                             "with a byte order mark: refused before it is read",
+                             h_hidden_encoding("utf-16-le", True), "REFUSED",
+                             HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf16le": ("one more line, the same payload in UTF-16 little-endian without a "
+                         "byte order mark: refused before it is read",
+                         h_hidden_encoding("utf-16-le", False), "REFUSED",
+                         HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf16be-bom": ("one more line, the same payload in UTF-16 big-endian with a byte "
+                             "order mark: refused before it is read",
+                             h_hidden_encoding("utf-16-be", True), "REFUSED",
+                             HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf16be": ("one more line, the same payload in UTF-16 big-endian without a byte "
+                         "order mark: refused before it is read",
+                         h_hidden_encoding("utf-16-be", False), "REFUSED",
+                         HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf32le-bom": ("one more line, the same payload in UTF-32 little-endian with a "
+                             "byte order mark: refused before it is read",
+                             h_hidden_encoding("utf-32-le", True), "REFUSED",
+                             HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf32le": ("one more line, the same payload in UTF-32 little-endian without a "
+                         "byte order mark: refused before it is read",
+                         h_hidden_encoding("utf-32-le", False), "REFUSED",
+                         HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf32be-bom": ("one more line, the same payload in UTF-32 big-endian with a byte "
+                             "order mark: refused before it is read",
+                             h_hidden_encoding("utf-32-be", True), "REFUSED",
+                             HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf32be": ("one more line, the same payload in UTF-32 big-endian without a byte "
+                         "order mark: refused before it is read",
+                         h_hidden_encoding("utf-32-be", False), "REFUSED",
+                         HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf8-bom": ("one more line, the same payload in UTF-8 after a byte order mark: "
+                          "refused before it is read", h_hidden_encoding("utf-8", True),
+                          "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-invalid-utf8": ("one more line, the same payload holding a byte that is not "
+                              "UTF-8: refused before it is read", h_hidden_invalid_utf8,
+                              "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf16-other-payload-type": ("one more line, an envelope of payload type "
+                                          "application/json whose payload is the FAILED "
+                                          "completion in UTF-16 with a byte order mark: "
+                                          "refused, nothing in it read",
+                                          h_hidden_encoding("utf-16-le", True,
+                                                            "other-payload-type"),
+                                          "REFUSED", HIDDEN_COMPLETION_CODES,
+                                          ["RF-9", "RF-10", "R1"]),
+    "encoding-utf16-bundle": ("one more line, an exact v0.3 bundle whose envelope's payload is "
+                              "the FAILED completion in UTF-16 without a byte order mark: "
+                              "refused before it is read",
+                              h_hidden_encoding("utf-16-le", False, "bundle"), "REFUSED",
+                              HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "encoding-utf32-bundle": ("one more line, an exact v0.3 bundle whose envelope's payload is "
+                              "the FAILED completion in UTF-32 with a byte order mark: "
+                              "refused before it is read",
+                              h_hidden_encoding("utf-32-le", True, "bundle"), "REFUSED",
+                              HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "carrier-junk-base64-other-payload-type": ("one more line, an envelope of payload type "
+                                               "application/json whose base64 payload, the "
+                                               "FAILED completion, has a non-alphabet "
+                                               "character after every 40: refused, nothing "
+                                               "in it read", h_hidden_junk_base64, "REFUSED",
+                                               HIDDEN_COMPLETION_CODES, ["RF-10", "R1"]),
+    "non-ascii-name-dotless-i": ("one more line, the exact in-toto envelope whose statement, a "
+                                 "FAILED completion, spells its predicate type with the Turkic "
+                                 "dotless i (written as a JSON escape): refused",
+                                 h_non_ascii_name("dotless-i-statement"), "REFUSED",
+                                 HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "non-ascii-name-dotted-i-bundle": ("one more line, an exact v0.3 bundle whose statement, a "
+                                       "FAILED completion, spells its predicate type with the "
+                                       "Turkic dotted capital I (written as a JSON escape): "
+                                       "refused", h_non_ascii_name("dotted-i-bundle"),
+                                       "REFUSED", HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "non-ascii-name-dotless-i-signatures": ("one more line, a FAILED acceptance in an envelope "
+                                            "whose signatures member is spelled with the "
+                                            "Turkic dotless i: refused",
+                                            h_non_ascii_name("dotless-i-signatures"),
+                                            "REFUSED", LOOKALIKE_CODES, ["RF-9", "R1"]),
+    "non-ascii-name-combining-mark": ("one more line, a FAILED acceptance in an envelope whose "
+                                      "payload type member holds a combining acute accent: "
+                                      "refused", h_non_ascii_name("combining-mark"),
+                                      "REFUSED", LOOKALIKE_CODES, ["RF-9", "R1"]),
+    "non-ascii-name-zero-width": ("one more line, the exact in-toto envelope whose statement, a "
+                                  "FAILED completion, spells its predicate type with a "
+                                  "zero-width space inside: refused",
+                                  h_non_ascii_name("zero-width"), "REFUSED",
+                                  HIDDEN_COMPLETION_CODES, ["RF-9", "R1"]),
+    "non-ascii-name-deep": ("the passing acceptance with one more member three objects deep "
+                            "whose name holds a zero-width space, signed by the plane: every "
+                            "member name at every depth is printable ASCII, refused",
+                            h_non_ascii_name("deep"), "REFUSED",
+                            ["ACCEPTANCE_MISSING", "ENVELOPE_INVALID"], ["RF-9", "R1"]),
+    "lookalike-full-width-low-line": ("one more line, a FAILED acceptance in a bundle whose "
+                                      "envelope member is spelled with a full-width low line "
+                                      "(written as a JSON escape): refused",
+                                      h_non_ascii_name("full-width-low-line"), "REFUSED",
+                                      LOOKALIKE_CODES, ["RF-9", "R1"]),
+    "non-ascii-value-read": ("one more line, an unknown statement in the exact envelope whose "
+                             "predicate holds characters outside ASCII in a value, not a name "
+                             "(written as JSON escapes): an unknown line, ignored",
+                             h_extra_statement(dict(FOREIGN_STATEMENT, predicate={
+                                 "result": "PASSED", "note": "caf\u00e9 \u0131"})),
+                             "ACCEPTED", [], ["RF-9"]),
+    "unknown-line-ignored": ("one more line, an unknown statement in the exact envelope, "
+                             "signed by the plane: ignored, so later profiles can add lines",
+                             h_extra_statement(FOREIGN_STATEMENT), "ACCEPTED", [], ["RF-10"]),
+    "carrier-half-envelope-payload": ("one more line holding only a payload member: not the "
+                                      "exact envelope, refused",
+                                      h_extra_line('{"payload":"AA=="}'), "REFUSED",
+                                      ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "carrier-half-envelope-signatures": ("one more line holding only an empty signatures "
+                                         "member: not the exact envelope, refused",
+                                         h_extra_line('{"signatures":[]}'), "REFUSED",
+                                         ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "carrier-other-payload-type": ("one more line, an envelope of payload type "
+                                   "application/json whose payload is no statement: refused, "
+                                   "never ignored", h_other_payload_type, "REFUSED",
+                                   ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "carrier-bundle-empty-envelope": ("one more line holding only an empty dsseEnvelope "
+                                      "object: not the exact bundle, refused",
+                                      h_extra_line('{"dsseEnvelope":{}}'), "REFUSED",
+                                      ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "carrier-bundle-empty-statement": ("one more line, an exact v0.3 bundle whose envelope's "
+                                       "payload is the empty JSON object: no statement, "
+                                       "refused", h_bundle_payload(lambda case: b"{}"),
+                                       "REFUSED", ["STATEMENT_INVALID"], ["RF-10", "R0"]),
+    "carrier-bundle-hyphenated-predicate-type": ("one more line, an exact v0.3 bundle whose "
+                                                 "statement, a FAILED completion, spells its "
+                                                 "predicate type predicate-Type: a member "
+                                                 "outside the statement's own, refused",
+                                                 h_bundle_payload(lambda case: S.render(
+                                                     _renamed(_failed_completion(case),
+                                                              "predicate-Type"))),
+                                                 "REFUSED", HIDDEN_COMPLETION_CODES,
+                                                 ["RF-10", "R1"]),
+    "carrier-extra-envelope-member": ("one more line, an unknown statement in an envelope with "
+                                      "one more member beside its own three: refused",
+                                      h_extra_statement(FOREIGN_STATEMENT, {"note": 1}),
+                                      "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "carrier-extra-signature-member": ("one more line, an unknown statement in an envelope "
+                                       "whose signature entry has a member beside keyid and "
+                                       "sig: refused",
+                                       h_extra_statement(FOREIGN_STATEMENT, None,
+                                                         {"note": 1}),
+                                       "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "carrier-extra-statement-member": ("one more line, the exact envelope whose unknown "
+                                       "statement has one more top-level member beside the "
+                                       "four of an in-toto statement: refused",
+                                       h_extra_statement(dict(FOREIGN_STATEMENT, note=1)),
+                                       "REFUSED", ["ENVELOPE_INVALID"], ["RF-10", "R1"]),
+    "completion-snake-predicate-type": ("the completion, signed by the gate, also carries its "
+                                        "predicate type under predicate_type: a member "
+                                        "outside the statement's own, so the line is refused "
+                                        "and the receipt has no completion",
+                                        h_completion_member("predicate_type"), "REFUSED",
+                                        ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
+                                        ["RF-10", "RF-11", "R1"]),
+    "no-completion": ("the enrollment and the acceptance lines only: no completion, so the "
+                      "receipt has no single reading", h_without_line(2), "REFUSED",
+                      NO_COMPLETION_CODES, ["RF-11", "R0"]),
+    "empty-file": ("an empty file: no line is refused, and there is no completion",
+                   h_receipt(b""), "REFUSED", NO_COMPLETION_CODES, ["RF-11", "R0"]),
+    "one-empty-line": ("a file of one empty line: the empty line is refused, and there is no "
+                       "completion", h_receipt(b"\n"), "REFUSED",
+                       ["ENVELOPE_INVALID", "STATEMENT_INVALID"], ["RF-11", "R1"]),
+    "payload-type-only": ("a file of one line holding only the in-toto payload type: refused, "
+                          "and there is no completion",
+                          h_receipt(b'{"payloadType":"application/vnd.in-toto+json"}\n'),
+                          "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"],
+                          ["RF-10", "RF-11", "R1"]),
+    "junk-base64-alone": ("a file of one line, the completion in the in-toto envelope with a "
+                          "non-alphabet character in its base64: refused, nothing in it read, "
+                          "and there is no completion", h_junk_base64_alone, "REFUSED",
+                          ["ENVELOPE_INVALID", "STATEMENT_INVALID"], ["RF-2", "RF-11", "R1"]),
+    "revocations-non-ascii-name": ("the plane's revocation list has a member name outside "
+                                   "ASCII: the list cannot be used, refused",
+                                   h_revocations_non_ascii, "REFUSED", ["KEY_REVOKED"],
+                                   ["RF-9", "R3"]),
     "completion-failed-own-code": ("the completion failed and the plane's acceptance names "
                                    "another code only: the verdict still carries "
                                    "COMPLETION_FAILED, which is the verifier's own",

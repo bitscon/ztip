@@ -219,8 +219,9 @@ def r1_receipt(receipt: Receipt) -> RuleResult:
 
     A receipt over a cap of ``ztip.v2.limits`` (file bytes, line count, line
     bytes, signatures on a line) is ``RECEIPT_TOO_LARGE``; the reader refused it
-    before parsing. A line whose payload type is not in-toto's is ignored here as
-    everywhere: only its JSON object form was required.
+    before parsing. Every line that is not one of the two exact carriers was refused
+    by the reader (RF-9, RF-10); an empty file holds no line, so nothing here refuses
+    it (R0 does: no completion, RF-11).
     """
     rule = "R1"
     if not isinstance(receipt, Receipt):
@@ -245,9 +246,6 @@ def r1_receipt(receipt: Receipt) -> RuleResult:
         found.append(C.ENVELOPE_INVALID)
         problems.append(f"line {completion_line.number}: a Sigstore bundle carries only a "
                         "completion signed on a certificate route")
-    if not receipt.lines and not problems:
-        found.append(C.ENVELOPE_INVALID)
-        problems.append("no lines")
     if problems:
         return _refuse(rule, found, "; ".join(problems[:5]))
     return _ok(rule)

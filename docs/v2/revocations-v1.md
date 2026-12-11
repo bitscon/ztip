@@ -39,7 +39,8 @@ Ed25519 acceptance public key of the plane that issued the list.
 ## What a verifier checks before it believes an entry
 
 The file is at most 1 MiB and exactly one LF-terminated line; the line is one strict JSON
-object; the envelope's `payloadType` is exactly `application/vnd.in-toto+json`; at least one
+object; the line and its payload are UTF-8 JSON, and every member name in them is printable
+ASCII ([receipt file](receipt-file.md#encoding-and-member-names), RF-9); the envelope's `payloadType` is exactly `application/vnd.in-toto+json`; at least one
 signature verifies under the plane's acceptance key (the trust anchor, never a key the list
 names); the statement matches the schema; its subject is that key; its `plane.id` is the
 expected plane; no key is listed twice; no `revokedOn` is after `issuedOn`; no key it names is

@@ -28,7 +28,7 @@ from . import codes as C
 from . import jsonio, schema
 from .keys import UNSAFE_KEY_REASON, is_unsafe_key_id
 from .limits import MAX_REVOCATION_BYTES
-from .receipt import decode_base64
+from .receipt import decode_base64, encoding_problem, non_ascii_name
 from .signatures import signed_by
 from .statements import PAYLOAD_TYPE, REVOCATIONS_PREDICATE, STATEMENT_TYPE
 
@@ -78,10 +78,15 @@ def _read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList |
                       f"{MAX_REVOCATION_BYTES}")
     if b"\r" in data or not data.endswith(b"\n") or data.count(b"\n") != 1:
         return None, "the revocation list is not exactly one line ending in a single LF"
+    problem = encoding_problem(data[:-1])
+    if problem:
+        return None, f"the revocation list {problem}: it is UTF-8 JSON (RF-9)"
     try:
         envelope = jsonio.loads(data[:-1])
     except jsonio.JSONFormatError as exc:
         return None, f"the revocation list is not one strict JSON object: {exc}"
+    if non_ascii_name(envelope) is not None:
+        return None, "the revocation list has a member name that is not printable ASCII (RF-9)"
     if not isinstance(envelope, dict) or envelope.get("payloadType") != PAYLOAD_TYPE:
         return None, "the revocation list is not a DSSE envelope of an in-toto statement"
     payload = decode_base64(envelope.get("payload"))
@@ -90,10 +95,16 @@ def _read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList |
     if not isinstance(plane_key, bytes) or "plane" not in signed_by(envelope,
                                                                     {"plane": plane_key}):
         return None, "the revocation list is not signed by the plane's acceptance key"
+    problem = encoding_problem(payload)
+    if problem:
+        return None, f"the revocation list's statement {problem}: it is UTF-8 JSON (RF-9)"
     try:
         statement = jsonio.loads(payload)
     except jsonio.JSONFormatError as exc:
         return None, f"the revocation list's statement is not strict JSON: {exc}"
+    if non_ascii_name(statement) is not None:
+        return None, ("the revocation list's statement has a member name that is not "
+                      "printable ASCII (RF-9)")
     problems = schema.validate("revocations", statement)
     if problems:
         return None, "the revocation list does not match its schema: " + "; ".join(problems[:3])

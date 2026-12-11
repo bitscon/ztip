@@ -5,6 +5,20 @@
 ZTIP 2.0 re-bases the receipt on signed statements. Breaking for receipts; the 1.0-draft
 reader stays, unchanged, for legacy receipts. Package version `2.0.0.dev0` until release.
 
+- **Encoding and member names: an allow-list.** Every line and every payload is UTF-8
+  JSON with no byte order mark; UTF-16, UTF-32, a byte order mark, a NUL byte or invalid
+  UTF-8 is refused (`ENVELOPE_INVALID`) before anything in it is read. Every member name,
+  at every depth, is printable ASCII, and names are compared exactly, byte for byte, with
+  no folding or normalisation (RF-9); the look-alike folding below is withdrawn. Only the
+  two exact carriers are read, with exactly their members, and a statement has only the
+  four in-toto members; every other line is refused, and a line is read in one fixed order
+  so that the first fault decides its code (RF-10). An empty file gives
+  `STATEMENT_INVALID` alone (RF-11). The lenient base64 reading of RF-2 is one written
+  rule. In plane mode the runner reads an enrollment line with the verifier's own line
+  reader and requires the signed statement to be the request's draft, whole. The number
+  check of the documents refuses digits mixed with letters, an underscore or superscripts
+  and periods written as phrases, and the test suite fails when it leaves the working tree
+  other than it found it.
 - **Look-alike names, lines with no carrier, one reading.** Member names are compared
   after compatibility normalisation (NFKC) and full Unicode case folding, without
   underscores, wherever they are: in the line, in a bundle's envelope, and in a statement

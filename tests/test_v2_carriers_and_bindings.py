@@ -5,11 +5,11 @@ a test.
   completion bound by plane enrollment can carry one. A contract that requires
   runtime enforcement is therefore unsatisfiable at level 2 for now, and the
   documents say so.
-* The receipt reader recognises every carrier a standard in-toto or Sigstore
-  reader would, and counts the statements inside, whatever the wrapper: a
-  known-kind statement in a look-alike carrier is refused, never ignored, and
-  counts toward "two of one kind". Only lines that cannot be decoded into any
-  in-toto statement are ignored.
+* The receipt reader reads only the two exact carriers (RF-10): every other
+  line a standard in-toto or Sigstore reader would take is refused, never
+  ignored, and nothing in it is read or counted. Only an unknown statement in
+  the exact envelope is ignored; a statement in a payload only a lenient base64
+  reader decodes still counts (RF-2).
 * Known-kind lines the binding does not use are refused.
 * A session that starts after the check run began (a negative window) is refused.
 * Level 2: the commit the certificate names is recorded by the acceptance, so an
@@ -194,7 +194,7 @@ def test_the_documents_say_require_enforcement_is_unsatisfiable_at_level_2():
         assert problem in rules_doc, problem
 
 
-# -- every carrier a standard reader recognises is read and counted --------------------------
+# -- only the two exact carriers are read (RF-10) ------------------------------------------
 
 PAYLOAD_TYPE_LOOKALIKES = [
     "application/vnd.in-toto+JSON",
@@ -224,25 +224,29 @@ BUNDLE_LOOKALIKES = [
 ]
 
 
-@pytest.mark.parametrize("payload_type", PAYLOAD_TYPE_LOOKALIKES)
-def test_a_second_completion_under_any_payload_type_is_counted_and_refused(
-        signatures_verified, payload_type):
-    data = PASS + envelope_line(failed_completion(), payload_type) + b"\n"
+def refused_unread(data, codes=("ENVELOPE_INVALID",)):
+    """The last line is refused, nothing in it is read or counted, and the rest of the
+    receipt is judged as it stands (RF-10, RF-11)."""
     parsed = parse(data)
-    assert "2 completion lines: at most one is allowed" in parsed.kind_problems
+    last = parsed.lines[-1]
+    assert last.envelope_problems, "the line is not refused"
+    assert last.statement is None and last.kind is None and last.kinds == ()
+    assert parsed.kind_problems == ()
     result = evaluate(level1_inputs(data))
     assert result.outcome == REFUSED
-    assert {"STATEMENT_INVALID", "ENVELOPE_INVALID"} <= set(result.codes)
+    assert tuple(result.codes) == codes, result.codes
+
+
+@pytest.mark.parametrize("payload_type", PAYLOAD_TYPE_LOOKALIKES)
+def test_a_completion_under_any_other_payload_type_is_refused_unread(signatures_verified,
+                                                                    payload_type):
+    refused_unread(PASS + envelope_line(failed_completion(), payload_type) + b"\n")
 
 
 @pytest.mark.parametrize("media_type", BUNDLE_LOOKALIKES)
-def test_a_second_completion_in_any_bundle_spelling_is_counted_and_refused(
-        signatures_verified, media_type):
-    data = PASS + bundle_line(failed_completion(), media_type) + b"\n"
-    parsed = parse(data)
-    assert "2 completion lines: at most one is allowed" in parsed.kind_problems
-    result = evaluate(level1_inputs(data))
-    assert result.outcome == REFUSED and "STATEMENT_INVALID" in result.codes
+def test_a_completion_in_any_other_bundle_spelling_is_refused_unread(signatures_verified,
+                                                                    media_type):
+    refused_unread(PASS + bundle_line(failed_completion(), media_type) + b"\n")
 
 
 @pytest.mark.parametrize("media_type", BUNDLE_LOOKALIKES[:4])
@@ -257,33 +261,75 @@ def test_a_bundle_in_another_spelling_is_refused_even_alone(media_type):
     assert result.outcome == REFUSED and "ENVELOPE_INVALID" in result.codes
 
 
-def test_a_line_with_a_foreign_payload_type_and_a_bare_statement_is_counted(signatures_verified):
-    forged = failed_completion()
-    line = dict(forged)
+def test_envelope_members_beside_a_bare_statement_are_refused_unread(signatures_verified):
+    line = dict(failed_completion())
     line["payloadType"] = "text/plain"
     line["payload"] = base64.b64encode(b"hello").decode()
     line["signatures"] = [{"sig": "dGVzdC1vbmx5"}]
-    data = PASS + json.dumps(line).encode() + b"\n"
-    parsed = parse(data)
-    assert "2 completion lines: at most one is allowed" in parsed.kind_problems
-    result = evaluate(level1_inputs(data))
-    assert result.outcome == REFUSED and "STATEMENT_INVALID" in result.codes
+    refused_unread(PASS + json.dumps(line).encode() + b"\n")
 
 
-def test_a_bare_statement_line_is_counted(signatures_verified):
-    data = PASS + json.dumps(failed_completion()).encode() + b"\n"
-    assert "2 completion lines: at most one is allowed" in parse(data).kind_problems
-    assert evaluate(level1_inputs(data)).outcome == REFUSED
+def test_a_bare_statement_line_is_refused_unread(signatures_verified):
+    refused_unread(PASS + json.dumps(failed_completion()).encode() + b"\n")
 
 
-def test_an_envelope_and_a_bundle_in_one_line_are_both_read(signatures_verified):
+def test_an_envelope_and_a_bundle_in_one_line_are_refused_unread(signatures_verified):
     outer = json.loads(bundle_line(failed_completion(), BUNDLE_V03))
     outer.update(json.loads(envelope_line({"note": "other"}, "application/json")))
-    data = PASS + json.dumps(outer).encode() + b"\n"
+    refused_unread(PASS + json.dumps(outer).encode() + b"\n")
+
+
+@pytest.mark.parametrize("label,extra", [
+    ("a dsse_envelope beside an envelope", {"dsse_envelope": {"payload": "AA=="}}),
+    ("one more envelope member", {"note": 1}),
+    ("a predicate_type beside an envelope", {"predicate_type": "x"}),
+])
+def test_an_envelope_with_a_member_of_its_own_and_another_is_refused(signatures_verified,
+                                                                     label, extra):
+    other = {"_type": "https://in-toto.io/Statement/v1",
+             "subject": [{"digest": {"sha256": "ab" * 32}}],
+             "predicateType": "https://example.org/other/v1", "predicate": {}}
+    obj = json.loads(envelope_line(other))
+    obj.update(extra)
+    refused_unread(PASS + json.dumps(obj).encode() + b"\n")
+
+
+def test_a_signature_entry_with_a_member_of_its_own_and_another_is_refused(
+        signatures_verified):
+    obj = json.loads(envelope_line({"_type": "https://in-toto.io/Statement/v1",
+                                    "predicateType": "https://example.org/other/v1"}))
+    obj["signatures"][0]["note"] = 1
+    refused_unread(PASS + json.dumps(obj).encode() + b"\n")
+
+
+@pytest.mark.parametrize("extra", [{"predicate_type": "x"}, {"note": 1},
+                                   {"Predicate_Type": "x"}])
+def test_a_statement_with_a_member_outside_the_in_toto_four_is_refused(signatures_verified,
+                                                                      extra):
+    statement = dict(failed_completion(), **extra)
+    refused_unread(PASS + envelope_line(statement) + b"\n")
+
+
+@pytest.mark.parametrize("text", ['{"payload":"AA=="}', '{"payload":5}', '{"payload":null}',
+                                  '{"payload":"!!"}', '{"signatures":[]}',
+                                  '{"signatures":null}', '{"dsseEnvelope":{}}',
+                                  '{"payloadType":"application/vnd.in-toto+json"}'])
+def test_half_an_envelope_is_refused_unread(signatures_verified, text):
+    refused_unread(PASS + text.encode() + b"\n")
+
+
+@pytest.mark.parametrize("payload", [b"{}", b"[1]", b"not json", b'{"predicate-Type":"x"}'])
+def test_an_exact_bundle_whose_envelope_holds_no_statement_is_refused(signatures_verified,
+                                                                      payload):
+    envelope = {"payloadType": "application/vnd.in-toto+json",
+                "payload": base64.b64encode(payload).decode(),
+                "signatures": [{"sig": "dGVzdC1vbmx5"}]}
+    data = PASS + json.dumps({"mediaType": BUNDLE_V03, "dsseEnvelope": envelope}).encode() \
+        + b"\n"
     parsed = parse(data)
-    assert "2 completion lines: at most one is allowed" in parsed.kind_problems
-    result = evaluate(level1_inputs(data))
-    assert {"STATEMENT_INVALID", "ENVELOPE_INVALID"} <= set(result.codes)
+    assert parsed.lines[-1].kinds == () and parsed.lines[-1].statement is None
+    code = "ENVELOPE_INVALID" if b"-" in payload else "STATEMENT_INVALID"
+    assert tuple(evaluate(level1_inputs(data)).codes) == (code,)
 
 
 @pytest.mark.parametrize("label,encode_payload", [
@@ -314,34 +360,30 @@ def test_a_look_alike_predicate_type_counts_as_its_kind(signatures_verified, pre
     assert evaluate(level1_inputs(data)).outcome == REFUSED
 
 
-def test_a_completion_only_in_a_look_alike_carrier_is_refused(signatures_verified):
+def test_a_completion_only_in_another_carrier_is_not_read(signatures_verified):
     enrollment, completion, acceptance = statements()
     good = receipt(enrollment, completion, acceptance).split(b"\n")
     lines = [good[0], envelope_line(completion, "application/json"), good[2]]
     data = b"".join(line + b"\n" for line in lines)
-    assert parse(data).statement("completion") is not None
+    assert parse(data).statement("completion") is None
     result = evaluate(level1_inputs(data))
-    assert result.outcome == REFUSED and "ENVELOPE_INVALID" in result.codes
+    assert result.outcome == REFUSED
+    assert tuple(result.codes) == ("ENVELOPE_INVALID", "STATEMENT_INVALID")
 
 
 @pytest.mark.parametrize("payload_type", ["application/json", "text/plain",
                                           "application/vnd.example+json"])
-def test_a_line_that_decodes_to_no_statement_is_still_ignored(signatures_verified,
-                                                              payload_type):
-    data = PASS + envelope_line({"note": "an attestation of another kind"}, payload_type) \
-        + b"\n"
-    parsed = parse(data)
-    assert parsed.lines[-1].kind is None and parsed.lines[-1].foreign
-    assert parsed.kind_problems == ()
-    assert evaluate(level1_inputs(data)).outcome == ACCEPTED
+def test_a_line_of_another_payload_type_is_refused_never_ignored(signatures_verified,
+                                                                 payload_type):
+    refused_unread(PASS + envelope_line({"note": "an attestation of another kind"},
+                                        payload_type) + b"\n")
 
 
-def test_a_bundle_that_holds_no_statement_is_still_ignored(signatures_verified):
+def test_a_bundle_of_another_media_type_that_holds_no_statement_is_refused(
+        signatures_verified):
     bundle = {"mediaType": "application/vnd.example+json",
               "dsseEnvelope": json.loads(envelope_line({"note": "x"}, "text/plain"))}
-    data = PASS + json.dumps(bundle).encode() + b"\n"
-    assert parse(data).lines[-1].foreign
-    assert evaluate(level1_inputs(data)).outcome == ACCEPTED
+    refused_unread(PASS + json.dumps(bundle).encode() + b"\n")
 
 
 def test_an_unknown_in_toto_statement_in_the_exact_carrier_is_still_ignored(signatures_verified):
@@ -508,24 +550,15 @@ def test_a_bundle_carries_only_a_certificate_route_completion(signatures_verifie
     assert any("certificate route" in r.detail for r in result.results if r.rule == "R1")
 
 
-def test_a_completion_hidden_in_a_line_that_is_not_strict_json_still_counts(signatures_verified):
-    # Duplicate member names make the line fail the strict reader, but a lenient
-    # reader still finds the completion in it: it counts, and the line is refused.
+def test_a_line_that_is_not_strict_json_is_refused_unread(signatures_verified):
+    # Duplicate member names make the line fail the strict reader; nothing a lenient
+    # reader would find in it is read or counted (RF-10).
     hidden = envelope_line(failed_completion())
     line = hidden.replace(b'{"payloadType":', b'{"payloadType":"text/plain","payloadType":', 1)
-    data = PASS + line + b"\n"
-    parsed = parse(data)
-    assert parsed.lines[-1].kind is None and parsed.lines[-1].kinds == ("completion",)
-    assert "2 completion lines: at most one is allowed" in parsed.kind_problems
-    result = evaluate(level1_inputs(data))
-    assert {"STATEMENT_INVALID", "ENVELOPE_INVALID"} <= set(result.codes)
+    refused_unread(PASS + line + b"\n")
 
 
-def test_two_completions_in_one_line_both_count(signatures_verified):
+def test_two_carriers_in_one_line_are_refused_unread(signatures_verified):
     outer = json.loads(bundle_line(failed_completion(), BUNDLE_V03))
     outer.update(failed_completion())
-    data = PASS + json.dumps(outer).encode() + b"\n"
-    parsed = parse(data)
-    assert parsed.lines[-1].kinds == ("completion", "completion")
-    assert "3 completion lines: at most one is allowed" in parsed.kind_problems
-    assert evaluate(level1_inputs(data)).outcome == REFUSED
+    refused_unread(PASS + json.dumps(outer).encode() + b"\n")

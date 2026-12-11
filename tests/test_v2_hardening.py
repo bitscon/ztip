@@ -260,31 +260,31 @@ def _line(statement, payload_type):
 
 @pytest.mark.parametrize("payload_type", ["application/json", "text/plain",
                                           "application/vnd.example+json"])
-def test_a_line_with_another_payload_type_is_ignored(signatures_verified, payload_type):
-    _, completion, _ = statements()
+def test_a_line_with_another_payload_type_is_refused(signatures_verified, payload_type):
     extra = _line({"note": "an attestation of another kind"}, payload_type)
     data = PASS + extra + b"\n"
     parsed = parse(data)
     assert [line.kind for line in parsed.lines] == ["enrollment", "completion", "acceptance",
                                                     None]
     assert parsed.framing_problems == () and parsed.kind_problems == ()
-    assert evaluate(inputs(data)).outcome == ACCEPTED
+    assert parsed.lines[-1].envelope_problems
+    result = evaluate(inputs(data))
+    assert result.outcome == REFUSED and tuple(result.codes) == ("ENVELOPE_INVALID",)
 
 
 def test_a_second_completion_cannot_be_smuggled_in_under_another_payload_type(
         signatures_verified):
-    # The hidden completion is read and counted, so the
-    # receipt holds two completions and is refused, never judged on one of them.
+    # The line is not the exact carrier: it is refused and nothing in it is read, so
+    # the receipt is refused and never judged on the hidden completion (RF-10).
     _, completion, _ = statements()
     forged = json.loads(json.dumps(completion))
     forged["predicate"]["result"] = "FAILED"
     forged["predicate"]["reasonCodes"] = ["VERIFY_FAILED"]
     data = PASS + _line(forged, "application/json") + b"\n"
     parsed = parse(data)
-    assert parsed.statement("completion") is None
+    assert parsed.statement("completion")["predicate"]["result"] == "PASSED"
     result = evaluate(inputs(data))
-    assert result.outcome == REFUSED
-    assert {"STATEMENT_INVALID", "ENVELOPE_INVALID"} <= set(result.codes)
+    assert result.outcome == REFUSED and tuple(result.codes) == ("ENVELOPE_INVALID",)
 
 
 def test_a_completion_under_another_payload_type_is_refused(signatures_verified):
@@ -293,7 +293,8 @@ def test_a_completion_under_another_payload_type_is_refused(signatures_verified)
              _line(completion, "application/json"),
              encode(json.dumps(acceptance).encode())]
     data = b"".join(line + b"\n" for line in lines)
-    assert parse(data).line("completion").envelope_problems
+    assert parse(data).line("completion") is None
+    assert parse(data).lines[1].envelope_problems
     result = evaluate(inputs(data))
     assert result.outcome == REFUSED and "ENVELOPE_INVALID" in result.codes
 

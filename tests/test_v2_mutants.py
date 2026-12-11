@@ -69,16 +69,17 @@ NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "certificate-payload-check-off", "current-contract-last-listed",
          "no-own-completion-failed", "plane-codes-unfiltered", "unsorted-codes",
          "non-finite-numbers-read", "partial-turns-pass-into-partial",
-         "lookalike-carriers-ignored", "small-order-keys-loaded", "exit-zero-on-refused",
-         "decoded-statement-names-unchecked", "lookalike-ascii-lower-only",
-         "lookalike-no-compatibility-normalisation", "loose-statement-not-counted",
-         "judged-id-ignored-below-level-2", "limits-line-dropped", "no-carrier-line-ignored",
-         "every-rule-runs-without-one-reading")
+         "small-order-keys-loaded", "exit-zero-on-refused",
+         "judged-id-ignored-below-level-2", "limits-line-dropped",
+         "no-carrier-line-ignored", "encoding-check-off", "non-ascii-names-read",
+         "names-checked-top-level-only", "extra-carrier-members-allowed",
+         "extra-statement-members-allowed",
+         "no-completion-not-a-kind-problem", "every-rule-runs-without-one-reading")
 
 
 def test_every_named_breakage_is_a_mutant_with_a_proof():
     names = {m.name for m in M.MUTANTS}
-    assert len(NAMED) == 24
+    assert len(NAMED) == 25
     assert [n for n in NAMED if n not in names] == []
     assert set(NAMED) == set(M.NAMED)
 

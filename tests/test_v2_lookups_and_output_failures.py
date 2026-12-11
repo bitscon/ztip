@@ -199,16 +199,10 @@ REVIEWED = {
     ("conformance.py", "_sweep", "table[pid]"): PROC,
     ("conformance.py", "run_bounded", "_WATCHERS.add(proc.pid)"): OWN,
     ("conformance.py", "run_bounded", "_WATCHERS.discard(proc.pid)"): OWN,
-    ("roles.py", "_at", "name not in doc"): CONSTANT,
-    ("roles.py", "_at", "doc[name]"): CONSTANT,
     ("verdict.py", "evaluate", "r.rule in UNREAD_RULES"): OWN,
     ("roles.py", "_accept", "p.get(ZTIP + 'currentContract')"): CONSTANT,
     ("roles.py", "_accept", "p.get(ZTIP + 'reasonCodes')"): CONSTANT,
     ("roles.py", "_sign", "secret_file.read_text('ascii').split()[-1]"): OWN,
-    ("receipt.py", "_loose", "out[name]"):
-        "a member name of an object the JSON reader built: always a str",
-    ("receipt.py", "_distinct", "statement not in found"):
-        "found is a list: membership compares by equality and hashes nothing",
     ("watcher.py", "_table", "data.rsplit(b')', 1)[-1]"): OWN,
     ("watcher.py", "_table", "table[int(name)]"): PROC,
     ("watcher.py", "_descendants", "children.setdefault(parent, [])"): PROC,

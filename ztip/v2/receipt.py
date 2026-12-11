@@ -14,10 +14,10 @@ envelope per line.
   line is longer than ``MAX_LINE_BYTES``. A line over the cap is never parsed.
   Rule R1 refuses an oversized receipt with ``RECEIPT_TOO_LARGE``.
 * Lines are found by predicate type, never by position. A line whose statement
-  has a predicate type ZTIP does not know is ignored (it must still be a valid
-  envelope with a JSON statement). Two lines with the same known predicate type
-  are refused: a receipt carries one enrollment, one completion and one
-  acceptance at most, and a verifier must never choose between two.
+  has a predicate type ZTIP does not know is ignored (it must still be the exact
+  envelope holding a strict JSON statement). Two lines with the same known
+  predicate type are refused: a receipt carries one enrollment, one completion
+  and one acceptance at most, and a verifier must never choose between two.
 * At level 2 on a certificate route (``github``, ``public-good``) the completion
   line is a Sigstore bundle (media type
   ``application/vnd.dev.sigstore.bundle.v0.3+json``) whose ``dsseEnvelope`` is the
@@ -25,27 +25,19 @@ envelope per line.
   must travel with the signature, and that is the form every Sigstore client
   writes. The envelope inside is read like any other line; the line digest is
   still the SHA-256 of the whole line.
-* Every carrier a standard in-toto or Sigstore reader recognises is read, and the
-  statements inside are counted whatever their wrapper (``docs/v2/receipt-file.md``,
-  "Carriers a verifier recognises"): a DSSE envelope with any payload type, the
-  in-toto type in another spelling or the predicate-specific in-toto type
-  included; a Sigstore bundle of any media type; a bare statement; a payload in
-  unpadded or non-canonical base64, or with white space in it (padded canonical
-  base64 in either the standard or the URL-safe alphabet is the exact carrier,
-  as DSSE v1.0.2 says); a predicate type in
-  another letter case. A statement whose predicate type is a known ZTIP kind
-  counts toward "two of one kind" (R0), and a statement found in anything but
-  the one exact carrier is refused (R1). Only a line that cannot be decoded into
-  any in-toto statement is ignored (``foreign``).
-* A member name that equals ``dsseEnvelope``, ``payload``, ``payloadType``,
-  ``signatures`` or ``predicateType`` once letter case and underscores are set
-  aside, but is not spelled exactly so (``PayloadType``, ``dsse_envelope``,
-  ``predicate_type``), is a look-alike: readers that ignore letter case or accept
-  snake_case names read it as the carrier member it looks like. A line that holds
-  one, in the line, in a bundle's envelope or in a decoded statement, is refused
-  (R1, ``ENVELOPE_INVALID``), whatever else it holds, and every statement such a
-  reader would find in it counts toward "two of one kind" (R0). So no statement
-  can hide under another spelling (``docs/v2/receipt-file.md``, RF-9).
+* Only the two exact carriers are read (``docs/v2/receipt-file.md``, RF-9 and
+  RF-10), in a fixed order whose first fault decides: the line's bytes are UTF-8
+  with no byte order mark and no NUL byte; it is one strict JSON object; every
+  member name at every depth is printable ASCII, compared exactly (no folding or
+  normalisation anywhere); it is the exact envelope (``payloadType``,
+  ``payload``, ``signatures`` and no other member, each signature entry ``sig``
+  and ``keyid`` only, the in-toto payload type exactly) or the exact v0.3 bundle
+  holding one; its payload's bytes, strict JSON and member names are held to the
+  same rules; and its statement has no top-level member but ``_type``,
+  ``subject``, ``predicateType`` and ``predicate``. Every other line is refused
+  (``ENVELOPE_INVALID``, R1) and nothing in it is read or counted. The one
+  exception is a payload that only a lenient base64 reader decodes (RF-2): the
+  line is refused, and the statement in it still counts.
 
 Nothing here verifies a signature. :func:`parse` never raises on the content of
 the file; every problem is recorded for rules R0 and R1 to report.
@@ -58,12 +50,11 @@ import binascii
 import hashlib
 import json
 import re
-import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
 from . import jsonio
-from .guard import lookup, member
+from .guard import member
 from .limits import MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES
 from .statements import (
     ACCEPTANCE_PREDICATE,
@@ -89,14 +80,12 @@ class Line:
 
     ``raw`` is the exact line without its LF and ``digest`` its SHA-256. ``kind``
     is ``enrollment``, ``completion``, ``acceptance``, ``witness`` or ``None`` (a
-    predicate type ZTIP does not know, or no statement could be read).
-    ``foreign`` is true for a line ZTIP ignores without reading its payload: an
-    envelope whose payload type is not in-toto's, or a bundle of another media
-    type. ``bundle`` is the whole Sigstore bundle when the line is one (its
-    ``dsseEnvelope`` is ``envelope``), for the signature verifier. ``kinds`` lists
-    the known kind of every statement found in the line, whatever carried it, so
-    that a statement hidden in a look-alike carrier still counts.
-    ``envelope_problems`` are for R1, ``statement_problems`` for R0.
+    predicate type ZTIP does not know, or no statement was read). ``foreign`` is
+    kept for callers and is always false: no line is ignored unread. ``bundle``
+    is the whole Sigstore bundle when the line is one (its ``dsseEnvelope`` is
+    ``envelope``), for the signature verifier. ``kinds`` lists the known kind of
+    the statement read from the line, if any. ``envelope_problems`` are for R1,
+    ``statement_problems`` for R0.
     """
 
     number: int
@@ -154,7 +143,8 @@ def parse(data: Any) -> Receipt:
     data = bytes(data)
     framing = []
     if not data:
-        return Receipt((), ("the receipt file is empty",), ("no completion line",))
+        # No line, so no line is refused: only "no completion" (RF-11).
+        return Receipt((), (), ("no completion line",))
     if len(data) > MAX_RECEIPT_BYTES:
         return Receipt((), (), ("no completion line",), (
             f"the file is {len(data)} bytes, over the cap of {MAX_RECEIPT_BYTES} bytes",))
@@ -192,253 +182,170 @@ def parse(data: Any) -> Receipt:
 
 
 def _read_line(number: int, raw: bytes) -> Line:
+    """Read one line in the fixed order of ``docs/v2/receipt-file.md`` (RF-9, RF-10): the
+    first fault decides the line's code, and nothing after it is read."""
     digest = line_digest(raw)
+
+    def refused(problem: str, obj: Any = None) -> Line:
+        return Line(number, raw, digest, obj, None, None, (f"line {number} {problem}",), ())
+
+    problem = encoding_problem(raw)
+    if problem:
+        return refused(f"{problem}: a line is UTF-8 JSON (RF-9)")
     try:
         obj = jsonio.loads(raw)
     except jsonio.JSONFormatError as exc:
-        kinds = _loose_kinds(raw)
-        return Line(number, raw, digest, None, None, None,
-                    (f"line {number} is not one strict JSON object: {exc}",), (),
-                    kinds=kinds)
+        return refused(f"is not one strict JSON object: {exc}")
     if not isinstance(obj, dict):
-        return Line(number, raw, digest, obj, None, None,
-                    (f"line {number} is not a JSON object",), ())
-    carriers = _carriers(obj)
-    lookalikes = _lookalike_names(obj, carriers)
-    if lookalikes:
-        # Refused whatever else the line holds; every statement a loose reader
-        # would find in it still counts toward "two of one kind".
-        kinds = tuple(k for k in (_kind_of(s) for s in _distinct(carriers))
-                      if k is not None)
-        return Line(number, raw, digest, obj, None, None,
-                    (f"line {number}: member name {', '.join(_show(n) for n in lookalikes)} "
-                     "looks like a carrier member in another letter case or snake_case; a "
-                     "statement under it counts, and the line is refused",), (), kinds=kinds)
-    if not carriers:
-        return Line(number, raw, digest, obj, None, None,
-                    (f"line {number} has no payloadType string: not a DSSE envelope",), ())
-    found = [c for c in carriers if c.statement is not None]
-    kinds = tuple(k for k in (_kind_of(c.statement) for c in found) if k is not None)
-    if not found:
-        # Nothing in the line decodes to an in-toto statement.
-        only = carriers[0]
-        if len(carriers) == 1 and only.label == "envelope" and only.payload_type == PAYLOAD_TYPE:
-            return Line(number, raw, digest, only.envelope, None, None, (),
-                        (f"line {number}: {only.problem}",))
-        if len(carriers) == 1 and only.label == "envelope" \
-                and not isinstance(only.payload_type, str):
-            return Line(number, raw, digest, only.envelope, None, None,
-                        (f"line {number} has no payloadType string: not a DSSE envelope",), ())
-        bundle = obj if any(c.label == "bundle" for c in carriers) else None
-        envelope = carriers[0].envelope
-        return Line(number, raw, digest, envelope, None, None, (), (), foreign=True,
-                    bundle=bundle)
-    envelope_problems = []
-    statement_problems = []
-    if len(carriers) > 1 or len(found) > 1:
-        envelope_problems.append(
-            f"line {number} carries more than one envelope, bundle or statement: "
-            + ", ".join(c.label for c in carriers))
-    first = found[0]
-    kind = _kind_of(first.statement) if len(found) == 1 else None
-    if len(found) == 1:
-        if first.label == "statement":
-            envelope_problems.append(f"line {number} is a bare statement, not a DSSE envelope")
-        elif first.label == "bundle" and first.media_type != SIGSTORE_BUNDLE_MEDIA_TYPE:
-            envelope_problems.append(
-                f"line {number}: a Sigstore bundle of media type "
-                f"{_show(first.media_type)}; only {SIGSTORE_BUNDLE_MEDIA_TYPE} is read")
-        elif first.label == "bundle" and kind != "completion":
-            envelope_problems.append(
-                f"line {number}: a Sigstore bundle carries only a completion")
-        if first.label in ("envelope", "bundle"):
-            if first.payload_type != PAYLOAD_TYPE:
-                envelope_problems.append(
-                    f"line {number}: payloadType {_show(first.payload_type)} carries an "
-                    f"in-toto statement; only {PAYLOAD_TYPE} exactly is read, and a statement "
-                    "in any other is refused, never ignored")
-            elif not first.strict_base64:
-                envelope_problems.append(
-                    f"line {number}: the payload is not padded, canonical standard or URL-safe "
-                    "base64 (DSSE v1.0.2, RFC 4648)")
-            elif not first.strict_json:
-                statement_problems.append(
-                    f"line {number}: the payload is not one strict JSON statement: "
-                    f"{first.problem}")
-        if kind is None and (envelope_problems or statement_problems):
-            envelope_problems.append(
-                f"line {number}: an in-toto statement in a carrier other than the exact one "
-                "is refused, whatever its predicate type")
-    statement = first.statement if len(found) == 1 else None
-    if kind is None and not envelope_problems and not statement_problems:
-        # An in-toto statement of a kind ZTIP does not know, in the exact carrier:
-        # ignored, so that later profiles can add lines.
-        pass
-    bundle = obj if first.label == "bundle" else None
-    envelope = first.envelope if first.label != "statement" else obj
-    return Line(number, raw, digest, envelope, statement, kind, tuple(envelope_problems),
-                tuple(statement_problems), False, bundle, kinds)
-
-
-@dataclass(frozen=True)
-class _Carrier:
-    """One way a line can carry a statement, and what came out of it."""
-
-    label: str                      # "envelope", "bundle" or "statement"
-    envelope: Any = None
-    payload_type: Any = None
-    media_type: Any = None
-    statement: Any = None           # a dict with a predicateType string, or None
-    strict_base64: bool = False
-    strict_json: bool = False
-    problem: str = ""
-    #: Look-alike member names inside: in the envelope or in the decoded statement.
-    lookalikes: tuple[str, ...] = ()
-    #: The statement as a reader that ignores letter case and underscores in member
-    #: names reads it, when that differs from ``statement``.
-    loose_statement: Any = None
-    #: The JSON object the payload decodes to, a statement or not: its member names
-    #: are checked for look-alikes even when it has no exact ``predicateType``.
-    decoded: Any = None
-
-    def statements(self) -> tuple:
-        """Every statement a reader could find in this carrier."""
-        return tuple(s for s in (self.statement, self.loose_statement) if s is not None)
-
-
-#: The member names that make a carrier or a statement. A name that equals one of
-#: them once compatibility normalisation, Unicode case folding and underscores are set
-#: aside, but is not spelled exactly so, is a look-alike (RF-9).
-CARRIER_MEMBERS = ("dsseEnvelope", "payload", "payloadType", "signatures", "predicateType")
-
-
-def _member_key(name: str) -> str:
-    """``name`` as a reader of look-alike names compares it: compatibility normalised
-    (NFKC), Unicode case folded, normalised again, and without underscores. So the long
-    s and the sharp s fold to s and ss, and full-width letters and low lines count as
-    the ASCII ones."""
-    folded = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", name).casefold())
-    return folded.replace("_", "")
-
-
-_FOLDED_MEMBERS = {_member_key(name): name for name in CARRIER_MEMBERS}
-_ENVELOPE_MEMBERS = ("payloadType", "payload", "signatures")
-
-
-def _looks_like(name: Any) -> str | None:
-    """The carrier member ``name`` looks like when it is a look-alike, else None."""
-    if not isinstance(name, str):
-        return None
-    exact = lookup(_FOLDED_MEMBERS, _member_key(name))
-    return exact if exact is not None and exact != name else None
-
-
-def _loose(obj: Any) -> Any:
-    """``obj`` as a reader that ignores letter case and underscores in member names
-    reads it: each look-alike under the name it looks like, the exact name winning."""
-    if not isinstance(obj, dict):
-        return obj
-    out = {}
-    for key, value in obj.items():
-        name = _looks_like(key) or key
-        if not member(name, out) or name == key:
-            out[name] = value
-    return out
-
-
-def _lookalike_names(obj: dict, carriers: list) -> list[str]:
-    names = [key for key in obj if _looks_like(key) is not None]
-    for carrier in carriers:
-        names.extend(n for n in carrier.lookalikes if not member(n, names))
-    return names
-
-
-def _carriers(obj: dict) -> list[_Carrier]:
-    """Every carrier a standard in-toto or Sigstore reader would find in a line,
-    including the ones a reader that ignores letter case and underscores in member
-    names would find under look-alike names (label ``look-alike``)."""
-    found = []
+        return refused("is not a JSON object")
+    name = non_ascii_name(obj)
+    if name is not None:
+        return refused(f"has the member name {_show(name)}, which is not printable ASCII (RF-9)",
+                       obj)
     if "dsseEnvelope" in obj:
-        inner = obj["dsseEnvelope"]
-        if isinstance(inner, dict):
-            carrier = _read_envelope(inner, "bundle")
-            found.append(_Carrier("bundle", inner, carrier.payload_type, obj.get("mediaType"),
-                                  carrier.statement, carrier.strict_base64,
-                                  carrier.strict_json, carrier.problem, carrier.lookalikes,
-                                  carrier.loose_statement, carrier.decoded))
-    if any(k in obj for k in _ENVELOPE_MEMBERS):
-        found.append(_read_envelope(obj, "envelope"))
-    if isinstance(obj.get("predicateType"), str):
-        found.append(_Carrier("statement", obj, statement=obj, strict_base64=True,
-                              strict_json=True, lookalikes=tuple(
-                                  k for k in obj if _looks_like(k) is not None),
-                              loose_statement=_loose_statement(obj)))
-    if any(_looks_like(k) is not None for k in obj):
-        loose = _loose(obj)
-        inner = loose.get("dsseEnvelope")
-        if isinstance(inner, dict) and inner is not obj.get("dsseEnvelope"):
-            found.append(_read_envelope(_loose(inner), "look-alike"))
-        if any(member(_looks_like(k), _ENVELOPE_MEMBERS) for k in obj):
-            found.append(_read_envelope(
-                {k: loose[k] for k in _ENVELOPE_MEMBERS if k in loose}, "look-alike"))
-        if any(_looks_like(k) == "predicateType" for k in obj) \
-                and isinstance(loose.get("predicateType"), str):
-            found.append(_Carrier("look-alike", obj, statement=loose, strict_base64=True,
-                                  strict_json=True))
-    return found
-
-
-def _loose_statement(statement: Any) -> Any:
-    """The statement as a loose reader takes it, when look-alike names change it."""
-    if not isinstance(statement, dict) or not any(_looks_like(k) for k in statement):
-        return None
-    loose = _loose(statement)
-    return loose if isinstance(loose.get("predicateType"), str) else None
-
-
-def _read_envelope(envelope: dict, label: str) -> _Carrier:
-    inside = tuple(k for k in envelope if _looks_like(k) is not None)
-    if inside:
-        envelope = _loose(envelope)
-    carrier = _read_envelope_as_is(envelope, label)
-    # The decoded object is checked whether or not it has an exact predicateType: a
-    # statement that spells it only as a look-alike is still a statement (RF-9).
-    decoded = carrier.decoded if isinstance(carrier.decoded, dict) else {}
-    found = inside + tuple(k for k in decoded if _looks_like(k) is not None)
-    if not found:
-        return carrier
-    return _Carrier(carrier.label, carrier.envelope, carrier.payload_type, carrier.media_type,
-                    carrier.statement, carrier.strict_base64, carrier.strict_json,
-                    carrier.problem, found, _loose_statement(decoded), decoded)
-
-
-def _read_envelope_as_is(envelope: dict, label: str) -> _Carrier:
-    payload_type = envelope.get("payloadType")
-    payload = envelope.get("payload")
-    data = decode_base64(payload)
-    strict_base64 = data is not None
+        problem = _members_problem(obj, BUNDLE_MEMBERS, ("mediaType", "dsseEnvelope"),
+                                   "a Sigstore bundle")
+        if problem is None and obj.get("mediaType") != SIGSTORE_BUNDLE_MEDIA_TYPE:
+            problem = (f"is a Sigstore bundle of media type {_show(obj.get('mediaType'))}; "
+                       f"only {SIGSTORE_BUNDLE_MEDIA_TYPE} is read")
+        if problem is None and not isinstance(obj["dsseEnvelope"], dict):
+            problem = "is a Sigstore bundle whose dsseEnvelope is not an object"
+        if problem is not None:
+            return refused(f"{problem} (RF-10)", obj)
+        envelope, bundle = obj["dsseEnvelope"], obj
+    else:
+        envelope, bundle = obj, None
+    problem = _members_problem(envelope, ENVELOPE_MEMBERS, ENVELOPE_MEMBERS, "a DSSE envelope")
+    if problem is None and envelope.get("payloadType") != PAYLOAD_TYPE:
+        problem = (f"has payloadType {_show(envelope.get('payloadType'))}; only "
+                   f"{PAYLOAD_TYPE} exactly is read, and any other line is refused")
+    if problem is None:
+        problem = _signature_members_problem(envelope.get("signatures"))
+    if problem is not None:
+        return refused(f"{problem} (RF-10)", obj)
+    envelope_problems: list[str] = []
+    data = decode_base64(envelope.get("payload"))
     if data is None:
-        data = _loose_base64(payload)
-    if data is None:
-        return _Carrier(label, envelope, payload_type, problem="the payload is not base64")
+        data = _lenient_base64(envelope.get("payload"))
+        if data is None:
+            return refused("has a payload that is not base64", envelope)
+        envelope_problems.append(
+            f"line {number}: the payload is not padded, canonical standard or URL-safe "
+            "base64 (DSSE v1.0.2, RFC 4648)")
+    statement, envelope_problem, statement_problem = read_statement(data)
+    if envelope_problem:
+        return refused(f"has a payload that {envelope_problem}", envelope)
+    if statement_problem:
+        return Line(number, raw, digest, envelope, None, None, tuple(envelope_problems),
+                    (f"line {number}: the payload is not one strict JSON statement: "
+                     f"{statement_problem}",), bundle=bundle)
+    kind = _kind_of(statement)
+    if kind is None and envelope_problems:
+        envelope_problems.append(
+            f"line {number}: an in-toto statement in a carrier other than the exact one is "
+            "refused, whatever its predicate type")
+    if bundle is not None and kind != "completion":
+        envelope_problems.append(f"line {number}: a Sigstore bundle carries only a completion")
+    return Line(number, raw, digest, envelope, statement, kind, tuple(envelope_problems), (),
+                False, bundle, (kind,) if kind is not None else ())
+
+
+#: The members of the two exact carriers, of a signature entry and of an in-toto statement:
+#: no others are allowed (RF-10).
+ENVELOPE_MEMBERS = ("payloadType", "payload", "signatures")
+BUNDLE_MEMBERS = ("mediaType", "dsseEnvelope", "verificationMaterial")
+SIGNATURE_MEMBERS = ("keyid", "sig")
+STATEMENT_MEMBERS = ("_type", "subject", "predicateType", "predicate")
+
+
+def _members_problem(obj: dict, allowed: tuple, required: tuple, what: str) -> str | None:
+    """Why ``obj`` is not ``what`` by its member names (compared exactly), or None."""
+    other = [name for name in obj if not member(name, allowed)]
+    if other:
+        return (f"is not {what}: member {_show(other[0])} is not one of "
+                + ", ".join(allowed))
+    missing = [name for name in required if not member(name, obj)]
+    if missing:
+        return f"is not {what}: it has no {missing[0]} member"
+    return None
+
+
+def _signature_members_problem(signatures: Any) -> str | None:
+    """Why a signature entry has a member that is not its own, or None. Whether the entries
+    are well formed is R1's (rules._envelope_problem)."""
+    for entry in signatures if isinstance(signatures, list) else ():
+        if isinstance(entry, dict):
+            other = [name for name in entry if not member(name, SIGNATURE_MEMBERS)]
+            if other:
+                return (f"has a signature entry with the member {_show(other[0])}; an entry "
+                        "holds only sig and keyid")
+    return None
+
+
+def encoding_problem(data: bytes) -> str | None:
+    """Why ``data`` is not UTF-8 JSON text as RF-9 requires, or None: a byte order mark, a
+    NUL byte (every UTF-16 and UTF-32 form of a JSON text holds one), or bytes that are not
+    valid UTF-8."""
+    if data.startswith(b"\xef\xbb\xbf"):
+        return "begins with a byte order mark"
+    if b"\x00" in data:
+        return "holds a NUL byte (UTF-16 or UTF-32, not UTF-8)"
+    try:
+        data.decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        return "is not UTF-8"
+    return None
+
+
+def _printable_ascii(name: str) -> bool:
+    return all(" " <= character <= "~" for character in name)
+
+
+def non_ascii_name(value: Any) -> str | None:
+    """The first member name, at any depth of ``value``, that is not printable ASCII
+    (RF-9), or None. Walks without recursion: the strict reader already bounds the depth."""
+    stack = [value]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for key, item in node.items():
+                if not _printable_ascii(key):
+                    return key
+                stack.append(item)
+        elif isinstance(node, list):
+            stack.extend(node)
+    return None
+
+
+def read_statement(data: bytes) -> tuple[Any, str, str]:
+    """Read a payload as one in-toto statement, in RF-9's fixed order. Returns
+    ``(statement, envelope_problem, statement_problem)``: at most one problem is set, and
+    the statement only when neither is."""
+    problem = encoding_problem(data)
+    if problem:
+        return None, f"{problem}: a payload is UTF-8 JSON (RF-9)", ""
     try:
         statement = jsonio.loads(data)
-        strict_json, problem = True, ""
     except jsonio.JSONFormatError as exc:
-        statement, strict_json, problem = _loose_json(data), False, str(exc)
-    decoded = statement if isinstance(statement, dict) else None
-    if not (decoded is not None and isinstance(decoded.get("predicateType"), str)):
-        return _Carrier(label, envelope, payload_type, strict_base64=strict_base64,
-                        strict_json=strict_json,
-                        problem=problem or "the payload is not a statement with a predicate "
-                                           "type", decoded=decoded)
-    return _Carrier(label, envelope, payload_type, statement=statement,
-                    strict_base64=strict_base64, strict_json=strict_json, problem=problem,
-                    decoded=decoded)
+        return None, "", str(exc)
+    name = non_ascii_name(statement)
+    if name is not None:
+        return None, (f"has the member name {_show(name)}, which is not printable ASCII "
+                      "(RF-9)"), ""
+    if not isinstance(statement, dict):
+        return None, "", "the payload is not a JSON object"
+    other = [name for name in statement if not member(name, STATEMENT_MEMBERS)]
+    if other:
+        return None, (f"holds a statement with the member {_show(other[0])}; a statement has "
+                      "no top-level member but " + ", ".join(STATEMENT_MEMBERS)
+                      + " (RF-10)"), ""
+    if not isinstance(statement.get("predicateType"), str):
+        return None, "", "the payload has no predicateType string"
+    return statement, "", ""
 
 
 #: The known predicate types, compared as a loose reader would: case folded and
-#: without surrounding white space.
+#: without surrounding white space. A predicate type is a value, not a member name.
 _LOOSE_KIND = {name.casefold(): kind for name, kind in KIND_OF.items()}
 
 
@@ -452,12 +359,13 @@ def _kind_of(statement: Any) -> str | None:
     return KIND_OF.get(predicate_type) or _LOOSE_KIND.get(predicate_type.strip().casefold())
 
 
-def _loose_base64(value: Any) -> bytes | None:
-    """Base64 as a lenient reader takes it: either alphabet, with or without
-    padding, white space ignored."""
+def _lenient_base64(value: Any) -> bytes | None:
+    """Base64 as a lenient reader takes it (RF-2: a statement in it still counts):
+    ASCII white space removed, then characters of either or both alphabets followed
+    by at most two ``=``, padding optional, pad bits ignored."""
     if not isinstance(value, str):
         return None
-    text = "".join(value.split())
+    text = re.sub(r"[ \t\n\r\v\f]", "", value)
     if not text or not re.fullmatch(r"[A-Za-z0-9+/_-]*={0,2}", text):
         return None
     text = text.rstrip("=").replace("-", "+").replace("_", "/")
@@ -467,39 +375,6 @@ def _loose_base64(value: Any) -> bytes | None:
         return base64.b64decode(text + "=" * (-len(text) % 4), validate=True) or None
     except (binascii.Error, ValueError):
         return None
-
-
-def _loose_json(data: bytes) -> Any:
-    """JSON as a lenient reader takes it (a byte order mark skipped, duplicate
-    names last-wins). Only used to find statements that must be counted."""
-    try:
-        return json.loads(data.decode("utf-8-sig"))
-    except (ValueError, RecursionError):
-        return None
-
-
-def _loose_kinds(raw: bytes) -> tuple[str, ...]:
-    """The known kinds a lenient reader would find in a line that is not strict JSON."""
-    obj = _loose_json(raw)
-    if not isinstance(obj, dict):
-        return ()
-    kinds = []
-    for statement in _distinct(_carriers(obj)):
-        kind = _kind_of(statement)
-        if kind is not None:
-            kinds.append(kind)
-    return tuple(kinds)
-
-
-def _distinct(carriers: list) -> list:
-    """Every statement the carriers hold, each once: two readings of one line that
-    find the same statement find one statement."""
-    found: list = []
-    for carrier in carriers:
-        for statement in carrier.statements():
-            if statement not in found:
-                found.append(statement)
-    return found
 
 
 def _show(value: Any) -> str:

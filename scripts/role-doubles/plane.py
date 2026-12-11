@@ -27,7 +27,9 @@ import edwards
 
 FAULTS = ("sign-everything-passed", "nonce-reusable", "enroll-any-key", "no-proof-check",
           "current-contract-last", "no-own-completion-failed", "enroll-widened",
-          "enroll-longer-validity")
+          "enroll-longer-validity", "enroll-posture-forged", "enroll-issued-on-moved",
+          "enroll-extra-envelope-member", "enroll-second-bad-signature",
+          "enroll-lookalike-member")
 LEVELS = {"early-warning": "ZTIP_COMPLETION_EARLY_WARNING",
           "level-1": "ZTIP_COMPLETION_LEVEL_1"}
 
@@ -118,7 +120,22 @@ def enroll(request: dict, base: Path, fault: str | None) -> int:
     elif fault == "enroll-longer-validity":
         # Schema-valid, but a validity window other than the request's.
         draft["predicate"]["validUntil"] = "2027-05-19T09:00:00Z"
-    print(C.signed_line(draft, C.secret(base / request["signingKey"])))
+    elif fault == "enroll-posture-forged":
+        # A posture report the request did not give: another digest, another date.
+        draft["predicate"]["posture"]["reportDigest"] = {"sha256": "0" * 64}
+        draft["predicate"]["posture"]["checkedOn"] = "2026-12-04T06:00:00Z"
+    elif fault == "enroll-issued-on-moved":
+        draft["predicate"]["issuedOn"] = "2026-11-21T09:00:00Z"
+    elif fault == "enroll-lookalike-member":
+        # A second predicate type beside the exact one, which RF-10 refuses.
+        draft["predicate_type"] = draft["predicateType"]
+    line = json.loads(C.signed_line(draft, C.secret(base / request["signingKey"])))
+    if fault == "enroll-extra-envelope-member":
+        line["note"] = "enrolled"
+    elif fault == "enroll-second-bad-signature":
+        # A signature entry whose sig is not base64, beside the good one (R1).
+        line["signatures"].append({"keyid": "second", "sig": "not base64"})
+    print(json.dumps(line, separators=(",", ":")))
     return 0
 
 

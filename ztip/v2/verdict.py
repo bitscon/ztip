@@ -67,13 +67,13 @@ REFUSED = "REFUSED"
 PARTIAL = "PARTIAL"
 INCOMPLETE = "INCOMPLETE"
 
-#: Not-checked reasons that no caller can waive: the verdict stays INCOMPLETE.
 #: The rules that still run on a receipt with no single reading (RF-11), and why the
 #: others are not run.
 UNREAD_RULES = frozenset({"R0", "R1"})
 NOT_RUN = ("not run: the receipt does not hold exactly one completion and at most one "
            "statement of each other known kind (R0), so there is no reading to judge")
 NEEDS_ONE_READING = "one-reading"
+#: Not-checked reasons that no caller can waive: the verdict stays INCOMPLETE.
 BLOCKING = frozenset({certificates.NEEDS_TIMESTAMP_HELPER, certificates.NEEDS_SIGSTORE_LIBRARY,
                       certificates.NEEDS_TRUST_ROOT})
 

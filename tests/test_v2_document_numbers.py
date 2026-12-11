@@ -116,6 +116,19 @@ ADDED = [
     ("The 65th level of nesting is read.", "65th"),
     ("Run it with `--jobs 17` at most.", "17"),
     ("Three statements are read in one line.", "Three"),
+    # Digits mixed with letters, an underscore, an x or superscripts, and periods
+    # written as phrases: refused, since the table cannot hold them.
+    ("A list is at most 8k lines.", "8k"),
+    ("A list is at most 0x2000 lines.", "0x2000"),
+    ("A list is at most 8_192 lines.", "8_192"),
+    ("A list is at most 2\u00b9\u00b3 lines.", "2\u00b9\u00b3"),
+    ("A list is fetched twice a day.", "twice a day"),
+    ("A list is fetched 3 times a week.", "3 times a week"),
+    ("A list is kept for a fortnight.", "a fortnight"),
+    ("A list is kept for a quarter.", "a quarter"),
+    ("A list is kept for a week.", "a week"),
+    ("A list is fetched fortnightly.", "fortnightly"),
+    ("A list is fetched quarterly.", "quarterly"),
 ]
 
 

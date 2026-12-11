@@ -194,10 +194,12 @@ digests of the lines it accepts filled in from the receipt lines, the contract v
 harness requires the acceptance to verify under the plane's key, its decision to be the
 case's, and the receipt the case's lines and that acceptance make to get the case's
 verdict. For `enroll` it prints its signed enrollment line, or refuses: exit 1 and one JSON
-object with `refused`. The harness requires a signed enrollment to verify under the plane's
-key, to match the enrollment schema, and to carry the request draft's gate, plane, key,
-ceiling, repositories and validity window unchanged, so a plane that widens what it was
-asked to enroll fails `enroll-valid`. The cases enroll an honest key with a proof of possession, and offer
+object with `refused`. The harness requires a signed enrollment line to be one a verifier reads with no problem
+(the exact envelope, its members and its signature entries: RF-9, RF-10, R1), to verify
+under the plane's key, to match the enrollment schema, and to sign the request's draft
+exactly: the draft is the whole statement, so a plane that widens, adds to or changes
+anything it was asked to enroll (the posture, the issue date as much as the key or the
+window) fails `enroll-valid`. The cases enroll an honest key with a proof of possession, and offer
 a small-order key, a non-canonical encoding and a mixed-order key (GK-1, GK-3), and a key
 with no proof or a wrong one (GK-4); they ask it to accept passing receipts, receipts it
 is to sign `FAILED` with the right codes (AR-2, AR-3), a nonce used twice and one expired,

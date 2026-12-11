@@ -529,8 +529,29 @@ NUMBER_WORDS = {
     "million": 1000000, "twice": 2, "dozen": 12,
 }
 #: Frequency words: a number of seconds.
-FREQUENCY_WORDS = {"hourly": 3600, "daily": 86400, "weekly": 604800, "monthly": 2592000,
+FREQUENCY_WORDS = {"hourly": 3600, "daily": 86400, "weekly": 604800,
+                   "fortnightly": 1209600, "monthly": 2592000, "quarterly": 7776000,
                    "yearly": 31536000, "annually": 31536000}
+#: Forms a number can take that no stated place reads, refused wherever they stand: a
+#: period written as a phrase ("twice a day", "3 times a week", "a fortnight") and a
+#: word that mixes digits with letters, an underscore or superscripts ("8k", "0x2000",
+#: "8_192", a superscript exponent). Identifiers, versions, algorithm names and the
+#: other non-quantities are masked before this is read. Roman numerals are not read:
+#: they cannot be told from words and abbreviations by their letters.
+_PERIOD = r"(?:second|minute|hour|day|week|fortnight|month|quarter|year)"
+UNREAD_FORMS = re.compile(
+    r"\b(?:once|twice|thrice|[\w-]+ times) (?:a|an|per|every) " + _PERIOD + r"\b"
+    r"|\ban? (?:week|fortnight|quarter)\b", re.I)
+_ORDINAL_OR_DIGITS = re.compile(r"\d+(?:st|nd|rd|th)?", re.I)
+
+
+def _mixed_words(masked: str):
+    """The words of ``masked`` that begin with a digit or a superscript and are neither
+    plain digits nor an ordinal (a word that begins with a letter is a name: base64, C1)."""
+    for m in re.finditer(r"\w+", masked):
+        word = m.group(0)
+        if word[0].isnumeric() and not _ORDINAL_OR_DIGITS.fullmatch(word):
+            yield m
 #: Units a document may write after a number, in the table's base units.
 DOC_UNITS = {
     "byte": ("bytes", 1), "bytes": ("bytes", 1), "KiB": ("bytes", 1024),
@@ -723,6 +744,12 @@ def number_problems(docs: Path = DOCS, conformance: Path | None = None,
             if not found:
                 problems.append(Problem(f"constants.json {entry['name']}", "stated at "
                                         f"{stated['text']!r}, which is in no document"))
+    for name, line, text in read:
+        masked = _masked(text)
+        for m in [*UNREAD_FORMS.finditer(masked), *_mixed_words(masked)]:
+            problems.append(Problem(f"{name}:{line}", f"the number {m.group(0)!r} is in a "
+                                    "form this check does not read: write it in digits, "
+                                    "with a unit, at a place constants.json states"))
     for key, (token, text) in sorted(tokens.items()):
         if key not in claimed:
             near = " ".join(text[max(0, key[2] - 40):key[2] + len(token) + 20].split())

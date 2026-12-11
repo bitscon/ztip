@@ -316,17 +316,16 @@ def test_two_witness_lines_are_refused():
 
 @pytest.mark.parametrize("media_type", ["application/vnd.dev.sigstore.bundle+json;version=0.2",
                                         "application/vnd.example+json"])
-def test_a_bundle_of_another_media_type_holding_a_completion_is_counted(media_type):
-    # Every carrier a standard reader recognises is read
-    # and its statements counted, so a second completion in a bundle of another
-    # media type is two completions, never an ignored line.
+def test_a_bundle_of_another_media_type_holding_a_completion_is_refused_unread(media_type):
+    # Only the exact v0.3 bundle is read (RF-10): a second completion in a bundle of
+    # another media type is refused, never ignored, and nothing in it is read.
     data = receipt_bytes("github")
     outer = json.loads(parse(data).line("completion").raw)
     outer["mediaType"] = media_type
     extra = json.dumps(outer, separators=(",", ":")).encode()
     receipt = parse(data + extra + b"\n")
-    assert receipt.lines[-1].kinds == ("completion",)
-    assert "2 completion lines: at most one is allowed" in receipt.kind_problems
+    assert receipt.lines[-1].envelope_problems and receipt.lines[-1].kinds == ()
+    assert receipt.kind_problems == ()
 
 
 # -- the certificate rules, one by one ----------------------------------------------------

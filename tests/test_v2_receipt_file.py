@@ -96,10 +96,16 @@ def test_a_line_digest_is_sha256_of_its_exact_bytes_without_the_lf():
     ("CRLF", PASS.replace(b"\n", b"\r\n")),
     ("no final LF", PASS[:-1]),
     ("blank line", PASS.replace(b"\n", b"\n\n", 1)),
-    ("empty file", b""),
 ])
 def test_line_framing_is_strict(label, data):
     assert parse(data).framing_problems
+
+
+def test_an_empty_file_has_no_line_to_refuse():
+    # RF-11: no line is refused, so R1 holds; R0 refuses it (no completion).
+    parsed = parse(b"")
+    assert parsed.lines == () and parsed.framing_problems == ()
+    assert parsed.kind_problems == ("no completion line",)
 
 
 def test_two_lines_of_one_kind_and_a_missing_completion_are_recorded():

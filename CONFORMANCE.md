@@ -72,7 +72,7 @@ failed on every proof of every mutant.
 | Breakage of the reference | Mutant | Vectors the runner fails on | Shows |
 |---|---|---|---|
 | a member name given twice in one object is kept (the last one wins) | `keep-duplicate-members` | `settled-member-duplicate-*` | `RF-3` |
-| member names that are equal after case folding are kept side by side | `no-case-folding` | `settled-member-case-folded-kelvin-*` | `RF-4` |
+| member names that are equal after case folding are kept side by side | `no-case-folding` | `settled-member-case-folded-in-payload-*` | `RF-4` |
 | nesting one level past the limit is read | `depth-limit-65` | `settled-depth-one-past-*` | `RF-6` |
 | only the first signature entry of a line is tried | `first-signature-only` | `settled-second-signature-*` | `RF-7` |
 | only the last signature entry of a line is tried | `last-signature-only` | `settled-first-signature-*` | `RF-7` |
@@ -82,18 +82,19 @@ failed on every proof of every mutant.
 | the verdict does not add COMPLETION_FAILED for a failed completion itself | `no-own-completion-failed` | `settled-completion-failed-own-code-*` | `AR-3` |
 | every code the plane's FAILED acceptance lists is copied into the verdict | `plane-codes-unfiltered` | `settled-plane-codes-filtered-*` | `AR-4` |
 | the verdict's codes are given in the order they were found, not sorted | `unsorted-codes` | `settled-failed-codes-sorted-*` | `AR-5` |
-| a number that does not round-trip to a finite value (1e400) is read | `non-finite-numbers-read` | `settled-number-not-finite-*` | `RF-5` |
+| a number that does not round-trip to a finite value (`1e400`) is read | `non-finite-numbers-read` | `settled-number-not-finite-*` | `RF-5` |
 | asking for a partial verdict turns a full pass into PARTIAL | `partial-turns-pass-into-partial` | `settled-partial-full-pass-*` | `AR-11` |
-| member names in another letter case or snake_case are not seen as carrier members, so a statement under them is ignored | `lookalike-carriers-ignored` | `settled-lookalike-envelope-members-*`, `settled-lookalike-bundle-member-*`, `settled-lookalike-hidden-bundle-*`, `settled-lookalike-hidden-predicate-type-*` | `RF-9` |
 | small-order and non-canonical Ed25519 keys are loaded like any other | `small-order-keys-loaded` | `refuse-key-invalid-*` | `GK-2` |
 | a REFUSED verdict exits 0 | `exit-zero-on-refused` | `refuse-subject-mismatch-*` | `VF-2` |
-| the member names of a decoded payload are checked for look-alikes only when it already has an exact predicateType, so a statement that spells it only as a look-alike hides in a bundle or an envelope of another payload type | `decoded-statement-names-unchecked` | `settled-lookalike-statement-in-bundle-*`, `settled-lookalike-statement-in-bundle-upper-case-*`, `settled-lookalike-statement-other-payload-type-*`, `settled-lookalike-statement-in-envelope-*` | `RF-9` |
-| member names are compared in ASCII lower case only, without Unicode case folding or compatibility normalisation | `lookalike-ascii-lower-only` | `settled-lookalike-long-s-bundle-member-*`, `settled-lookalike-full-width-bundle-member-*` | `RF-9` |
-| member names are case folded but not compatibility normalised (NFKC), so full-width spellings are not look-alikes | `lookalike-no-compatibility-normalisation` | `settled-lookalike-full-width-bundle-member-*` | `RF-9` |
-| a statement only a reader of look-alike names finds in a carrier is not counted | `loose-statement-not-counted` | `settled-lookalike-statement-in-bundle-*`, `settled-lookalike-statement-other-payload-type-*` | `RF-9`, `R0` |
 | below level 2 the judged numeric repository id is not compared even when given | `judged-id-ignored-below-level-2` | `settled-level-1-wrong-repository-id-*` | `R7` |
 | the report does not say that the repository was not checked by its numeric id | `limits-line-dropped` | `settled-level-1-no-repository-id-*` | `R7` |
 | a strict JSON object with no carrier member is ignored instead of refused | `no-carrier-line-ignored` | `settled-no-carrier-object-*`, `settled-no-carrier-empty-object-*`, `settled-no-carrier-hyphenated-names-*` | `RF-10` |
+| a line or payload in UTF-16 or UTF-32, or with a byte order mark, is read | `encoding-check-off` | `settled-encoding-utf16le-bom-*`, `settled-encoding-utf32be-*`, `settled-encoding-utf16-bundle-*`, `settled-encoding-utf8-bom-*` | `RF-9` |
+| a member name outside printable ASCII is read like any other | `non-ascii-names-read` | `settled-non-ascii-name-deep-*`, `settled-revocations-non-ascii-name-*` | `RF-9` |
+| only the member names of the outermost object are checked for printable ASCII | `names-checked-top-level-only` | `settled-non-ascii-name-deep-*` | `RF-9` |
+| an envelope or a bundle with a member outside its own is read | `extra-carrier-members-allowed` | `settled-carrier-extra-envelope-member-*`, `settled-lookalike-hidden-bundle-*` | `RF-10` |
+| a statement with a top-level member outside the four of in-toto is read | `extra-statement-members-allowed` | `settled-carrier-extra-statement-member-*`, `settled-completion-snake-predicate-type-*` | `RF-10` |
+| a receipt with no completion line is judged by every rule as if it had one | `no-completion-not-a-kind-problem` | `settled-no-completion-*` | `RF-11` |
 | every rule still runs on a receipt with no single reading (no completion, or a known kind doubled), and adds its codes | `every-rule-runs-without-one-reading` | `settled-two-completions-*`, `settled-two-enrollments-*` | `RF-11` |
 <!-- end of generated: mutant table -->
 
@@ -120,7 +121,7 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `AR-11` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `partial-turns-pass-into-partial` |
 | `AR-8` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `revocation-only-incomplete` |
 | `AR-9` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `unverified-certificate-partial` |
-| `R0` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `loose-statement-not-counted`, `rule-R0-off` |
+| `R0` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R0-off` |
 | `R1` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R1-off` |
 | `R2` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R2-off` |
 | `R3` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R3-off` |
@@ -165,9 +166,9 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `GK-4` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-bad-proof`, `plane:enroll-no-proof` |
 | `GK-5` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | not testable | a mixed-order key cannot be told from an honest one by any table, and the statement binds only a verifier whose library tests subgroup membership |
 | `RF-1` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `line-digest-of-rewritten-line` |
-| `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `no-carrier-line-ignored` |
-| `RF-11` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `every-rule-runs-without-one-reading` |
-| `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#carriers-a-verifier-recognises) | vectors | mutants `decoded-statement-names-unchecked`, `lookalike-ascii-lower-only`, `lookalike-carriers-ignored`, `lookalike-no-compatibility-normalisation`, `loose-statement-not-counted` |
+| `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `extra-carrier-members-allowed`, `extra-statement-members-allowed`, `no-carrier-line-ignored` |
+| `RF-11` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `every-rule-runs-without-one-reading`, `no-completion-not-a-kind-problem` |
+| `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#encoding-and-member-names) | vectors | mutants `encoding-check-off`, `names-checked-top-level-only`, `non-ascii-names-read` |
 | `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `url-safe-base64-refused` |
 | `RF-3` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `keep-duplicate-members` |
 | `RF-4` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `no-case-folding` |

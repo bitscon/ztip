@@ -53,3 +53,63 @@ def _generated_files_untouched():
     yield
     changed = [name for name, digest in _digests().items() if before[name] != digest]
     assert not changed, f"the test changed repository files it must only copy: {changed}"
+
+
+#: The whole working tree, compared at the start and the end of the run: the per-test
+#: guard above sees only its files and only around each test body, so a module-scoped
+#: fixture or a test that empties a committed vector slips past it.
+import subprocess  # noqa: E402
+
+
+def _git_out(*args: str) -> bytes | None:
+    try:
+        return subprocess.run(["git", *args], cwd=_REPO, capture_output=True, check=True,
+                              timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _tree_state() -> tuple | None:
+    """(status, digest of the tracked changes, digest of every untracked file's name
+    and content), or None when the folder is not a git working tree."""
+    status = _git_out("status", "--porcelain=v1", "-z", "--untracked-files=all")
+    diff = _git_out("diff", "HEAD", "--binary")
+    untracked = _git_out("ls-files", "--others", "--exclude-standard", "-z")
+    if status is None or diff is None or untracked is None:
+        return None
+    contents = hashlib.sha256()
+    for name in sorted(n for n in untracked.split(b"\0") if n):
+        contents.update(name + b"\0")
+        try:
+            contents.update(hashlib.sha256((_REPO / name.decode()).read_bytes()).digest())
+        except (OSError, UnicodeDecodeError):
+            contents.update(b"unreadable")
+    return status, hashlib.sha256(diff).hexdigest(), contents.hexdigest()
+
+
+def _controller(config) -> bool:
+    # An xdist worker has workerinput; the controller (or a plain run) has not.
+    return not hasattr(config, "workerinput")
+
+
+def pytest_sessionstart(session):
+    if _controller(session.config):
+        session.config.stash_tree = _tree_state()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if not _controller(session.config):
+        return
+    before = getattr(session.config, "stash_tree", None)
+    if before is None:
+        return
+    after = _tree_state()
+    if after != before:
+        message = ("the test run left the working tree other than it found it: a test or "
+                   "a fixture changed, emptied or added a file of the repository")
+        reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+        if reporter is not None:
+            reporter.write_line(message, red=True)
+        else:
+            print(message)
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
