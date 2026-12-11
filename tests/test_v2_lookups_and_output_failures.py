@@ -185,6 +185,13 @@ CONSTANT = "the key is a constant string of the package"
 PROC = "a process id the watcher parsed with int() from /proc, never read from an input"
 REVIEWED = {
     ("conformance.py", "run_bounded", "got[stream]"): OWN,
+    ("conformance.py", "containment", "_CONTAINMENT[uncontained]"): "a bool",
+    ("conformance.py", "containment", "uncontained not in _CONTAINMENT"): "a bool",
+    ("conformance.py", "_namespace_prefix",
+     "dict.fromkeys((os.environ.get('XDG_RUNTIME_DIR'), f'/run/user/{os.getuid()}'))"):
+        "the environment's str or None, and an f-string",
+    ("certificates.py", "leaf_problem", "extension.oid not in _LEAF_CRITICAL"):
+        "an ObjectIdentifier the certificate library gives",
     ("conformance.py", "run_bounded", "caps[stream]"): OWN,
     ("conformance.py", "run_bounded", "names[stream]"): OWN,
     ("conformance.py", "run_bounded", "got[proc.stdout]"): OWN,
@@ -315,6 +322,7 @@ REVIEWED = {
         "a stage the reader gave the line: an int of the package's own making",
     ("rules.py", "r0_statements", "{(4, C.STATEMENT_INVALID)}"): OWN,
     ("rules.py", "r1_receipt", "stages.add((1, C.ENVELOPE_INVALID))"): OWN,
+    ("rules.py", "r1_receipt", "stages.add((2, C.ENVELOPE_INVALID))"): OWN,
     ("rules.py", "r1_receipt", "stages.add((1, C.RECEIPT_TOO_LARGE))"): OWN,
     ("rules.py", "r1_receipt", "stages.add((line.stage or 2, line.code or C.ENVELOPE_INVALID))"):
         "a stage and a code the reader gave the line: of the package's own making",

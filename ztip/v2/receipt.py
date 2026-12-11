@@ -518,6 +518,8 @@ _PEM_END = b"-----END CERTIFICATE-----\n"
 _PEM_LINE = re.compile(rb"[A-Za-z0-9+/=]{1,64}")
 #: The em dash that opens a signed note's signature line (U+2014).
 NOTE_DASH = "\u2014 "
+#: A Rekor v1 checkpoint's origin: any printable ASCII, a space, -, a space, the tree id.
+_NOTE_ORIGIN = re.compile(r"[ -~]* - [0-9]+")
 
 
 def pem_certificate(data: Any) -> bytes | None:
@@ -569,8 +571,9 @@ def note_problem(note: Any, where: str) -> str | None:
         return (f"{where} has {len(lines)} lines; a checkpoint has three lines of note, an "
                 "empty line and one signature line (RF-15)")
     origin, size, root, empty, signature = lines
-    if not origin or not all(" " <= c <= "~" for c in origin):
-        return f"{where} has an origin line outside 0x20 to 0x7E (RF-15)"
+    if not _NOTE_ORIGIN.fullmatch(origin):
+        return (f"{where} has an origin that is not printable ASCII ending in a space, -, a "
+                "space and the log's tree id (RF-15)")
     if not _WHOLE_NUMBER.fullmatch(size) or not size.isascii():
         return f"{where} has a tree size that is not a whole number (RF-15)"
     found = decode_base64(root)
@@ -669,4 +672,12 @@ def bundle_problem(bundle: dict) -> str | None:
     material = bundle.get("verificationMaterial")
     form = "log form" if isinstance(material, dict) and "tlogEntries" in material \
         else "timestamp form"
-    return _profile_problem(material, form, "verificationMaterial", PROFILE)
+    problem = _profile_problem(material, form, "verificationMaterial", PROFILE)
+    if problem or form != "log form":
+        return problem
+    proof = material["tlogEntries"][0]["inclusionProof"]
+    size = proof["checkpoint"]["envelope"].split("\n")[1]
+    if int(size) != int(proof["treeSize"]):
+        return ("verificationMaterial.tlogEntries[0].inclusionProof.checkpoint has a tree size "
+                "other than its proof's treeSize (RF-15)")
+    return None

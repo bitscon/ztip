@@ -127,7 +127,7 @@ def ok(result):
 
 def test_the_level_2_names():
     assert SIGNING_ROUTES == ("github", "plane-witnessed", "public-good")
-    assert DEFAULT_SIGNING_ROUTES == frozenset({"plane-witnessed"})
+    assert DEFAULT_SIGNING_ROUTES == frozenset(SIGNING_ROUTES)
     assert LEVEL2_TRIGGERS == ("pull_request", "merge_group", "push", "workflow_dispatch")
     assert GITHUB_TOKEN_ISSUER == "https://token.actions.githubusercontent.com"
     assert BINDING_WITNESSED == "plane-witnessed"
@@ -173,7 +173,7 @@ def test_level_2_contract_defaults():
     del doc["level2"]["allowedSigningRoutes"]
     terms = ContractTerms.from_document(doc)
     assert terms.level2.signing_routes is None
-    assert terms.level2.allowed_routes == DEFAULT_SIGNING_ROUTES == frozenset({"plane-witnessed"})
+    assert terms.level2.allowed_routes == DEFAULT_SIGNING_ROUTES == frozenset(SIGNING_ROUTES)
     doc["level2"]["allowedSigningRoutes"] = ["public-good"]
     assert ContractTerms.from_document(doc).level2.allowed_routes == frozenset({"public-good"})
 
@@ -215,8 +215,8 @@ def test_the_contract_schema_refuses(label, path, value):
         allowedSigningRoutes=["github", "plane-witnessed", "public-good"]), False),
     ("the routes changed to public-good", lambda d: d["level2"].update(
         allowedSigningRoutes=["public-good"]), True),
-    ("the route list removed (plane-witnessed alone)",
-     lambda d: d["level2"].pop("allowedSigningRoutes"), True),
+    ("the route list removed (all three)",
+     lambda d: d["level2"].pop("allowedSigningRoutes"), False),
     ("the level 2 block removed", lambda d: d.pop("level2"), True),
     ("the owner id changed", lambda d: d["repository"].update(ownerId="999"), True),
     ("an unknown member in the level 2 block", lambda d: d["level2"].update(extra=1), True),
@@ -480,10 +480,10 @@ def test_r29_online_the_nonce_record_binds_the_run():
 
 
 def test_r30_the_route_policy():
-    """The licensee chooses: a contract without allowedSigningRoutes accepts plane-witnessed
-    alone, and a list accepts exactly the routes it names."""
+    """The licensee chooses: a contract without allowedSigningRoutes accepts all three
+    routes, and a list accepts exactly the routes it names."""
     allowed = {
-        None: {"plane-witnessed"},
+        None: set(SIGNING_ROUTES),
         ("github",): {"github"},
         ("plane-witnessed",): {"plane-witnessed"},
         ("public-good",): {"public-good"},
@@ -754,8 +754,8 @@ def test_the_documents_explain_the_routes_and_say_every_receipt_names_its_route(
     text = (DOCS / "contract-terms-v1.md").read_text("utf-8")
     for route in SIGNING_ROUTES:
         assert f"`{route}`" in text
-    assert "absent the contract accepts `plane-witnessed` only" in text
-    assert "accepted only\nwhen the list names them" in text
+    assert "the contract accepts all three routes; the licensee narrows" in text
+    assert "that by listing the routes it accepts" in text
     assert "every receipt names its route" in (DOCS / "completion-v1.md").read_text("utf-8")
 
 

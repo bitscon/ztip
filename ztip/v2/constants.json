@@ -88,6 +88,23 @@
     {"name": "HEX_DIGEST_CHARACTERS", "value": 64, "unit": "characters", "meaning": "a SHA-256 hash written in hex in a log entry's body", "stated": ["`value` ({} hex characters)"]},
     {"name": "PEM_LINE_CHARACTERS", "value": 64, "unit": "characters", "meaning": "the base64 lines of a certificate in PEM (RFC 7468)", "stated": ["in lines of {} characters", "the last one {} or fewer"]},
     {"name": "NOTE_KEY_HINT_BYTES", "value": 4, "unit": "bytes", "meaning": "the key hint before a signed note's signature", "stated": ["base64 of more than {} (a", "(a {} key hint"]},
-    {"name": "TIME_FRACTION_MAX_DIGITS", "value": 9, "unit": "characters", "meaning": "longest fraction of a second in a trusted root's time (protobuf's JSON mapping)", "stated": ["fraction of 1 to {} digits"]}
+    {"name": "TIME_FRACTION_MAX_DIGITS", "value": 9, "unit": "characters", "meaning": "longest fraction of a second in a trusted root's time (protobuf's JSON mapping)", "stated": ["fraction of 1 to {} digits"]},
+    {"name": "SIGNING_ROUTES", "value": 3, "unit": "count", "meaning": "the signing routes a contract may accept, and accepts when it lists none (R30)", "stated": ["| no | all {} routes |", "one to {} of `plane-witnessed`", "Absent, all {} are accepted", "**Signing routes.** All {} routes", "the contract accepts all {} routes", "fewer than all {} where", "which accepts all {}),", "allowedSigningRoutes` accepting all {})", "is all {} routes (`ROUTE_NOT_ALLOWED`)"]},
+    {"name": "DEFAULT_TRIGGERS", "value": 4, "unit": "count", "meaning": "the triggers a level-2 contract allows when it lists none (R28)", "stated": ["| no | all {} |"]},
+    {"name": "BOM_ENCODINGS", "value": 3, "unit": "count", "meaning": "the Unicode encodings a byte order mark tells apart", "stated": ["detect all {} encodings"]},
+    {"name": "LINE_FEED", "value": 10, "unit": "code point", "meaning": "LF, the one line end of a receipt", "stated": ["a single LF (`{}`)"]},
+    {"name": "CARRIAGE_RETURN", "value": 13, "unit": "code point", "meaning": "CR, never in a receipt", "stated": ["CR (`{}`)"]},
+    {"name": "BYTE_ORDER_MARK", "value": 65279, "unit": "code point", "meaning": "the byte order mark, never in a receipt", "stated": ["byte order mark ({})"]},
+    {"name": "PRINTABLE_ASCII_FIRST", "value": 32, "unit": "code point", "meaning": "the first printable ASCII character (space)", "stated": ["printable ASCII (`{}` to", "characters from `{}` to `0x7E`, then"]},
+    {"name": "VISIBLE_ASCII_FIRST", "value": 33, "unit": "code point", "meaning": "the first printable ASCII character that is not a space", "stated": ["outside `{}` to", "characters from `{}` to `0x7E`, `+`"]},
+    {"name": "PRINTABLE_ASCII_LAST", "value": 126, "unit": "code point", "meaning": "the last printable ASCII character (~)", "stated": ["to `{}`"]},
+    {"name": "NOTE_EM_DASH", "value": 8212, "unit": "code point", "meaning": "the em dash that opens a signed note's signature line", "stated": ["the em dash (`{}`, the"]},
+    {"name": "NOTE_EM_DASH_BYTE_1", "value": 226, "unit": "byte", "meaning": "the em dash's first UTF-8 byte", "stated": ["the UTF-8 bytes `{} 0x80"]},
+    {"name": "NOTE_EM_DASH_BYTE_2", "value": 128, "unit": "byte", "meaning": "the em dash's second UTF-8 byte", "stated": ["`0xE2 {} 0x94`"]},
+    {"name": "NOTE_EM_DASH_BYTE_3", "value": 148, "unit": "byte", "meaning": "the em dash's third UTF-8 byte", "stated": ["0xE2 0x80 {}`)"]},
+    {"name": "NEXT_LINE", "value": 133, "unit": "code point", "meaning": "NEL, a Unicode space a key file never holds", "stated": ["a no-break space, {} or any"]},
+    {"name": "UTF8STRING_TAG", "value": 12, "unit": "byte", "meaning": "the DER tag of a UTF8String", "stated": ["(tag `{}`, the"]},
+    {"name": "ROOT_YEAR_FIRST", "value": 1970, "unit": "year", "meaning": "the first year a trusted root time may name (VF-5)", "stated": ["in the years {} to"]},
+    {"name": "ROOT_YEAR_LAST", "value": 9999, "unit": "year", "meaning": "the last year a trusted root time may name (VF-5)", "stated": ["in the years 1970 to {}"]}
   ]
 }

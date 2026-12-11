@@ -33,9 +33,9 @@ def _differential():
 
 #: Cases of the sweep, by route and statement kind. A change here is a change of the sweep.
 CASES = {
-    "level-1": {"enrollment": 235, "completion": 513, "acceptance": 353},
-    "plane-witnessed": {"completion": 498, "witness": 278, "acceptance": 359},
-    "public-good": {"completion": 498, "acceptance": 314, "bundle": 394, "root": 25},
+    "level-1": {"enrollment": 239, "completion": 527, "acceptance": 362},
+    "plane-witnessed": {"completion": 516, "witness": 281, "acceptance": 368},
+    "public-good": {"completion": 516, "acceptance": 321, "bundle": 394, "root": 25},
 }
 
 #: Cases of two faults at once, for each route, in the comparison.
@@ -87,6 +87,29 @@ def test_the_sweep_changes_every_value_of_the_bundle():
         assert (("dsseEnvelope", "signatures", 0, "keyid"), fault) in found
 
 
+def test_every_enumerated_field_takes_each_other_known_value():
+    """A string field holding a value of one of the schemas' enumerations is set to each
+    other value of it: the signing route to each other route, the binding to each other
+    binding."""
+    found = {(c["path"], c["fault"]) for c in W.cases("public-good") if c["kind"] == "completion"}
+    route = ("predicate", "issuer", "signingRoute")
+    assert {(route, "known-plane-witnessed"), (route, "known-github")} <= found
+    binding = ("predicate", "repository", "binding", "type")
+    assert any(p == binding and f.startswith("known-") for p, f in found)
+
+
+def test_the_row_vectors_are_ones_the_comparison_runs():
+    rows = W.vector_rows(_differential().load_manifest(W.Path(REPO_ROOT / "vectors" / "v2")))
+    ids = {v["id"] for v in rows}
+    for prefix in W.ROW_VECTORS:
+        assert any(i.startswith(prefix) for i in ids), prefix
+    assert len(rows) == ROWS
+
+
+#: Row vectors the comparison runs with their own arguments.
+ROWS = 296
+
+
 def test_pairs_are_drawn_the_same_way_every_time():
     first = [c["id"] for c in W.pairs("public-good", 40)]
     assert first == [c["id"] for c in W.pairs("public-good", 40)]
@@ -100,6 +123,7 @@ def test_pairs_are_drawn_the_same_way_every_time():
 def test_a_second_verifier_gives_the_same_verdict_and_codes_for_every_case(tmp_path):
     D = _differential()
     result = D.sweep([os.environ["ZTIP_SECOND_CHECKER"]], list(W.ROUTES), tmp_path, jobs=2,
-                     pairs=PAIRS)
-    assert result["cases"] == sum(sum(k.values()) for k in CASES.values()) + PAIRS * len(CASES)
+                     pairs=PAIRS, rows=True)
+    assert result["cases"] == sum(sum(k.values()) for k in CASES.values()) + PAIRS * len(CASES) \
+        + ROWS
     assert result["differences"] == []

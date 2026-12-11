@@ -73,7 +73,7 @@ class Level2Terms:
     a run may be triggered by (all four of ``LEVEL2_TRIGGERS`` when the contract
     does not narrow them). ``runner_environment`` is always ``github-hosted``.
     ``signing_routes`` are the routes the contract lists in
-    ``allowedSigningRoutes``, or ``None`` when it lists none: then plane-witnessed only.
+    ``allowedSigningRoutes``, or ``None`` when it lists none: then all three.
     """
 
     signers: tuple[tuple[str, frozenset[str]], ...]
@@ -193,11 +193,12 @@ class ContractTerms:
         address, id or owner id changed, or any member the rule does not know, at
         the top level, in the repository block, in a check or in a check's
         definition, in the level-2 block or in a signer. At level 2: an approved
-        signing workflow or workflow commit removed, a trigger removed, the
-        signing route changed (any change of the routes allowed), or the level-2
-        block removed. Dropping a check or a forbidden path, adding an allowed
-        path, an approved workflow commit or a trigger, or introducing a level-2
-        block loosens and is not listed.
+        signing workflow or workflow commit removed, a trigger removed, the runner
+        environment changed, a signing route removed from those accepted (an absent
+        list accepting all three), or the level-2 block removed. Dropping a check or
+        a forbidden path, adding an allowed path, an approved workflow commit, a
+        trigger or a signing route, or introducing a level-2 block loosens and is not
+        listed.
         """
         found = []
         added = sorted(set(self.checks) - set(older.checks))
@@ -379,6 +380,9 @@ class TrustAnchors:
     plane_key: bytes
     witness_key: bytes | None = None
     sigstore_roots: Mapping[str, bytes] = field(default_factory=dict)
+    #: Pin the test-only stand-in instance of the vectors too (VF-9,
+    #: ``--sigstore-test-instance``); never for a real receipt.
+    sigstore_test_instance: bool = False
 
     def __post_init__(self) -> None:
         for name, key in (("plane_key", self.plane_key), ("witness_key", self.witness_key)):

@@ -37,7 +37,7 @@ ztip = "ztip.cli:main"
 include = ["ztip*"]
 
 [tool.setuptools.package-data]
-"ztip.v2" = ["schemas/*.schema.json", "constants.json"]
+"ztip.v2" = ["schemas/*.schema.json", "constants.json", "pinned-trust-roots.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

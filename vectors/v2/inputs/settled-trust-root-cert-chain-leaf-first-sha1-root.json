@@ -1,0 +1,58 @@
+{
+  "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
+  "tlogs": [
+    {
+      "baseUrl": "http://127.0.0.1:1",
+      "hashAlgorithm": "SHA2_256",
+      "publicKey": {
+        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEc/urxcqVEbnEf+BxuLo/LmYy/1JZ4JoN21nvlXupgWa/VCRuHG6XjItBALDZh9HZ2PwjQ+Buz6N81NX6H13MiA==",
+        "keyDetails": "PKIX_ECDSA_P256_SHA_256",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      },
+      "logId": {
+        "keyId": "hD+LnCnW9okGzu7t2TC19jvZQuJ9dVfjemXCAtqCmvA="
+      }
+    }
+  ],
+  "certificateAuthorities": [
+    {
+      "subject": {
+        "organization": "ztip test-only mock public-good",
+        "commonName": "ztip test-only mock public-good"
+      },
+      "uri": "http://127.0.0.1:1",
+      "certChain": {
+        "certificates": [
+          {
+            "rawBytes": "MIIFBjCCBKygAwIBAgIDas/BMAoGCCqGSM49BAMCMFQxKDAmBgNVBAoMH3p0aXAgdGVzdC1vbmx5IG1vY2sgcHVibGljLWdvb2QxKDAmBgNVBAMMH3p0aXAgdGVzdC1vbmx5IG1vY2sgcHVibGljLWdvb2QwHhcNMjYxMjAzMTcxMzU1WhcNMjYxMjAzMTcyNDI1WjAAMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1exhvHvylbBwHAayzArd/dtsnty/79KOEHcJBTfGd7gLlD4GCrnkrc8Cnm7qQdom3vJh6i/Ki93UZYshM0GKkqOCA78wggO7MA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzAdBgNVHQ4EFgQUTirutQ0qwgKcqJ9VfGVYR2DR+hswHwYDVR0jBBgwFoAUiBBoksByPMAO8hvf3KvgJ05tg9IwZgYDVR0RAQH/BFwwWoZYaHR0cHM6Ly9naXRodWIuY29tL2V4YW1wbGUtb3JnL2J1aWxkLXdvcmtmbG93cy8uZ2l0aHViL3dvcmtmbG93cy9sZXZlbDIueW1sQHJlZnMvdGFncy92MTA7BgorBgEEAYO/MAEIBC0MK2h0dHBzOi8vdG9rZW4uYWN0aW9ucy5naXRodWJ1c2VyY29udGVudC5jb20waAYKKwYBBAGDvzABCQRaDFhodHRwczovL2dpdGh1Yi5jb20vZXhhbXBsZS1vcmcvYnVpbGQtd29ya2Zsb3dzLy5naXRodWIvd29ya2Zsb3dzL2xldmVsMi55bWxAcmVmcy90YWdzL3YxMDgGCisGAQQBg78wAQoEKgwoM2YyYTljMGI1ZDdlMWY0YTZjOGIwZDJlNGY2YThjMGIxZDNlNWY3YTAdBgorBgEEAYO/MAELBA8MDWdpdGh1Yi1ob3N0ZWQwOwYKKwYBBAGDvzABDAQtDCtodHRwczovL2dpdGh1Yi5jb20vZXhhbXBsZS1vcmcvZXhhbXBsZS1yZXBvMDgGCisGAQQBg78wAQ0EKgwoNWYyYjFkM2MwZTlhOGY3YjZjNWQ0ZTNmMmExYjBjOWQ4ZTdmNmE1YjA/BgorBgEEAYO/MAEOBDEML3JlZnMvaGVhZHMvZ2gtcmVhZG9ubHktcXVldWUvbWFpbi9wci04LTVmMmIxZDNjMBYGCisGAQQBg78wAQ8ECAwGMTAwMDAxMBYGCisGAQQBg78wAREECAwGMjAwMDAyMBsGCisGAQQBg78wARQEDQwLbWVyZ2VfZ3JvdXAwWgYKKwYBBAGDvzABFQRMDEpodHRwczovL2dpdGh1Yi5jb20vZXhhbXBsZS1vcmcvZXhhbXBsZS1yZXBvL2FjdGlvbnMvcnVucy8zMDAwMDQvYXR0ZW1wdHMvMTCBigYKKwYBBAHWeQIEAgR8BHoAeAB2ABy3N3RnZ8BUwpPW17mLlC06d6uRDfh3TF7yE6R9EZe4AAABojzmcWgAAAQDAEcwRQIgao9DsV0Kh4RxYgZM4YFicEtRl12bTw+/dlezXHfHCDgCIQDa4rFcDNEX8MZZGzSzTlT8RYfsYUt+FdfAerM9jRC5QDAKBggqhkjOPQQDAgNIADBFAiEA3UrlAEDKO3ZnBzdDNJLmdMkD9z+48ZFzAZKJuibQyuUCIHginY1vFCHY0CPfjE3OqdgzzNVX12F30qrpdk5QDDtm"
+          },
+          {
+            "rawBytes": "MIIB4zCCAYqgAwIBAgIJAMCuuph40zKfMAoGCCqGSM49BAMCMFQxKDAmBgNVBAoMH3p0aXAgdGVzdC1vbmx5IG1vY2sgcHVibGljLWdvb2QxKDAmBgNVBAMMH3p0aXAgdGVzdC1vbmx5IG1vY2sgcHVibGljLWdvb2QwHhcNMjYwMTAxMDAwMDAwWhcNMzUxMjMwMDAwMDAwWjBUMSgwJgYDVQQKDB96dGlwIHRlc3Qtb25seSBtb2NrIHB1YmxpYy1nb29kMSgwJgYDVQQDDB96dGlwIHRlc3Qtb25seSBtb2NrIHB1YmxpYy1nb29kMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbgJk0gyariLE0K9Al3ff2ckZTbIrMDqZjj3raOnV7tUskpNDT2/K2RXph4lXOP7xOlRApF1z33/acP4bArgvlaNFMEMwEgYDVR0TAQH/BAgwBgEB/wIBATAOBgNVHQ8BAf8EBAMCAQYwHQYDVR0OBBYEFIgQaJLAcjzADvIb39yr4CdObYPSMAoGCCqGSM49BAMCA0cAMEQCIDLS8fjzIypdyUzQn5I03X1z786dtamMn8GVeVRRR61SAiA+3GwUbFBXb8uUSYcTfvNsiaQ9Lf3g0a71s6Aiu4nNyA=="
+          }
+        ]
+      },
+      "validFor": {
+        "start": "2026-01-01T00:00:00Z"
+      }
+    }
+  ],
+  "ctlogs": [
+    {
+      "baseUrl": "http://127.0.0.1:1",
+      "hashAlgorithm": "SHA2_256",
+      "publicKey": {
+        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExHcxr7ijQZn/sMCNN4uBdz1/Ty0FysLxSzrdNn3cA09olpCqH5kx3c9LI6nz13/CfyJuf5/GvIavRWi/RvMyZA==",
+        "keyDetails": "PKIX_ECDSA_P256_SHA_256",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      },
+      "logId": {
+        "keyId": "HLc3dGdnwFTCk9bXuYuULTp3q5EN+HdMXvITpH0Rl7g="
+      }
+    }
+  ],
+  "timestampAuthorities": []
+}

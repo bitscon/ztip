@@ -1,0 +1,55 @@
+{
+  "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
+  "tlogs": [
+    {
+      "baseUrl": "http://127.0.0.1:1",
+      "hashAlgorithm": "SHA2_256",
+      "publicKey": {
+        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExlFnGoTHgnMoO3jeP7BNIA+uncMFKPZ/2lZw/ZjFIz8Tot3uHFdc+1RH7eoUnIyuOajyrCg0mxKbPL0QFwEZQw==",
+        "keyDetails": "PKIX_ECDSA_P256_SHA_256",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      },
+      "logId": {
+        "keyId": "T9FYwJe6LOCFgWVCO51hbQAb7BB+K6ZqgBMzNIDKwMU="
+      }
+    }
+  ],
+  "certificateAuthorities": [
+    {
+      "subject": {
+        "organization": "ztip test-only mock public-good another instance",
+        "commonName": "ztip test-only mock public-good another instance"
+      },
+      "uri": "http://127.0.0.1:1",
+      "certChain": {
+        "certificates": [
+          {
+            "rawBytes": "MIICKDCCAc2gAwIBAgIIEzzyYfXbk5swCgYIKoZIzj0EAwIwdjE5MDcGA1UECgwwenRpcCB0ZXN0LW9ubHkgbW9jayBwdWJsaWMtZ29vZCBhbm90aGVyIGluc3RhbmNlMTkwNwYDVQQDDDB6dGlwIHRlc3Qtb25seSBtb2NrIHB1YmxpYy1nb29kIGFub3RoZXIgaW5zdGFuY2UwHhcNMjYwMTAxMDAwMDAwWhcNMzUxMjMwMDAwMDAwWjB2MTkwNwYDVQQKDDB6dGlwIHRlc3Qtb25seSBtb2NrIHB1YmxpYy1nb29kIGFub3RoZXIgaW5zdGFuY2UxOTA3BgNVBAMMMHp0aXAgdGVzdC1vbmx5IG1vY2sgcHVibGljLWdvb2QgYW5vdGhlciBpbnN0YW5jZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABMBzU4Om5ndvnDsmFxvC22j88S98qqFPFneZ3SFH8LPrCy8Q0kstgYAYIp+Ui/rwkE/1PEmEjyV8ypaoOkF7LM2jRTBDMBIGA1UdEwEB/wQIMAYBAf8CAQEwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBTuwFBW6UrvKRVMqJxfXiDPkgNYuTAKBggqhkjOPQQDAgNJADBGAiEAiasKZrRTLz4yJsNlNlnO0JoDhLqwM6UnwvhSsYFvu0YCIQC25xRM51fUykmvqLAbuRz21NHhlphGCu2BoJZlVtBCxw=="
+          }
+        ]
+      },
+      "validFor": {
+        "start": "2026-01-01T00:00:00Z"
+      }
+    }
+  ],
+  "ctlogs": [
+    {
+      "baseUrl": "http://127.0.0.1:1",
+      "hashAlgorithm": "SHA2_256",
+      "publicKey": {
+        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGvN2Oe3lVVruFiEigZfcdX8Lua/DML12ITsxy7E3FBGTZndXD99KiJNgLCvaKT4jC84hmKohbcuQ05k/LnZadw==",
+        "keyDetails": "PKIX_ECDSA_P256_SHA_256",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      },
+      "logId": {
+        "keyId": "317d9EfevNg8t0kNaGl1rOtHdooCeKy2gM1iUxKiLyA="
+      }
+    }
+  ],
+  "timestampAuthorities": []
+}

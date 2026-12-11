@@ -268,7 +268,7 @@ def _context(inputs: Inputs) -> _Context:
             trusted_root=roots.get(route) if isinstance(route, str) else None,
             payload_type=line.envelope.get("payloadType")
             if isinstance(line.envelope, Mapping) else None,
-            payload=payload)
+            payload=payload, test_instance=inputs.anchors.sigstore_test_instance is True)
     others, refused_others = _other_receipts(inputs)
     return _Context(
         inputs=inputs,
@@ -331,7 +331,7 @@ def _valid(statement: Any, kind: str) -> Any:
 #: How each rule reads the input bundle. A test holds these keys to RULE_IDS.
 _APPLY = {
     "R0": lambda c: R.r0_statements(receipt=c.receipt, contracts=c.contracts),
-    "R1": lambda c: R.r1_receipt(c.receipt),
+    "R1": lambda c: R.r1_receipt(c.receipt, bundle_check=c.bundle_check),
     "R2": lambda c: R.r2_signatures(receipt=c.receipt, anchors=c.inputs.anchors,
                                     bundle_check=c.bundle_check),
     "R3": lambda c: R.r3_key_status(enrollment=c.enrollment, time_verified=c.time_verified,

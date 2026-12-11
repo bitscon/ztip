@@ -18,7 +18,8 @@ from ztip.v2.verdict import Inputs, evaluate  # noqa: E402
 
 REPO = JudgedRepository(S.REPO_NAME, S.REPO_URI, S.REPO_ID)
 ANCHORS = TrustAnchors(plane_key=S.public(S.PLANE), witness_key=S.public(S.WITNESS),
-                       sigstore_roots={"public-good": S.trusted_root("public-good")})
+                       sigstore_roots={"public-good": S.trusted_root("public-good")},
+                       sigstore_test_instance=True)
 REVOCATIONS = S.revocation_list()
 
 

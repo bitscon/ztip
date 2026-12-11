@@ -80,6 +80,7 @@ from .statements import (
     CURRENT_CONTRACT_EXTENSION,
     DEFAULT_REQUIRED_LEVEL,
     DEFAULT_SIGNING_ROUTES,
+    LEVEL2_TRIGGERS,
     EARLY_WARNING,
     GATE_KEY_PREDICATE,
     GITHUB_TOKEN_ISSUER,
@@ -227,7 +228,7 @@ def r1_envelope(envelope: Any) -> RuleResult:
     return _ok(rule)
 
 
-def r1_receipt(receipt: Receipt) -> RuleResult:
+def r1_receipt(receipt: Receipt, *, bundle_check: Any = None) -> RuleResult:
     """R1. The file is within the size caps and is lines ending in a single LF,
     and every line is an envelope.
 
@@ -235,8 +236,10 @@ def r1_receipt(receipt: Receipt) -> RuleResult:
     bytes, signatures on a line) is ``RECEIPT_TOO_LARGE``; the reader refused it
     before parsing. Every line that is not one of the two exact carriers was refused
     by the reader (RF-9, RF-10, RF-12); an empty file holds no line, so nothing here
-    refuses it (R0 does: no completion, RF-11). ``facts`` carries ``stages``: each
-    fault's stage and code, for the stage order of the verdict.
+    refuses it (R0 does: no completion, RF-11). A completion's bundle that would be
+    verified under a trusted root holding an entry that is not pinned (``bundle_check``
+    refused at stage 2, VF-9) is ``ENVELOPE_INVALID`` at stage 2 too. ``facts`` carries
+    ``stages``: each fault's stage and code, for the stage order of the verdict.
     """
     rule = "R1"
     if not isinstance(receipt, Receipt):
@@ -251,6 +254,10 @@ def r1_receipt(receipt: Receipt) -> RuleResult:
         if line.envelope_problems:
             stages.add((line.stage or 2, line.code or C.ENVELOPE_INVALID))
             problems.extend(line.envelope_problems)
+    if isinstance(bundle_check, certificates.BundleCheck) and bundle_check.status == "refused" \
+            and bundle_check.stage == 2:
+        stages.add((2, C.ENVELOPE_INVALID))
+        problems.append("completion: " + bundle_check.detail)
     if problems:
         return RuleResult(rule, REFUSED, tuple(sorted({code for _, code in stages})),
                           "; ".join(problems[:5]), None, {"stages": tuple(sorted(stages))})
@@ -399,6 +406,8 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
             elif bundle_check.status == "not_checked":
                 unchecked = bundle_check
             else:
+                # A trusted root that is not the pinned one is R1's, at stage 2 (VF-9); the
+                # bundle is not verified either way.
                 problems.append("completion: " + bundle_check.detail)
                 codes.add(C.SIGNATURE_INVALID)
             continue
@@ -1658,7 +1667,8 @@ def r28_trigger(completion: Any, *, certificate: CertificateIdentity | None = No
                 contracts: ContractHistory | None = None) -> RuleResult:
     """R28. The event that started the level-2 run (Build Trigger, .1.20) is one the
     named contract allows: its ``level2.triggers``, or ``pull_request``,
-    ``merge_group``, ``push`` and ``workflow_dispatch`` when it lists none.
+    ``merge_group``, ``push`` and ``workflow_dispatch`` when it lists none or has no
+    ``level2`` block.
     ``pull_request_target`` and ``workflow_run`` are never allowed. Holds
     trivially below level 2.
     """
@@ -1670,7 +1680,8 @@ def r28_trigger(completion: Any, *, certificate: CertificateIdentity | None = No
     terms = _named_terms(completion, contracts)
     if terms is None:
         return _not_checked(rule, "the named contract's text is not in hand")
-    allowed = terms.level2.triggers if terms.level2 is not None else frozenset()
+    # A contract without a level2 block allows no signer (R26); its triggers are the default.
+    allowed = terms.level2.triggers if terms.level2 is not None else LEVEL2_TRIGGERS
     if not _member(certificate.trigger, allowed):
         return _refuse(rule, [C.TRIGGER_NOT_ALLOWED],
                        f"trigger {_safe(certificate.trigger)} is not one the contract allows")
@@ -1778,7 +1789,7 @@ def r30_signing_route(completion: Any, *, certificate: CertificateIdentity | Non
     key (``plane-witnessed`` binding). A route that disagrees with the binding or
     with the trust root that verified the identity is ``SIGNING_ROUTE_NOT_ALLOWED``.
     The licensee chooses the routes a contract accepts (``level2.allowedSigningRoutes``;
-    plane-witnessed alone when absent); a route it does not list is
+    all three when absent); a route it does not list is
     ``ROUTE_NOT_ALLOWED``. Both are reported when both hold. Holds trivially below
     level 2.
     """
@@ -1800,12 +1811,12 @@ def r30_signing_route(completion: Any, *, certificate: CertificateIdentity | Non
     terms = _named_terms(completion, contracts)
     if terms is not None:
         # A contract without level2.allowedSigningRoutes (or without a level2 block)
-        # accepts plane-witnessed alone.
+        # accepts all three routes.
         listed = terms.level2.signing_routes if terms.level2 is not None else None
         if route not in (listed if listed is not None else DEFAULT_SIGNING_ROUTES):
             problems.append(f"the contract does not list route {route} in "
                             "level2.allowedSigningRoutes"
-                            + (" (absent: plane-witnessed only)" if listed is None else ""))
+                            + (" (absent: all three)" if listed is None else ""))
             codes.append(C.ROUTE_NOT_ALLOWED)
     if problems:
         return _refuse(rule, codes, "; ".join(problems))

@@ -8,7 +8,7 @@ implementation under test, and requires the runner to FAIL on every vector named
 as that mutant's proof. Before any mutant it runs the same vectors over an
 unbroken copy, which must pass, so a failure is the mutant's doing.
 
-    python scripts/v2-mutants.py [--scratch DIR] [--only NAME ...] [--jobs 1|2] [--list]
+    python scripts/v2-mutants.py [--scratch DIR] [--only NAME ...] [--jobs 1|2] [--list] [--uncontained]
     python scripts/v2-mutants.py --discover NAME ...
 
 Each mutant names the identifiers of docs/v2 it shows (``shows``); its proof
@@ -108,10 +108,22 @@ NAMED = ("keep-duplicate-members", "no-case-folding", "depth-limit-65",
          "hex-any-case", "pem-crlf-read", "body-canonical-free",
          "checkpoint-extra-lines-free", "checkpoint-any-dash",
          "identity-free", "trust-root-free", "retired-root-entries-used",
-         "key-file-extra-read", "route-not-allowed-unchecked", "default-routes-all",
+         "key-file-extra-read", "route-not-allowed-unchecked", "default-routes-plane-witnessed-only",
          "plane-id-trimmed", "negative-zero-integer-only", "check-copy-free",
          "body-json-lenient",
-         "gate-codes-unknown")
+         "gate-codes-unknown",
+         "window-end-exclusive", "window-not-before-only", "window-integrated-only",
+         "window-start-unchecked", "root-end-before-start-allowed", "root-strings-any",
+         "root-fraction-12", "identity-path-any", "identity-host-any",
+         "key-name-plus-allowed", "origin-any-character", "tree-size-any-digits",
+         "root-hash-any-length", "empty-line-unchecked", "note-signature-short",
+         "pem-line-length-free", "route-codes-one", "route-added-tightens",
+         "route-removed-free", "root-not-pinned-used", "pin-stage-5",
+         "test-instance-always", "window-widening-read", "root-years-any", "leaf-any-key",
+         "leaf-key-usage-free", "leaf-any-purposes", "github-log-form-read",
+         "plane-witnessed-bundle-read", "no-level2-triggers-none",
+         "key-file-ascii-space-any", "key-file-unicode-space", "key-file-cr-alone-read",
+         "checkpoint-size-unchecked")
 
 BREAKAGES = (
     Mutant("keep-duplicate-members",
@@ -604,8 +616,8 @@ BREAKAGES = (
     Mutant('timestamp-beside-log-entry',
            "a signed timestamp beside a log entry in a bundle's verification material is ignored",
            'ztip/v2/receipt.py',
-           '    return _profile_problem(material, form, "verificationMaterial", PROFILE)',
-           '    if form == "log form":\n        material = {k: v for k, v in material.items() if k != "timestampVerificationData"}\n    return _profile_problem(material, form, "verificationMaterial", PROFILE)',
+           '    problem = _profile_problem(material, form, "verificationMaterial", PROFILE)',
+           '    if form == "log form":\n        material = {k: v for k, v in material.items() if k != "timestampVerificationData"}\n    problem = _profile_problem(material, form, "verificationMaterial", PROFILE)',
            _both("bundle-profile-timestamp-beside-log-entry"), ('RF-13',)),
     Mutant('body-json-lenient',
            "the log entry's body is read with a lenient JSON reader and not held to its canonical form",
@@ -674,12 +686,12 @@ BREAKAGES = (
            '        if route not in (listed if listed is not None else DEFAULT_SIGNING_ROUTES):',
            '        if False:',
            _refuse("route-not-allowed") + _both("route-unlisted-public-good"), ('R30',)),
-    Mutant('default-routes-all',
-           'a contract that lists no signing routes allows every route',
+    Mutant('default-routes-plane-witnessed-only',
+           'a contract that lists no signing routes allows the plane-witnessed route alone',
            'ztip/v2/statements.py',
+           'DEFAULT_SIGNING_ROUTES = frozenset(SIGNING_ROUTES)',
            'DEFAULT_SIGNING_ROUTES = frozenset({ROUTE_WITNESSED})',
-           'DEFAULT_SIGNING_ROUTES = frozenset({ROUTE_WITNESSED, ROUTE_PUBLIC_GOOD, ROUTE_GITHUB})',
-           _both("route-default-public-good"), ('R30',)),
+           _both("route-default-public-good") + _both("route-no-level2-public-good"), ('R30',)),
     Mutant('plane-id-trimmed',
            'a plane id with white space around it is trimmed and used',
            'ztip/v2/command.py',
@@ -716,6 +728,210 @@ BREAKAGES = (
            '    if value == 0 and text.startswith("-"):\n',
            '    if False:\n',
            _both("negative-zero"), ('RF-5',)),
+    Mutant('window-end-exclusive',
+           'a trusted root entry whose window ends exactly at the integration time is not used',
+           'ztip/v2/certificates.py',
+           '(end is None or (when, 0) <= end)',
+           '(end is None or (when, 0) < end)',
+           _both("trust-root-window-log-key-end-integrated") + _both("trust-root-window-authority-end-integrated") + _both("trust-root-window-ct-log-end-integrated"), ('VF-6',)),
+    Mutant('window-not-before-only',
+           "a trusted root entry's window is held to the certificate's notBefore only",
+           'ztip/v2/certificates.py',
+           '                                 not_before, integrated)]',
+           '                                 not_before)]',
+           _both("trust-root-window-log-key-end-between") + _both("trust-root-window-ct-log-end-between"), ('VF-6',)),
+    Mutant('window-integrated-only',
+           "a trusted root entry's window is held to the integration time only",
+           'ztip/v2/certificates.py',
+           '                                 not_before, integrated)]',
+           '                                 integrated)]',
+           _both("trust-root-window-authority-start-between") + _both("trust-root-window-ct-log-start-between"), ('VF-6',)),
+    Mutant('window-start-unchecked',
+           "a trusted root entry's window start is not checked",
+           'ztip/v2/certificates.py',
+           'all(start <= (when, 0) and (end is None',
+           'all((end is None',
+           _both("trust-root-window-authority-start-integrated-plus-1") + _both("trust-root-window-log-key-start-integrated-plus-1"), ('VF-6',)),
+    Mutant('root-end-before-start-allowed',
+           'a trusted root window whose end is before its start is read',
+           'ztip/v2/certificates.py',
+           '    if kind == "validFor" and "end" in value \\\n',
+           '    if False and kind == "validFor" and "end" in value \\\n',
+           _both("trust-root-end-before-start"), ('VF-5',)),
+    Mutant('root-strings-any',
+           "a trusted root's strings are not held to printable ASCII",
+           'ztip/v2/certificates.py',
+           'all(" " <= c <= "~" for c in value)',
+           'True',
+           _both("trust-root-uri-control") + _both("trust-root-common-name-non-ascii"), ('VF-5',)),
+    Mutant('root-fraction-12',
+           'a trusted root time may carry a fraction longer than nanoseconds',
+           'ztip/v2/certificates.py',
+           '(?:\\.([0-9]{1,9}))?Z")',
+           '(?:\\.([0-9]{1,12}))?Z")',
+           _both("trust-root-fraction-10-digits"), ('VF-5',)),
+    Mutant('identity-path-any',
+           "a certificate identity's path may hold any printable character",
+           'ztip/v2/certificates.py',
+           '/[A-Za-z0-9\\-._~/@:+=]+")',
+           '/[!-~]+")',
+           _both("certificate-identity-query") + _both("certificate-identity-percent"), ('VF-8',)),
+    Mutant('identity-host-any',
+           "a certificate identity's host may hold any printable character but a slash",
+           'ztip/v2/certificates.py',
+           'r"https://[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*/',
+           'r"https://[!-.0-~]+/',
+           _both("certificate-identity-host-underscore") + _both("certificate-identity-host-port"), ('VF-8',)),
+    Mutant('key-name-plus-allowed',
+           "a checkpoint signature line's key name may hold a plus sign",
+           'ztip/v2/receipt.py',
+           ' and c != "+" for c in name)',
+           ' for c in name)',
+           _both("bundle-checkpoint-signed-key-name-plus"), ('RF-15',)),
+    Mutant('origin-any-character',
+           'a checkpoint origin may hold any character',
+           'ztip/v2/receipt.py',
+           '_NOTE_ORIGIN = re.compile(r"[ -~]* - [0-9]+")',
+           '_NOTE_ORIGIN = re.compile(r"[^\\n]* - [0-9]+")',
+           _both("bundle-checkpoint-signed-origin-non-ascii") + _both("bundle-checkpoint-signed-origin-tab"), ('RF-15',)),
+    Mutant('tree-size-any-digits',
+           'a checkpoint tree size may be any digits',
+           'ztip/v2/receipt.py',
+           '    if not _WHOLE_NUMBER.fullmatch(size) or not size.isascii():',
+           '    if not size.isdigit():',
+           _both("bundle-checkpoint-signed-size-leading-zero") + _both("bundle-checkpoint-signed-size-full-width"), ('RF-15',)),
+    Mutant('root-hash-any-length',
+           'a checkpoint root hash may be base64 of any length',
+           'ztip/v2/receipt.py',
+           '    if found is None or len(found) != 32:',
+           '    if found is None:',
+           _both("bundle-checkpoint-signed-root-hash-31") + _both("bundle-checkpoint-signed-root-hash-33"), ('RF-15',)),
+    Mutant('empty-line-unchecked',
+           'the empty line of a checkpoint is not checked',
+           'ztip/v2/receipt.py',
+           '    if empty != "":',
+           '    if False:',
+           _both("bundle-checkpoint-signed-empty-line-text"), ('RF-15',)),
+    Mutant('note-signature-short',
+           'a checkpoint signature line holding a key hint and no signature is read',
+           'ztip/v2/receipt.py',
+           '    if found is None or len(found) <= 4:',
+           '    if found is None:',
+           _both("bundle-checkpoint-signed-signature-hint-only"), ('RF-15',)),
+    Mutant('pem-line-length-free',
+           'a PEM certificate in a log entry body may have lines of any length',
+           'ztip/v2/receipt.py',
+           '    if any(len(line) != 64 for line in lines[:-1]) \\\n            or not all(',
+           '    if not all(',
+           _both("bundle-body-verifier-48-character-lines"), ('RF-14',)),
+    Mutant('route-codes-one',
+           'a route the contract does not list gives one code when the route check also fails',
+           'ztip/v2/rules.py',
+           '            codes.append(C.ROUTE_NOT_ALLOWED)',
+           '            codes = codes or [C.ROUTE_NOT_ALLOWED]',
+           _both("route-named-github-plane-witnessed-only"), ('R30',)),
+    Mutant('route-added-tightens',
+           'adding a signing route counts as tightening',
+           'ztip/v2/model.py',
+           '        if older.allowed_routes - current.allowed_routes:',
+           '        if older.allowed_routes ^ current.allowed_routes:',
+           _both("route-added-not-tightened"), ('R11',)),
+    Mutant('route-removed-free',
+           'removing a signing route is not counted as tightening',
+           'ztip/v2/model.py',
+           '        if older.allowed_routes - current.allowed_routes:',
+           '        if False:',
+           _both("route-removed-tightened"), ('R11',)),
+    Mutant('root-not-pinned-used',
+           'a trusted root that is not the pinned one is used',
+           'ztip/v2/certificates.py',
+           '        problem = pin_problem(trusted_root, test_instance=test_instance)',
+           '        problem = None',
+           _both("trust-root-not-pinned-other-instance") + _both("trust-root-not-pinned-beside"), ('VF-9',)),
+    Mutant('pin-stage-5',
+           'a trusted root that is not pinned is refused at stage 5, not stage 2',
+           'ztip/v2/certificates.py',
+           '            return BundleCheck("refused", problem, stage=2)',
+           '            return BundleCheck("refused", problem)',
+           _both("trust-root-not-pinned-other-instance"), ('VF-9',)),
+    Mutant('test-instance-always',
+           'the test-only pinned list is used without the test-instance switch',
+           'ztip/v2/certificates.py',
+           '([pinned["testOnly"]] if test_instance else [])',
+           '([pinned["testOnly"]] if True else [])',
+           _both("trust-root-test-instance-off"), ('VF-9',)),
+    Mutant('window-widening-read',
+           'a trusted root entry may start before its pinned window',
+           'ztip/v2/certificates.py',
+           '    if start is None or start < low:',
+           '    if start is None:',
+           _both("trust-root-widened-authority") + _both("trust-root-widened-log-key") + _both("trust-root-widened-ct-log"), ('VF-9',)),
+    Mutant('root-years-any',
+           'a trusted root time may name a time before the Unix epoch',
+           'ztip/v2/certificates.py',
+           '    if int(found.group(1)) < 1970:',
+           '    if False:',
+           _both("trust-root-year-0001") + _both("trust-root-year-1969"), ('VF-5',)),
+    Mutant('leaf-any-key',
+           'a leaf certificate may hold a key other than ECDSA P-256',
+           'ztip/v2/certificates.py',
+           '            return "the leaf certificate\'s key is not an ECDSA P-256 key (VF-10)"',
+           '            pass',
+           _both("certificate-profile-ed25519"), ('VF-10',)),
+    Mutant('leaf-key-usage-free',
+           "a leaf certificate's key usage is not checked",
+           'ztip/v2/certificates.py',
+           '            return "the leaf certificate\'s key usage is not digital signature alone (VF-10)"',
+           '            pass',
+           _both("certificate-profile-key-usage-more"), ('VF-10',)),
+    Mutant('leaf-any-purposes',
+           'a leaf certificate may name purposes beside code signing',
+           'ztip/v2/certificates.py',
+           'list(purposes.value) != [ExtendedKeyUsageOID.CODE_SIGNING]',
+           'ExtendedKeyUsageOID.CODE_SIGNING not in list(purposes.value)',
+           _both("certificate-profile-any-purpose-beside"), ('VF-10',)),
+    Mutant('github-log-form-read',
+           'a bundle of the log form under the github route is left not checked',
+           'ztip/v2/certificates.py',
+           '    if route == ROUTE_GITHUB and log_form:',
+           '    if False:',
+           _both("bundle-route-form-public-good-named-github"), ('RF-13',)),
+    Mutant('plane-witnessed-bundle-read',
+           'a bundle under the plane-witnessed route is verified as public-good',
+           'ztip/v2/certificates.py',
+           '    if route != ROUTE_PUBLIC_GOOD:\n        return BundleCheck("refused", "the completion names no certificate',
+           '    if route != ROUTE_PUBLIC_GOOD:\n        route = ROUTE_PUBLIC_GOOD\n    if False:\n        return BundleCheck("refused", "the completion names no certificate',
+           _both("bundle-route-form-public-good-named-plane-witnessed"), ('RF-13',)),
+    Mutant('no-level2-triggers-none',
+           'a contract without a level2 block allows no trigger',
+           'ztip/v2/rules.py',
+           'else LEVEL2_TRIGGERS',
+           'else frozenset()',
+           _both("route-no-level2-public-good"), ('R28',)),
+    Mutant('key-file-ascii-space-any',
+           'a key file may carry any ASCII white space around its key',
+           'ztip/v2/signatures.py',
+           '    text = data.strip(b" \\t\\r\\n")',
+           '    text = data.strip()',
+           _both("key-file-vertical-tab-after") + _both("key-file-form-feed-before"), ('VF-7',)),
+    Mutant('key-file-unicode-space',
+           'a key file may carry Unicode white space around its key',
+           'ztip/v2/signatures.py',
+           '    text = data.strip(b" \\t\\r\\n")',
+           '    text = data.decode("utf-8", "surrogateescape").strip().encode("utf-8", "surrogateescape")',
+           _both("key-file-no-break-space-after") + _both("key-file-next-line-after"), ('VF-7',)),
+    Mutant('key-file-cr-alone-read',
+           'a key file whose lines end in CR alone is read',
+           'ztip/v2/signatures.py',
+           '    if re.search(rb"\\r(?!\\n)", data):',
+           '    if False:',
+           _both("key-file-cr-line-ends"), ('VF-7',)),
+    Mutant('checkpoint-size-unchecked',
+           "a checkpoint whose tree size differs from its proof's is read",
+           'ztip/v2/receipt.py',
+           '    if int(size) != int(proof["treeSize"]):',
+           '    if False:',
+           _both("bundle-checkpoint-signed-size-other"), ('RF-15',)),
 )
 
 #: One breakage for each other identifier marked "shown by vectors".
@@ -819,6 +1035,42 @@ RETIRED = (
      "is a stage 7 rule, not run after a stage 4 fault"),
     ("rule-R17-off", "an identifier R17 refuses fails its statement's or contract's schema "
      "too, and R17 judges only texts that match their schema"),
+    ('leaf-names-not-critical-read',
+     'the Sigstore library the reference hands the bundle to refuses the same bundle '
+     'itself, with the same code at the same stage, so no receipt tells the broken '
+     'reference from the unbroken one; the vectors '
+     'settled-certificate-profile-names-not-critical-* still hold every implementation '
+     'to VF-10'),
+    ('leaf-authority-read',
+     'the Sigstore library the reference hands the bundle to refuses the same bundle '
+     'itself, with the same code at the same stage, so no receipt tells the broken '
+     'reference from the unbroken one; the vectors '
+     'settled-certificate-profile-authority-* still hold every implementation to VF-10'),
+    ('leaf-name-constraints-read',
+     'the Sigstore library the reference hands the bundle to refuses the same bundle '
+     'itself, with the same code at the same stage, so no receipt tells the broken '
+     'reference from the unbroken one; the vectors '
+     'settled-certificate-profile-name-constraints-* still hold every implementation '
+     'to VF-10'),
+    ('leaf-unknown-critical-read',
+     'the Sigstore library the reference hands the bundle to refuses the same bundle '
+     'itself, with the same code at the same stage, so no receipt tells the broken '
+     'reference from the unbroken one; the vectors '
+     'settled-certificate-profile-unknown-critical-* still hold every implementation '
+     'to VF-10'),
+    ('integrated-time-unchecked',
+     'the Sigstore library the reference hands the bundle to refuses the same bundle '
+     'itself, with the same code at the same stage, so no receipt tells the broken '
+     'reference from the unbroken one; the vectors '
+     'settled-certificate-profile-expired-before-entry-* and '
+     'settled-certificate-profile-expires-at-entry-read-* still hold every '
+     'implementation to VF-10'),
+    ('public-good-timestamp-form-read',
+     'the Sigstore library the reference hands the bundle to refuses the same bundle '
+     'itself, with the same code at the same stage, so no receipt tells the broken '
+     'reference from the unbroken one; the vectors '
+     'settled-bundle-route-form-github-named-public-good-* still hold every '
+     'implementation to RF-13'),
 )
 
 #: Rules that are switched off one at a time, each with its proof vectors: every
@@ -1087,7 +1339,9 @@ def check(scratch: Path, mutants=MUTANTS, jobs: int = 1) -> list:
         results = run_against(prepare(Path(folder), None), proofs(mutants))
         bad = [r.vector for r in results if not r.passed]
         if bad or not results:
-            problems.append("the unbroken copy does not pass: " + ", ".join(bad or ["nothing ran"]))
+            # Nothing a mutant shows is worth anything then: the mutants are not run.
+            return ["the unbroken copy does not pass, so no mutant was run: "
+                    + ", ".join(bad or ["nothing ran"])]
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         found = list(pool.map(lambda m: _one(scratch, m), mutants))
     problems.extend(p for p in found if p)
@@ -1113,10 +1367,14 @@ def main(argv: list) -> int:
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=1,
                         help="mutants run at once (1 or 2)")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--uncontained", action="store_true",
+                        help="run the runner where it cannot hide the user's service manager "
+                             "(see the runner's own --uncontained)")
     parser.add_argument("--discover", action="store_true",
                         help="print, for each chosen mutant, the vectors naming its "
                              "identifiers that the runner fails on")
     args = parser.parse_args(argv)
+    conformance.UNCONTAINED = args.uncontained
     names = {m.name for m in MUTANTS}
     unknown = [n for n in args.only if n not in names]
     if unknown:
@@ -1143,6 +1401,8 @@ def main(argv: list) -> int:
         print(line)
     for name, what, why in OPEN:
         print(f"{name} is open: no vector shows it yet ({why})")
+    if any(p.startswith("the unbroken copy") for p in problems):
+        return 1
     survivors = sum(1 for p in problems if " survives" in p)
     print(f"{len(chosen) - survivors} of {len(chosen)} mutants killed; {len(OPEN)} open")
     return 1 if problems or OPEN else 0

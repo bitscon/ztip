@@ -527,12 +527,14 @@ def test_the_library_must_have_verified_the_payload_the_rules_read():
     payload = base64.b64decode(line.bundle["dsseEnvelope"]["payload"])
     from ztip.v2 import certificates
     good = certificates.verify_bundle(line.bundle, route="public-good", trusted_root=root,
+                                      test_instance=True,
                                       payload_type="application/vnd.in-toto+json",
                                       payload=payload)
     assert good.status == "verified", good
     for payload_type, other in (("application/vnd.in-toto+json", payload + b" "),
                                 ("application/json", payload)):
         check = certificates.verify_bundle(line.bundle, route="public-good", trusted_root=root,
+                                           test_instance=True,
                                            payload_type=payload_type, payload=other)
         # A payload other than the bundle's is refused by the verifier's own check that
         # the log entry is about this envelope (VF-4); a payload type other than the

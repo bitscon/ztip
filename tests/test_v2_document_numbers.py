@@ -56,6 +56,17 @@ CHANGES = [
      "| `MAX_CONTRACT_BYTES` | 2 097 152 |"),
     ("docs/v2/conformance.md", "60 seconds by default", "90 seconds by default"),
     ("CONFORMANCE.md", "exits 0, 1, 3 or 4 for", "exits 0, 1, 3 or 6 for"),
+    # Counts written as words after a range or "all", and code points and byte values.
+    ("docs/v2/contract-terms-v1.md", "one to three of `plane-witnessed`",
+     "one to four of `plane-witnessed`"),
+    ("docs/v2/contract-terms-v1.md", "one to three of `plane-witnessed`",
+     "one or two of `plane-witnessed`"),
+    ("docs/v2/contract-terms-v1.md", "**Signing routes.** All three routes",
+     "**Signing routes.** All four routes"),
+    ("docs/v2/receipt-file.md", "(`U+2014`, the UTF-8", "(`U+2015`, the UTF-8"),
+    ("docs/v2/receipt-file.md", "bytes `0xE2 0x80", "bytes `0xE3 0x80"),
+    ("docs/v2/receipt-file.md", "(`0x20` to `0x7E`: a letter", "(`0x20` to `0x7F`: a letter"),
+    ("docs/v2/verifier.md", "(tag `0x0C`, the", "(tag `0x0D`, the"),
 ]
 
 

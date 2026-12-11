@@ -78,7 +78,7 @@
         },
         "runnerEnvironment": {"const": "github-hosted"},
         "allowedSigningRoutes": {
-          "description": "The signing routes the licensee accepts for this repository; absent means plane-witnessed only.",
+          "description": "The signing routes the licensee accepts for this repository; absent means all three, and the licensee narrows it by listing fewer.",
           "type": "array",
           "minItems": 1,
           "maxItems": 3,

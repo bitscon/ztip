@@ -373,12 +373,16 @@ def certificate_bundle(case: dict, payload: bytes, *, lenient: bool = False) -> 
     except ValueError:
         issued = parse_time(LEVEL1_NOW)
     serial = _SERIALS[route] + (0 if len(case["tree"]) == 40 else 1)
-    return MockInstance(route).sign(payload, identity=certificate["identity"], claims=claims,
-                                    signed_at=issued + dt.timedelta(seconds=5), serial=serial)
+    # A case may name another stand-in instance (``mock_label``) and change the leaf's
+    # profile (``leaf``, see MockInstance._leaf).
+    return MockInstance(route, label=case.get("mock_label")).sign(
+        payload, identity=certificate["identity"], claims=claims,
+        signed_at=issued + dt.timedelta(seconds=5), serial=serial, leaf=case.get("leaf"))
 
 
-def trusted_root(route: str = "public-good") -> bytes:
-    return (json.dumps(MockInstance(route).trusted_root(), indent=2) + "\n").encode()
+def trusted_root(route: str = "public-good", label: str | None = None) -> bytes:
+    return (json.dumps(MockInstance(route, label=label).trusted_root(), indent=2)
+            + "\n").encode()
 
 
 def revocation_list(*, issued_on: str = REVOCATIONS_ISSUED_ON, revoked: tuple = (),

@@ -25,13 +25,14 @@ Install it from the public package index pinned by hash, never from the party be
 |---|---|---|
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
 | `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 2), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
-| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space; a second PEM block, the same block twice, or any text after the END line is bad input (exit 2). [VF-7] Vectors `settled-key-file-*`. |
+| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 2). [VF-7] Vectors `settled-key-file-*`. |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). An id that is given is compared at every level. Vectors `settled-level-1-no-repository-id-*` (whose `limits` line the conformance runner checks), `settled-level-1-wrong-repository-id-*` and `settled-level-2-no-repository-id-*`. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
 | `--commit HEX` | no | Level 2: a commit you hold whose tree is the tree being judged. Optional: the acceptance records the certificate's commit ([acceptance rules](acceptance-rules.md#the-commit-at-level-2-and-pull-requests)). |
 | `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. The acceptance key given as the witness key is bad input (exit 2). |
-| `--sigstore-root FILE` | on the `public-good` route | Sigstore's public-good trusted root (`trusted_root.json`), fetched on an online machine and carried in. It is held to the [trusted root profile](#the-sigstore-trusted-root) (VF-5): a file in any other form is bad input (exit 2). |
+| `--sigstore-root FILE` | on the `public-good` route | Sigstore's public-good trusted root (`trusted_root.json`), fetched on an online machine and carried in. It is held to the [trusted root profile](#the-sigstore-trusted-root) (VF-5): a file in any other form is bad input (exit 2). Its entries are only compared with the [pinned trusted root](#the-pinned-trusted-root) (VF-9), never trusted on their own: a file naming any other authority or log key, or widening a window, verifies nothing (`ENVELOPE_INVALID`, stage 2). |
+| `--sigstore-test-instance` | for the vectors only | Also pin the test-only stand-in instance the vectors are signed by (VF-9). Never for a real receipt: the stand-in's private keys are published with the vectors. |
 | `--revocations FILE` | no | The plane's signed revocation list ([revocations](revocations-v1.md)). Without it, revocation is not checked and the verdict is at best `PARTIAL`. |
 | `--revocation-max-age DAYS` | no | The oldest revocation list that counts, in whole days at the verifier's clock (0 to 36500; default 7). An older list gives "revocation not checked: list is N days old" and `PARTIAL`. |
 | `--check-output ID=FILE` | no, repeatable | A kept check output to compare with its digest (R25). |
@@ -58,6 +59,9 @@ flags and their values (a `--plane-id`, a key id, a repository id or a tree that
 its form), the paths, and the anchor files (the plane's and the witness's key files, the
 Sigstore trusted root), including an anchor file over its cap, holding a small-order key, or
 not in its form (VF-5, VF-7).
+A trusted root in its form that names an authority or log key not pinned, or widens a pinned
+window, is not bad input: what it would anchor is the receipt's signature, and the completion
+is refused at stage 2 (VF-9).
 REFUSED (exit 1) is anything about the receipt, the contract, the revocation list, the check
 outputs or the other receipts, their sizes included: an over-cap receipt or other receipt is
 `RECEIPT_TOO_LARGE`, an over-cap contract is refused by R0, an over-cap revocation list by
@@ -167,8 +171,8 @@ library accepts the key, so a verifier refuses it and an issuer never enrolls on
 |---|---|---|
 | Gate key (early warning, level 1) | Every signature under the plane's acceptance key and the enrolled gate key; the enrollment's window and the gate key's revocation at `timeVerified`; every other rule | Whether the plane is honest (it is a trust root by construction below level 2); at early warning, that anyone but the developer's account signed |
 | `plane-witnessed` | The witness key's signatures on the completion and the witness line, the plane's on the acceptance; the witness key's revocation; the witnessed claims by R7 and R26 to R31 | The build's identity independently of the plane: the plane checked the build's token, and the receipt carries the plane's word for it |
-| `public-good` | The bundle's profile, the log entry's body against the envelope, the certificate's identity form and the validity windows of the trusted root, by the verifier itself (RF-13 to RF-15, VF-4 to VF-6, VF-8); certificate chain, signed certificate timestamp, log entry (inclusion proof, checkpoint and promise) and signature, by the Sigstore library (`ztip[sigstore]`); then ZTIP's own payload type, statement, subject and certificate rules on the same certificate | Revocations in the trust root since the snapshot the verifier was given. Without the library or the trust root the signature is not checked and the verdict is `INCOMPLETE` |
-| `github` | The bundle's profile and the certificate's identity form, by the verifier itself (RF-13, VF-8); the certificate's claims are read and judged by the rules, and printed as "claims read, certificate NOT verified", never as `ok` or "signed"; nothing else about the bundle is verified | The certificate chain and the signed timestamp: GitHub's own instance writes timestamp-only bundles, which the Python Sigstore library cannot verify, and this package does not verify certificates or timestamps itself. The verdict is `INCOMPLETE` ("not checked: needs the timestamp-capable helper") until that helper exists |
+| `public-good` | The bundle's profile, the log entry's body against the envelope, the certificate's identity form and the trusted root against the pinned one and its validity windows, and the leaf certificate's profile, by the verifier itself (RF-13 to RF-15, VF-4 to VF-6, VF-8 to VF-10); certificate chain, signed certificate timestamp, log entry (inclusion proof, checkpoint and promise) and signature, by the Sigstore library (`ztip[sigstore]`); then ZTIP's own payload type, statement, subject and certificate rules on the same certificate | Revocations in the trust root since the snapshot the verifier was given. Without the library or the trust root the signature is not checked and the verdict is `INCOMPLETE` |
+| `github` | The bundle's profile and form, the certificate's identity form and its profile, by the verifier itself (RF-13, VF-8, VF-10); the certificate's claims are read and judged by the rules, and printed as "claims read, certificate NOT verified", never as `ok` or "signed"; nothing else about the bundle is verified | The certificate chain and the signed timestamp: GitHub's own instance writes timestamp-only bundles, which the Python Sigstore library cannot verify, and this package does not verify certificates or timestamps itself. The verdict is `INCOMPLETE` ("not checked: needs the timestamp-capable helper") until that helper exists |
 
 On every route the verdict also never shows whether the checks test anything useful,
 failed receipts never submitted to the plane, or merges that bypassed the plane's check.
@@ -220,6 +224,22 @@ character before its scheme are each refused so, on both routes, before any clai
 and rules R7 and R26 to R30 give no code for it. So two verifiers whose certificate libraries
 read names differently give the same code. Vectors `settled-certificate-identity-*`.
 
+A verifier MUST also hold the leaf certificate on the `github` and `public-good` routes, itself
+and before the Sigstore library reads it, to the profile of a code-signing certificate from a
+Sigstore certificate authority, and refuse with `SIGNATURE_INVALID` (R2), at stage 5, a leaf
+that departs from it: its public key is an ECDSA key on the curve P-256, so the envelope's
+signature is ECDSA P-256 with SHA-256; it has a key usage extension with the digital signature
+bit and no other; an extended key usage extension holding exactly one purpose, code signing
+(`1.3.6.1.5.5.7.3.3`); its subject alternative name extension marked critical; no basic
+constraints extension, or one whose `CA` is false; no name constraints extension; and no
+critical extension other than key usage, extended key usage, basic constraints and subject
+alternative name; and, on the `public-good` route, a log entry whose `integratedTime` lies
+within the leaf's validity, `notBefore` and `notAfter` included. [VF-10] So a leaf on P-384 or RSA,
+without its code-signing purpose or with `anyExtendedKeyUsage` beside it, a leaf that is a
+certificate authority or carries name constraints, or whose names are not marked critical, is
+refused the same way by two verifiers whose libraries read leaves differently. Vectors
+`settled-certificate-profile-*`.
+
 The library is handed the bundle only after the verifier's own checks: the bundle is in its
 profile (RF-2, RF-13 to RF-15), and the signature entry's `keyid` is removed (RF-7). The
 verifier also checks itself that the log entry is about this envelope, because one Sigstore
@@ -248,12 +268,13 @@ optional, of the type named, and no others:
 | a log's `logId` | `keyId` (base64 of exactly the SHA-256 of the bytes `rawBytes` decodes to) |
 | each item of `certificateAuthorities` and of `timestampAuthorities` (an authority) | `subject` (an object), `uri` (a string), `certChain` (an object), `validFor` (an object) |
 | an authority's `subject` | `organization` and `commonName` (strings) |
-| an authority's `certChain` | `certificates` (a list of at least one object) |
+| an authority's `certChain` | `certificates` (a list of at least one object: the authority's chain from the certificate that issues leaves up to its root, in that order, and nothing else) |
 | each item of `certificates` | `rawBytes` (base64 of one DER X.509 certificate) |
 | `validFor` | `start` (a time) and `end` (optional: a time no earlier than `start`) |
 
 Every base64 value is in RF-2's one form; every string is printable ASCII (`0x20` to `0x7E`);
-a time is RFC 3339 in UTC: `YYYY-MM-DDTHH:MM:SS`, an optional fraction of 1 to 9 digits, `Z`.
+a time is RFC 3339 in UTC: `YYYY-MM-DDTHH:MM:SS`, an optional fraction of 1 to 9 digits, `Z`,
+in the years 1970 to 9999.
 Two logs of one list with the same `keyId` are refused. A verifier MUST treat a file in any other form as bad input
 (exit 2), never as a refusal: it is what the auditor supplied. [VF-5] Vectors `settled-trust-root-*`.
 
@@ -265,9 +286,62 @@ and MUST hand the Sigstore library only those. [VF-6] When no certificate author
 transparency log or no transparency log is left, or the library cannot verify the bundle under
 the ones left, the completion is refused with `SIGNATURE_INVALID` (R2): a retired authority or
 key is never trusted, whatever the library would do with it. Vectors
-`settled-trust-root-retired-*`.
+`settled-trust-root-retired-*` and `settled-trust-root-window-*` (each edge of each kind of
+entry: a window starting at, one second before and one second after the certificate's
+`notBefore`, and ending at, one second before and one second after the entry's
+`integratedTime`).
+
+## The pinned trusted root
+
+A verifier trusts no certificate authority and no log key because a trusted root file names
+it. The ones it may use are pinned in this document and shipped with the verifier as data
+([`pinned-trust-roots.json`](pinned-trust-roots.json), beside this document): each
+certificate authority and timestamp authority by the SHA-256 of each certificate of its chain,
+in order, and each transparency log and certificate transparency log by the SHA-256 of its
+public key's DER, each with its validity window. The `--sigstore-root` file is only ever
+compared with this set. It passes only when every entry of each of its four lists is a pinned
+entry of the same list: the same certificates in the same order, or the same key, with a `validFor` that
+lies inside the pinned one (its `start` no earlier than the pinned `start`, and, when the
+pinned window has an `end`, an `end` no later than it). A file may narrow a window (which is
+how a retirement reaches the verifier before this list changes) or leave an entry out; it may
+never add an entry or widen a window. On the `public-good` route a verifier MUST make this
+comparison itself before any library reads the file, and MUST refuse a completion whose bundle
+would be verified under a file holding any other entry with `ENVELOPE_INVALID` (R1), at stage
+2; only then does VF-6 choose, from the file's entries, those the library is handed. [VF-9] So
+a root naming a second authority or log key, beside the pinned ones or alone, verifies nothing,
+whoever supplied it. Vectors `settled-trust-root-not-pinned-*` and
+`settled-trust-root-widened-*`.
+
+The vectors are signed by a stand-in instance whose private keys are published with them
+(`scripts/v2_mock_sigstore.py`). It is pinned on a separate test-only list, which a verifier
+adds to the pinned set only when given `--sigstore-test-instance`, never by default; the
+public-good vectors pass that flag, and `settled-trust-root-test-instance-off-*` is the same
+passing receipt without it.
+
+The public-good list is Sigstore's public-good trusted root as the Sigstore library
+`sigstore` 4.x carries it, less the one entry this verifier cannot read (below).
+
+| List | Entry | SHA-256 of the DER, in chain order | `validFor` |
+|---|---|---|---|
+| public-good | `certificateAuthorities` (certificate authority) | `03a38ffb1f450100c2596d1d10b900ac4d504058006dda58199576bbeb9c73d0` | 2021-03-07T03:20:29Z to 2022-12-31T23:59:59.999Z |
+| public-good | `certificateAuthorities` (certificate authority) | `15d795348226b4649f750f5802592c393bee7cc53c3b86982175b7ad087efe47`<br>`3ba7b6cc4e95469d4d334b49cb257ad8537076fa84b0ca87ff4ecfe6a54680c1` | 2022-04-13T20:06:15Z to no end |
+| public-good | `timestampAuthorities` (timestamp authority) | `85f927bc07ab62cac3b44356c10efc81b2c6883fda7ab9e6d870d9d13acd05b7`<br>`2aca8fea5d3ce48b01cc77076293c280e6c23ffe44034757ee7833ca9f45d633` | 2025-07-04T00:00:00Z to no end |
+| public-good | `tlogs` (transparency log key) | `c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d` | 2021-01-12T11:53:27Z to no end |
+| public-good | `ctlogs` (certificate transparency log key) | `086092f02852ff6845d1d16b27849c456718ac163dc338d26de6bc2206366f72` | 2021-03-14T00:00:00Z to 2022-10-31T23:59:59.999Z |
+| public-good | `ctlogs` (certificate transparency log key) | `dd3d306ac6c7113263191e1c99673702a24a5eb8de3cadff878a72802f29ee8e` | 2022-10-20T00:00:00Z to no end |
+| test-only | `certificateAuthorities` (certificate authority) | `7c6914b2f6e7f0a1c5352104a86d7140439256079587dc1e28082f10ab801314` | 2026-01-01T00:00:00Z to no end |
+| test-only | `tlogs` (transparency log key) | `843f8b9c29d6f68906ceeeedd930b5f63bd942e27d7557e37a65c202da829af0` | 2026-01-01T00:00:00Z to no end |
+| test-only | `ctlogs` (certificate transparency log key) | `1cb737746767c054c293d6d7b98b942d3a77ab910df8774c5ef213a47d1197b8` | 2026-01-01T00:00:00Z to no end |
+
+When Sigstore adds or rotates an authority or a key, this list changes in a new version of
+this document and of the verifier; until then a receipt signed under the new one is refused.
 
 ## Known limits
+
+- Sigstore's public-good trusted root also lists a transparency log key of type
+  `PKIX_ED25519` (a log of the newer Rekor version, whose entries are not `dsse` 0.0.1). The
+  trusted root form refuses it (VF-5), so the public-good file as Sigstore publishes it is
+  bad input until that entry is removed from it; it is not pinned (VF-9).
 
 - The public-good vectors have so far been verified by one Sigstore library only (the
   Python package `sigstore>=4.6,<5`), and only against the in-process stand-in's trusted

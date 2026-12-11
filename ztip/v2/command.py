@@ -5,7 +5,7 @@
         --repository NAME --repository-uri URI [--repository-id ID] \\
         [--contract FILE ...] [--tree HEX] [--commit HEX] \\
         [--witness-key FILE --witness-key-id SHA256:<hex>] \\
-        [--sigstore-root FILE] [--revocations FILE] [--revocation-max-age DAYS] \\
+        [--sigstore-root FILE] [--sigstore-test-instance] [--revocations FILE] [--revocation-max-age DAYS] \\
         [--check-output ID=FILE ...] [--other-receipt FILE ...] \\
         [--now TIME] [--partial] [--json] [--debug]
 
@@ -192,7 +192,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the witness key's id, written down apart from the plane", **once)
     p.add_argument("--sigstore-root", metavar="FILE",
                    help="the public-good Sigstore trusted root (trusted_root.json), fetched on "
-                        "an online machine and carried in", **once)
+                        "an online machine and carried in; only compared with the pinned "
+                        "one, never trusted on its own", **once)
+    p.add_argument("--sigstore-test-instance", action=OnceSwitch,
+                   help="for the vectors only: also pin the test-only stand-in instance whose "
+                        "private keys are published; never for a real receipt")
     p.add_argument("--revocations", metavar="FILE",
                    help="the plane's signed revocation list; without it the verdict is at "
                         "best PARTIAL", **once)
@@ -295,7 +299,8 @@ def gather(args: argparse.Namespace) -> dict:
                            f"form the verifier reads (VF-5): {problem}")
     try:
         anchors = TrustAnchors(plane_key=plane_key, witness_key=witness_key,
-                               sigstore_roots=roots)
+                               sigstore_roots=roots,
+                               sigstore_test_instance=bool(args.sigstore_test_instance))
     except ValueError as exc:
         raise BadInput(str(exc)) from exc
     for flag, value, pattern in (("--tree", args.tree, _HEX_OBJECT),

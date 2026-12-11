@@ -83,6 +83,7 @@ class Files:
             "--witness-key": self.witness_key,
             "--witness-key-id": S.key_id(S.WITNESS),
             "--sigstore-root": self.root,
+            "--sigstore-test-instance": True,
             "--revocations": self.revocations,
             "--now": self.case["now"],
         }

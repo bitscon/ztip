@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """TEST ONLY: judge every case of the single-field sweep with two verifiers.
 
-    python scripts/v2-differential.py --checker PATH [--route level-1] [--pairs N] [--json]
+    python scripts/v2-differential.py --checker PATH [--route level-1] [--pairs N] [--rows]
+                                      [--json]
 
 Each case of ``scripts/v2_sweep.py`` (one change to one statement of a passing
 receipt, re-linked and re-signed, one line left out, or on the public-good route one
@@ -70,11 +71,17 @@ def other(checker: list[str], argv: list[str]) -> tuple:
 
 
 def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
-          pairs: int = 0) -> dict:
-    """Every case of ``routes``, and ``pairs`` cases of two faults for each route:
-    ``{"cases": n, "differences": [...]}``."""
-    vectors = {v["id"]: v for v in load_manifest(VECTORS)}
+          pairs: int = 0, rows: bool = False) -> dict:
+    """Every case of ``routes``, ``pairs`` cases of two faults for each route and, with
+    ``rows``, every row vector (``v2_sweep.ROW_VECTORS``: pinned root, leaf, checkpoint, key
+    file, route) with its own
+    arguments: ``{"cases": n, "differences": [...]}``."""
+    manifest = load_manifest(VECTORS)
+    vectors = {v["id"]: v for v in manifest}
     planned = []
+    if rows:
+        for vector in W.vector_rows(manifest):
+            planned.append((f"vector/{vector['id']}", text_args(vector, VECTORS) + ["--json"]))
     for route in routes:
         vector = vectors[W.ROUTES[route]]
         found = list(W.cases(route)) + (list(W.pairs(route, pairs)) if pairs else [])
@@ -112,12 +119,16 @@ def main(argv: list[str]) -> int:
                         help="cases of two faults at once for each route (default 0)")
     parser.add_argument("--jobs", type=int, default=2,
                         help="processes of the other verifier at once (default 2)")
+    parser.add_argument("--rows", action="store_true",
+                        help="also every row vector (v2_sweep.ROW_VECTORS), with its own "
+                             "arguments")
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     args = parser.parse_args(argv)
     routes = args.route or list(W.ROUTES)
     work = Path(tempfile.mkdtemp(prefix="ztip-differential-"))
     try:
-        result = sweep([args.checker], routes, work, jobs=args.jobs, pairs=args.pairs)
+        result = sweep([args.checker], routes, work, jobs=args.jobs, pairs=args.pairs,
+                       rows=args.rows)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if args.json:

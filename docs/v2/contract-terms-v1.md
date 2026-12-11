@@ -38,13 +38,13 @@ one the acceptance's `currentContract` names) when they differ (R11, R12).
 | `requireEnforcement` | no | `false` | When true, R21 refuses a completion without continuous runtime-enforcement evidence, which only a gate can write: a contract that sets it is unsatisfiable at level 2 for now, since a level-2 completion comes from the build server, not a gate, and R21 refuses any enforcement block from an issuer that is not a gate ([acceptance rules](acceptance-rules.md#runtime-enforcement-and-level-2)). Switching it on tightens the contract (R11). |
 | `minIssuerProfile` | no | 1 | The lowest `issuer.profile` accepted (R20). |
 | `nonceLifetimeMinutes` | no | 60 | How long a nonce stays valid, up to 1440 (24 hours) for long check runs (R18). |
-| `level2` | for level 2 | no level-2 completion is allowed | Which signing identities a level-2 completion may have ([below](#level-2)). |
+| `level2` | for level 2 | no level-2 completion is allowed | Which signing identities a level-2 completion may have ([below](#level-2)). Without the block R26 allows no signer, and R28 and R30 read its members' defaults. |
 | `level2.signers` | yes, in the block | | The signing workflows the operator approved, 1 to 8 (R26). |
 | `level2.signers[].uri` | yes, in the block | | The workflow's identity exactly as the certificate's Build Signer URI gives it: `https://github.com/<workflow repository>/<path>@<ref>`. |
 | `level2.signers[].digests` | yes, in the block | | The commit ids of that workflow the operator approved, 1 to 64 (`MAX_SIGNER_DIGESTS`). R26 refuses a certificate whose Build Signer Digest is not one of them. |
 | `level2.triggers` | no | all four | The events a level-2 run may be triggered by: any of `pull_request`, `merge_group`, `push`, `workflow_dispatch` (R28). `pull_request_target` and `workflow_run` can never be listed. |
 | `level2.runnerEnvironment` | no | `github-hosted` | Always `github-hosted`: self-hosted runners cannot reach level 2 (R27). |
-| `level2.allowedSigningRoutes` | no | `["plane-witnessed"]` | The signing routes the licensee accepts for this repository: one to three of `plane-witnessed`, `github` and `public-good`, each at most once (R30); see below. |
+| `level2.allowedSigningRoutes` | no | all three routes | The signing routes the licensee accepts for this repository: one to three of `plane-witnessed`, `github` and `public-good`, each at most once (R30). Absent, all three are accepted; the licensee narrows it by listing fewer. See below. |
 
 Any other member is allowed in the document, but a current version that carries one counts
 as tightening every older version: a rule that does not know what a member means cannot tell
@@ -79,7 +79,9 @@ A level-2 completion is issued by the build server: a trusted reusable workflow,
 commit, on GitHub's hosted runners. The contract's `level2` block says which workflow, at
 which commits, triggered by which events, may sign for this repository, and which signing
 routes the licensee accepts. With no `level2` block, no level-2 completion is accepted for the repository
-(R26). The repository's numeric id and owner id (`repository.id`, `repository.ownerId`)
+(R26, `SIGNER_NOT_ALLOWED`). The missing block is read as a block whose optional members are
+absent: R28 allows the default triggers and R30 the default routes, so the missing block gives
+that one code and no other. The repository's numeric id and owner id (`repository.id`, `repository.ownerId`)
 are required at level 2: they survive renames, and R7 refuses a certificate that carries
 other ones.
 
@@ -93,15 +95,15 @@ contract accepts; every receipt names its route (`issuer.signingRoute` in the co
 | `public-good` | the public Sigstore instance (a Fulcio certificate and an entry in its public log) | forever: the organisation and repository names, both numeric ids, the workflow paths, the branch name, the commit id and a run link; nothing can remove a log entry |
 
 The contract lists the routes it accepts in `level2.allowedSigningRoutes`. When the member is
-absent the contract accepts `plane-witnessed` only: the route that reveals nothing publicly
-and needs nothing from GitHub's own instance. `github` and `public-good` are accepted only
-when the list names them, and a list that names `public-good` says in words that the
-repository's names and commit ids may be published forever. R30 refuses a completion whose
-route the named contract does not list (`ROUTE_NOT_ALLOWED`). A list that is empty, names a
-route twice or names any other value does not match the schema (R0). Removing a route from
-the list (or listing one where the default stood), removing an approved workflow or workflow
-commit, removing a trigger or removing the `level2` block tightens the contract (R11); adding
-a route, a workflow commit or a trigger loosens it. `level2.signingRoute`, the one-route
+absent (or the `level2` block is), the contract accepts all three routes; the licensee narrows
+that by listing the routes it accepts. A licensee who does not want the repository's names and
+commit ids published forever lists the routes without `public-good`. R30 refuses a completion
+whose route the named contract does not list (`ROUTE_NOT_ALLOWED`). A list that is empty, names
+a route twice or names any other value does not match the schema (R0). Removing a route from
+the routes accepted (so listing fewer than all three where the member was absent), removing an
+approved workflow or workflow commit, removing a trigger or removing the `level2` block
+tightens the contract (R11); adding a route (or removing the member, which accepts all three),
+a workflow commit or a trigger loosens it. `level2.signingRoute`, the one-route
 member of earlier drafts, is not read: like any member the rules do not know, a current
 version that carries it counts as tightening every older version.
 

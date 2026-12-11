@@ -227,7 +227,7 @@ def _log_entry(dsse: dict, certificate: bytes) -> dict:
         "signatures": [{"signature": dsse["signatures"][0]["sig"],
                         "verifier": _b64(_pem(certificate))}]}}
     root = _b64(_test_only("a root hash", 32))
-    note = ("TEST ONLY log\n2\n" + root + "\n\n\u2014 test-only-log "
+    note = ("TEST ONLY log - 1\n2\n" + root + "\n\n\u2014 test-only-log "
             + _b64(_test_only("a key hint and a signature")) + "\n")
     return {
         "logIndex": EXAMPLE_LOG_INDEX,

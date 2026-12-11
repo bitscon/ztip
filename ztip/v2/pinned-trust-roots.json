@@ -1,0 +1,87 @@
+{
+  "publicGood": {
+    "certificateAuthorities": [
+      {
+        "certificates": [
+          "03a38ffb1f450100c2596d1d10b900ac4d504058006dda58199576bbeb9c73d0"
+        ],
+        "validFor": {
+          "start": "2021-03-07T03:20:29Z",
+          "end": "2022-12-31T23:59:59.999Z"
+        }
+      },
+      {
+        "certificates": [
+          "15d795348226b4649f750f5802592c393bee7cc53c3b86982175b7ad087efe47",
+          "3ba7b6cc4e95469d4d334b49cb257ad8537076fa84b0ca87ff4ecfe6a54680c1"
+        ],
+        "validFor": {
+          "start": "2022-04-13T20:06:15Z"
+        }
+      }
+    ],
+    "timestampAuthorities": [
+      {
+        "certificates": [
+          "85f927bc07ab62cac3b44356c10efc81b2c6883fda7ab9e6d870d9d13acd05b7",
+          "2aca8fea5d3ce48b01cc77076293c280e6c23ffe44034757ee7833ca9f45d633"
+        ],
+        "validFor": {
+          "start": "2025-07-04T00:00:00Z"
+        }
+      }
+    ],
+    "tlogs": [
+      {
+        "publicKey": "c0d23d6ad406973f9559f3ba2d1ca01f84147d8ffc5b8445c224f98b9591801d",
+        "validFor": {
+          "start": "2021-01-12T11:53:27Z"
+        }
+      }
+    ],
+    "ctlogs": [
+      {
+        "publicKey": "086092f02852ff6845d1d16b27849c456718ac163dc338d26de6bc2206366f72",
+        "validFor": {
+          "start": "2021-03-14T00:00:00Z",
+          "end": "2022-10-31T23:59:59.999Z"
+        }
+      },
+      {
+        "publicKey": "dd3d306ac6c7113263191e1c99673702a24a5eb8de3cadff878a72802f29ee8e",
+        "validFor": {
+          "start": "2022-10-20T00:00:00Z"
+        }
+      }
+    ]
+  },
+  "testOnly": {
+    "certificateAuthorities": [
+      {
+        "certificates": [
+          "7c6914b2f6e7f0a1c5352104a86d7140439256079587dc1e28082f10ab801314"
+        ],
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      }
+    ],
+    "timestampAuthorities": [],
+    "tlogs": [
+      {
+        "publicKey": "843f8b9c29d6f68906ceeeedd930b5f63bd942e27d7557e37a65c202da829af0",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      }
+    ],
+    "ctlogs": [
+      {
+        "publicKey": "1cb737746767c054c293d6d7b98b942d3a77ab910df8774c5ef213a47d1197b8",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z"
+        }
+      }
+    ]
+  }
+}

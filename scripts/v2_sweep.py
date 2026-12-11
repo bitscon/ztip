@@ -132,6 +132,40 @@ KEYID_FAULTS = {"keyid-other": "SHA256:00", "keyid-empty": "",
                 "keyid-gate-key": S.key_id(S.GATE)}
 
 
+def _schema_enums() -> tuple[tuple[str, ...], ...]:
+    """Every list of two or more known strings the schemas of schemas/v2 give (``enum``)."""
+    found: set[tuple[str, ...]] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            values = node.get("enum")
+            if isinstance(values, list) and len(values) > 1 \
+                    and all(isinstance(v, str) for v in values):
+                found.add(tuple(values))
+            for item in node.values():
+                walk(item)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+    for path in sorted((Path(__file__).resolve().parents[1] / "schemas" / "v2").glob("*.json")):
+        walk(json.loads(path.read_text("utf-8")))
+    return tuple(sorted(found))
+
+
+#: The enumerations of the schemas: a string field holding one of these values is also set
+#: to each other known value of its enumeration (a route to each other route).
+ENUMS = _schema_enums()
+
+
+def known_values(value: Any) -> list[str]:
+    """The other known values of every enumeration that holds ``value``, in order."""
+    out: list[str] = []
+    for values in ENUMS:
+        if value in values:
+            out += [v for v in values if v != value and v not in out]
+    return out
+
+
 def _places(doc: Any, path: tuple = ()) -> Iterator[tuple[str, tuple]]:
     """("member", path) for every member of every object and every list item, ("string", path) for
     every string value, depth first in document order."""
@@ -253,6 +287,13 @@ def cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
                 if new is not _GONE and type(new) is type(old) and new == old:
                     continue
                 yield _case(base, route, kind, path, name, _value_change(kind, path, new))
+            if where == "string":
+                for other in known_values(_get(statement, path)):
+                    if kind == "completion" and path == _BUNDLE_SWITCH \
+                            and not base.get("certificate"):
+                        continue   # a bundle needs a certificate this route has none of
+                    yield _case(base, route, kind, path, f"known-{other}",
+                                _value_change(kind, path, other))
     if route == "public-good":
         yield from bundle_cases(fmt)
         yield from row_cases(fmt)
@@ -398,6 +439,20 @@ def root_cases(fmt: str = "sha1") -> Iterator[dict]:
         def apply(case: dict, data: bytes = data) -> None:
             case["_root"] = data
         yield _case(base, route, "root", (), name, apply)
+
+
+#: The vectors of the pinned trusted root, the leaf profile and identity form, the signed
+#: checkpoints, the key files and the route pairings. Each is judged by both verifiers with
+#: its own arguments.
+ROW_VECTORS = ("settled-trust-root-", "settled-certificate-profile-",
+               "settled-certificate-identity-", "settled-bundle-checkpoint-signed-",
+               "settled-bundle-body-verifier-", "settled-key-file-",
+               "settled-witness-key-file-", "settled-bundle-route-form-", "settled-route-")
+
+
+def vector_rows(manifest: list[dict]) -> list[dict]:
+    """The vectors of :data:`ROW_VECTORS`, normative or not, in manifest order."""
+    return [v for v in manifest if v["id"].startswith(ROW_VECTORS)]
 
 
 #: The completion member whose value decides whether its line is a Sigstore bundle.

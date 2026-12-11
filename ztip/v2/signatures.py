@@ -80,7 +80,10 @@ def load_public_key(data: bytes) -> bytes:
     data = bytes(data)
     if len(data) > MAX_KEY_FILE_BYTES:
         raise KeyFormatError(f"a key file is at most {MAX_KEY_FILE_BYTES} bytes")
-    text = data.strip()
+    # White space is space, tab, CR and LF only, and a line ends in LF or CR LF (VF-7).
+    if re.search(rb"\r(?!\n)", data):
+        raise KeyFormatError("a key file's lines end in LF or CR LF, never CR alone (VF-7)")
+    text = data.strip(b" \t\r\n")
     if text.startswith(b"-----BEGIN PUBLIC KEY-----"):
         if text.count(b"-----BEGIN") != 1 or not text.endswith(b"-----END PUBLIC KEY-----"):
             raise KeyFormatError("a key file holds exactly one PEM PUBLIC KEY block and "

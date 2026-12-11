@@ -90,6 +90,75 @@ def _sign(key: ec.EllipticCurvePrivateKey, data: bytes) -> bytes:
     return key.sign(data, ec.ECDSA(hashes.SHA256(), deterministic_signing=True))
 
 
+def sign_with(key, data: bytes) -> bytes:
+    """A signature by a leaf key of any kind the vectors use: ECDSA (SHA-256 on P-256,
+    SHA-384 on P-384), RSA PKCS #1 v1.5 with SHA-256, or Ed25519."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
+    if isinstance(key, ec.EllipticCurvePrivateKey):
+        digest = hashes.SHA256() if key.curve.key_size <= 256 else hashes.SHA384()
+        return key.sign(data, ec.ECDSA(digest, deterministic_signing=True))
+    if isinstance(key, rsa.RSAPrivateKey):
+        return key.sign(data, padding.PKCS1v15(), hashes.SHA256())
+    if isinstance(key, ed25519.Ed25519PrivateKey):
+        return key.sign(data)
+    raise TypeError("an unknown kind of leaf key")
+
+
+def test_only_p384_key(label: str) -> ec.EllipticCurvePrivateKey:
+    """A P-384 key derived from a published label: TEST ONLY."""
+    seed = hashlib.sha384(b"ztip test-only mock sigstore key: " + label.encode()).digest()
+    order = int("ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf"
+                "581a0db248b0a77aecec196accc52973", 16)
+    return ec.derive_private_key(int.from_bytes(seed, "big") % (order - 1) + 1, ec.SECP384R1())
+
+
+def test_only_ed25519_key(label: str):
+    """An Ed25519 key derived from a published label: TEST ONLY."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    return ed25519.Ed25519PrivateKey.from_private_bytes(
+        hashlib.sha256(b"ztip test-only mock sigstore key: " + label.encode()).digest())
+
+
+def test_only_rsa_key(label: str, bits: int = 2048):
+    """An RSA key whose primes are found from a published label: TEST ONLY."""
+    import random
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    draw = random.Random(hashlib.sha256(b"ztip test-only rsa: " + label.encode()).digest())
+
+    def probable_prime(n: int) -> bool:
+        if n % 2 == 0:
+            return False
+        for p in (3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
+            if n % p == 0:
+                return n == p
+        d, r = n - 1, 0
+        while d % 2 == 0:
+            d, r = d // 2, r + 1
+        for _ in range(40):
+            x = pow(draw.randrange(2, n - 1), d, n)
+            if x in (1, n - 1):
+                continue
+            for _ in range(r - 1):
+                x = pow(x, 2, n)
+                if x == n - 1:
+                    break
+            else:
+                return False
+        return True
+
+    def prime() -> int:
+        while True:
+            n = draw.getrandbits(bits // 2) | (3 << (bits // 2 - 2)) | 1
+            if probable_prime(n) and (n - 1) % 65537:
+                return n
+    p, q = prime(), prime()
+    e = 65537
+    d = pow(e, -1, (p - 1) * (q - 1))
+    numbers = rsa.RSAPrivateNumbers(p, q, d, d % (p - 1), d % (q - 1), pow(q, -1, p),
+                                    rsa.RSAPublicNumbers(e, p * q))
+    return numbers.private_key()
+
+
 def _utf8string(text: str) -> bytes:
     value = text.encode("utf-8")
     if len(value) < 0x80:
@@ -133,22 +202,26 @@ class MockInstance:
 
     START = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, label: str | None = None):
+        """``label`` (default ``name``) seeds the keys: another label is another instance
+        of the same kind, whose authority and keys no pinned list names."""
         if name not in ("public-good", "github"):
             raise ValueError(name)
         self.name = name
-        self.ca_key = test_only_key(name + " certificate authority")
-        self.log_key = test_only_key(name + " transparency log")
-        self.ct_key = test_only_key(name + " certificate transparency log")
+        label = label or name
+        self.label = label
+        self.ca_key = test_only_key(label + " certificate authority")
+        self.log_key = test_only_key(label + " transparency log")
+        self.ct_key = test_only_key(label + " certificate transparency log")
         subject = x509.Name([
-            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "ztip test-only mock " + name),
-            x509.NameAttribute(NameOID.COMMON_NAME, "ztip test-only mock " + name),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "ztip test-only mock " + label),
+            x509.NameAttribute(NameOID.COMMON_NAME, "ztip test-only mock " + label),
         ])
         self.ca_cert = (
             x509.CertificateBuilder()
             .subject_name(subject).issuer_name(subject)
             .public_key(self.ca_key.public_key())
-            .serial_number(int.from_bytes(hashlib.sha256(name.encode()).digest()[:8], "big"))
+            .serial_number(int.from_bytes(hashlib.sha256(label.encode()).digest()[:8], "big"))
             .not_valid_before(self.START)
             .not_valid_after(self.START + dt.timedelta(days=3650))
             .add_extension(x509.BasicConstraints(ca=True, path_length=1), critical=True)
@@ -168,8 +241,8 @@ class MockInstance:
             "mediaType": TRUSTED_ROOT_MEDIA_TYPE,
             "tlogs": [],
             "certificateAuthorities": [{
-                "subject": {"organization": "ztip test-only mock " + self.name,
-                            "commonName": "ztip test-only mock " + self.name},
+                "subject": {"organization": "ztip test-only mock " + self.label,
+                            "commonName": "ztip test-only mock " + self.label},
                 "uri": LOCAL_ADDRESS,
                 "certChain": {"certificates": [
                     {"rawBytes": _b64(self.ca_cert.public_bytes(serialization.Encoding.DER))}]},
@@ -200,13 +273,15 @@ class MockInstance:
     # -- one keyless signature --------------------------------------------------------
 
     def sign(self, payload: bytes, *, identity: str, claims: dict, signed_at: dt.datetime,
-             serial: int, payload_type: str = PAYLOAD_TYPE) -> dict:
+             serial: int, payload_type: str = PAYLOAD_TYPE, leaf: dict | None = None) -> dict:
         """A Sigstore bundle (v0.3) for one DSSE envelope over ``payload``, signed
         by a fresh leaf certificate for ``identity`` with ``claims`` as Fulcio
-        extensions. ``serial`` also seeds the leaf key."""
-        leaf_key = test_only_key(f"{self.name} leaf {serial}")
-        certificate = self._leaf(leaf_key, identity, claims, signed_at, serial)
-        signature = _sign(leaf_key, pae(payload_type, payload))
+        extensions. ``serial`` also seeds the leaf key. ``leaf`` changes the leaf's profile
+        (see :meth:`_leaf`), its key included."""
+        leaf = leaf or {}
+        leaf_key = leaf.get("key") or test_only_key(f"{self.name} leaf {serial}")
+        certificate = self._leaf(leaf_key, identity, claims, signed_at, serial, leaf)
+        signature = sign_with(leaf_key, pae(payload_type, payload))
         envelope = {"payload": _b64(payload), "payloadType": payload_type,
                     "signatures": [{"sig": _b64(signature)}]}
         material = {"certificate": {"rawBytes": _b64(
@@ -221,7 +296,17 @@ class MockInstance:
                 "dsseEnvelope": envelope}
 
     def _leaf(self, key, identity: str, claims: dict, signed_at: dt.datetime,
-              serial: int) -> x509.Certificate:
+              serial: int, leaf: dict | None = None) -> x509.Certificate:
+        """The leaf certificate. ``leaf`` changes its profile: ``key_usage`` (an
+        ``x509.KeyUsage``, or None for none) and ``key_usage_critical``, ``purposes`` (the
+        extended key usage's purposes, or None for none), ``san_critical``,
+        ``basic_constraints`` (an ``x509.BasicConstraints``), ``name_constraints``
+        (true for one), ``extra`` (more ``(extension, critical)`` pairs), ``hash`` (the
+        authority's signature hash), ``not_after`` (seconds after ``signed_at``)."""
+        leaf = leaf or {}
+        usage = leaf.get("key_usage", x509.KeyUsage(True, False, False, False, False, False,
+                                                     False, False, False))
+        purposes = leaf.get("purposes", [ExtendedKeyUsageOID.CODE_SIGNING])
         builder = (
             x509.CertificateBuilder()
             .subject_name(x509.Name([]))
@@ -229,11 +314,13 @@ class MockInstance:
             .public_key(key.public_key())
             .serial_number(serial)
             .not_valid_before(signed_at - dt.timedelta(seconds=30))
-            .not_valid_after(signed_at + dt.timedelta(minutes=10))
-            .add_extension(x509.KeyUsage(True, False, False, False, False, False, False,
-                                         False, False), critical=True)
-            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CODE_SIGNING]),
-                           critical=False)
+            .not_valid_after(signed_at + dt.timedelta(seconds=leaf.get("not_after", 600))))
+        if usage is not None:
+            builder = builder.add_extension(usage, critical=leaf.get("key_usage_critical", True))
+        if purposes is not None:
+            builder = builder.add_extension(x509.ExtendedKeyUsage(purposes), critical=False)
+        builder = (
+            builder
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),
                            critical=False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
@@ -241,20 +328,29 @@ class MockInstance:
             .add_extension(x509.SubjectAlternativeName(
                 [x509.UniformResourceIdentifier(name) for name in
                  (identity if isinstance(identity, (list, tuple)) else [identity])]),
-                critical=True))
+                critical=leaf.get("san_critical", True)))
+        if leaf.get("basic_constraints") is not None:
+            builder = builder.add_extension(leaf["basic_constraints"], critical=True)
+        if leaf.get("name_constraints"):
+            builder = builder.add_extension(x509.NameConstraints(
+                permitted_subtrees=[x509.DNSName("example.org")], excluded_subtrees=None),
+                critical=True)
+        for extension, critical in leaf.get("extra", ()):
+            builder = builder.add_extension(extension, critical=critical)
+        digest = leaf.get("hash") or hashes.SHA256()
         for name, number in CLAIM_OIDS:
             if claims.get(name) is not None:
                 builder = builder.add_extension(x509.UnrecognizedExtension(
                     x509.ObjectIdentifier(_FULCIO + number), _utf8string(claims[name])),
                     critical=False)
         if self.name != "public-good":
-            return builder.sign(self.ca_key, hashes.SHA256(), ecdsa_deterministic=True)
-        precertificate = builder.sign(self.ca_key, hashes.SHA256(), ecdsa_deterministic=True)
+            return builder.sign(self.ca_key, digest, ecdsa_deterministic=True)
+        precertificate = builder.sign(self.ca_key, digest, ecdsa_deterministic=True)
         sct = self._sct(precertificate.tbs_certificate_bytes, signed_at)
         listed = struct.pack("!H", len(sct)) + sct
         extension = _octet_string(struct.pack("!H", len(listed)) + listed)
         final = builder.add_extension(x509.UnrecognizedExtension(_SCT_OID, extension),
-                                      critical=False).sign(self.ca_key, hashes.SHA256(),
+                                      critical=False).sign(self.ca_key, digest,
                                                            ecdsa_deterministic=True)
         if final.tbs_precertificate_bytes != precertificate.tbs_certificate_bytes:
             raise AssertionError("the precertificate does not match the certificate")
@@ -287,20 +383,31 @@ class MockInstance:
         return self.entry_for_body(body, int(signed_at.timestamp()), serial)
 
     def entry_for_body(self, body: bytes, integrated: int, serial: int,
-                       extra_note_lines: tuple = ()) -> dict:
+                       extra_note_lines: tuple = (), note_edit=None) -> dict:
         """A log entry around the exact ``body`` bytes, signed by this instance's log key: a
         new signed entry timestamp, a new root over the same sibling and a new signed
         checkpoint, so a body changed on purpose differs from a passing one only there.
-        ``extra_note_lines`` are signature lines appended to the checkpoint."""
+        ``extra_note_lines`` are signature lines appended to the checkpoint. ``note_edit``
+        changes, before the log key signs the note, a dict of its parts: ``origin``,
+        ``size``, ``root`` (the texts of the note's three lines), ``key_name``, ``empty``
+        (the text of the line before the signature line) and ``signature`` (a function of
+        the key hint and signature bytes, or None)."""
         # A two-leaf log: a fixed first entry, then this one at index 1.
         index, size = 1, 2
         sibling = _leaf_hash(b"ztip test-only mock log: first entry " + str(serial).encode())
         root = _node_hash(sibling, _leaf_hash(body))
         origin = f"ztip test-only mock {self.name} log - {int.from_bytes(self.log_id[:8], 'big')}"
-        note = f"{origin}\n{size}\n{_b64(root)}\n"
-        note_signature = _sign(self.log_key, note.encode())
-        checkpoint = (note + "\n\u2014 " + origin.split(" - ")[0].replace(" ", "-") + " "
-                      + _b64(self.log_id[:4] + note_signature) + "\n"
+        parts = {"origin": origin, "size": str(size), "root": _b64(root),
+                 "key_name": origin.split(" - ")[0].replace(" ", "-"), "empty": "",
+                 "signature": None}
+        if note_edit is not None:
+            note_edit(parts)
+        note = f"{parts['origin']}\n{parts['size']}\n{parts['root']}\n"
+        signed = self.log_id[:4] + _sign(self.log_key, note.encode("utf-8"))
+        if parts["signature"] is not None:
+            signed = parts["signature"](signed)
+        checkpoint = (note + parts["empty"] + "\n\u2014 " + parts["key_name"] + " "
+                      + _b64(signed) + "\n"
                       + "".join(line + "\n" for line in extra_note_lines))
         promise = _sign(self.log_key, _canonical({
             "body": _b64(body), "integratedTime": integrated,

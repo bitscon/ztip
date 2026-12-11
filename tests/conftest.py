@@ -18,6 +18,33 @@ def _refuse(*args, **kwargs):
     raise NetworkUsed("a test tried to use the network")
 
 
+#: Where the runner can neither contain an implementation nor find the user's service
+#: manager out of reach, the suite runs it uncontained and says so: the runner itself
+#: refuses there by default (docs/v2/conformance.md, runner bounds), and that refusal is
+#: shown by tests/test_v2_runner_service_manager.py, not by every runner test.
+def _host_cannot_contain() -> bool:
+    from ztip.v2 import conformance
+    return bool(conformance.containment(False)[2])
+
+
+RUN_UNCONTAINED = _host_cannot_contain()
+#: The flags a test that starts the runner as a separate program passes.
+RUNNER_FLAGS = ["--uncontained"] if RUN_UNCONTAINED else []
+
+
+def pytest_report_header(config):
+    if RUN_UNCONTAINED:
+        return ("runner tests: NOT CONTAINED (this machine gives no process and mount "
+                "namespace, and the user's service manager is reachable)")
+    return None
+
+
+@pytest.fixture(autouse=True)
+def _runner_containment(monkeypatch):
+    from ztip.v2 import conformance
+    monkeypatch.setattr(conformance, "UNCONTAINED", RUN_UNCONTAINED)
+
+
 @pytest.fixture(autouse=True)
 def _offline(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", _refuse)

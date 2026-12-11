@@ -117,6 +117,7 @@ class Files:
             "--witness-key": self.witness_key,
             "--witness-key-id": S.key_id(S.WITNESS),
             "--sigstore-root": self.root,
+            "--sigstore-test-instance": True,
             "--revocations": self.revocations,
             "--now": self.case["now"],
         }
@@ -666,7 +667,7 @@ def test_the_parser_knows_every_flag():
     assert hasattr(command, "build_parser")
     assert set(SINGLE) == set(KNOWN_SINGLE)
     assert set(REPEATABLE) == {"--contract", "--check-output", "--other-receipt"}
-    assert set(SWITCHES) == {"--partial", "--json", "--debug"}
+    assert set(SWITCHES) == {"--partial", "--json", "--debug", "--sigstore-test-instance"}
 
 
 @pytest.fixture()
@@ -1051,13 +1052,15 @@ def test_a_verified_certificate_route_still_says_ok(tmp_path):
 def test_an_older_sigstore_library_is_named_with_the_version_needed(monkeypatch):
     monkeypatch.setattr(certificates, "_installed_sigstore", lambda: "3.6.1")
     monkeypatch.setattr(certificates, "certificate_problem", lambda bundle: None)
-    check = certificates.verify_bundle({}, route="public-good", trusted_root=b"{}",
+    monkeypatch.setattr(certificates, "integrated_time_problem", lambda bundle: None)
+    log_form = {"verificationMaterial": {"tlogEntries": []}}
+    check = certificates.verify_bundle(log_form, route="public-good", trusted_root=b"{}",
                                        payload_type="x", payload=b"x")
     assert check.status == "not_checked" and check.needs == certificates.NEEDS_SIGSTORE_LIBRARY
     assert "3.6.1" in check.detail and ">=4.6,<5" in check.detail
     assert "not installed" not in check.detail
     monkeypatch.setattr(certificates, "_installed_sigstore", lambda: None)
-    check = certificates.verify_bundle({}, route="public-good", trusted_root=b"{}",
+    check = certificates.verify_bundle(log_form, route="public-good", trusted_root=b"{}",
                                        payload_type="x", payload=b"x")
     assert "not installed" in check.detail and ">=4.6,<5" in check.detail
 
@@ -1203,9 +1206,13 @@ def test_the_github_vectors_are_marked_structure_only():
     readme = (REPO_ROOT / "vectors" / "v2" / "README.md").read_text("utf-8")
     assert "structure only" in readme and "non-normative" in readme
     manifest = json.loads((REPO_ROOT / "vectors" / "v2" / "manifest.json").read_text())
-    # Refused before the placeholder timestamp is read: the bundle profile (stage 2) and
-    # the certificate's identity form (VF-8) hold on the github route as on any other.
-    before = ("settled-bundle-github-", "settled-certificate-identity-nul-github-")
+    # Refused before the placeholder timestamp is read: the bundle profile (stage 2), the
+    # certificate's identity form (VF-8), the leaf profile (VF-10) and the route's form
+    # (RF-13) hold on the github route as on any other; the last is a plane-witnessed
+    # receipt that names github.
+    before = ("settled-bundle-github-", "settled-certificate-identity-nul-github-",
+              "settled-certificate-profile-p384-github-", "settled-bundle-route-form-",
+              "settled-route-named-github-")
     github = [v for v in manifest["vectors"] if "github" in v["id"]
               and not v["id"].startswith(before)]
     assert github and all(v.get("normative") is False for v in github)

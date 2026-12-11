@@ -244,10 +244,14 @@ timestamp form serves the `github` route, which keeps no log. A verifier MUST re
 departs from this table in any way: a member missing, null or of another JSON type; a member
 outside it (`timestampVerificationData` beside a log entry, `raw_bytes`, a certificate chain
 or a public key in place of the certificate); a second signature entry on its envelope, a
-second log entry or a second timestamp; a value in another form; hex in upper case. [RF-13] On
-the `public-good` route a bundle of the timestamp form is not verified (`SIGNATURE_INVALID`,
-R2). Vectors `settled-bundle-member-*`, `settled-bundle-number-*`,
-`settled-bundle-profile-*`.
+second log entry or a second timestamp; a value in another form; hex in upper case. [RF-13]
+Each certificate route takes one form: `public-good` the log form, `github` the timestamp form.
+A bundle is verified under the route its completion names, never under its binding: on the
+`public-good` route a bundle of the timestamp form, on the `github` route a bundle of the log
+form, and a bundle whose completion names `plane-witnessed`, are not verified, and the
+completion is refused with `SIGNATURE_INVALID` (R2) at stage 5, before R30 is reached.
+Vectors `settled-bundle-member-*`, `settled-bundle-number-*`, `settled-bundle-profile-*`,
+`settled-bundle-route-form-*`.
 
 ### The log entry's body
 
@@ -279,8 +283,11 @@ stage 5 ([verifier](verifier.md#the-certificates-claims), VF-4). Vectors
 The inclusion proof's `checkpoint.envelope` is a signed note in exactly this form, each line
 ending in one LF and nothing after the last:
 
-1. the origin: one or more characters from `0x20` to `0x7E`;
-2. the tree size: a whole number, as above;
+1. the origin, in the form of a Rekor v1 log (which a `dsse` 0.0.1 entry implies): zero or more
+   characters from `0x20` to `0x7E`, then a space, `-`, a space, and one or more ASCII digits
+   (the log's tree id), and nothing after them;
+2. the tree size: a whole number, as above, of the same value as the inclusion proof's
+   `treeSize`;
 3. the root hash: base64 of 32 bytes;
 4. an empty line;
 5. one signature line: the em dash (`U+2014`, the UTF-8 bytes `0xE2 0x80 0x94`), one space, the key
@@ -289,9 +296,14 @@ ending in one LF and nothing after the last:
 
 No other line, no CR, no extension line, and no second signature line, even by a key the
 trusted root names: a verifier MUST refuse any other note with `ENVELOPE_INVALID` (R1), at
-stage 2 and before any library reads it. [RF-15] Whether the note's size and root hash are the
-proof's and its signature verifies under the log's key is the Sigstore library's to judge
-(`SIGNATURE_INVALID`, R2). Vectors `settled-bundle-checkpoint-*`.
+stage 2 and before any library reads it. [RF-15] So an origin without its ` - ` and tree id
+(which one Sigstore library reads as a log of another version and the other does not), a
+size other than the proof's, a size with a leading zero, a root hash one byte short or one byte long, a key
+name holding `+`, and a signature line of no more than the key hint are each refused there.
+The log entry's `logIndex` and its proof's `logIndex` are not compared: a sharded log numbers
+its entries across shards and its proofs within one. Whether the note's root hash is the one
+the proof leads to and its signature verifies under the log's key is the Sigstore library's
+to judge (`SIGNATURE_INVALID`, R2). Vectors `settled-bundle-checkpoint-*`.
 
 ## Strict JSON
 

@@ -577,7 +577,8 @@ def _mixed_words(masked: str):
     plain digits nor an ordinal (a word that begins with a letter is a name: base64, C1)."""
     for m in re.finditer(r"\w+", masked):
         word = m.group(0)
-        if word[0].isnumeric() and not _ORDINAL_OR_DIGITS.fullmatch(word):
+        if word[0].isnumeric() and not _ORDINAL_OR_DIGITS.fullmatch(word) \
+                and not re.fullmatch(HEX_FIGURE, word):
             yield m
 #: Units a document may write after a number, in the table's base units.
 DOC_UNITS = {
@@ -592,7 +593,10 @@ DOC_UNITS = {
 TABLE_UNITS = {"bytes": ("bytes", 1), "seconds": ("seconds", 1),
                "minutes": ("seconds", 60), "days": ("seconds", 86400)}
 _WORD = r"(?:" + "|".join(sorted(NUMBER_WORDS, key=len, reverse=True)) + r")"
-_DIGITS = (r"2\^\d+(?: - 1)?|\d+(?:st|nd|rd|th)\b|\d{1,3}(?: \d{3})+(?![\w])"
+#: A code point (``U+2014``) and a byte value (``0x7E``) are read as numbers too, in a code
+#: span as well: their value is the hexadecimal one.
+HEX_FIGURE = r"U\+[0-9A-F]{4,6}\b|0x[0-9A-Fa-f]{2,}\b"
+_DIGITS = (HEX_FIGURE + r"|2\^\d+(?: - 1)?|\d+(?:st|nd|rd|th)\b|\d{1,3}(?: \d{3})+(?![\w])"
            r"|\d(?:[\d,]*\d)?(?:\.\d+)?(?![\w])")
 #: One number as a document writes it. "one" and "once" are not read: they are
 #: how English says "a" and "a single time", in every other sentence.
@@ -610,7 +614,8 @@ COUNTED = re.compile(r"^\**\s+(?:[a-z]+\s+)?(?:statements?|lines?|signatures?|ke
                      r"acceptances?|completions?|enrollments?|witnesses|certificates?|"
                      r"contracts?|receipts?|days|hours|minutes|seconds|weeks)\b", re.I)
 BOUND = re.compile(r"\b(?:at most|at least|exactly|up to|no more than|no fewer than|more than|"
-                   r"fewer than|within|every|only|maximum of|minimum of)\s+$", re.I)
+                   r"fewer than|within|every|only|maximum of|minimum of|all|"
+                   r"(?:zero|one|two|three|\d+)\s+(?:to|or))\s+$", re.I)
 #: A version bound is masked only right after the name of a library: "sigstore>=4.6,<5".
 LIBRARIES = ("sigstore", "cryptography", "pytest", "securesystemslib", "jsonschema", "Python")
 LIBRARY_BOUND = (r"\b(?:" + "|".join(LIBRARIES) + r")(?:[<>]=?|==|~=)\d+(?:\.\d+)*"
@@ -630,7 +635,7 @@ NOT_A_QUANTITY = [re.compile(p) for p in (
     r"\b\d+(?:\.\d+){2,}\b", r"\b\d+\.\d+-draft\b",        # dotted: versions and OIDs
     r"\b(?:SHA-?(?:1|2|3|224|256|384|512)|sha(?:1|256|384|512)|Ed25519|X25519|X\.509|"
     r"UTF-8|ISO 8601|base64|PKCS ?#?\d+|"
-    r"Curve25519|P-256|x509)\b",                         # names of algorithms and formats
+    r"Curve25519|P-256|P-384|x509)\b",                         # names of algorithms and formats
     r"\b[Ll]evels? [012](?: (?:and|or) [012])?\b",       # conformance levels
     r"\b[Ss]tages? [1-7](?:(?:, [1-7])* (?:and|or|to) [1-7])?\b",  # the stage order
     r"\b[Ll]evel-[012]\b", r"\bUTF-(?:8|16|32)\b",         # and hyphenated names
@@ -650,6 +655,8 @@ NOT_A_QUANTITY = [re.compile(p) for p in (
 def _number(text: str):
     """The value of one number as written, or None."""
     text = re.sub(r"(?<=\d)(?:st|nd|rd|th)$", "", text.lower())
+    if text.startswith(("u+", "0x")):
+        return int(text[2:], 16)
     if text.startswith("2^"):
         power = int(text[2:].split()[0])
         return (1 << power) - (1 if text.endswith("- 1") else 0)
@@ -704,7 +711,9 @@ def _number_units(docs: Path, conformance: Path):
 #: What a code span holds that is not a quantity: flags and names with digits in them,
 #: identifiers of vectors and files, quoted JSON, and character ranges. The other numbers
 #: in a code span are read ("`--jobs 16`").
-CODE_NOT_A_QUANTITY = re.compile(r"[\w.:/=+;-]*[A-Za-z_][\w.:/=+;-]*|\"[^\"]*\"|\d-\d")
+CODE_NOT_A_QUANTITY = re.compile(r"(?<![\w.:/=+;-])(?!(?:U\+[0-9A-F]{4,6}|0x[0-9A-Fa-f]{2,})"
+                                 r"(?![\w.:/=+;-]))[\w.:/=+;-]*[A-Za-z_][\w.:/=+;-]*"
+                                 r"|\"[^\"]*\"|\d-\d")
 #: In a code span, what is not a quantity beyond names: a dotted number of three parts or
 #: more (an OID, a version), a time fragment (`:60`), a requirement such as
 #: `sigstore>=4.6,<5`, and the example values 0 and 1 (`[1]`, `{"hello":1}`, `1.0`). Every

@@ -38,6 +38,7 @@ import v2_role_cases as ROLES  # noqa: E402
 import v2_sweep as SWEEP  # noqa: E402
 from v2_mock_sigstore import MockInstance  # noqa: E402
 from ztip.v2.limits import MAX_LINE_BYTES  # noqa: E402
+from ztip.v2.receipt import pem_certificate  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT = REPO_ROOT / "vectors" / "v2"
@@ -2223,7 +2224,7 @@ SETTLED.update({
 
 def route_contract(kind: str, routes) -> bytes:
     """The level-2 example contract of ``kind`` whose ``level2.allowedSigningRoutes`` is
-    ``routes`` (``None``: the member is absent, so plane-witnessed alone is accepted)."""
+    ``routes`` (``None``: the member is absent, so all three routes are accepted)."""
     doc = json.loads(S.contract_bytes(kind))
     if routes is None:
         doc["level2"].pop("allowedSigningRoutes", None)
@@ -2251,12 +2252,12 @@ ROUTE_CASES = {
         "accepts plane-witnessed", h_route("plane-witnessed", None), "ACCEPTED", [], ["R30"]),
     "route-default-public-good": (
         "a public-good receipt under a contract without allowedSigningRoutes: the default "
-        "accepts plane-witnessed alone", h_route("public-good", None), "REFUSED",
-        ["ROUTE_NOT_ALLOWED"], ["R30", "AR-12"]),
+        "accepts all three routes", h_route("public-good", None), "ACCEPTED", [], ["R30"]),
     "route-default-github": (
         "a github receipt under a contract without allowedSigningRoutes: the default accepts "
-        "plane-witnessed alone (non-normative: the github route's timestamp is a placeholder)",
-        h_route("github", None), "REFUSED", ["ROUTE_NOT_ALLOWED"], [], GITHUB),
+        "all three routes, and the signature is not checked (non-normative: the github "
+        "route's timestamp is a placeholder)", h_route("github", None), "INCOMPLETE", [], [],
+        GITHUB),
     "route-all-plane-witnessed": (
         "a plane-witnessed receipt under a contract that lists all three routes",
         h_route("plane-witnessed", ALL_ROUTES), "ACCEPTED", [], ["R30"]),
@@ -2288,13 +2289,15 @@ ROUTE_CASES = {
 # -- the strict bundle profile (RF-13 to RF-15, VF-4, VF-8) -------------------------------
 
 def _resign_entry(doc: dict, body: bytes, extra_note_lines: tuple = (),
-                  kind_version: dict | None = None) -> None:
+                  kind_version: dict | None = None, note_edit=None) -> None:
     """Replace the bundle's log entry by one around ``body``, signed again by the test log
-    key (a new signed entry timestamp, root and checkpoint over the same sibling)."""
+    key (a new signed entry timestamp, root and checkpoint over the same sibling);
+    ``note_edit`` changes the checkpoint's parts before the log key signs it."""
     entry = _entry(doc)
     mock = MockInstance("public-good")
     for serial in (S._SERIALS["public-good"], S._SERIALS["public-good"] + 1):
-        new = mock.entry_for_body(body, int(entry["integratedTime"]), serial, extra_note_lines)
+        new = mock.entry_for_body(body, int(entry["integratedTime"]), serial, extra_note_lines,
+                                  note_edit=note_edit)
         if new["inclusionProof"]["hashes"] == entry["inclusionProof"]["hashes"]:
             new["kindVersion"] = kind_version or entry["kindVersion"]
             doc["verificationMaterial"]["tlogEntries"][0] = new
@@ -2707,6 +2710,555 @@ SETTLED.update(_anchor_settled())
 SETTLED.update(_reading_settled())
 
 
+# -- the pinned trusted root (VF-9), its windows (VF-6), the leaf's profile (VF-10), the
+# -- checkpoint signed again (RF-15), the anchor files (VF-5, VF-7), the routes (RF-13, R30)
+
+OTHER_INSTANCE = "public-good another instance"
+
+
+def _root_json(doc: dict) -> bytes:
+    return (json.dumps(doc, indent=2) + "\n").encode()
+
+
+def h_other_instance(root: str):
+    """The passing public-good receipt signed by another stand-in instance (its own
+    authority, log key and certificate transparency key), judged with ``root``: its own
+    trusted root, the vectors' one, or both side by side."""
+    def build(fmt):
+        case = S.passing("public-good", fmt)
+        case["mock_label"] = OTHER_INSTANCE
+        if root == "vectors":
+            return {"case": case}
+        other = json.loads(S.trusted_root(label=OTHER_INSTANCE))
+        if root == "both":
+            mine = json.loads(S.trusted_root())
+            for kind in ("certificateAuthorities", "tlogs", "ctlogs"):
+                other[kind] = mine[kind] + other[kind]
+        return {"case": case, "files": {"root.json": _root_json(other)},
+                "args": {"--sigstore-root": "root.json"}}
+    return build
+
+
+def h_beside(kind: str):
+    """The passing public-good receipt, with one entry of another instance's ``kind`` added
+    beside the vectors' own in the trusted root."""
+    def change(data: bytes) -> bytes:
+        doc = json.loads(data)
+        doc[kind] = doc[kind] + json.loads(S.trusted_root(label=OTHER_INSTANCE))[kind]
+        return _root_json(doc)
+    return h_root(change)
+
+
+def _window(doc: dict, kind: str) -> dict:
+    item = doc[kind][0]
+    return item["validFor"] if kind == "certificateAuthorities" else item["publicKey"]["validFor"]
+
+
+def _stamp(seconds: int) -> str:
+    import datetime as dt
+    return dt.datetime.fromtimestamp(seconds, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _times(case: dict) -> tuple[int, int]:
+    """The leaf certificate's notBefore and the log entry's integratedTime of ``case``."""
+    from cryptography import x509
+    bundle = json.loads(S.assemble(case).split(b"\n")[0])
+    material = bundle["verificationMaterial"]
+    leaf = x509.load_der_x509_certificate(base64.b64decode(material["certificate"]["rawBytes"]))
+    return (int(leaf.not_valid_before_utc.timestamp()),
+            int(material["tlogEntries"][0]["integratedTime"]))
+
+
+def h_window(kind: str, edge: str, at: str, offset: int):
+    """The passing public-good receipt, judged with a trusted root whose ``kind`` entry's
+    window has its ``edge`` (start or end) at ``at`` (the leaf's notBefore, the entry's
+    integratedTime, or between: ten seconds after notBefore) plus ``offset`` seconds: a
+    narrower window, inside the pinned one."""
+    def build(fmt):
+        case = S.passing("public-good", fmt)
+        not_before, integrated = _times(case)
+        when = {"not-before": not_before, "integrated": integrated,
+                "between": not_before + 10}[at] + offset
+        doc = json.loads(S.trusted_root())
+        _window(doc, kind)[edge] = _stamp(when)
+        return {"case": case, "files": {"root.json": _root_json(doc)},
+                "args": {"--sigstore-root": "root.json"}}
+    return build
+
+
+KIND_NAMES = {"certificateAuthorities": "authority", "tlogs": "log-key", "ctlogs": "ct-log"}
+KIND_WORDS = {"certificateAuthorities": "certificate authority", "tlogs": "transparency log key",
+              "ctlogs": "certificate transparency log key"}
+SIGNATURE_REFUSED = ("REFUSED", ["SIGNATURE_INVALID"])
+
+
+def _window_settled() -> dict:
+    found = {}
+    edges = (("start", "not-before", -1, "ACCEPTED"), ("start", "not-before", 0, "ACCEPTED"),
+             ("start", "not-before", 1, "REFUSED"), ("end", "integrated", -1, "REFUSED"),
+             ("end", "integrated", 0, "ACCEPTED"), ("end", "integrated", 1, "ACCEPTED"),
+             ("end", "between", 0, "REFUSED"), ("start", "between", 0, "REFUSED"),
+             ("start", "integrated", 1, "REFUSED"))
+    for kind, short in KIND_NAMES.items():
+        for edge, at, offset, verdict in edges:
+            where = {"not-before": "the leaf's notBefore", "integrated": "the entry's "
+                     "integratedTime", "between": "ten seconds after the leaf's notBefore, "
+                     "before the entry's integratedTime"}[at]
+            shift = {-1: "one second before ", 0: "at ", 1: "one second after "}[offset]
+            name = f"trust-root-window-{short}-{edge}-{at}" + {-1: "-minus-1", 0: "",
+                                                                 1: "-plus-1"}[offset]
+            held = verdict == "ACCEPTED"
+            found[name] = (
+                f"public-good, the {KIND_WORDS[kind]}'s window narrowed to {edge} {shift}"
+                f"{where}: " + ("it holds both times, so it is used" if held else
+                                "it does not hold both times, so it is never used and "
+                                "nothing is left to verify with"),
+                h_window(kind, edge, at, offset), verdict,
+                [] if held else ["SIGNATURE_INVALID"], ["VF-6"] + ([] if held else ["R2"]))
+    return found
+
+
+def _widened(kind: str):
+    def edit(doc: dict) -> None:
+        _window(doc, kind)["start"] = "2025-12-31T23:59:59Z"
+    return _root_doc(edit)
+
+
+def _cert_chain_leaf_first(fmt):
+    case = S.passing("public-good", fmt)
+    bundle = json.loads(S.assemble(case).split(b"\n")[0])
+    doc = json.loads(S.trusted_root())
+    chain = doc["certificateAuthorities"][0]["certChain"]["certificates"]
+    chain.insert(0, {"rawBytes": bundle["verificationMaterial"]["certificate"]["rawBytes"]})
+    return {"case": case, "files": {"root.json": _root_json(doc)},
+            "args": {"--sigstore-root": "root.json"}}
+
+
+def _second_authority(edit):
+    def change(doc: dict) -> None:
+        second = copy.deepcopy(doc["certificateAuthorities"][0])
+        edit(second)
+        doc["certificateAuthorities"].append(second)
+    return _root_doc(change)
+
+
+PIN_REFUSED = ("REFUSED", ["ENVELOPE_INVALID"])
+
+
+def _pinned_settled() -> dict:
+    found = {
+        "trust-root-not-pinned-other-instance": (
+            "public-good, signed by another stand-in instance and judged with its own trusted "
+            "root: no entry of that root is pinned, so the completion is refused at stage 2 "
+            "before any library reads the root", h_other_instance("own"), *PIN_REFUSED,
+            ["VF-9", "R1", "AR-12"]),
+        "trust-root-not-pinned-beside": (
+            "public-good, signed by another stand-in instance and judged with a trusted root "
+            "listing the vectors' entries and that instance's side by side: refused at stage 2",
+            h_other_instance("both"), *PIN_REFUSED, ["VF-9", "R1", "AR-12"]),
+        "trust-root-other-instance-pinned-root": (
+            "public-good, signed by another stand-in instance and judged with the vectors' "
+            "own trusted root: pinned, so compared, and the library finds no authority or log "
+            "for the bundle", h_other_instance("vectors"), *SIGNATURE_REFUSED,
+            ["VF-9", "R2", "AR-12"]),
+        "trust-root-test-instance-off": (
+            "the passing public-good receipt without --sigstore-test-instance: the stand-in "
+            "instance is not on the public-good list, so the root is refused at stage 2",
+            lambda fmt: {"case": S.passing("public-good", fmt),
+                         "args": {"--sigstore-test-instance": None}},
+            *PIN_REFUSED, ["VF-9", "R1", "AR-12"]),
+        "trust-root-cert-chain-leaf-first": (
+            "public-good, the trusted root's authority chain holding the leaf, then the "
+            "authority: not the pinned chain, so refused at stage 2", _cert_chain_leaf_first,
+            *PIN_REFUSED, ["VF-5", "VF-9", "R1", "AR-12"]),
+    }
+    for kind, short in KIND_NAMES.items():
+        found[f"trust-root-not-pinned-beside-{short}"] = (
+            f"public-good, one more {KIND_WORDS[kind]} (another instance's) beside the vectors' "
+            "in the trusted root: not pinned, refused at stage 2", h_beside(kind),
+            *PIN_REFUSED, ["VF-9", "R1", "AR-12"])
+        found[f"trust-root-widened-{short}"] = (
+            f"public-good, the {KIND_WORDS[kind]}'s window starting one second before the "
+            "pinned window: widened, so not the pinned entry, refused at stage 2",
+            h_root(_widened(kind)), *PIN_REFUSED, ["VF-9", "R1", "AR-12"])
+    bad = {
+        "year-0001": ("a log key's validFor.start in the year 1", _root_doc(
+            lambda d: d["tlogs"][0]["publicKey"]["validFor"].update(
+                start="0001-01-01T00:00:00Z"))),
+        "year-0000": ("an authority's validFor.start in the year 0", _root_doc(
+            lambda d: d["certificateAuthorities"][0]["validFor"].update(
+                start="0000-01-01T00:00:00Z"))),
+        "year-1969": ("a certificate transparency log key's validFor.start in 1969", _root_doc(
+            lambda d: d["ctlogs"][0]["publicKey"]["validFor"].update(
+                start="1969-12-31T23:59:59Z"))),
+        "end-before-start": ("a second authority whose end is before its start",
+                             _second_authority(lambda a: a["validFor"].update(
+                                 start="2026-06-01T00:00:00Z", end="2026-05-01T00:00:00Z"))),
+        "uri-control": ("an authority's uri holding U+0001", _root_doc(
+            lambda d: d["certificateAuthorities"][0].update(
+                uri=d["certificateAuthorities"][0]["uri"] + "\x01"))),
+        "common-name-non-ascii": ("an authority's commonName with an e acute", _root_doc(
+            lambda d: d["certificateAuthorities"][0]["subject"].update(
+                commonName="caf\u00e9"))),
+        "fraction-10-digits": ("an authority's start with a fraction of ten digits", _root_doc(
+            lambda d: d["certificateAuthorities"][0]["validFor"].update(
+                start="2026-01-01T00:00:00.0000000000Z"))),
+    }
+    for name, (what, change) in bad.items():
+        found[f"trust-root-{name}"] = (
+            f"public-good, the trusted root changed: {what}: bad input (exit 2), the trusted "
+            "root is not in its form", h_root(change), "BAD_INPUT", [], ["VF-5"])
+    found.update(_window_settled())
+    return found
+
+
+# -- the leaf certificate's profile (VF-10) ---------------------------------------------------
+
+def h_leaf(leaf, route: str = "public-good"):
+    """The passing ``route`` receipt whose leaf certificate is issued with the profile
+    changes ``leaf`` (a function giving MockInstance._leaf's options)."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        case["leaf"] = leaf()
+        return {"case": case}
+    return build
+
+
+def _leaf_cases() -> dict:
+    from cryptography import x509
+    from cryptography.x509.oid import ExtendedKeyUsageOID
+    import v2_mock_sigstore as M
+
+    def usage(**bits):
+        names = ("digital_signature", "content_commitment", "key_encipherment",
+                 "data_encipherment", "key_agreement", "key_cert_sign", "crl_sign",
+                 "encipher_only", "decipher_only")
+        values = {n: False for n in names}
+        values.update(bits)
+        return x509.KeyUsage(**values)
+    unknown = x509.UnrecognizedExtension(x509.ObjectIdentifier("1.3.6.1.4.1.57264.99.1"),
+                                         b"\x05\x00")
+    refused = {
+        "p384": ("an ECDSA P-384 key", lambda: {"key": M.test_only_p384_key("leaf p384")}),
+        "rsa": ("an RSA 2048 key", lambda: {"key": M.test_only_rsa_key("leaf rsa")}),
+        "ed25519": ("an Ed25519 key", lambda: {"key": M.test_only_ed25519_key("leaf ed25519")}),
+        "names-not-critical": ("its subject alternative name not marked critical",
+                               lambda: {"san_critical": False}),
+        "no-purposes": ("no extended key usage", lambda: {"purposes": None}),
+        "any-purpose-beside": ("anyExtendedKeyUsage beside code signing", lambda: {
+            "purposes": [ExtendedKeyUsageOID.CODE_SIGNING,
+                         ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE]}),
+        "server-auth": ("server authentication as its only purpose", lambda: {
+            "purposes": [ExtendedKeyUsageOID.SERVER_AUTH]}),
+        "authority": ("basic constraints CA true", lambda: {
+            "basic_constraints": x509.BasicConstraints(ca=True, path_length=None)}),
+        "name-constraints": ("name constraints", lambda: {"name_constraints": True}),
+        "unknown-critical": ("an unknown extension marked critical",
+                             lambda: {"extra": [(unknown, True)]}),
+        "no-key-usage": ("no key usage", lambda: {"key_usage": None}),
+        "key-usage-more": ("key usage digital signature and key encipherment", lambda: {
+            "key_usage": usage(digital_signature=True, key_encipherment=True)}),
+        "expired-before-entry": ("its notAfter one second before the entry's integratedTime",
+                                 lambda: {"not_after": -1}),
+    }
+    read = {
+        "not-authority": ("basic constraints CA false", lambda: {
+            "basic_constraints": x509.BasicConstraints(ca=False, path_length=None)}),
+        "key-usage-not-critical": ("key usage not marked critical",
+                                   lambda: {"key_usage_critical": False}),
+        "unknown-not-critical": ("an unknown extension not marked critical",
+                                 lambda: {"extra": [(unknown, False)]}),
+        "authority-sha384": ("the authority signing it with SHA-384", lambda: {
+            "hash": __import__("cryptography.hazmat.primitives.hashes",
+                               fromlist=["SHA384"]).SHA384()}),
+        "expires-at-entry": ("its notAfter at the entry's integratedTime",
+                             lambda: {"not_after": 0}),
+    }
+    found = {}
+    for name, (what, leaf) in refused.items():
+        found[f"certificate-profile-{name}"] = (
+            f"public-good: the leaf certificate with {what}: not the code-signing profile, "
+            "refused at stage 5 before the library reads it", h_leaf(leaf),
+            *SIGNATURE_REFUSED, ["VF-10", "R2", "AR-12"])
+    for name, (what, leaf) in read.items():
+        found[f"certificate-profile-{name}-read"] = (
+            f"public-good: the leaf certificate with {what}: in the profile, and read",
+            h_leaf(leaf), "ACCEPTED", [], ["VF-10"])
+    found["certificate-profile-p384-github"] = (
+        "github: the leaf certificate with an ECDSA P-384 key: refused at stage 5, before the "
+        "route is found not checked", h_leaf(lambda: {"key": M.test_only_p384_key("leaf p384")},
+                                             "github"), *SIGNATURE_REFUSED,
+        ["VF-10", "R2", "AR-12"])
+    for name, spell in (("query", lambda u: u + "?x=1"), ("percent", lambda u: u + "%41"),
+                        ("host-underscore", lambda u: u.replace("github.com", "git_hub.com")),
+                        ("host-port", lambda u: u.replace("github.com", "github.com:443"))):
+        found[f"certificate-identity-{name}"] = (
+            f"public-good: the certificate's identity URI with its {name.replace('-', ' ')} "
+            "changed: not in its form, refused at stage 5 before any claim is read",
+            _identity(spell), *SIGNATURE_REFUSED, ["VF-8", "R2", "AR-12"])
+    return found
+
+
+# -- the checkpoint, signed again by the log key (RF-15) --------------------------------------
+
+def checkpoint_signed(edit):
+    """A bundle change: the log entry made again around the same body, its checkpoint's parts
+    changed by ``edit`` before the log key signs the note."""
+    def apply(doc: dict) -> None:
+        _resign_entry(doc, _body(doc), note_edit=edit)
+    return apply
+
+
+def _part(name: str, value):
+    def edit(parts: dict) -> None:
+        parts[name] = value(parts[name]) if callable(value) else value
+    return edit
+
+
+CHECKPOINT_CASES = {
+    "origin-no-tree-id": ("an origin of other text, with no tree id", _part(
+        "origin", "anything at all")),
+    "origin-trailing-space": ("an origin ending in a space, with no tree id", _part(
+        "origin", "ztip test-only mock log ")),
+    "origin-dash-number": ("an origin ending in -5, without the space after the dash", _part(
+        "origin", "anything -5")),
+    "origin-negative": ("an origin ending in - -5", _part("origin", "a - -5")),
+    "origin-non-ascii": ("an origin with an e acute", _part("origin", "caf\u00e9 - 5")),
+    "origin-tab": ("an origin with a tab", _part("origin", "a\t - 5")),
+    "key-name-plus": ("the key name a+b", _part("key_name", "a+b")),
+    "size-leading-zero": ("the tree size 02", _part("size", "02")),
+    "size-full-width": ("the tree size a full-width 2", _part("size", "\uff12")),
+    "size-other": ("the tree size 3, the proof's being 2", _part("size", "3")),
+    "root-hash-31": ("a root hash of 31 bytes", _part(
+        "root", lambda r: S.b64(base64.b64decode(r)[:31]))),
+    "root-hash-33": ("a root hash of 33 bytes", _part(
+        "root", lambda r: S.b64(base64.b64decode(r) + b"\x00"))),
+    "empty-line-text": ("the empty line replaced by x", _part("empty", "x")),
+    "signature-hint-only": ("a signature line holding the key hint alone", _part(
+        "signature", lambda f: (lambda signed: signed[:4]))),
+}
+CHECKPOINT_READ = {
+    "origin-any-text": ("the origin anything - 5", _part("origin", "anything - 5")),
+    "origin-empty-text": ("the origin  - 5, empty before its dash", _part("origin", " - 5")),
+    "origin-leading-zero": ("the origin a - 05", _part("origin", "a - 05")),
+    "origin-twenty-digits": ("the origin a - and twenty digits", _part(
+        "origin", "a - " + "9" * 20)),
+}
+
+
+def _pem_lines(width: int):
+    def edit(doc: dict) -> None:
+        item = doc["spec"]["signatures"][0]
+        der = pem_certificate(base64.b64decode(item["verifier"]))
+        text = base64.b64encode(der).decode()
+        lines = [text[i:i + width] for i in range(0, len(text), width)]
+        pem = "-----BEGIN CERTIFICATE-----\n" + "\n".join(lines) \
+            + "\n-----END CERTIFICATE-----\n"
+        item["verifier"] = S.b64(pem.encode())
+    return edit
+
+
+def _checkpoint_settled() -> dict:
+    found = {}
+    for name, (what, edit) in CHECKPOINT_CASES.items():
+        found[f"bundle-checkpoint-signed-{name}"] = (
+            f"public-good: the checkpoint with {what}, signed by the log key: not in the form "
+            "of RF-15, refused at stage 2 before any library reads it",
+            h_bundle(checkpoint_signed(edit), name), *PROFILE_REFUSED,
+            ["RF-15", "R1", "AR-12"])
+    found["bundle-checkpoint-signed-root-hash-other"] = (
+        "public-good: the checkpoint with a root hash of 32 bytes that is not the one the proof "
+        "leads to, signed by the log key: in its form, so the library judges it and refuses",
+        h_bundle(checkpoint_signed(_part("root", S.b64(hashlib.sha256(b"another tree")
+                                                       .digest()))), "root-hash-other"),
+        *SIGNATURE_REFUSED, ["RF-15", "R2", "AR-12"])
+    for name, (what, edit) in CHECKPOINT_READ.items():
+        found[f"bundle-checkpoint-signed-{name}-read"] = (
+            f"public-good: the checkpoint with {what}, signed by the log key: a Rekor v1 "
+            "origin, read", h_bundle(checkpoint_signed(edit), name), "ACCEPTED", [], ["RF-15"])
+    found["bundle-body-verifier-48-character-lines"] = (
+        "public-good: the log entry's body with its certificate's PEM in lines of 48 "
+        "characters, signed again: not the PEM form of RF-14, refused at stage 2",
+        h_bundle(body_change(_body_doc(_pem_lines(48))), "pem-48"), *PROFILE_REFUSED,
+        ["RF-14", "R1", "AR-12"])
+    return found
+
+
+# -- the anchor files' white space (VF-7) -----------------------------------------------------
+
+def h_witness_key_file(change):
+    """The passing plane-witnessed receipt, judged with the witness key file changed."""
+    def build(fmt):
+        return {"case": S.level2("plane-witnessed", fmt),
+                "files": {"witness.pem": change(S.public_pem(S.WITNESS))},
+                "args": {"--witness-key": "witness.pem"}}
+    return build
+
+
+NBSP = "\u00a0".encode()
+NEXT_LINE = "\u0085".encode()
+
+
+def _raw_line(secret: bytes):
+    return lambda _pem: S.b64(S.public(secret)).encode()
+
+
+def _key_file_settled() -> dict:
+    found = {}
+    bad = {
+        "no-break-space-after": ("a no-break space after its PEM block",
+                                 lambda pem: pem + NBSP),
+        "next-line-after": ("U+0085 after its PEM block", lambda pem: pem + NEXT_LINE),
+        "no-break-space-before": ("a no-break space before its PEM block",
+                                  lambda pem: NBSP + pem),
+        "raw-no-break-space": ("the raw key's base64 line followed by a no-break space",
+                               lambda pem: _raw_line(S.PLANE)(pem) + NBSP),
+        "cr-line-ends": ("CR-only line ends", lambda pem: pem.replace(b"\n", b"\r")),
+        "vertical-tab-after": ("a vertical tab after its PEM block", lambda pem: pem + b"\x0b"),
+        "form-feed-before": ("a form feed before its PEM block", lambda pem: b"\x0c" + pem),
+    }
+    for name, (what, change) in bad.items():
+        found[f"key-file-{name}"] = (
+            f"the plane's key file with {what}: white space is space, tab, CR and LF only, "
+            "and lines end in LF or CR LF, so bad input (exit 2)", h_key_file(change),
+            "BAD_INPUT", [], ["VF-7"])
+    found["witness-key-file-no-break-space-after"] = (
+        "the witness key file with a no-break space after its PEM block: bad input (exit 2)",
+        h_witness_key_file(lambda pem: pem + NBSP), "BAD_INPUT", [], ["VF-7"])
+    for name, what, change in (
+            ("crlf", "CR LF line ends", lambda pem: pem.replace(b"\n", b"\r\n")),
+            ("tabs-around", "tabs and spaces around its PEM block",
+             lambda pem: b"\t" + pem + b" \t\n"),
+            ("raw-line", "the raw key's base64 on one line", lambda pem: _raw_line(S.PLANE)(pem)
+             + b"\n")):
+        found[f"key-file-{name}-read"] = (f"the plane's key file with {what}: read",
+                                          h_key_file(change), "ACCEPTED", [], ["VF-7"])
+    return found
+
+
+# -- the routes: the bundle's form (RF-13), the contract's level-2 block (R28, R30), R11 ------
+
+def h_named_route(route: str, named: str, contract_routes=None, flip: bool = False):
+    """The passing ``route`` receipt whose completion names ``named`` as its signing route,
+    under a contract listing ``contract_routes`` (None: the member absent); ``flip`` flips
+    one bit of the envelope's signature after signing."""
+    def build(fmt):
+        case = S.level2(route, fmt)
+        case["completion"]["predicate"]["issuer"]["signingRoute"] = named
+        case["contracts"] = []
+        with_contract(case, route_contract(route, contract_routes))
+        built = {"case": case}
+        if flip:
+            def edit(line: bytes) -> bytes:
+                doc = json.loads(line)
+                signature = doc["dsseEnvelope"]["signatures"][0]
+                raw = bytearray(base64.b64decode(signature["sig"]))
+                raw[-1] ^= 1
+                signature["sig"] = S.b64(bytes(raw))
+                return S.compact(doc)
+            built["receipt"] = S.assemble(case, edit={"completion": edit})
+        return built
+    return build
+
+
+def h_no_level2(route: str):
+    """The passing ``route`` receipt under a contract with no level2 block."""
+    def build(fmt):
+        case = S.level2(route, fmt)
+        doc = json.loads(S.contract_bytes(route))
+        doc.pop("level2")
+        case["contracts"] = []
+        with_contract(case, _root_json(doc))
+        return {"case": case}
+    return build
+
+
+def h_routes_changed(older_routes, current_routes):
+    """The passing public-good receipt named under an older contract listing
+    ``older_routes``, the current version listing ``current_routes``."""
+    def build(fmt):
+        case = S.level2("public-good", fmt)
+        case["contracts"] = []
+        with_contract(case, route_contract("public-good", older_routes), current=False)
+        with_contract(case, route_contract("public-good", current_routes), named=False)
+        case["acceptance"]["predicate"][ZTIP + "currentContract"]["number"] = 8
+        return {"case": case}
+    return build
+
+
+def _route_settled() -> dict:
+    return {
+        "bundle-route-form-public-good-named-github": (
+            "a public-good (log form) bundle whose completion names github, under a contract "
+            "listing every route: the github route takes the timestamp form, so the bundle is "
+            "not verified and the completion is refused at stage 5",
+            h_named_route("public-good", "github", ALL_ROUTES), *SIGNATURE_REFUSED,
+            ["RF-13", "R2", "AR-12"]),
+        "bundle-route-form-public-good-named-github-forged": (
+            "the same, with one bit of the envelope's signature flipped: a forgery is still "
+            "refused, never reported not checked",
+            h_named_route("public-good", "github", ALL_ROUTES, flip=True), *SIGNATURE_REFUSED,
+            ["RF-13", "R2", "AR-12"]),
+        "bundle-route-form-public-good-named-plane-witnessed": (
+            "a public-good bundle whose completion names plane-witnessed, under a contract "
+            "listing every route: a bundle is verified under the route it names, and that "
+            "route verifies no bundle: refused at stage 5, before R30",
+            h_named_route("public-good", "plane-witnessed", ALL_ROUTES), *SIGNATURE_REFUSED,
+            ["RF-13", "R2", "R30", "AR-12"]),
+        "bundle-route-form-public-good-named-plane-witnessed-listed": (
+            "the same under a contract listing plane-witnessed alone: still refused at stage 5",
+            h_named_route("public-good", "plane-witnessed", ["plane-witnessed"]),
+            *SIGNATURE_REFUSED, ["RF-13", "R2", "R30", "AR-12"]),
+        "bundle-route-form-github-named-plane-witnessed": (
+            "a github (timestamp form) bundle whose completion names plane-witnessed: refused "
+            "at stage 5, before R30",
+            h_named_route("github", "plane-witnessed", ALL_ROUTES), *SIGNATURE_REFUSED,
+            ["RF-13", "R2", "R30", "AR-12"]),
+        "bundle-route-form-github-named-public-good": (
+            "a github (timestamp form) bundle whose completion names public-good: the "
+            "public-good route takes the log form, refused at stage 5",
+            h_named_route("github", "public-good", ALL_ROUTES), *SIGNATURE_REFUSED,
+            ["RF-13", "R2", "AR-12"]),
+        "route-named-github-plane-witnessed-only": (
+            "a plane-witnessed receipt whose completion names github, under a contract listing "
+            "plane-witnessed alone: the route disagrees with the binding and the contract does "
+            "not list it, so both codes",
+            h_named_route("plane-witnessed", "github", ["plane-witnessed"]), "REFUSED",
+            ["ROUTE_NOT_ALLOWED", "SIGNING_ROUTE_NOT_ALLOWED"], ["R30", "AR-12"]),
+        "route-no-level2-plane-witnessed": (
+            "a plane-witnessed receipt under a contract with no level2 block: no signer is "
+            "allowed (R26), and the default triggers and routes give no code of their own",
+            h_no_level2("plane-witnessed"), "REFUSED", ["SIGNER_NOT_ALLOWED"],
+            ["R26", "R28", "R30"]),
+        "route-no-level2-public-good": (
+            "a public-good receipt under a contract with no level2 block: SIGNER_NOT_ALLOWED "
+            "alone", h_no_level2("public-good"), "REFUSED", ["SIGNER_NOT_ALLOWED"],
+            ["R26", "R28", "R30"]),
+        "route-added-not-tightened": (
+            "public-good: the named contract lists public-good, the current one adds github: "
+            "adding a route loosens, so the older version passes",
+            h_routes_changed(["public-good"], ["github", "public-good"]), "ACCEPTED", [],
+            ["R11"]),
+        "route-removed-tightened": (
+            "public-good: the named contract lists public-good and github, the current one "
+            "drops public-good: removing a route tightens",
+            h_routes_changed(["github", "public-good"], ["github"]), "REFUSED",
+            ["CONTRACT_TIGHTENED"], ["R11"]),
+        "route-list-introduced-tightened": (
+            "public-good: the named contract has no route list (all three), the current one "
+            "lists public-good alone: listing fewer than all three tightens",
+            h_routes_changed(None, ["public-good"]), "REFUSED", ["CONTRACT_TIGHTENED"],
+            ["R11"]),
+    }
+
+
+SETTLED.update(_pinned_settled())
+SETTLED.update(_leaf_cases())
+SETTLED.update(_checkpoint_settled())
+SETTLED.update(_key_file_settled())
+SETTLED.update(_route_settled())
+
+
 def s_check_copy(value, clean=True):
     """A level-1 completion whose assurance.checkCopy is ``value`` (removed when None) and
     whose cleanCopy is ``clean``."""
@@ -2945,6 +3497,7 @@ def base_args(case: dict, files: dict) -> dict:
         "--witness-key": "keys/witness.pem",
         "--witness-key-id": S.key_id(S.WITNESS),
         "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": True,
         "--revocations": "revocations/current.intoto.jsonl",
         "--now": case["now"],
     }
@@ -2965,7 +3518,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
         if value is True:       # a switch
             args[flag] = True
             continue
-        if flag in ("--other-receipt", "--revocations", "--sigstore-root", "--plane-key") \
+        if flag in ("--other-receipt", "--revocations", "--sigstore-root", "--plane-key",
+                    "--witness-key") \
                 or flag == "--check-output":
             if flag == "--check-output":
                 check_id, _, name = value.partition("=")
@@ -3066,9 +3620,12 @@ def readme(vectors: list[dict]) -> str:
         "has no timestamp authority, and no timestamp-capable verifier was available offline",
         "to prove one it issued. Regenerate them with a real signed timestamp under the",
         "stand-in's own root when the timestamp-capable helper exists. The vectors",
-        "`settled-bundle-github-*` and `settled-certificate-identity-nul-github-*` are",
-        "normative: each is refused at stage 2 (the bundle profile) or by the certificate's",
-        "identity form (VF-8), before the placeholder timestamp is read.",
+        "`settled-bundle-github-*`, `settled-certificate-identity-nul-github-*`,",
+        "`settled-certificate-profile-p384-github-*`, `settled-bundle-route-form-*` and",
+        "`settled-route-named-github-*` are normative: each is refused at stage 2 (the",
+        "bundle profile), at stage 5 by the certificate's identity form (VF-8), the leaf",
+        "profile (VF-10) or the route's form (RF-13), or is a plane-witnessed receipt, before",
+        "any placeholder timestamp is read.",
         "",
         "Every list of codes is sorted: that is the order the verifier prints them in.",
         "",

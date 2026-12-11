@@ -255,7 +255,8 @@ def _python_template(package_root: Path) -> list[str]:
 def _run_runner(*args, env=None):
     code = (f"import sys; sys.path.insert(0, {str(REPO_ROOT)!r}); "
             "from ztip import cli; sys.exit(cli.main())")
-    return subprocess.run([sys.executable, "-c", code, "conformance", *args],
+    from conftest import RUNNER_FLAGS
+    return subprocess.run([sys.executable, "-c", code, "conformance", *RUNNER_FLAGS, *args],
                           cwd=REPO_ROOT, capture_output=True, text=True, timeout=900, env=env)
 
 
@@ -358,13 +359,16 @@ def test_bad_input_to_the_runner_exits_2(args):
 
 def test_the_runner_runs_only_the_github_vectors_that_need_no_live_claims():
     # A github vector is normative only where the verdict is settled before any claim is
-    # matched against the live signing workflow: the bundle's own form (stage 2) and a
-    # certificate identity no verifier can read (VF-8).
+    # matched against the live signing workflow: the bundle's own form (stage 2), a
+    # certificate identity no verifier can read (VF-8), a leaf outside the profile (VF-10)
+    # and a bundle in the other route's form (RF-13).
     manifest = json.loads((VECTORS / "manifest.json").read_text())["vectors"]
     github = [v for v in manifest if v["route"] == "github"]
     normative = [v["id"] for v in github if v["normative"] is True]
     assert github and normative and len(normative) < len(github)
-    assert all(i.startswith(("settled-bundle-github-", "settled-certificate-identity-nul-github-"))
+    assert all(i.startswith(("settled-bundle-github-", "settled-certificate-identity-nul-github-",
+                             "settled-certificate-profile-p384-github-",
+                             "settled-bundle-route-form-github-"))
                for i in normative), normative
 
 
