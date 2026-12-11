@@ -161,6 +161,20 @@ ADDED = [
     ("A list holds x = 65 keys.", "65"),
     ("A list passes TEST 17.", "17"),
     ("A list is hashed with SHA-17.", "17"),
+    # Sizes in byte-unit words or a count word before a binary unit, and the loose
+    # quantities a word can hide: the table reads sizes in digits only.
+    ("A list is at most one MiB.", "one MiB"),
+    ("A list is at most two MiB.", "two MiB"),
+    ("A list is at most one GiB.", "one GiB"),
+    ("A list is at most a mebibyte.", "mebibyte"),
+    ("A list is at most a megabyte.", "megabyte"),
+    ("A list is at most a kilobyte.", "kilobyte"),
+    ("A list is at most a gigabyte.", "gigabyte"),
+    ("A list is at most triple the cap.", "triple"),
+    ("A list is at most quadruple the cap.", "quadruple"),
+    ("A list holds a handful of keys.", "a handful of"),
+    ("A list holds several keys.", "several"),
+    ("A list holds a few keys.", "a few"),
 ]
 
 
@@ -188,3 +202,18 @@ def test_digests_and_versions_are_still_not_numbers(copy, text):
     path = copy / "docs" / "v2" / "witness-v1.md"
     path.write_text(path.read_text("utf-8") + "\nThis names " + text + ".\n", "utf-8")
     assert [str(p) for p in _problems(copy)] == []
+
+
+@pytest.mark.parametrize("name", ["RF-65", "R32", "AR-99", "VF-40", "CF-9"])
+def test_a_reference_to_an_identifier_no_document_defines_fails(copy, name):
+    path = copy / "docs" / "v2" / "witness-v1.md"
+    path.write_text(path.read_text("utf-8") + "\nSee " + name + ".\n", "utf-8")
+    statements, _ = CI.extract(copy / "docs" / "v2", CI.vocabulary())
+    problems = CI.reference_problems(statements, copy / "docs" / "v2", copy / "CONFORMANCE.md")
+    assert any(name.split(".")[0] in str(p) for p in problems), name
+
+
+def test_every_reference_in_the_documents_names_a_defined_identifier(copy):
+    statements, _ = CI.extract(copy / "docs" / "v2", CI.vocabulary())
+    assert [str(p) for p in CI.reference_problems(statements, copy / "docs" / "v2",
+                                                  copy / "CONFORMANCE.md")] == []

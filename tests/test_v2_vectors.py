@@ -93,8 +93,10 @@ def test_each_vector_gives_exactly_its_verdict_and_codes(vector):
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv_of(vector))
     report = json.loads(out.getvalue())
-    assert report["verdict"] == vector["expect"]["verdict"], (report["rules"], err.getvalue())
-    assert report["codes"] == vector["expect"]["codes"], report["rules"]
+    # A bad-input result carries no codes and no rules (conformance.md, CF-2).
+    assert report["verdict"] == vector["expect"]["verdict"], (report.get("rules"),
+                                                              err.getvalue())
+    assert report.get("codes", []) == vector["expect"]["codes"], report.get("rules")
     assert code == vector["expect"]["exitCode"]
 
 

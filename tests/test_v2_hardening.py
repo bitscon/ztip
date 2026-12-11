@@ -179,12 +179,19 @@ def test_a_number_that_does_not_round_trip_to_a_finite_value_is_refused(text):
 
 
 @pytest.mark.parametrize("text,value", [
-    ("1e308", 1e308), ("0", 0), ("-0", 0), ("0.0", 0.0), ("0e5", 0.0), ("2.5e-3", 0.0025),
+    ("1e308", 1e308), ("0", 0), ("0.0", 0.0), ("0e5", 0.0), ("2.5e-3", 0.0025),
     ("9007199254740991", 9007199254740991), ("-9007199254740991", -9007199254740991),
     ("5e-324", 5e-324),
 ])
 def test_finite_numbers_are_read(text, value):
     assert jsonio.loads('{"x": %s}' % text)["x"] == value
+
+
+@pytest.mark.requirement("RF-5")
+@pytest.mark.parametrize("text", ["-0", "-0.0", "-0e5", "-0.000", "-0E-3"])
+def test_a_zero_written_with_a_minus_sign_is_refused(text):
+    with pytest.raises(jsonio.JSONFormatError, match="minus sign"):
+        jsonio.loads('{"x": %s}' % text)
 
 
 def _nested(depth, opener="[", closer="]"):

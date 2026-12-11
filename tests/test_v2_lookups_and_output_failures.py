@@ -422,7 +422,7 @@ for vid, argv in json.loads(sys.stdin.read()).items():
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv)
     report = json.loads(out.getvalue())
-    results[vid] = [report["verdict"], sorted(report["codes"]), code]
+    results[vid] = [report["verdict"], sorted(report.get("codes", [])), code]
 print(json.dumps(results))
 """
 

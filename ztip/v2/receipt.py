@@ -72,6 +72,37 @@ from .statements import (
     WITNESS_PREDICATE,
 )
 
+#: The order in which :func:`_read_line` reads a line (receipt-file.md, Reading order): each
+#: step's name, the check as the document's table writes it, its code and its stage. A test
+#: holds the document's table to this, and the reader to each step's code and stage.
+READING_ORDER = (
+    ("line-bytes", "the line's bytes (RF-9)", C.ENVELOPE_INVALID, 1),
+    ("line-json", "the line is strict JSON (RF-3 to RF-6)", C.ENVELOPE_INVALID, 1),
+    ("line-object", "the line is a JSON object", C.ENVELOPE_INVALID, 2),
+    ("line-names", "the line's member names (RF-9)", C.ENVELOPE_INVALID, 1),
+    ("bundle-members", "the bundle's members, and its `dsseEnvelope` is an object (RF-10)",
+     C.ENVELOPE_INVALID, 2),
+    ("envelope-members", "the envelope's members and each signature entry's (RF-10)",
+     C.ENVELOPE_INVALID, 2),
+    ("envelope-shape", "the envelope's shape: a canonical base64 `payload` (RF-2), at least "
+     "one signature, no more than `MAX_SIGNATURES` (`RECEIPT_TOO_LARGE`), each `sig` "
+     "canonical base64, a `keyid` that is a string", C.ENVELOPE_INVALID, 2),
+    ("bundle-material", "the bundle's verification material: its members, its base64 values "
+     "and its whole numbers (RF-2, RF-13)", C.ENVELOPE_INVALID, 2),
+    ("type-values", "the bundle's `mediaType`, then the envelope's `payloadType`, exactly "
+     "(RF-12)", C.ENVELOPE_INVALID, 3),
+    ("payload-bytes", "the payload's bytes (RF-9)", C.ENVELOPE_INVALID, 1),
+    ("payload-json", "the payload is strict JSON (RF-3 to RF-6)", C.STATEMENT_INVALID, 1),
+    ("payload-names", "the payload's member names (RF-9)", C.ENVELOPE_INVALID, 1),
+    ("payload-object", "the payload is a JSON object", C.STATEMENT_INVALID, 2),
+    ("statement-members", "the statement's members (RF-10)", C.ENVELOPE_INVALID, 2),
+    ("predicate-type-string", "the `predicateType` is a string", C.STATEMENT_INVALID, 2),
+    ("predicate-type-value", "the `predicateType` value, exactly (RF-12)",
+     C.ENVELOPE_INVALID, 3),
+    ("bundle-binding", "a bundle holds a completion bound by `oidc-certificate` (RF-10)",
+     C.ENVELOPE_INVALID, 3),
+)
+
 #: The line kinds a ZTIP receipt can carry, by predicate type.
 KIND_OF = {
     GATE_KEY_PREDICATE: "enrollment",
@@ -237,6 +268,10 @@ def _read_line(number: int, raw: bytes) -> Line:
     shape = envelope_shape_problem(envelope)
     if shape is not None:
         return refused(2, f"{shape[1]} (RF-2, RF-10)", obj, shape[0])
+    if bundle is not None:
+        problem = material_problem(obj.get("verificationMaterial"))
+        if problem is not None:
+            return refused(2, f"is a Sigstore bundle that {problem}", obj)
     # Stage 3: the type values.
     if bundle is not None and obj.get("mediaType") != SIGSTORE_BUNDLE_MEDIA_TYPE:
         media_type = obj.get("mediaType")
@@ -285,7 +320,7 @@ def envelope_shape_problem(envelope: dict) -> tuple[str, str] | None:
     ``keyid``, when present, is a string. Not the payload type: that is a type value."""
     if decode_base64(envelope.get("payload")) is None:
         return C.ENVELOPE_INVALID, ("has a payload that is not non-empty, padded, canonical "
-                                    "standard or URL-safe base64 (DSSE v1.0.2, RFC 4648)")
+                                    "standard base64 (RF-2)")
     signatures = envelope.get("signatures")
     if not isinstance(signatures, list) or not signatures:
         return C.ENVELOPE_INVALID, "has no signatures"
@@ -420,30 +455,87 @@ def _show(value: Any) -> str:
     return json.dumps(text[:80])
 
 
-_B64 = re.compile(r"[A-Za-z0-9+/]*={0,2}|[A-Za-z0-9_-]*={0,2}")
+_B64 = re.compile(r"[A-Za-z0-9+/]*={0,2}")
 
 
 def decode_base64(value: Any) -> bytes | None:
-    """Decode DSSE base64 exactly as DSSE v1.0.2 says.
+    """Decode a base64 value of a receipt line in its one accepted form (RF-2).
 
-    DSSE: "Either standard or URL-safe base64 encodings are allowed. Signers may
-    use either, and verifiers MUST accept either." Its Base64 is RFC 4648, whose
-    section 3.2 requires padding unless the referring specification says
-    otherwise, and DSSE does not. So a value is accepted when it is in one
-    alphabet (standard ``+/`` or URL-safe ``-_``, never both), padded with ``=``
-    to a multiple of four characters, and canonical: exactly what encoding its
-    bytes in that alphabet gives (pad bits zero, RFC 4648 section 3.5). No white
-    space. Returns None, never raises, for anything else and for an empty value.
+    The form: the standard alphabet of RFC 4648 (``+/``, never the URL-safe ``-_``),
+    padded with ``=`` to a multiple of four characters, and canonical: exactly what
+    encoding its bytes gives (pad bits zero, RFC 4648 section 3.5), so no white space.
+    DSSE v1.0.2 lets a verifier accept either alphabet; ZTIP does not, because the two
+    Sigstore libraries read the other forms differently. Returns None, never raises,
+    for anything else and for an empty value.
     """
     if not isinstance(value, str) or not value or len(value) % 4 or not _B64.fullmatch(value):
         return None
-    url_safe = "-" in value or "_" in value
     try:
-        data = base64.urlsafe_b64decode(value) if url_safe \
-            else base64.b64decode(value, validate=True)
+        data = base64.b64decode(value, validate=True)
     except (binascii.Error, ValueError):
         return None
-    again = base64.urlsafe_b64encode(data) if url_safe else base64.b64encode(data)
-    if again.decode("ascii") != value:
+    if base64.b64encode(data).decode("ascii") != value:
         return None
     return data or None
+
+
+#: The members of a bundle's verification material, object by object (RF-13): no others
+#: are read. Each entry maps a member to what it holds: the name of an object kind here,
+#: ``("list", kind)`` for a list of them, ``"base64"`` (RF-2), ``"number"`` (a whole
+#: number written as a string of digits) or ``None`` (the library's to read).
+MATERIAL = {
+    "verificationMaterial": {"certificate": "certificate", "tlogEntries": ("list", "entry"),
+                             "timestampVerificationData": "timestamps"},
+    "certificate": {"rawBytes": "base64"},
+    "entry": {"logIndex": "number", "logId": "logId", "kindVersion": "kindVersion",
+              "integratedTime": "number", "inclusionPromise": "promise",
+              "inclusionProof": "proof", "canonicalizedBody": "base64"},
+    "logId": {"keyId": "base64"},
+    "kindVersion": {"kind": None, "version": None},
+    "promise": {"signedEntryTimestamp": "base64"},
+    "proof": {"logIndex": "number", "rootHash": "base64", "treeSize": "number",
+              "hashes": ("list", "base64"), "checkpoint": "checkpoint"},
+    "checkpoint": {"envelope": None},
+    "timestamps": {"rfc3161Timestamps": ("list", "timestamp")},
+    "timestamp": {"signedTimestamp": "base64"},
+}
+_WHOLE_NUMBER = re.compile(r"0|[1-9][0-9]*")
+
+
+def _material_value_problem(value: Any, holds: Any, where: str) -> str | None:
+    if holds is None:
+        return None
+    if holds == "base64":
+        return None if decode_base64(value) is not None else (
+            f"{where} is not non-empty, padded, canonical standard base64 (RF-2)")
+    if holds == "number":
+        return None if isinstance(value, str) and _WHOLE_NUMBER.fullmatch(value) else (
+            f"{where} is not a whole number written as a string of digits (RF-13)")
+    if isinstance(holds, tuple):
+        if not isinstance(value, list):
+            return None   # another JSON type: the library's to refuse
+        for index, item in enumerate(value):
+            problem = _material_value_problem(item, holds[1], f"{where}[{index}]")
+            if problem:
+                return problem
+        return None
+    return material_problem(value, holds, where)
+
+
+def material_problem(value: Any, kind: str = "verificationMaterial",
+                     where: str = "verificationMaterial") -> str | None:
+    """Why a bundle's verification material is not as RF-2 and RF-13 require, or None: a
+    member outside its object's own, a base64 value in another form than RF-2's, or a whole
+    number that is not a string of digits. An object of another JSON type, or a missing
+    member, is the Sigstore library's to refuse."""
+    if not isinstance(value, dict) or not isinstance(kind, str):
+        return None
+    allowed = MATERIAL[kind]
+    for name, item in value.items():
+        if not member(name, allowed):
+            return (f"has {where} with the member {_show(name)}, which is not one of "
+                    + ", ".join(allowed) + " (RF-13)")
+        problem = _material_value_problem(item, allowed[name], f"{where}.{name}")
+        if problem:
+            return problem
+    return None

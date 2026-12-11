@@ -77,7 +77,6 @@ failed on every proof of every mutant.
 | only the first signature entry of a line is tried | `first-signature-only` | `settled-second-signature-*` | `RF-7` |
 | only the last signature entry of a line is tried | `last-signature-only` | `settled-first-signature-*` | `RF-7` |
 | the text report shows values as they came | `unescaped-display` | `settled-hostile-display-*` | `VF-1` |
-| the payload the Sigstore library verified is not compared with the one the rules read | `certificate-payload-check-off` | `settled-certificate-payload-other-*` | `VF-3` |
 | the current contract is taken to be the last one the caller listed | `current-contract-last-listed` | `settled-current-contract-listed-first-*` | `AR-10` |
 | the verdict's codes are given in the order they were found, not sorted | `unsorted-codes` | `settled-failed-codes-sorted-*` | `AR-5` |
 | a number that does not round-trip to a finite value (`1e400`) is read | `non-finite-numbers-read` | `settled-number-not-finite-*` | `RF-5` |
@@ -102,7 +101,7 @@ failed on every proof of every mutant.
 | member names holding control characters (a NUL, a tab) are read: only non-ASCII names are refused | `names-allow-controls` | `settled-non-ascii-name-control-nul-*`, `settled-non-ascii-name-control-hidden-*` | `RF-9` |
 | member names holding DEL are read | `names-allow-del` | `settled-non-ascii-name-control-del-*` | `RF-9` |
 | the encoding check lets UTF-8-encoded surrogates through | `utf8-surrogatepass` | `settled-encoding-surrogate-in-payload-*` | `RF-9` |
-| member names inside a bundle's verificationMaterial are not checked | `verification-material-names-free` | `settled-non-ascii-name-verification-material-*` | `RF-9` |
+| member names inside a bundle's verificationMaterial are not checked | `verification-material-names-free` | `settled-stage-material-name-and-payload-object-*` | `RF-9` |
 | the verdict reports the codes of every stage, not only the first that refused | `stage-order-off` | `settled-certificate-two-uris-*`, `settled-base64-unpadded-*` | `AR-12` |
 | COMPLETION_FAILED and a FAILED acceptance's codes are added whatever stage refused first | `verdict-codes-always` | `settled-completion-failed-own-code-*` | `AR-3`, `AR-12` |
 | a completion whose enrollment line is missing is refused by R2 (stage 5) instead of by the bindings (stage 6) | `r2-missing-enrollment-refuses` | `sweep-enrollment-line-missing-*` | `AR-12` |
@@ -113,6 +112,25 @@ failed on every proof of every mutant.
 | a predicate type with one more slash at its end counts as the known type | `predicate-type-trailing-slash` | `settled-predicate-type-trailing-slash-*` | `RF-12` |
 | a predicate type spelled with http counts as the known https type | `predicate-type-http-scheme` | `settled-predicate-type-http-*` | `RF-12` |
 | a FAILED acceptance's own codes are not copied into the verdict | `plane-codes-not-copied` | `settled-failed-codes-sorted-*` | `AR-4` |
+| a member name outside printable ASCII is a stage 2 fault, not stage 1 | `name-stage-2` | `settled-stage-name-and-payload-json-*` | `AR-12` |
+| a line that is not a JSON object is a stage 1 fault, not stage 2 | `not-object-stage-1` | `settled-stage-object-and-payload-object-*` | `AR-12` |
+| a predicate type value is judged at stage 2, not stage 3 | `predicate-type-stage-2` | `settled-stage-type-and-payload-object-*` | `AR-12` |
+| a carrier's shape and base64 are judged at stage 3, not stage 2 | `envelope-shape-stage-3` | `settled-stage-unpadded-and-payload-object-*` | `AR-12` |
+| a bundle holding the wrong statement is a stage 4 fault, not stage 3 | `bundle-binding-stage-4` | `settled-stage-bundle-binding-and-schema-*` | `AR-12` |
+| rule R3 (revocations) runs at stage 4, not stage 5 | `r3-stage-4` | `settled-stage-schema-and-revocation-*` | `AR-12` |
+| rule R2 (signatures) runs at stage 6, not stage 5 | `r2-stage-6` | `settled-stage-signature-and-repository-*` | `AR-12` |
+| rule R6 (the judged tree) runs at stage 6, not stage 7 | `r6-stage-6` | `settled-stage-repository-and-tree-*` | `AR-12` |
+| rule R19 (the completion time) runs at stage 6, not stage 7 | `r19-stage-6` | `settled-stage-repository-and-time-*` | `AR-12` |
+| a framing fault of the file (an empty line) is a stage 2 fault, not stage 1 | `framing-stage-2` | `settled-stage-empty-line-and-payload-object-*` | `AR-12` |
+| a line over its byte cap is a stage 2 fault, not stage 1 | `oversize-stage-2` | `settled-stage-long-line-and-payload-object-*` | `AR-12` |
+| a bundle's mediaType is read as the v0.3 type when it only begins with it | `media-type-prefix` | `settled-media-type-suffix-*` | `RF-12` |
+| the ASCII letter-case fold leaves out Z | `ascii-fold-misses-z` | `settled-member-case-folded-z-*` | `RF-4` |
+| the base64 values of a bundle's verification material are not checked before the library reads them | `bundle-base64-unchecked` | `settled-bundle-base64-raw-bytes-space-*`, `settled-bundle-base64-hash-pad-bits-*` | `RF-2` |
+| any member name is read in a bundle's verification material | `material-members-free` | `settled-bundle-member-snake-case-*` | `RF-13` |
+| a whole number of a log entry is read in any form | `bundle-numbers-free` | `settled-bundle-number-leading-zero-*` | `RF-13` |
+| a log entry's kindVersion is not checked: it is taken from the entry's body | `kind-version-unchecked` | `settled-bundle-kind-version-empty-*`, `settled-bundle-kind-version-other-version-*` | `VF-4` |
+| a plane id in another form than the documents give is used as given | `plane-id-unchecked` | `settled-plane-id-upper-case-*` | `CF-2`, `CF-3` |
+| a zero written with a minus sign is read as zero | `negative-zero-read` | `settled-negative-zero-*` | `RF-5` |
 <!-- end of generated: mutant table -->
 
 ### What a pass shows, identifier by identifier
@@ -138,7 +156,7 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `AR-11` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `partial-turns-pass-into-partial` |
 | `AR-8` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `revocation-only-incomplete` |
 | `AR-9` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-verdict) | vectors | mutants `unverified-certificate-partial` |
-| `AR-12` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-stage-order) | vectors | mutants `r2-missing-enrollment-refuses`, `r5-judges-schema-invalid`, `stage-order-off`, `verdict-codes-always` |
+| `AR-12` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-stage-order) | vectors | mutants `bundle-binding-stage-4`, `envelope-shape-stage-3`, `framing-stage-2`, `name-stage-2`, `not-object-stage-1`, `oversize-stage-2`, `predicate-type-stage-2`, `r19-stage-6`, `r2-missing-enrollment-refuses`, `r2-stage-6`, `r3-stage-4`, `r5-judges-schema-invalid`, `r6-stage-6`, `stage-order-off`, `verdict-codes-always` |
 | `R0` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R0-off` |
 | `R1` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R1-off` |
 | `R2` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R2-off` |
@@ -174,8 +192,8 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `R31` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R31-off` |
 | `AR-10` | [acceptance-rules.md](docs/v2/acceptance-rules.md#which-contract-version-a-rule-reads) | vectors | mutants `current-contract-last-listed` |
 | `CF-1` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `contract-flag-once` |
-| `CF-2` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `json-codes-renamed` |
-| `CF-3` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `accepted-exits-3` |
+| `CF-2` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `json-codes-renamed`, `plane-id-unchecked` |
+| `CF-3` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `accepted-exits-3`, `plane-id-unchecked` |
 | `CF-4` | [conformance.md](docs/v2/conformance.md#roles-other-than-the-verifier) | harness | cases `plane:accept-early-warning-sha256`, `plane:accept-level-1-sha1`, `plane:current-contract-sha1`, `plane:enroll-bad-proof`, `plane:enroll-mixed-order`, `plane:enroll-no-proof`, `plane:enroll-non-canonical`, `plane:enroll-small-order`, `plane:enroll-valid`, `plane:key-revoked-sha1`, `plane:nonce-expired-sha1`, `plane:nonce-twice-sha1`, `plane:refuse-completion-failed-sha1`, `plane:refuse-level-overclaimed-sha1` |
 | `CF-5` | [conformance.md](docs/v2/conformance.md#roles-other-than-the-verifier) | harness | cases `issuer:refuse-definition-from-tree-sha1`, `issuer:refuse-not-clean-copy-sha1`, `issuer:refuse-over-ceiling-sha1`, `issuer:sign-early-warning-sha256`, `issuer:sign-failed-check-sha1`, `issuer:sign-level-1-sha1` |
 | `GK-1` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-non-canonical`, `plane:enroll-small-order` |
@@ -184,20 +202,22 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `GK-4` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | harness | cases `plane:enroll-bad-proof`, `plane:enroll-no-proof` |
 | `GK-5` | [gate-key-v1.md](docs/v2/gate-key-v1.md#keys-never-to-be-enrolled) | not testable | a mixed-order key cannot be told from an honest one by any table, and the statement binds only a verifier whose library tests subgroup membership |
 | `RF-1` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `line-digest-of-rewritten-line` |
-| `RF-12` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `media-type-folded`, `predicate-type-ascii-case`, `predicate-type-folded`, `predicate-type-http-scheme`, `predicate-type-trailing-slash`, `predicate-type-trimmed`, `unknown-line-ignored` |
+| `RF-12` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `media-type-folded`, `media-type-prefix`, `predicate-type-ascii-case`, `predicate-type-folded`, `predicate-type-http-scheme`, `predicate-type-trailing-slash`, `predicate-type-trimmed`, `unknown-line-ignored` |
 | `RF-10` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `bundle-any-binding`, `bundle-any-kind`, `extra-carrier-members-allowed`, `extra-statement-members-allowed`, `no-carrier-line-ignored` |
 | `RF-11` | [receipt-file.md](docs/v2/receipt-file.md#lines) | vectors | mutants `every-rule-runs-without-one-reading`, `no-completion-not-a-kind-problem` |
 | `RF-9` | [receipt-file.md](docs/v2/receipt-file.md#encoding-and-member-names) | vectors | mutants `encoding-check-off`, `names-allow-controls`, `names-allow-del`, `names-checked-top-level-only`, `non-ascii-names-read`, `utf8-surrogatepass`, `verification-material-names-free` |
-| `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `base64-padding-optional`, `url-safe-base64-refused` |
+| `RF-2` | [receipt-file.md](docs/v2/receipt-file.md#base64) | vectors | mutants `base64-padding-optional`, `bundle-base64-unchecked`, `url-safe-base64-read` |
+| `RF-13` | [receipt-file.md](docs/v2/receipt-file.md#the-bundles-verification-material) | vectors | mutants `bundle-numbers-free`, `material-members-free` |
 | `RF-3` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `keep-duplicate-members` |
-| `RF-4` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `no-case-folding`, `rf4-unicode-fold` |
-| `RF-5` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `non-finite-numbers-read` |
+| `RF-4` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `ascii-fold-misses-z`, `no-case-folding`, `rf4-unicode-fold` |
+| `RF-5` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `negative-zero-read`, `non-finite-numbers-read` |
 | `RF-6` | [receipt-file.md](docs/v2/receipt-file.md#strict-json) | vectors | mutants `depth-limit-65` |
 | `RF-7` | [receipt-file.md](docs/v2/receipt-file.md#signatures) | vectors | mutants `first-signature-only`, `last-signature-only` |
 | `RF-8` | [receipt-file.md](docs/v2/receipt-file.md#known-limits-with-common-tools) | vectors | mutants `rule-R5-off` |
 | `VF-1` | [verifier.md](docs/v2/verifier.md#output) | vectors | mutants `unescaped-display` |
 | `VF-2` | [verifier.md](docs/v2/verifier.md#exit-codes) | vectors | mutants `exit-zero-on-refused` |
-| `VF-3` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | vectors | mutants `certificate-payload-check-off` |
+| `VF-3` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | not testable | every payload has one base64 form (RF-2), checked before the Sigstore library reads the bundle, so the payload the library verifies is always the one the rules read: no receipt tells a verifier that compares them from one that does not |
+| `VF-4` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | vectors | mutants `kind-version-unchecked` |
 <!-- end of generated: identifier list -->
 
 ### Which vectors are normative

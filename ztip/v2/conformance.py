@@ -71,7 +71,9 @@ DESCRIPTION = "ztip conformance: run an implementation under test over the ZTIP 
 EXIT_PASSED = EXIT_ACCEPTED
 EXIT_DIFFERS = EXIT_REFUSED
 EXIT_OF = {"ACCEPTED": EXIT_ACCEPTED, "REFUSED": EXIT_REFUSED, "INCOMPLETE": EXIT_INCOMPLETE,
-           "PARTIAL": EXIT_PARTIAL}
+           "PARTIAL": EXIT_PARTIAL, "BAD_INPUT": EXIT_BAD_INPUT}
+#: A bad-input result has no codes (conformance.md, CF-2): none are read.
+NO_CODES = ("BAD_INPUT",)
 VERDICTS = tuple(EXIT_OF)
 ROUTES = ("gate-key", "plane-witnessed", "public-good", "github")
 MODES = ("verifier", "plane", "issuer")
@@ -470,6 +472,8 @@ def parse_report(out: bytes) -> tuple[str | None, list | None, str]:
         return None, None, "standard output is not one strict JSON object (not an object)"
     verdict = report.get("verdict")
     codes = report.get("codes")
+    if member(verdict, NO_CODES):
+        return verdict, [], ""
     if not member(verdict, EXIT_OF) or not isinstance(codes, list) \
             or not all(isinstance(c, str) for c in codes):
         return (verdict if isinstance(verdict, str) else None), None, \

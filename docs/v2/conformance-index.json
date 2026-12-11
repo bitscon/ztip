@@ -1,11 +1,11 @@
 {
   "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 70,
+    "statements": 72,
     "rules": 33,
-    "keywords": 37,
-    "vectors": 434,
-    "tests": 198
+    "keywords": 39,
+    "vectors": 508,
+    "tests": 199
   },
   "statements": [
     {
@@ -301,16 +301,50 @@
       "vectors": [
         "settled-base64-unpadded-sha1",
         "settled-base64-unpadded-sha256",
+        "settled-base64-url-safe-sha1",
+        "settled-base64-url-safe-sha256",
         "settled-binding-type-list-sha1",
         "settled-binding-type-list-sha256",
         "settled-binding-type-object-sha1",
         "settled-binding-type-object-sha256",
+        "settled-bundle-base64-body-line-break-sha1",
+        "settled-bundle-base64-body-line-break-sha256",
+        "settled-bundle-base64-hash-pad-bits-sha1",
+        "settled-bundle-base64-hash-pad-bits-sha256",
+        "settled-bundle-base64-hash-space-sha1",
+        "settled-bundle-base64-hash-space-sha256",
+        "settled-bundle-base64-log-id-url-safe-sha1",
+        "settled-bundle-base64-log-id-url-safe-sha256",
+        "settled-bundle-base64-raw-bytes-line-break-sha1",
+        "settled-bundle-base64-raw-bytes-line-break-sha256",
+        "settled-bundle-base64-raw-bytes-space-sha1",
+        "settled-bundle-base64-raw-bytes-space-sha256",
+        "settled-bundle-base64-raw-bytes-url-safe-sha1",
+        "settled-bundle-base64-raw-bytes-url-safe-sha256",
+        "settled-bundle-base64-root-hash-unpadded-sha1",
+        "settled-bundle-base64-root-hash-unpadded-sha256",
+        "settled-bundle-base64-sig-url-safe-sha1",
+        "settled-bundle-base64-sig-url-safe-sha256",
+        "settled-bundle-member-certificate-chain-sha1",
+        "settled-bundle-member-certificate-chain-sha256",
+        "settled-bundle-member-snake-case-sha1",
+        "settled-bundle-member-snake-case-sha256",
+        "settled-bundle-member-unknown-sha1",
+        "settled-bundle-member-unknown-sha256",
+        "settled-bundle-number-json-number-sha1",
+        "settled-bundle-number-json-number-sha256",
+        "settled-bundle-number-leading-zero-sha1",
+        "settled-bundle-number-leading-zero-sha256",
+        "settled-bundle-number-sign-sha1",
+        "settled-bundle-number-sign-sha256",
         "settled-carrier-bundle-certificate-bound-sha1",
         "settled-carrier-bundle-certificate-bound-sha256",
         "settled-carrier-bundle-enrollment-bound-sha1",
         "settled-carrier-bundle-enrollment-bound-sha256",
         "settled-carrier-bundle-witness-bound-sha1",
         "settled-carrier-bundle-witness-bound-sha256",
+        "settled-certificate-payload-other-sha1",
+        "settled-certificate-payload-other-sha256",
         "settled-certificate-two-uris-sha1",
         "settled-certificate-two-uris-sha256",
         "settled-check-source-schema-first-sha1",
@@ -325,18 +359,24 @@
         "settled-depth-one-past-sha256",
         "settled-identifier-schema-first-sha1",
         "settled-identifier-schema-first-sha256",
+        "settled-media-type-suffix-sha1",
+        "settled-media-type-suffix-sha256",
         "settled-media-type-upper-case-sha1",
         "settled-media-type-upper-case-sha256",
         "settled-member-case-folded-in-payload-sha1",
         "settled-member-case-folded-in-payload-sha256",
         "settled-member-case-folded-sha1",
         "settled-member-case-folded-sha256",
+        "settled-member-case-folded-z-sha1",
+        "settled-member-case-folded-z-sha256",
         "settled-member-duplicate-sha1",
         "settled-member-duplicate-sha256",
         "settled-member-kelvin-in-payload-sha1",
         "settled-member-kelvin-in-payload-sha256",
         "settled-member-sharp-s-in-payload-sha1",
         "settled-member-sharp-s-in-payload-sha256",
+        "settled-negative-zero-sha1",
+        "settled-negative-zero-sha256",
         "settled-non-ascii-name-control-nul-sha1",
         "settled-non-ascii-name-control-nul-sha256",
         "settled-non-ascii-name-deep-sha1",
@@ -349,6 +389,30 @@
         "settled-plane-codes-filtered-sha256",
         "settled-predicate-unknown-schema-first-sha1",
         "settled-predicate-unknown-schema-first-sha256",
+        "settled-stage-bundle-binding-and-schema-sha1",
+        "settled-stage-bundle-binding-and-schema-sha256",
+        "settled-stage-empty-line-and-payload-object-sha1",
+        "settled-stage-empty-line-and-payload-object-sha256",
+        "settled-stage-long-line-and-payload-object-sha1",
+        "settled-stage-long-line-and-payload-object-sha256",
+        "settled-stage-material-name-and-payload-object-sha1",
+        "settled-stage-material-name-and-payload-object-sha256",
+        "settled-stage-name-and-payload-json-sha1",
+        "settled-stage-name-and-payload-json-sha256",
+        "settled-stage-object-and-payload-object-sha1",
+        "settled-stage-object-and-payload-object-sha256",
+        "settled-stage-repository-and-time-sha1",
+        "settled-stage-repository-and-time-sha256",
+        "settled-stage-repository-and-tree-sha1",
+        "settled-stage-repository-and-tree-sha256",
+        "settled-stage-schema-and-revocation-sha1",
+        "settled-stage-schema-and-revocation-sha256",
+        "settled-stage-signature-and-repository-sha1",
+        "settled-stage-signature-and-repository-sha256",
+        "settled-stage-type-and-payload-object-sha1",
+        "settled-stage-type-and-payload-object-sha256",
+        "settled-stage-unpadded-and-payload-object-sha1",
+        "settled-stage-unpadded-and-payload-object-sha256",
         "sweep-acceptance-extra-member-sha1",
         "sweep-acceptance-extra-member-sha256",
         "sweep-acceptance-line-missing-sha1",
@@ -418,8 +482,19 @@
       ],
       "tests": [],
       "mutants": [
+        "bundle-binding-stage-4",
+        "envelope-shape-stage-3",
+        "framing-stage-2",
+        "name-stage-2",
+        "not-object-stage-1",
+        "oversize-stage-2",
+        "predicate-type-stage-2",
+        "r19-stage-6",
         "r2-missing-enrollment-refuses",
+        "r2-stage-6",
+        "r3-stage-4",
         "r5-judges-schema-invalid",
+        "r6-stage-6",
         "stage-order-off",
         "verdict-codes-always"
       ],
@@ -509,6 +584,36 @@
         "settled-base64-unpadded-sha256",
         "settled-base64-url-safe-sha1",
         "settled-base64-url-safe-sha256",
+        "settled-bundle-base64-body-line-break-sha1",
+        "settled-bundle-base64-body-line-break-sha256",
+        "settled-bundle-base64-hash-pad-bits-sha1",
+        "settled-bundle-base64-hash-pad-bits-sha256",
+        "settled-bundle-base64-hash-space-sha1",
+        "settled-bundle-base64-hash-space-sha256",
+        "settled-bundle-base64-log-id-url-safe-sha1",
+        "settled-bundle-base64-log-id-url-safe-sha256",
+        "settled-bundle-base64-raw-bytes-line-break-sha1",
+        "settled-bundle-base64-raw-bytes-line-break-sha256",
+        "settled-bundle-base64-raw-bytes-space-sha1",
+        "settled-bundle-base64-raw-bytes-space-sha256",
+        "settled-bundle-base64-raw-bytes-url-safe-sha1",
+        "settled-bundle-base64-raw-bytes-url-safe-sha256",
+        "settled-bundle-base64-root-hash-unpadded-sha1",
+        "settled-bundle-base64-root-hash-unpadded-sha256",
+        "settled-bundle-base64-sig-url-safe-sha1",
+        "settled-bundle-base64-sig-url-safe-sha256",
+        "settled-bundle-member-certificate-chain-sha1",
+        "settled-bundle-member-certificate-chain-sha256",
+        "settled-bundle-member-snake-case-sha1",
+        "settled-bundle-member-snake-case-sha256",
+        "settled-bundle-member-unknown-sha1",
+        "settled-bundle-member-unknown-sha256",
+        "settled-bundle-number-json-number-sha1",
+        "settled-bundle-number-json-number-sha256",
+        "settled-bundle-number-leading-zero-sha1",
+        "settled-bundle-number-leading-zero-sha256",
+        "settled-bundle-number-sign-sha1",
+        "settled-bundle-number-sign-sha256",
         "settled-carrier-bundle-acceptance-sha1",
         "settled-carrier-bundle-acceptance-sha256",
         "settled-carrier-bundle-empty-envelope-sha1",
@@ -535,6 +640,8 @@
         "settled-carrier-junk-base64-other-payload-type-sha256",
         "settled-carrier-other-payload-type-sha1",
         "settled-carrier-other-payload-type-sha256",
+        "settled-certificate-payload-other-sha1",
+        "settled-certificate-payload-other-sha256",
         "settled-completion-snake-predicate-type-sha1",
         "settled-completion-snake-predicate-type-sha256",
         "settled-depth-one-past-in-bundle-sha1",
@@ -609,6 +716,8 @@
         "settled-lookalike-statement-other-payload-type-sha256",
         "settled-lookalike-upper-snake-members-sha1",
         "settled-lookalike-upper-snake-members-sha256",
+        "settled-media-type-suffix-sha1",
+        "settled-media-type-suffix-sha256",
         "settled-media-type-upper-case-sha1",
         "settled-media-type-upper-case-sha256",
         "settled-no-carrier-empty-object-sha1",
@@ -709,8 +818,18 @@
         "refuse-key-invalid-sha256",
         "refuse-signature-invalid-sha1",
         "refuse-signature-invalid-sha256",
-        "settled-base64-url-safe-sha1",
-        "settled-base64-url-safe-sha256",
+        "settled-bundle-keyid-other-sha1",
+        "settled-bundle-keyid-other-sha256",
+        "settled-bundle-kind-version-empty-sha1",
+        "settled-bundle-kind-version-empty-sha256",
+        "settled-bundle-kind-version-kind-removed-sha1",
+        "settled-bundle-kind-version-kind-removed-sha256",
+        "settled-bundle-kind-version-kind-upper-case-sha1",
+        "settled-bundle-kind-version-kind-upper-case-sha256",
+        "settled-bundle-kind-version-other-version-sha1",
+        "settled-bundle-kind-version-other-version-sha256",
+        "settled-bundle-kind-version-version-null-sha1",
+        "settled-bundle-kind-version-version-null-sha256",
         "settled-first-signature-sha1",
         "settled-first-signature-sha256",
         "settled-second-signature-sha1",
@@ -1764,8 +1883,8 @@
       "kind": "MUST",
       "rules": [],
       "codes": [],
-      "text": "Given `--json`, an implementation MUST print exactly one JSON object on standard output holding `verdict`, one of `ACCEPTED`, `REFUSED`, `INCOMPLETE` and `PARTIAL`, and `codes`, an array of the verdict's reason codes.",
-      "sha256": "dca606bf34221179d4735bc8de7542a3dbfdedaa4f473533ffdea5297f2141f5",
+      "text": "Given `--json`, an implementation MUST print exactly one JSON object on standard output holding `verdict`, one of `ACCEPTED`, `REFUSED`, `INCOMPLETE` and `PARTIAL`, and `codes`, an array of the verdict's reason codes, or, for input it does not judge ([bad input](verifier.md#bad-input-or-refused)), `verdict` `BAD_INPUT`, whose codes are not read.",
+      "sha256": "fa17dac038befdf1fd0f296c423e00a7cc42e44a04eef22ed9f73f5827575fbc",
       "vectors": [
         "pass-early-warning-sha1",
         "pass-early-warning-sha256",
@@ -1774,7 +1893,9 @@
         "pass-plane-witnessed-sha1",
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
-        "pass-public-good-sha256"
+        "pass-public-good-sha256",
+        "settled-plane-id-upper-case-sha1",
+        "settled-plane-id-upper-case-sha256"
       ],
       "tests": [
         "tests/test_v2_conformance.py::test_a_copy_with_one_rule_broken_is_caught",
@@ -1782,7 +1903,8 @@
         "tests/test_v2_conformance.py::test_the_reference_is_the_first_implementation_and_passes_every_normative_vector"
       ],
       "mutants": [
-        "json-codes-renamed"
+        "json-codes-renamed",
+        "plane-id-unchecked"
       ],
       "harness": [],
       "reason": "",
@@ -1795,8 +1917,8 @@
       "kind": "MUST",
       "rules": [],
       "codes": [],
-      "text": "An implementation MUST exit with the code its verdict maps to: 0 for `ACCEPTED`, 1 for `REFUSED`, 3 for `INCOMPLETE` and 4 for `PARTIAL`.",
-      "sha256": "409693a8590b6acbb7167cd442284e8b30bd6745feb20444c440c7387d49ecb4",
+      "text": "An implementation MUST exit with the code its verdict maps to: 0 for `ACCEPTED`, 1 for `REFUSED`, 2 for `BAD_INPUT`, 3 for `INCOMPLETE` and 4 for `PARTIAL`.",
+      "sha256": "994e0ec217d22f84c6d6a697478a49e806006b5992e7f0f673022b3858a16894",
       "vectors": [
         "pass-early-warning-sha1",
         "pass-early-warning-sha256",
@@ -1805,7 +1927,9 @@
         "pass-plane-witnessed-sha1",
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
-        "pass-public-good-sha256"
+        "pass-public-good-sha256",
+        "settled-plane-id-upper-case-sha1",
+        "settled-plane-id-upper-case-sha256"
       ],
       "tests": [
         "tests/test_v2_conformance.py::test_a_copy_with_one_rule_broken_is_caught",
@@ -1813,7 +1937,8 @@
         "tests/test_v2_conformance.py::test_the_reference_is_the_first_implementation_and_passes_every_normative_vector"
       ],
       "mutants": [
-        "accepted-exits-3"
+        "accepted-exits-3",
+        "plane-id-unchecked"
       ],
       "harness": [],
       "reason": "",
@@ -2035,6 +2160,8 @@
       "vectors": [
         "settled-carrier-bundle-unknown-statement-sha1",
         "settled-carrier-bundle-unknown-statement-sha256",
+        "settled-media-type-suffix-sha1",
+        "settled-media-type-suffix-sha256",
         "settled-media-type-upper-case-sha1",
         "settled-media-type-upper-case-sha256",
         "settled-payload-type-unit-separator-sha1",
@@ -2079,6 +2206,7 @@
       "tests": [],
       "mutants": [
         "media-type-folded",
+        "media-type-prefix",
         "predicate-type-ascii-case",
         "predicate-type-folded",
         "predicate-type-http-scheme",
@@ -2337,7 +2465,9 @@
         "settled-non-ascii-value-read-sha1",
         "settled-non-ascii-value-read-sha256",
         "settled-revocations-non-ascii-name-sha1",
-        "settled-revocations-non-ascii-name-sha256"
+        "settled-revocations-non-ascii-name-sha256",
+        "settled-stage-material-name-and-payload-object-sha1",
+        "settled-stage-material-name-and-payload-object-sha256"
       ],
       "tests": [],
       "mutants": [
@@ -2364,13 +2494,33 @@
       "codes": [
         "ENVELOPE_INVALID"
       ],
-      "text": "A verifier MUST accept a `payload`, a `sig` and a `rawBytes` value in either alphabet when it meets all three, and MUST refuse every other form (R1, `ENVELOPE_INVALID`).",
-      "sha256": "84180058ec7985da1824664812424f04f3f3db24c03a09d34643fb695b865ffc",
+      "text": "A verifier MUST refuse with `ENVELOPE_INVALID` (R1), at stage 2 (the carrier's shape), a line holding a value at one of these places in any other form, or one that is not a string, and MUST make this check itself, before any library reads the line or the bundle: nothing in the line is read or counted, and no signature on it is judged.",
+      "sha256": "f1743ac6cee540dd4e9d154fdb4f06f6dfb20046e45036cf0db0d93ee6b755af",
       "vectors": [
         "settled-base64-unpadded-sha1",
         "settled-base64-unpadded-sha256",
         "settled-base64-url-safe-sha1",
         "settled-base64-url-safe-sha256",
+        "settled-bundle-base64-body-line-break-sha1",
+        "settled-bundle-base64-body-line-break-sha256",
+        "settled-bundle-base64-hash-pad-bits-sha1",
+        "settled-bundle-base64-hash-pad-bits-sha256",
+        "settled-bundle-base64-hash-space-sha1",
+        "settled-bundle-base64-hash-space-sha256",
+        "settled-bundle-base64-log-id-url-safe-sha1",
+        "settled-bundle-base64-log-id-url-safe-sha256",
+        "settled-bundle-base64-raw-bytes-line-break-sha1",
+        "settled-bundle-base64-raw-bytes-line-break-sha256",
+        "settled-bundle-base64-raw-bytes-space-sha1",
+        "settled-bundle-base64-raw-bytes-space-sha256",
+        "settled-bundle-base64-raw-bytes-url-safe-sha1",
+        "settled-bundle-base64-raw-bytes-url-safe-sha256",
+        "settled-bundle-base64-root-hash-unpadded-sha1",
+        "settled-bundle-base64-root-hash-unpadded-sha256",
+        "settled-bundle-base64-sig-url-safe-sha1",
+        "settled-bundle-base64-sig-url-safe-sha256",
+        "settled-certificate-payload-other-sha1",
+        "settled-certificate-payload-other-sha256",
         "settled-junk-base64-alone-sha1",
         "settled-junk-base64-alone-sha256",
         "settled-junk-base64-line-separator-sha1",
@@ -2379,11 +2529,48 @@
         "settled-junk-base64-unicode-space-sha256"
       ],
       "tests": [
-        "tests/test_v2_report_and_input_safety.py::test_dsse_base64_standard_or_url_safe_padded_and_canonical"
+        "tests/test_v2_report_and_input_safety.py::test_base64_standard_padded_and_canonical_only"
       ],
       "mutants": [
         "base64-padding-optional",
-        "url-safe-base64-refused"
+        "bundle-base64-unchecked",
+        "url-safe-base64-read"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors"
+    },
+    {
+      "id": "RF-13",
+      "document": "docs/v2/receipt-file.md",
+      "location": "docs/v2/receipt-file.md#the-bundles-verification-material",
+      "kind": "MUST",
+      "rules": [
+        "R1"
+      ],
+      "codes": [
+        "ENVELOPE_INVALID"
+      ],
+      "text": "A verifier MUST refuse with `ENVELOPE_INVALID` (R1), at stage 2 and before any library reads the bundle, a bundle with any other member in one of these objects, or a whole number in any other form.",
+      "sha256": "9c2bc294eda7189468118528dd242c85e8bf5ae55fe0fab6c5809037c7f255b3",
+      "vectors": [
+        "settled-bundle-member-certificate-chain-sha1",
+        "settled-bundle-member-certificate-chain-sha256",
+        "settled-bundle-member-snake-case-sha1",
+        "settled-bundle-member-snake-case-sha256",
+        "settled-bundle-member-unknown-sha1",
+        "settled-bundle-member-unknown-sha256",
+        "settled-bundle-number-json-number-sha1",
+        "settled-bundle-number-json-number-sha256",
+        "settled-bundle-number-leading-zero-sha1",
+        "settled-bundle-number-leading-zero-sha256",
+        "settled-bundle-number-sign-sha1",
+        "settled-bundle-number-sign-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "bundle-numbers-free",
+        "material-members-free"
       ],
       "harness": [],
       "reason": "",
@@ -2430,6 +2617,8 @@
         "settled-member-case-folded-kelvin-sha256",
         "settled-member-case-folded-sha1",
         "settled-member-case-folded-sha256",
+        "settled-member-case-folded-z-sha1",
+        "settled-member-case-folded-z-sha256",
         "settled-member-kelvin-in-payload-sha1",
         "settled-member-kelvin-in-payload-sha256",
         "settled-member-sharp-s-in-payload-sha1",
@@ -2440,6 +2629,7 @@
         "tests/test_v2_hardening.py::test_names_equal_only_under_unicode_folding_are_two_names"
       ],
       "mutants": [
+        "ascii-fold-misses-z",
         "no-case-folding",
         "rf4-unicode-fold"
       ],
@@ -2454,16 +2644,20 @@
       "kind": "MUST",
       "rules": [],
       "codes": [],
-      "text": "A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which common parsers read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493).",
-      "sha256": "8aa2d0e5c1f4d20929d6ecf886b0eb86a7252d49c0ecd631e68bae985987d290",
+      "text": "A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which common parsers read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493); and a zero written with a minus sign (`-0`, `-0.0`), which a reader holding numbers as doubles keeps as a negative zero apart from `0`.",
+      "sha256": "38bf5b74229a01a285f3a3c24ad5fd1749164ec865db2962ab2d899cc9139267",
       "vectors": [
+        "settled-negative-zero-sha1",
+        "settled-negative-zero-sha256",
         "settled-number-not-finite-sha1",
         "settled-number-not-finite-sha256"
       ],
       "tests": [
-        "tests/test_v2_hardening.py::test_a_number_that_does_not_round_trip_to_a_finite_value_is_refused"
+        "tests/test_v2_hardening.py::test_a_number_that_does_not_round_trip_to_a_finite_value_is_refused",
+        "tests/test_v2_hardening.py::test_a_zero_written_with_a_minus_sign_is_refused"
       ],
       "mutants": [
+        "negative-zero-read",
         "non-finite-numbers-read"
       ],
       "harness": [],
@@ -2506,9 +2700,11 @@
         "R2"
       ],
       "codes": [],
-      "text": "A ZTIP verifier MUST NOT use the `keyid` to decide anything, and MUST try every signature entry, at most `MAX_SIGNATURES`, against the role's key (R2).",
-      "sha256": "e70e5f8aee4fd6863a28526afe43a20183f47dd1001b8a11cf2d9124c41805de",
+      "text": "A ZTIP verifier MUST NOT use the `keyid` to decide anything, and MUST try every signature entry, at most `MAX_SIGNATURES`, against the role's key (R2); the `keyid` of a Sigstore bundle's signature entry is never read either, and a verifier MUST remove it before a Sigstore library reads the bundle, so that no library chooses a key or refuses by it.",
+      "sha256": "6f02145ecac6af5201da8a39ef3e5ea226f3db44dbaf2200a3ce852bc8d8baa9",
       "vectors": [
+        "settled-bundle-keyid-other-sha1",
+        "settled-bundle-keyid-other-sha256",
         "settled-first-signature-sha1",
         "settled-first-signature-sha256",
         "settled-second-signature-sha1",
@@ -2621,15 +2817,43 @@
       "codes": [],
       "text": "A verifier MUST apply ZTIP's rules to the very certificate and the very payload bytes the Sigstore library verified, never to a second reading of the bundle.",
       "sha256": "c32b41adafb1498230eb7830b00beccc1c9303e1a3e07065db43d019b94d6eb0",
-      "vectors": [
-        "settled-certificate-payload-other-sha1",
-        "settled-certificate-payload-other-sha256"
-      ],
+      "vectors": [],
       "tests": [
         "tests/test_v2_conformance.py::test_the_rules_judge_only_the_payload_the_sigstore_library_verified"
       ],
+      "mutants": [],
+      "harness": [],
+      "reason": "every payload has one base64 form (RF-2), checked before the Sigstore library reads the bundle, so the payload the library verifies is always the one the rules read: no receipt tells a verifier that compares them from one that does not",
+      "shownBy": "not testable"
+    },
+    {
+      "id": "VF-4",
+      "document": "docs/v2/verifier.md",
+      "location": "docs/v2/verifier.md#the-certificates-claims",
+      "kind": "MUST",
+      "rules": [
+        "R2"
+      ],
+      "codes": [
+        "SIGNATURE_INVALID"
+      ],
+      "text": "The verifier also checks each log entry's `kindVersion` itself, because one Sigstore library checks it and another does not: it MUST be present, its `kind` and `version` MUST be strings, and they MUST equal the `kind` and `apiVersion` of the entry's `canonicalizedBody`, read as a JSON object; a bundle that fails this is not verified, and the completion is refused with `SIGNATURE_INVALID` (R2).",
+      "sha256": "779031bb6952ba48d8648f07e982683f684788b721516447e6ff5ddd1befff79",
+      "vectors": [
+        "settled-bundle-kind-version-empty-sha1",
+        "settled-bundle-kind-version-empty-sha256",
+        "settled-bundle-kind-version-kind-removed-sha1",
+        "settled-bundle-kind-version-kind-removed-sha256",
+        "settled-bundle-kind-version-kind-upper-case-sha1",
+        "settled-bundle-kind-version-kind-upper-case-sha256",
+        "settled-bundle-kind-version-other-version-sha1",
+        "settled-bundle-kind-version-other-version-sha256",
+        "settled-bundle-kind-version-version-null-sha1",
+        "settled-bundle-kind-version-version-null-sha256"
+      ],
+      "tests": [],
       "mutants": [
-        "certificate-payload-check-off"
+        "kind-version-unchecked"
       ],
       "harness": [],
       "reason": "",
@@ -2787,7 +3011,12 @@
       {
         "id": "RF-5",
         "location": "docs/v2/receipt-file.md#strict-json",
-        "text": "A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which common parsers read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493)."
+        "text": "A verifier MUST refuse a number that does not round-trip to a finite value: `1e400`, which common parsers read as infinity; a non-zero number that underflows to zero, such as `1e-400`; and an integer outside -(2^53 - 1) to 2^53 - 1, which a reader holding numbers as IEEE 754 doubles cannot hold exactly (the I-JSON rule of RFC 7493); and a zero written with a minus sign (`-0`, `-0.0`), which a reader holding numbers as doubles keeps as a negative zero apart from `0`."
+      },
+      {
+        "id": "RF-7",
+        "location": "docs/v2/receipt-file.md#signatures",
+        "text": "A ZTIP verifier MUST NOT use the `keyid` to decide anything, and MUST try every signature entry, at most `MAX_SIGNATURES`, against the role's key (R2); the `keyid` of a Sigstore bundle's signature entry is never read either, and a verifier MUST remove it before a Sigstore library reads the bundle, so that no library chooses a key or refuses by it."
       },
       {
         "id": "VF-3",
@@ -2813,8 +3042,8 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#the-stage-order",
-        "text": "| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; padded canonical base64; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |",
-        "sha256": "0178f8d1379c3c122c292c1c890abdb0ce9dee39d5c7d697c61ab649f46065a0"
+        "text": "| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; every base64 value in its one form, the bundle's included; the members and whole numbers of the bundle's verification material; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10, RF-13) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |",
+        "sha256": "1e7b27d040794cc40e4e7f6521c7ba051265138b76fe076f8f62ef6e51032fde"
       },
       {
         "location": "docs/v2/acceptance-rules.md#the-stage-order",
@@ -2840,6 +3069,11 @@
         "location": "docs/v2/acceptance-rules.md#the-stage-order",
         "text": "R2 gives no code for a completion whose enrollment line is missing, and the bindings that cannot hold refuse instead (no enrollment: `ACCEPTANCE_MISMATCH` and `REPOSITORY_MISMATCH`; no witness: those two and `WITNESS_MISMATCH`; no acceptance: `ACCEPTANCE_MISSING`).",
         "sha256": "e40c8dedf345b8866061ee5d1961dc716d1d47ada8bab47cbdb06b776deeaff4"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#the-stage-order",
+        "text": "One fault cannot show where a check stands, so the vectors `settled-stage-*` each hold two faults of neighbouring stages, and a verifier that moves either check to the other stage gives other codes: a member name outside ASCII and a payload that is not strict JSON (stage 1, both reported); a line that is not an object and a payload that is not an object (stage 2, both); an empty line or a line over its byte cap beside a payload that is not an object (stage 1 only); a bundle whose verificationMaterial has a member name outside ASCII beside a payload that is not an object (stage 1 only, RF-9 before RF-13); a refused type value beside a payload that is not an object (stage 2 only); an unpadded envelope beside a payload that is not an object (stage 2, both); a bundle holding a completion of another binding beside a completion that fails its schema (stage 3 only); a completion that fails its schema beside a revocation list of another plane (stage 4 only); a completion signed by a stranger beside another repository (stage 5 only); and another repository beside another tree, or beside a completion issued after the acceptance (stage 6 only). `scripts/v2-differential.py` runs every single-field fault of the passing receipts of the level-1, plane-witnessed and public-good routes, every value of the public-good completion's bundle, and pairs of those faults, against a second verifier, and compares the verdict, the codes and the exit code.",
+        "sha256": "6fa3cd5d10cf3b30d5ab713c2c3b2a2c94dd4971a3121d3e1f59ee08477b09a7"
       },
       {
         "location": "docs/v2/acceptance-rules.md#required-inputs",
@@ -2870,6 +3104,11 @@
         "location": "docs/v2/acceptance-rules.md#times",
         "text": "R19 refuses a completion whose `issuedOn` falls outside the plane's nonce issue time and the plane's `timeVerified`, each with five minutes of clock skew, and the signing key's enrollment is judged at the plane's `timeVerified`, never at a time the gate wrote (R3).",
         "sha256": "a093d5cbe699d88adb2ea9e4384cadcb40d2a09971ad13be62b63194978b0a5c"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#numbers",
+        "text": "A zero written with a minus sign is refused wherever it stands (RF-5), so `-0` is never read as `0`.",
+        "sha256": "af7322b98dbc41d3f470fa54e48c624459da2ef12a36fb589cb0cf972230c41e"
       },
       {
         "location": "docs/v2/acceptance-rules.md#which-contract-version-a-rule-reads",
@@ -3423,8 +3662,8 @@
       },
       {
         "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
-        "text": "| A Sigstore bundle of media type exactly `application/vnd.dev.sigstore.bundle.v0.3+json` whose `dsseEnvelope` is such an envelope | `mediaType`, `dsseEnvelope` and, if present, `verificationMaterial` | a completion bound by `oidc-certificate` only |",
-        "sha256": "992119cd4f792f09b28efb108789c5b9a1735fd9ca2619cf6b032c6c78165930"
+        "text": "| A Sigstore bundle of media type exactly `application/vnd.dev.sigstore.bundle.v0.3+json` whose `dsseEnvelope` is such an envelope | `mediaType`, `dsseEnvelope` and, if present, `verificationMaterial` with the members of [the bundle's verification material](#the-bundles-verification-material) | a completion bound by `oidc-certificate` only |",
+        "sha256": "8e3bf7747a6a66f49d468701c5c5d5b0602cdff5ede8ee6d5b7d89901074d8d0"
       },
       {
         "location": "docs/v2/receipt-file.md#carriers-a-verifier-recognises",
@@ -3433,13 +3672,18 @@
       },
       {
         "location": "docs/v2/receipt-file.md#base64",
-        "text": "\"Either standard or URL-safe base64 encodings are allowed. Signers may use either, and verifiers MUST accept either.\" Its Base64 is RFC 4648, whose section 3.2 requires the `=` padding unless the referring specification says otherwise, and DSSE does not.",
-        "sha256": "a1266ae242b05d0d1307bf99d579621f81ea8f5624798a0fc08d8b5cbda6fde8"
+        "text": "A value is accepted only when it is:",
+        "sha256": "f0d26b12ab755ae023fbe7a2dd779095326845d191cf08166621a7e3df1d9d85"
       },
       {
         "location": "docs/v2/receipt-file.md#base64",
-        "text": "in one alphabet, standard (`A-Z a-z 0-9 + /`) or URL-safe (`A-Z a-z 0-9 - _`), never both;",
-        "sha256": "21dbd4cb7d7f78e2fe16d4dc2a9b504ae2a7406f818e4d2c9e396178375d0e30"
+        "text": "a non-empty JSON string in the standard alphabet of RFC 4648 (`A-Z a-z 0-9 + /`), never the URL-safe one;",
+        "sha256": "8e315a5f4713bb5fecf7971eabc7d869d69f73eff95392d264b890f8f6609042"
+      },
+      {
+        "location": "docs/v2/receipt-file.md#the-bundles-verification-material",
+        "text": "A Sigstore bundle's `verificationMaterial` holds only the members below, with exactly these names, in each object at its place:",
+        "sha256": "b01a51f3692b6940e88bb32e9592fb6684d11f9b60d8e042bca9219c115877ae"
       },
       {
         "location": "docs/v2/receipt-file.md#strict-json",
@@ -3578,6 +3822,11 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
+        "text": "Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 2), never compared and never a refusal.",
+        "sha256": "7ed10df8c7a9b2a9ef4c8be8810fb4a7ce07ee76e05e861fee5b5d0999e2be1a"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
         "text": "The command never runs git. |",
         "sha256": "9a09ab469b91e5ad78dc816ce50301cbd2dc3b9d58e262df929fcd6f81e836f8"
       },
@@ -3705,6 +3954,11 @@
         "location": "docs/v2/verifier.md#the-certificates-claims",
         "text": "The Sigstore library's verification policy pins the issuer only (`OIDCIssuerV2` with GitHub Actions' token issuer).",
         "sha256": "573c1629442291ae16075c56ac72240ba94ef8dc3c8297e084a15d8c56ee3847"
+      },
+      {
+        "location": "docs/v2/verifier.md#the-certificates-claims",
+        "text": "The library is handed the bundle only after the verifier's own checks: every base64 value is in its one form (RF-2), the verification material has only its own members and its whole numbers are strings of digits (RF-13), and the signature entries' `keyid` is removed (RF-7).",
+        "sha256": "4f9596011fccfedc437af8d67b82d5187f14117bf75d8e94af6e2bb34daf96a9"
       },
       {
         "location": "docs/v2/verifier.md#known-limits",

@@ -1,7 +1,8 @@
 """The differential sweep (``scripts/v2_sweep.py``, ``scripts/v2-differential.py``): every
-single-field fault of the level-1 and plane-witnessed passing receipts, judged by this
+single-field fault of the level-1, plane-witnessed and public-good passing receipts, the
+public-good receipt's Sigstore bundle included, and pairs of those faults, judged by this
 package's verifier and by a second one. Under the stage order (acceptance-rules.md, AR-12)
-one fault gives the same verdict and codes in every conforming verifier.
+the same receipt gives the same verdict, codes and exit code in every conforming verifier.
 
 The comparison runs only when ``ZTIP_SECOND_CHECKER`` names the second verifier's
 executable; the shape of the sweep is checked always."""
@@ -34,7 +35,11 @@ def _differential():
 CASES = {
     "level-1": {"enrollment": 235, "completion": 502, "acceptance": 353},
     "plane-witnessed": {"completion": 487, "witness": 278, "acceptance": 359},
+    "public-good": {"completion": 487, "acceptance": 314, "bundle": 356},
 }
+
+#: Cases of two faults at once, for each route, in the comparison.
+PAIRS = 500
 
 
 def test_the_sweep_covers_every_field_of_every_statement():
@@ -42,7 +47,7 @@ def test_the_sweep_covers_every_field_of_every_statement():
         found = list(W.cases(route))
         assert dict(collections.Counter(c["kind"] for c in found)) == kinds, route
         assert len({c["id"] for c in found}) == len(found), route
-        for kind in kinds:
+        for kind in set(kinds) - {"bundle"}:
             ids = {c["id"] for c in found if c["kind"] == kind}
             assert f"{route}/{kind}/line-left-out" in ids
             for fault in W.LINE_FAULTS:
@@ -53,10 +58,48 @@ def test_the_sweep_covers_every_field_of_every_statement():
                 assert any(i.endswith(f"/{fault}") for i in ids), (kind, fault)
 
 
+def test_the_sweep_changes_every_value_of_the_bundle():
+    """Every value of the public-good receipt's bundle (envelope, verificationMaterial and
+    the log entry) is changed; every base64 value in each other form (receipt-file.md,
+    RF-2), every whole number in each other form (RF-13), and the keyid (RF-7)."""
+    import json
+    line = W.S.assemble(W.S.passing("public-good", "sha1")).splitlines()[0]
+    bundle = json.loads(line)
+    found = {(c["path"], c["fault"]) for c in W.cases("public-good") if c["kind"] == "bundle"}
+    places = list(W._places(bundle))
+    assert {p[0] for _, p in places} >= {"dsseEnvelope", "verificationMaterial"}
+    assert any(p[:3] == ("verificationMaterial", "tlogEntries", 0) for _, p in places)
+    base64 = numbers = 0
+    for where, path in places:
+        assert any(p == path for p, _ in found), path
+        value = W._get(bundle, path)
+        if where == "string" and W.standard_base64(value):
+            base64 += 1
+            for fault in W.BASE64_FAULTS:
+                assert (path, fault) in found or W.BASE64_FAULTS[fault](value) == value, \
+                    (path, fault)
+        if where == "string" and value.isdigit():
+            numbers += 1
+            for fault in W.INTEGER_FAULTS:
+                assert (path, fault) in found, (path, fault)
+    assert base64 >= 8 and numbers >= 4
+    for fault in W.KEYID_FAULTS:
+        assert (("dsseEnvelope", "signatures", 0, "keyid"), fault) in found
+
+
+def test_pairs_are_drawn_the_same_way_every_time():
+    first = [c["id"] for c in W.pairs("public-good", 40)]
+    assert first == [c["id"] for c in W.pairs("public-good", 40)]
+    assert len(set(first)) == 40
+    for case in W.pairs("public-good", 40):
+        W.receipt(case["case"])
+
+
 @pytest.mark.skipif(not os.environ.get("ZTIP_SECOND_CHECKER"),
                     reason="ZTIP_SECOND_CHECKER names no second verifier")
 def test_a_second_verifier_gives_the_same_verdict_and_codes_for_every_case(tmp_path):
     D = _differential()
-    result = D.sweep([os.environ["ZTIP_SECOND_CHECKER"]], list(W.ROUTES), tmp_path, jobs=2)
-    assert result["cases"] == sum(sum(k.values()) for k in CASES.values())
+    result = D.sweep([os.environ["ZTIP_SECOND_CHECKER"]], list(W.ROUTES), tmp_path, jobs=2,
+                     pairs=PAIRS)
+    assert result["cases"] == sum(sum(k.values()) for k in CASES.values()) + PAIRS * len(CASES)
     assert result["differences"] == []

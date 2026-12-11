@@ -66,8 +66,15 @@ def _pairs(pairs: list) -> dict:
     return seen
 
 
+def _negative_zero(text: str, value) -> None:
+    if value == 0 and text.startswith("-"):
+        raise JSONFormatError(f"the number {text[:40]} is a zero written with a minus sign, "
+                              "which a reader holding doubles keeps apart from 0")
+
+
 def _float(text: str) -> float:
     value = float(text)
+    _negative_zero(text, value)
     mantissa = ascii_fold(text).partition("e")[0]
     if not math.isfinite(value) or (value == 0.0 and mantissa.strip("-+0.") != ""):
         raise JSONFormatError(f"the number {text[:40]} does not round-trip to a finite value")
@@ -76,6 +83,7 @@ def _float(text: str) -> float:
 
 def _int(text: str) -> int:
     value = int(text)
+    _negative_zero(text, value)
     if abs(value) > MAX_EXACT_INTEGER:
         raise JSONFormatError(f"the number {text[:40]} does not round-trip: it is outside "
                               "+-(2**53 - 1), which not every reader holds exactly")

@@ -554,7 +554,12 @@ UNREAD_FORMS = re.compile(
     r"|\bhalf\b|\ba (?:couple|score)\b|(?<![\w.])\.\d+"
     # Loose quantities: a pair, a trio, a gross, double; hundreds, dozens, thousands of.
     r"|\ban? (?:pair|trio|gross) of\b|\b(?:hundreds|dozens|thousands|scores) of\b"
-    r"|(?<!test )\bdouble(?! quotes)\b"
+    r"|(?<!test )\bdouble(?! quotes)\b|\b(?:triple|quadruple)\b"
+    r"|\ba handful of\b|\bseveral\b|\ba few\b"
+    # A size in a byte-unit word, or a count written as a word before a binary unit: the
+    # table reads sizes in digits before KiB, MiB or GiB only.
+    r"|\b(?:kilo|mega|giga|tera|kibi|mebi|gibi|tebi)bytes?\b"
+    r"|\b(?:one|an?|two|three|four|five|six|seven|eight|nine|ten)[ -](?:KiB|MiB|GiB)\b"
     # A version after v with more than one digit: the versions the documents name have one.
     r"|\bv\d{2,}\b", re.I)
 _ORDINAL_OR_DIGITS = re.compile(r"\d+(?:st|nd|rd|th)?", re.I)
@@ -741,6 +746,26 @@ def _fenced_lines(path: Path):
             yield number, "`" + line.replace("`", " ") + "`"
 
 
+#: A reference to an identifier of docs/v2 or to a rule, in any document.
+REFERENCE = re.compile(r"(?<![\w-])(?:(?:RF|AR|VF|CF|GK|WT|RV|CP|CT|ID|AC|CO)-\d+|"
+                       r"R\d+(?:\.signature)?)(?![\w-])")
+
+
+def reference_problems(statements: list, docs: Path = DOCS,
+                       conformance: Path | None = None) -> list[Problem]:
+    """Every identifier or rule a document names must be one the documents define: a
+    reference to ``RF-65`` or ``R32`` names nothing and fails."""
+    conformance = conformance or CONFORMANCE_MD
+    defined = {s.id if hasattr(s, "id") else s["id"] for s in statements}
+    problems = []
+    for name, line, text in _number_units(docs, conformance):
+        for m in REFERENCE.finditer(text):
+            if m.group(0) not in defined:
+                problems.append(Problem(f"{name}:{line}", f"names {m.group(0)}, which no "
+                                        "document defines"))
+    return problems
+
+
 def number_problems(docs: Path = DOCS, conformance: Path | None = None,
                     table: Path | None = None) -> list[Problem]:
     """Every number in docs/v2 and in the ZTIP 2.0 part of CONFORMANCE.md is a value
@@ -822,6 +847,10 @@ ROLES_MANIFEST = REPO_ROOT / "vectors" / "v2" / "roles" / "manifest.json"
 LABELS = ("vectors", "harness", "not testable")
 #: Identifiers no run of an implementation can show, each with the reason.
 NOT_TESTABLE = {
+    "VF-3": ("every payload has one base64 form (RF-2), checked before the Sigstore library "
+             "reads the bundle, so the payload the library verifies is always the one the "
+             "rules read: no receipt tells a verifier that compares them from one that does "
+             "not"),
     "R12": ("R11 refuses the same receipts with the same code before R12 is reached, so no "
             "vector tells an implementation that skips R12 from one that runs it"),
     "R22.signature": ("R2 checks the acceptance line's signatures under the plane acceptance "
@@ -1047,6 +1076,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     problems += code_problems(statements, docs)
     problems += refusal_problems()
     problems += number_problems(docs, CONFORMANCE_MD, CONSTANTS)
+    problems += reference_problems(statements, docs, CONFORMANCE_MD)
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)
     ids = {s.id for s in statements}

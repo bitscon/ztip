@@ -31,7 +31,7 @@ BY_ID = {v["id"]: v for v in MANIFEST["vectors"]}
 
 #: name: (verdict, identifiers the vector must prove)
 POINTS = {
-    "certificate-payload-other": ("REFUSED", {"VF-3"}),
+    "certificate-payload-other": ("REFUSED", {"RF-2"}),
     "first-signature": ("ACCEPTED", {"R2", "RF-7"}),
     "partial-full-pass": ("ACCEPTED", {"AR-11"}),
     "lookalike-envelope-members": ("REFUSED", {"RF-9", "RF-10", "R1"}),

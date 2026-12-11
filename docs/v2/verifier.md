@@ -24,7 +24,7 @@ Install it from the public package index pinned by hash, never from the party be
 | Flag | Required | What |
 |---|---|---|
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
-| `--plane-id` | yes | The plane the verifier trusts (`urn:uuid:...`). |
+| `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 2), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
 | `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). An id that is given is compared at every level. Vectors `settled-level-1-no-repository-id-*` (whose `limits` line the conformance runner checks), `settled-level-1-wrong-repository-id-*` and `settled-level-2-no-repository-id-*`. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. |
@@ -54,7 +54,8 @@ directory, a device, a dangling or looping link is bad input, and nothing waits 
 ### Bad input or REFUSED
 
 Bad input (exit 2) is anything wrong with what the auditor supplies about themselves: the
-flags, the paths, and the anchor files (the plane's and the witness's key files, the
+flags and their values (a `--plane-id`, a key id, a repository id or a tree that is not in
+its form), the paths, and the anchor files (the plane's and the witness's key files, the
 Sigstore trusted root), including an anchor file over its cap or holding a small-order key.
 REFUSED (exit 1) is anything about the receipt, the contract, the revocation list, the check
 outputs or the other receipts, their sizes included: an over-cap receipt or other receipt is
@@ -206,6 +207,15 @@ commit, the repository, its owner, the runner, the trigger, the run, the route) 
 by ZTIP's own rules on the same certificate the library verified. A verifier MUST apply
 ZTIP's rules to the very certificate and the very payload bytes the Sigstore library
 verified, never to a second reading of the bundle. [VF-3]
+
+The library is handed the bundle only after the verifier's own checks: every base64 value is
+in its one form (RF-2), the verification material has only its own members and its whole
+numbers are strings of digits (RF-13), and the signature entries' `keyid` is removed (RF-7).
+The verifier also checks each log entry's `kindVersion` itself, because one Sigstore library
+checks it and another does not: it MUST be present, its `kind` and `version` MUST be strings,
+and they MUST equal the `kind` and `apiVersion` of the entry's `canonicalizedBody`, read as a
+JSON object; a bundle that fails this is not verified, and the completion is refused with
+`SIGNATURE_INVALID` (R2). [VF-4] Vectors `settled-bundle-kind-version-*`.
 
 ## Known limits
 

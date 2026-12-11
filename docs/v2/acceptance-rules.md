@@ -71,7 +71,7 @@ A verifier judges a receipt stage by stage, in this order:
 | Stage | What it judges | Rules |
 |---|---|---|
 | Stage 1: bytes and encoding | the size caps of the file and of a line; lines ending in a single LF, no CR, no empty line; UTF-8 with no byte order mark and no NUL; one strict JSON value, no duplicate member names; printable ASCII member names (RF-1 to RF-9) | R1; R0 for a payload that is not one strict JSON value |
-| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; padded canonical base64; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |
+| Stage 2: envelope and carrier shape | the members of the envelope, of the bundle and of each signature entry; every base64 value in its one form, the bundle's included; the members and whole numbers of the bundle's verification material; at least one signature and no more than the cap; a payload that is a JSON object with only the statement members RF-10 allows and a string `predicateType` (RF-2, RF-10, RF-13) | R1; R0 for a payload that is not an object or a `predicateType` that is not a string |
 | Stage 3: type values | the `payloadType`, the bundle's `mediaType` and the `predicateType`, each compared exactly (RF-12); a bundle holding anything but a completion bound by `oidc-certificate` (RF-10) | R1 |
 | Stage 4: statement schema | one completion and at most one statement of each kind; the line kinds the binding uses; every statement and contract text against its schema; statement types, the subject, identifiers | R0, R4, R5, R17 |
 | Stage 5: signatures and keys | every signature under the role's key; the enrollment and revocation at the plane's time | R2, R3, R22.signature |
@@ -97,9 +97,24 @@ Three consequences are part of the rule:
   refuse instead (no enrollment: `ACCEPTANCE_MISMATCH` and `REPOSITORY_MISMATCH`; no
   witness: those two and `WITNESS_MISMATCH`; no acceptance: `ACCEPTANCE_MISSING`).
 
-The vectors `sweep-*` hold at least one fault of each stage for each kind of statement,
-and `scripts/v2-differential.py` runs every single-field fault of the passing receipts of
-the level-1 and plane-witnessed routes against a second verifier.
+The vectors `sweep-*` hold at least one fault of each stage for each kind of statement.
+One fault cannot show where a check stands, so the vectors `settled-stage-*` each hold two
+faults of neighbouring stages, and a verifier that moves either check to the other stage
+gives other codes: a member name outside ASCII and a payload that is not strict JSON (stage
+1, both reported); a line that is not an object and a payload that is not an object (stage
+2, both); an empty line or a line over its byte cap beside a payload that is not an object
+(stage 1 only); a bundle whose verificationMaterial has a member name outside ASCII beside
+a payload that is not an object (stage 1 only, RF-9 before RF-13); a refused type value
+beside a payload that is not an object (stage 2 only);
+an unpadded envelope beside a payload that is not an object (stage 2, both); a bundle
+holding a completion of another binding beside a completion that fails its schema (stage 3
+only); a completion that fails its schema beside a revocation list of another plane (stage 4
+only); a completion signed by a stranger beside another repository (stage 5 only); and
+another repository beside another tree, or beside a completion issued after the
+acceptance (stage 6 only). `scripts/v2-differential.py` runs every single-field fault of
+the passing receipts of the level-1, plane-witnessed and public-good routes, every value of
+the public-good completion's bundle, and pairs of those faults, against a second verifier,
+and compares the verdict, the codes and the exit code.
 
 ## Required inputs
 
@@ -136,7 +151,8 @@ enrollment is judged at the plane's `timeVerified`, never at a time the gate wro
 Wherever a field is an integer (`issuer.profile`, `enforcement.gaps`,
 `minIssuerProfile`, `nonceLifetimeMinutes`, `currentContract.number`), it is a JSON number
 written without a fraction or exponent. `1.0` is refused, although JSON Schema 2020-12
-alone would accept it; ZTIP verifiers read numbers as written.
+alone would accept it; ZTIP verifiers read numbers as written. A zero written with a minus
+sign is refused wherever it stands (RF-5), so `-0` is never read as `0`.
 
 ## The rules
 

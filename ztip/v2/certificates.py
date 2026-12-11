@@ -15,7 +15,11 @@ bundle. Two separate things happen to it here:
   library (``sigstore``, the optional extra ``ztip[sigstore]``), never by code
   of this package. The library does not check the payload type, the statement
   or the subject; the ZTIP rules do (R1, R4 to R6), and the payload the library
-  verified must be byte for byte the one the rules read.
+  verified must be byte for byte the one the rules read. Before the library sees the
+  bundle, the reader has held every base64 value and whole number of it to its one form
+  (RF-2, RF-13); here each log entry's ``kindVersion`` is checked against its body
+  (VF-4) and the signature entries' ``keyid`` is removed (RF-7), so that no library
+  decides any of these first.
 
 Route by route:
 
@@ -43,6 +47,7 @@ from typing import Any, Mapping
 
 from cryptography import x509
 
+from . import jsonio
 from .model import CertificateIdentity
 from .receipt import decode_base64
 from .statements import GITHUB_TOKEN_ISSUER, ROUTE_GITHUB, ROUTE_PUBLIC_GOOD
@@ -225,10 +230,13 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
                                           f"installed but cannot be used ({_short(exc)}); "
                                           f"this verifier needs sigstore{SIGSTORE_REQUIREMENT}",
                            NEEDS_SIGSTORE_LIBRARY)
+    problem = kind_version_problem(bundle)
+    if problem is not None:
+        return BundleCheck("refused", problem)
     try:
         root = TrustedRoot(trustroot_v1.TrustedRoot.from_json(trusted_root))
         verifier = Verifier(trusted_root=root)
-        parsed = Bundle.from_json(_json_text(bundle))
+        parsed = Bundle.from_json(_json_text(library_bundle(bundle)))
         # The library checks the token issuer as well; every other identity claim
         # is judged by rules R7 and R26 to R30 on the same certificate.
         verified_type, verified_payload = verifier.verify_dsse(
@@ -241,6 +249,47 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
                                       "one the rules read")
     return BundleCheck("verified", "certificate chain, certificate timestamp, log entry and "
                                    "signature verified against the public-good trust root")
+
+
+def library_bundle(bundle: Any) -> Any:
+    """The bundle as the Sigstore library is handed it: a copy without the ``keyid`` of
+    any signature entry of its envelope, which is never read (RF-7)."""
+    copied = json.loads(json.dumps(bundle))
+    envelope = copied.get("dsseEnvelope") if isinstance(copied, dict) else None
+    signatures = envelope.get("signatures") if isinstance(envelope, dict) else None
+    for entry in signatures if isinstance(signatures, list) else ():
+        if isinstance(entry, dict):
+            entry.pop("keyid", None)
+    return copied
+
+
+def kind_version_problem(bundle: Any) -> str | None:
+    """Why a log entry's ``kindVersion`` does not hold (VF-4), or None: it must be an
+    object whose ``kind`` and ``version`` are strings equal to the ``kind`` and
+    ``apiVersion`` of the entry's ``canonicalizedBody``, read as one strict JSON object.
+    A bundle without a list of log entries, or an entry that is not an object, is the
+    library's to refuse."""
+    material = bundle.get("verificationMaterial") if isinstance(bundle, Mapping) else None
+    entries = material.get("tlogEntries") if isinstance(material, Mapping) else None
+    for index, entry in enumerate(entries if isinstance(entries, list) else ()):
+        if not isinstance(entry, Mapping):
+            continue
+        kind_version = entry.get("kindVersion")
+        if not isinstance(kind_version, Mapping) or not isinstance(
+                kind_version.get("kind"), str) or not isinstance(kind_version.get("version"),
+                                                                 str):
+            return (f"log entry {index} has no kindVersion holding a kind and a version "
+                    "(VF-4)")
+        data = decode_base64(entry.get("canonicalizedBody"))
+        try:
+            body = jsonio.loads(data) if data is not None else None
+        except jsonio.JSONFormatError:
+            body = None
+        if not isinstance(body, dict) or body.get("kind") != kind_version["kind"] \
+                or body.get("apiVersion") != kind_version["version"]:
+            return (f"log entry {index}'s kindVersion is not the kind and apiVersion of its "
+                    "body (VF-4)")
+    return None
 
 
 def _json_text(bundle: Any) -> str:

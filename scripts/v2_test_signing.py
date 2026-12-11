@@ -368,7 +368,10 @@ def certificate_bundle(case: dict, payload: bytes, *, lenient: bool = False) -> 
     claims = dict(certificate["claims"])
     claims["issuer"] = certificate["issuer"]
     issued_on = _member(case["completion"], "predicate", "issuedOn")
-    issued = parse_time(issued_on if isinstance(issued_on, str) else LEVEL1_NOW)
+    try:   # a statement broken on purpose may hold no readable time: sign at the usual one
+        issued = parse_time(issued_on if isinstance(issued_on, str) else LEVEL1_NOW)
+    except ValueError:
+        issued = parse_time(LEVEL1_NOW)
     serial = _SERIALS[route] + (0 if len(case["tree"]) == 40 else 1)
     return MockInstance(route).sign(payload, identity=certificate["identity"], claims=claims,
                                     signed_at=issued + dt.timedelta(seconds=5), serial=serial)

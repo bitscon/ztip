@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v2_test_signing as S  # noqa: E402
 import v2_role_cases as ROLES  # noqa: E402
 import v2_sweep as SWEEP  # noqa: E402
+from ztip.v2.limits import MAX_LINE_BYTES  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT = REPO_ROOT / "vectors" / "v2"
@@ -1231,8 +1232,10 @@ BINDING_NOT_A_STRING = ["STATEMENT_INVALID"]
 #: Each settles one point the documents now state: (what it shows, builder, verdict, codes).
 SETTLED = {
     "base64-url-safe": ("DSSE base64: every envelope in padded URL-safe base64, which DSSE "
-                        "v1.0.2 says a verifier MUST accept", s_base64("url-safe"),
-                        "ACCEPTED", [], ["RF-2", "R1", "R2"]),
+                        "v1.0.2 lets a verifier accept and ZTIP does not: every base64 value "
+                        "has one form, the standard alphabet, so the lines are refused at "
+                        "stage 2", s_base64("url-safe"),
+                        "REFUSED", ["ENVELOPE_INVALID"], ["RF-2", "R1", "AR-12"]),
     "base64-unpadded": ("DSSE base64: every envelope in the standard alphabet without padding, "
                         "which RFC 4648 does not allow DSSE to omit: refused at stage 2, so no "
                         "signature is judged", s_base64("unpadded"),
@@ -1322,9 +1325,10 @@ SETTLED = {
                         "ACCEPTED", [], ["R2", "RF-7"]),
     "certificate-payload-other": ("public-good: the bundle's payload is URL-safe base64 that a "
                                   "lenient decoder reads as other bytes, and the certificate "
-                                  "signs those: the payload the Sigstore library verified is "
-                                  "not the one the rules read", h_payload_other, "REFUSED",
-                                  ["SIGNATURE_INVALID"], ["VF-3"]),
+                                  "signs those: refused at stage 2 for its alphabet, before "
+                                  "any library reads it, so no library reads a payload other "
+                                  "than the one the rules read", h_payload_other, "REFUSED",
+                                  ["ENVELOPE_INVALID"], ["RF-2", "R1", "AR-12"]),
     "line-escape-kept": ("the completion line writes a character of its keyid as a JSON "
                          "escape: every line digest is over the exact bytes, never over the "
                          "line written again", h_line_escape_kept, "ACCEPTED", [], ["RF-1"]),
@@ -1876,6 +1880,312 @@ SETTLED = {
                                      ["STATEMENT_INVALID"], ["RF-12", "R0"]),
 }
 
+# -- the bundle's values, the stage order's boundaries, and the inputs ------------------------
+
+def h_bundle(change, name: str = ""):
+    """The passing public-good receipt whose completion bundle is changed by ``change`` (a
+    function of the bundle object) after it is signed; every digest is taken after, so the
+    receipt differs from the passing one in that one place."""
+    def build(fmt):
+        case = S.passing("public-good", fmt)
+
+        def edit(line: bytes) -> bytes:
+            doc = json.loads(line)
+            before = json.dumps(doc)
+            change(doc)
+            if json.dumps(doc) == before:
+                raise SystemExit(f"the bundle change {name} changes nothing")
+            return S.compact(doc)
+        return {"case": case, "receipt": S.assemble(case, edit={"completion": edit})}
+    return build
+
+
+def _entry(doc: dict) -> dict:
+    return doc["verificationMaterial"]["tlogEntries"][0]
+
+
+def _url_safe(text: str) -> str:
+    return text.replace("+", "-").replace("/", "_")
+
+
+def _middle(text: str, insert: str) -> str:
+    return text[:len(text) // 2] + insert + text[len(text) // 2:]
+
+
+def _set_at(path: tuple, how):
+    """A change that sets the value at ``path`` to ``how(old)``."""
+    def change(doc: dict) -> None:
+        node = doc
+        for step in path[:-1]:
+            node = node[step]
+        node[path[-1]] = how(node[path[-1]])
+    return change
+
+
+def _rename_at(path: tuple, new_name: str, wrap=None):
+    """A change that renames the member at ``path``, its value wrapped by ``wrap``."""
+    def change(doc: dict) -> None:
+        node = doc
+        for step in path[:-1]:
+            node = node[step]
+        items = [(new_name if k == path[-1] else k,
+                  (wrap(v) if wrap else v) if k == path[-1] else v) for k, v in node.items()]
+        node.clear()
+        node.update(items)
+    return change
+
+
+def _drop_at(path: tuple):
+    def change(doc: dict) -> None:
+        node = doc
+        for step in path[:-1]:
+            node = node[step]
+        del node[path[-1]]
+    return change
+
+
+VM = ("verificationMaterial",)
+TLOG = VM + ("tlogEntries", 0)
+CERT = VM + ("certificate", "rawBytes")
+#: name: (what, bundle change, verdict, codes, identifiers).
+BUNDLE_CASES = {
+    "base64-sig-url-safe": ("the envelope's sig in URL-safe base64", _set_at(
+        ("dsseEnvelope", "signatures", 0, "sig"), _url_safe)),
+    "base64-raw-bytes-url-safe": ("the certificate's rawBytes in URL-safe base64",
+                                  _set_at(CERT, _url_safe)),
+    "base64-raw-bytes-line-break": ("the certificate's rawBytes with a line break inside",
+                                    _set_at(CERT, lambda s: _middle(s, "\n"))),
+    "base64-raw-bytes-space": ("the certificate's rawBytes with a space inside",
+                               _set_at(CERT, lambda s: _middle(s, " "))),
+    "base64-log-id-url-safe": ("the log entry's logId.keyId in URL-safe base64",
+                               _set_at(TLOG + ("logId", "keyId"), _url_safe)),
+    "base64-root-hash-unpadded": ("the inclusion proof's rootHash without its padding",
+                                  _set_at(TLOG + ("inclusionProof", "rootHash"),
+                                          lambda s: s.rstrip("="))),
+    "base64-hash-space": ("an inclusion proof hash with a space inside",
+                          _set_at(TLOG + ("inclusionProof", "hashes", 0),
+                                  lambda s: _middle(s, " "))),
+    "base64-body-line-break": ("the log entry's canonicalizedBody with a line break inside",
+                               _set_at(TLOG + ("canonicalizedBody",),
+                                       lambda s: _middle(s, "\n"))),
+    "base64-hash-pad-bits": ("an inclusion proof hash with non-zero pad bits", _set_at(
+        TLOG + ("inclusionProof", "hashes", 0), SWEEP.BASE64_FAULTS["pad-bits"])),
+    "member-snake-case": ("the certificate's rawBytes named raw_bytes, as protobuf's JSON "
+                          "readers also take it", _rename_at(CERT, "raw_bytes")),
+    "member-certificate-chain": ("the certificate given as an x509CertificateChain",
+                                 _rename_at(VM + ("certificate",), "x509CertificateChain",
+                                            lambda v: {"certificates": [v]})),
+    "member-unknown": ("one more member in the log entry", _set_at(
+        TLOG[:-1], lambda entries: [dict(entries[0], extra="x")] + entries[1:])),
+    "number-json-number": ("the log entry's logIndex written as a JSON number",
+                           _set_at(TLOG + ("logIndex",), int)),
+    "number-leading-zero": ("the log entry's integratedTime with a leading zero",
+                            _set_at(TLOG + ("integratedTime",), lambda s: "0" + s)),
+    "number-sign": ("the inclusion proof's treeSize with a plus sign",
+                    _set_at(TLOG + ("inclusionProof", "treeSize"), lambda s: "+" + s)),
+    "kind-version-empty": ("the log entry's kindVersion an empty object",
+                           _set_at(TLOG + ("kindVersion",), lambda v: {})),
+    "kind-version-kind-removed": ("the log entry's kindVersion without its kind",
+                                  _drop_at(TLOG + ("kindVersion", "kind"))),
+    "kind-version-version-null": ("the log entry's kindVersion version null",
+                                  _set_at(TLOG + ("kindVersion", "version"), lambda v: None)),
+    "kind-version-kind-upper-case": ("the log entry's kind in upper case, unlike its body's",
+                                     _set_at(TLOG + ("kindVersion", "kind"), str.upper)),
+    "kind-version-other-version": ("the log entry's version 0.0.2, its body's 0.0.1",
+                                   _set_at(TLOG + ("kindVersion", "version"),
+                                           lambda v: "0.0.2")),
+    "keyid-other": ("a keyid SHA256:00 added to the envelope's signature entry",
+                    _set_at(("dsseEnvelope", "signatures"),
+                            lambda s: [dict(s[0], keyid="SHA256:00")] + s[1:])),
+}
+#: What each bundle case gives and proves, by the start of its name.
+BUNDLE_EXPECT = {
+    "base64-": ("REFUSED", ["ENVELOPE_INVALID"], ["RF-2", "R1", "AR-12"]),
+    "member-": ("REFUSED", ["ENVELOPE_INVALID"], ["RF-13", "R1", "AR-12"]),
+    "number-": ("REFUSED", ["ENVELOPE_INVALID"], ["RF-13", "R1", "AR-12"]),
+    "kind-version-": ("REFUSED", ["SIGNATURE_INVALID"], ["VF-4", "R2"]),
+    "keyid-": ("ACCEPTED", [], ["RF-7", "R2"]),
+}
+
+
+def _bundle_settled() -> dict:
+    found = {}
+    for name, (what, change) in BUNDLE_CASES.items():
+        verdict, codes, proves = next(v for k, v in BUNDLE_EXPECT.items()
+                                      if name.startswith(k))
+        why = {"REFUSED": "refused", "ACCEPTED": "accepted"}[verdict]
+        found[f"bundle-{name}"] = (f"public-good: {what}: {why}"
+                                   + (" at stage 2, by the verifier's own check before any "
+                                      "library reads the bundle" if "ENVELOPE_INVALID" in codes
+                                      else ", the library being handed the bundle only after "
+                                      "the verifier's own check" if codes else
+                                      ": a keyid is never read"),
+                                   h_bundle(change, name), verdict, codes, proves)
+    return found
+
+
+def _resigned_completion(change):
+    """A completion-line edit: its payload changed by ``change`` and signed again by the
+    gate, so only the payload is at fault."""
+    def edit(line: bytes) -> bytes:
+        envelope = json.loads(line)
+        payload = base64.b64decode(envelope["payload"])
+        new = change(payload)
+        if new == payload:
+            raise SystemExit("the payload change changes nothing")
+        return S.compact(S.envelope(new, S.GATE))
+    return edit
+
+
+ARRAY = _resigned_completion(lambda p: b"[" + p + b"]")
+DUPLICATE = _resigned_completion(lambda p: p.replace(b"{", b'{"_type": 1, ', 1))
+OTHER_PLANE = "urn:uuid:00000000-0000-4000-8000-000000000000"
+
+
+def _padded_line(statement: dict) -> bytes:
+    """An envelope line of ``statement`` signed by the gate, its payload padded with spaces
+    until its base64 needs padding."""
+    payload = S.render(statement)
+    while len(payload) % 3 == 0:
+        payload += b" "
+    return S.compact(S.envelope(payload, S.GATE, encoding="unpadded"))
+
+
+def h_stage(extra=None, edit=None, drop_issuer: bool = False, signers=None, args=None,
+            files=None, base=None):
+    """A level-1 receipt with two faults: one more line ``extra`` (a function of the case
+    giving its bytes), the completion line edited by ``edit``, the completion's issuer
+    removed, the completion signed by ``signers``, and the inputs ``args``."""
+    def build(fmt):
+        built = base(fmt) if base else {"case": S.level1(fmt)}
+        case = built["case"]
+        if drop_issuer:
+            del case["completion"]["predicate"]["issuer"]
+        options = {}
+        if edit:
+            options["edit"] = {"completion": edit}
+        if signers:
+            options["signers"] = {"completion": signers}
+        if extra:
+            options["extra_lines"] = (extra(case),)
+        built = dict(built, receipt=S.assemble(case, **options))
+        if args:
+            built["args"] = dict(built.get("args", {}), **args)
+        if files:
+            built["files"] = dict(built.get("files", {}), **files)
+        return built
+    return build
+
+
+def _upper_type_line(case: dict) -> bytes:
+    statement = _failed_completion(case)
+    statement["predicateType"] = statement["predicateType"].upper()
+    return S.compact(S.envelope(S.render(statement), S.GATE))
+
+
+OTHER_REPOSITORY = {"--repository": "example-org/other-repo"}
+#: name: (what it shows, builder, verdict, codes[, identifiers besides AR-12]). Each holds
+#: two faults of neighbouring stages: a verifier that moves either check to the other stage
+#: gives other codes.
+STAGE_PAIRS = {
+    "name-and-payload-json": (
+        "one more line whose member name is outside ASCII (stage 1) and a completion "
+        "payload that is not strict JSON (stage 1): both are reported",
+        h_stage(extra=lambda c: b'{"\\u00e9": 1}', edit=DUPLICATE),
+        "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"]),
+    "object-and-payload-object": (
+        "one more line that is not a JSON object (stage 2) and a completion payload that is "
+        "not an object (stage 2): both are reported",
+        h_stage(extra=lambda c: b"[]", edit=ARRAY),
+        "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"]),
+    "type-and-payload-object": (
+        "one more line whose predicate type is in upper case (stage 3) and a completion "
+        "payload that is not an object (stage 2): only stage 2 is reported",
+        h_stage(extra=_upper_type_line, edit=ARRAY), "REFUSED", ["STATEMENT_INVALID"]),
+    "material-name-and-payload-object": (
+        "one more line, a bundle whose verificationMaterial has a member name outside ASCII "
+        "(stage 1, before the member list of RF-13 at stage 2), and a completion payload "
+        "that is not an object (stage 2): only stage 1 is reported",
+        h_stage(extra=lambda c: S.compact({
+            "mediaType": BUNDLE_V03,
+            "dsseEnvelope": S.envelope(S.render(_failed_completion(c)), S.GATE),
+            "verificationMaterial": {"n" + "\u00f6" + "te": 1}}), edit=ARRAY),
+        "REFUSED", ["ENVELOPE_INVALID"], ["RF-9"]),
+    "unpadded-and-payload-object": (
+        "one more line whose payload is unpadded base64 (stage 2) and a completion payload "
+        "that is not an object (stage 2): both are reported",
+        h_stage(extra=lambda c: _padded_line(_failed_completion(c)), edit=ARRAY),
+        "REFUSED", ["ENVELOPE_INVALID", "STATEMENT_INVALID"]),
+    "empty-line-and-payload-object": (
+        "an empty line (stage 1) and a completion payload that is not an object (stage 2): "
+        "only stage 1 is reported", h_stage(extra=lambda c: b"", edit=ARRAY),
+        "REFUSED", ["ENVELOPE_INVALID"]),
+    "long-line-and-payload-object": (
+        "a line over its byte cap (stage 1) and a completion payload that is not an object "
+        "(stage 2): only stage 1 is reported",
+        h_stage(extra=lambda c: b"x" * (MAX_LINE_BYTES + 1), edit=ARRAY),
+        "REFUSED", ["RECEIPT_TOO_LARGE"]),
+    "bundle-binding-and-schema": (
+        "one more line, a bundle holding a completion bound by plane-enrollment (stage 3), "
+        "and a completion without its issuer (stage 4): only stage 3 is reported",
+        h_stage(extra=lambda c: S.compact({"mediaType": BUNDLE_V03, "dsseEnvelope":
+                                           S.envelope(S.render(_failed_completion(c)),
+                                                      S.GATE)}), drop_issuer=True),
+        "REFUSED", ["ENVELOPE_INVALID"]),
+    "schema-and-revocation": (
+        "a completion without its issuer (stage 4) and a revocation list of another plane "
+        "(stage 5): only stage 4 is reported",
+        h_stage(drop_issuer=True, args={"--revocations": "revocations"},
+                files={"revocations": S.revocation_list(plane_id=OTHER_PLANE)}),
+        "REFUSED", ["STATEMENT_INVALID"]),
+    "signature-and-repository": (
+        "a completion signed by a stranger (stage 5) and another judged repository (stage "
+        "6): only stage 5 is reported",
+        h_stage(signers=(S.STRANGER,), args=OTHER_REPOSITORY),
+        "REFUSED", ["SIGNATURE_INVALID"]),
+    "repository-and-tree": (
+        "another judged repository (stage 6) and another judged tree (stage 7): only stage "
+        "6 is reported", h_stage(base=v_subject_mismatch, args=OTHER_REPOSITORY),
+        "REFUSED", ["REPOSITORY_MISMATCH"]),
+    "repository-and-time": (
+        "another judged repository (stage 6) and a completion finished after the plane's "
+        "time (stage 7): only stage 6 is reported",
+        h_stage(base=v_time_invalid, args=OTHER_REPOSITORY),
+        "REFUSED", ["REPOSITORY_MISMATCH"]),
+}
+
+
+def _stage_settled() -> dict:
+    return {f"stage-{name}": (entry[0], entry[1], entry[2], entry[3],
+                              ["AR-12"] + list(entry[4] if len(entry) > 4 else ()))
+            for name, entry in STAGE_PAIRS.items()}
+
+
+SETTLED.update(_bundle_settled())
+SETTLED.update(_stage_settled())
+SETTLED.update({
+    "media-type-suffix": ("public-good: the completion bundle's media type with one more "
+                          "letter: a type value is compared exactly, never by its start, so "
+                          "it is refused at stage 3", h_bundle(
+                              _set_at(("mediaType",), lambda s: s + "x")),
+                          "REFUSED", ["ENVELOPE_INVALID"], ["RF-12", "R1", "AR-12"]),
+    "member-case-folded-z": ("the acceptance's payload gives the member names z and Z, equal "
+                             "when ASCII letter case is ignored: not one strict JSON "
+                             "statement, refused at stage 1",
+                             h_acceptance_payload(b'"z": 1, "Z": 2, '), "REFUSED",
+                             ["STATEMENT_INVALID"], ["RF-4", "AR-12"]),
+    "negative-zero": ("the completion's enforcement gaps written -0, a zero with a minus "
+                      "sign: not one strict JSON statement, refused at stage 1",
+                      h_stage(edit=_resigned_completion(
+                          lambda p: p.replace(b'"gaps": 0,', b'"gaps": -0,', 1))),
+                      "REFUSED", ["STATEMENT_INVALID"], ["RF-5", "AR-12"]),
+    "plane-id-upper-case": ("the plane id given in upper case: not the form the plane "
+                            "writes, so bad input (exit 2), never compared",
+                            h_stage(args={"--plane-id": S.PLANE_ID.upper()}),
+                            "BAD_INPUT", [], ["CF-2", "CF-3"]),
+})
+
+
 # -- pinned cases of the differential sweep ----------------------------------------------------
 # scripts/v2_sweep.py builds every single-field fault of two passing routes and
 # scripts/v2-differential.py runs it against a second checker. These cases of it are pinned
@@ -2087,8 +2397,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
             "requirements": sorted(set(requirements or ()) | set(_rules_in(how))),
             "receipt": f"receipts/{vid}.intoto.jsonl",
             "expect": {"verdict": verdict, "codes": codes,
-                       "exitCode": {"ACCEPTED": 0, "REFUSED": 1, "INCOMPLETE": 3,
-                                    "PARTIAL": 4}[verdict]},
+                       "exitCode": {"ACCEPTED": 0, "REFUSED": 1, "BAD_INPUT": 2,
+                                    "INCOMPLETE": 3, "PARTIAL": 4}[verdict]},
             "args": args}
     if built.get("display") is True:   # the runner also holds the text report to its contract
         entry["display"] = True

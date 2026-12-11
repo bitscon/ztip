@@ -1088,8 +1088,8 @@ def test_a_sigstore_library_that_breaks_on_import_is_named_not_a_crash(monkeypat
 
 @pytest.mark.parametrize("text, ok", [
     ("aGk=", True),             # standard, padded
-    ("aGk_", True),             # URL-safe alphabet, no padding needed (3 bytes -> 4)
-    ("-_-_", True),             # URL-safe, a full quantum
+    ("aGk_", False),            # URL-safe alphabet: one form only (RF-2)
+    ("-_-_", False),            # URL-safe, a full quantum
     ("+/+/", True),             # standard, a full quantum
     ("aGk", False),             # unpadded
     ("aA", False),              # unpadded
@@ -1101,24 +1101,24 @@ def test_a_sigstore_library_that_breaks_on_import_is_named_not_a_crash(monkeypat
     ("", False),
 ])
 @pytest.mark.requirement("RF-2")
-def test_dsse_base64_standard_or_url_safe_padded_and_canonical(text, ok):
+def test_base64_standard_padded_and_canonical_only(text, ok):
     assert (decode_base64(text) is not None) is ok, text
 
 
-def test_a_url_safe_receipt_is_accepted_and_an_unpadded_one_refused():
+def test_a_url_safe_receipt_and_an_unpadded_one_are_refused():
     case = S.level1()
     url = S.assemble(case, encoding="url-safe")
     assert url != S.assemble(case) and (b"-" in url or b"_" in url)
     verdict = judge(case, url)
-    assert verdict.outcome == "ACCEPTED", verdict.codes
+    assert verdict.outcome == "REFUSED" and list(verdict.codes) == ["ENVELOPE_INVALID"]
     verdict = judge(case, S.assemble(case, encoding="unpadded"))
     assert verdict.outcome == "REFUSED" and "ENVELOPE_INVALID" in verdict.codes
 
 
-def test_receipt_file_md_follows_dsse_on_base64():
+def test_receipt_file_md_gives_one_base64_form_and_says_where_it_departs_from_dsse():
     doc = (DOCS / "receipt-file.md").read_text("utf-8")
-    assert "verifiers MUST accept either" in doc
-    assert "padding" in doc and "RFC 4648" in doc
+    assert "never the\n  URL-safe one" in doc and "padded with `=`" in doc and "RFC 4648" in doc
+    assert 'verifiers "MUST accept either" alphabet; ZTIP departs from it' in doc
     assert "A payload in URL-safe base64, without padding" not in doc
 
 

@@ -75,6 +75,8 @@ from .verify import (
 _HEX_OBJECT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _DIGITS = re.compile(r"[0-9]{1,20}")
 _DAYS = re.compile(r"[0-9]{1,5}")
+#: A plane id as the plane writes it (verifier.md, Inputs): anything else is bad input.
+_PLANE_ID = re.compile(r"urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
 PROG = "ztip verify-receipt"
@@ -274,6 +276,8 @@ def gather(args: argparse.Namespace) -> dict:
     auditor supplied about themselves. Anything about the receipt, the contracts,
     the revocation list, the check outputs or the other receipts (their content
     and their size) is judged by the rules instead: REFUSED, never bad input."""
+    if not _PLANE_ID.fullmatch(args.plane_id):
+        raise BadInput("--plane-id is not urn:uuid: and a UUID in lower-case hexadecimal")
     plane_key = _key(args.plane_key, args.plane_key_id, "plane acceptance key")
     witness_key = None
     if args.witness_key or args.witness_key_id:

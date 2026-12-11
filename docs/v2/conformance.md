@@ -116,9 +116,11 @@ single-valued flag once and `--contract`, `--check-output` and `--other-receipt`
 with the meaning [verifier](verifier.md#inputs) gives them, directly or through the
 template. [CF-1] Given `--json`, an implementation MUST print exactly one JSON object on
 standard output holding `verdict`, one of `ACCEPTED`, `REFUSED`, `INCOMPLETE` and
-`PARTIAL`, and `codes`, an array of the verdict's reason codes. [CF-2] An implementation
-MUST exit with the code its verdict maps to: 0 for `ACCEPTED`, 1 for `REFUSED`, 3 for
-`INCOMPLETE` and 4 for `PARTIAL`. [CF-3]
+`PARTIAL`, and `codes`, an array of the verdict's reason codes, or, for input it does not
+judge ([bad input](verifier.md#bad-input-or-refused)), `verdict` `BAD_INPUT`, whose codes
+are not read. [CF-2] An implementation MUST exit with the code its verdict maps to: 0 for
+`ACCEPTED`, 1 for `REFUSED`, 2 for `BAD_INPUT`, 3 for `INCOMPLETE` and 4 for `PARTIAL`.
+[CF-3]
 
 Other members of the JSON object are not compared. The order of `codes` is compared: the
 runner holds the array as printed against the manifest's, which lists each code once in the
@@ -170,7 +172,7 @@ it leaves the process group or the session. The runner bounds every run:
 What this does not reach: a process the implementation has another program start for it
 (a service manager, a job scheduler, a remote shell) is not its descendant and is neither
 killed nor seen, and an implementation that kills the runner ends the run with no result.
-When several vectors run at once (`--jobs`), a process found after its watcher was killed
+When more than one vector runs at once (`--jobs`), a process found after its watcher was killed
 fails the vector whose run ended first, which may be another vector of the same run. Where
 there is no `/proc` or no child subreaper (outside Linux), the watcher kills only the
 run's process group and cannot see a process that left it. The runner does not confine an

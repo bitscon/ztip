@@ -13,25 +13,44 @@ place in one statement:
   (``note`` and the control character U+0001), one more top-level member in its
   statement, and every signature on it made by a stranger's key.
 
+On the public-good route the completion line is a Sigstore bundle, and the sweep also
+changes one place in the bundle itself (:func:`bundle_cases`): every value of its
+envelope, its ``verificationMaterial`` and its log entry, the same five ways for a string
+and six for a member, every member name in snake_case and with one more letter, every
+base64 value in five forms the documents refuse (URL-safe, unpadded, a space or a line
+break inside, non-zero pad bits), every whole number as a JSON number, with a leading zero
+or with a sign, the certificate as a chain or with a chain beside it, and a ``keyid``
+added to its signature entry.
+
 :func:`assemble` then links every digest again and signs every line with the
 published test keys, as the vectors are built, so each case differs from the
-passing receipt in exactly one place. The differential check
+passing receipt in exactly one place. :func:`pairs` combines two single faults in one
+receipt, so that the order of the stages shows: a verifier that moves a check to
+another stage reports other codes for some pair. The differential check
 (``scripts/v2-differential.py``) judges every case with two verifiers and fails
-on any difference in verdict or codes; ``scripts/build-v2-vectors.py`` pins a
+on any difference in verdict, codes or exit code; ``scripts/build-v2-vectors.py`` pins a
 subset as normative vectors.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import copy
+import json
+import random
 from typing import Any, Callable, Iterator
 
 import v2_test_signing as S
 
 #: The passing cases the sweep starts from, by the pass vector whose arguments it uses.
-ROUTES = {"level-1": "pass-level-1-sha1", "plane-witnessed": "pass-plane-witnessed-sha1"}
+ROUTES = {"level-1": "pass-level-1-sha1", "plane-witnessed": "pass-plane-witnessed-sha1",
+          "public-good": "pass-public-good-sha1"}
 KINDS = ("enrollment", "completion", "witness", "acceptance")
 _GONE = object()
+_SNAKE = object()
+_RENAMED = object()
+_AS_CHAIN = object()
 
 
 def _ascii_upper(text: str) -> str:
@@ -60,6 +79,55 @@ MEMBER_FAULTS: dict[str, Any] = {
 }
 
 
+def standard_base64(text: Any) -> bool:
+    """True when ``text`` is non-empty, padded, canonical standard base64: the one form the
+    documents accept (receipt-file.md, Base64)."""
+    if not isinstance(text, str) or not text:
+        return False
+    try:
+        return base64.b64encode(base64.b64decode(text, validate=True)).decode() == text
+    except (binascii.Error, ValueError):
+        return False
+
+
+def _pad_bits(text: str) -> str:
+    """The same bytes with non-zero pad bits: the lowest bit of the last character before
+    the padding set, which a canonical encoding leaves zero (RFC 4648 section 3.5)."""
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    pads = len(text) - len(text.rstrip("="))
+    if not pads:
+        return text
+    where = len(text) - pads - 1
+    return text[:where] + alphabet[alphabet.index(text[where]) | 1] + text[where + 1:]
+
+
+def _middle(text: str, insert: str) -> str:
+    return text[:len(text) // 2] + insert + text[len(text) // 2:]
+
+
+#: How a base64 value is written in a form the documents refuse, by name.
+BASE64_FAULTS: dict[str, Callable[[str], str]] = {
+    "url-safe": lambda s: s.replace("+", "-").replace("/", "_"),
+    "unpadded": lambda s: s.rstrip("="),
+    "space-inside": lambda s: _middle(s, " "),
+    "line-break-inside": lambda s: _middle(s, "\n"),
+    "pad-bits": _pad_bits,
+}
+
+#: How a whole-number value of the bundle, written as protobuf's JSON mapping writes one (a
+#: string of decimal digits), is written in another form, by name.
+INTEGER_FAULTS: dict[str, Callable[[str], Any]] = {
+    "number": int,
+    "leading-zero": lambda s: "0" + s,
+    "plus-sign": lambda s: "+" + s,
+}
+
+#: What a ``keyid`` added to the bundle's signature entry says, by name: a ``keyid`` is
+#: never read (RF-7), so each must give what the passing receipt gives.
+KEYID_FAULTS = {"keyid-other": "SHA256:00", "keyid-empty": "",
+                "keyid-gate-key": S.key_id(S.GATE)}
+
+
 def _places(doc: Any, path: tuple = ()) -> Iterator[tuple[str, tuple]]:
     """("member", path) for every member of every object and every list item, ("string", path) for
     every string value, depth first in document order."""
@@ -81,10 +149,22 @@ def _get(doc: Any, path: tuple) -> Any:
     return doc
 
 
+def _snake(name: str) -> str:
+    return "".join("_" + c.lower() if "A" <= c <= "Z" else c for c in name)
+
+
 def _set(doc: Any, path: tuple, value: Any) -> None:
     parent = _get(doc, path[:-1])
     if value is _GONE:
         del parent[path[-1]]
+    elif value is _SNAKE or value is _RENAMED or value is _AS_CHAIN:
+        new = {_SNAKE: _snake(path[-1]), _RENAMED: path[-1] + "x",
+               _AS_CHAIN: "x509CertificateChain"}[value]
+        items = [(new if k == path[-1] else k,
+                  {"certificates": [v]} if k == path[-1] and value is _AS_CHAIN else v)
+                 for k, v in parent.items()]
+        parent.clear()
+        parent.update(items)
     else:
         parent[path[-1]] = value
 
@@ -97,64 +177,201 @@ def _label(path: tuple) -> str:
 LINE_FAULTS = ("name-outside-ascii", "extra-top-level-member", "signed-by-stranger")
 
 
-def _line_fault(case: dict, kind: str, name: str) -> dict:
-    changed = copy.deepcopy(case)
-    statement = changed[kind]
-    if name == "name-outside-ascii":
-        statement["predicate"]["note\x01"] = 1
-    elif name == "extra-top-level-member":
-        statement["extra"] = 1
-    else:
-        changed["_signers"] = {kind: (S.STRANGER,)}
-    return changed
+def _line_change(kind: str, name: str) -> Callable[[dict], None]:
+    def apply(case: dict) -> None:
+        statement = case[kind]
+        if name == "name-outside-ascii":
+            statement["predicate"]["note\x01"] = 1
+        elif name == "extra-top-level-member":
+            statement["extra"] = 1
+        else:
+            case.setdefault("_signers", {})[kind] = (S.STRANGER,)
+    return apply
+
+
+def _left_out(kind: str) -> Callable[[dict], None]:
+    def apply(case: dict) -> None:
+        case[kind] = None
+    return apply
+
+
+def _value_change(kind: str, path: tuple, new: Any) -> Callable[[dict], None]:
+    def apply(case: dict) -> None:
+        _set(case[kind], path, copy.deepcopy(new) if new is not _GONE else new)
+    return apply
+
+
+def _bundle_change(path: tuple, new: Any) -> Callable[[dict], None]:
+    """A change to the completion line's bundle, made to the line's bytes as soon as it is
+    written: the bundle is not signed again, every digest of the line is taken after."""
+    def edit(line: bytes) -> bytes:
+        doc = json.loads(line)
+        _set(doc, path, new if any(new is m for m in _MARKS) else copy.deepcopy(new))
+        return S.compact(doc)
+
+    def apply(case: dict) -> None:
+        case.setdefault("_edit", []).append(edit)
+    return apply
+
+
+_MARKS = (_GONE, _SNAKE, _RENAMED, _AS_CHAIN)
+
+
+def _case(base: dict, route: str, kind: str, path: tuple, fault: str, apply) -> dict:
+    changed = copy.deepcopy(base)
+    apply(changed)
+    return {"id": f"{route}/{kind}/{fault}" if not path else
+            f"{route}/{kind}/{_label(path)}/{fault}",
+            "kind": kind, "path": path, "fault": fault, "case": changed, "apply": apply}
 
 
 def cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
     """Every case of the sweep for one passing route: ``{"id", "kind", "path",
-    "fault", "case"}`` (``case`` is the changed case, ready for :func:`receipt`).
-    A change that leaves the value as it was is skipped."""
+    "fault", "case", "apply"}`` (``case`` is the changed case, ready for :func:`receipt`;
+    ``apply`` makes the same change to a copy of the passing case). A change that leaves
+    the value as it was is skipped. On the public-good route the bundle's cases
+    (:func:`bundle_cases`) follow the statements'."""
     base = S.passing(route, fmt)
     for kind in KINDS:
         statement = base.get(kind)
         if not isinstance(statement, dict):
             continue
-        changed = copy.deepcopy(base)
-        changed[kind] = None
-        yield {"id": f"{route}/{kind}/line-left-out", "kind": kind, "path": (),
-               "fault": "line-left-out", "case": changed}
+        yield _case(base, route, kind, (), "line-left-out", _left_out(kind))
         for name in LINE_FAULTS:
-            yield {"id": f"{route}/{kind}/line/{name}", "kind": kind, "path": (),
-                   "fault": name, "case": _line_fault(base, kind, name)}
+            found = _case(base, route, kind, (), name, _line_change(kind, name))
+            found["id"] = f"{route}/{kind}/line/{name}"
+            yield found
         for where, path in _places(statement):
             faults = STRING_FAULTS if where == "string" else MEMBER_FAULTS
             for name, how in faults.items():
                 old = _get(statement, path)
-                new = how(old) if where == "string" else how if how is _GONE else copy.deepcopy(how)
+                new = how(old) if where == "string" else how
                 if new is not _GONE and type(new) is type(old) and new == old:
                     continue
-                changed = copy.deepcopy(base)
-                _set(changed[kind], path, new)
-                yield {"id": f"{route}/{kind}/{_label(path)}/{name}", "kind": kind,
-                       "path": path, "fault": name, "case": changed}
+                yield _case(base, route, kind, path, name, _value_change(kind, path, new))
+    if route == "public-good":
+        yield from bundle_cases(fmt)
+
+
+def bundle_cases(fmt: str = "sha1") -> Iterator[dict]:
+    """Every case of the sweep that changes the public-good completion's bundle: ids
+    ``public-good/bundle/<path>/<fault>``."""
+    route = "public-good"
+    base = S.passing(route, fmt)
+    line = S.assemble(base).splitlines()[0]
+    bundle = json.loads(line)
+    for where, path in _places(bundle):
+        if where == "string":
+            old = _get(bundle, path)
+            faults = dict(STRING_FAULTS)
+            if standard_base64(old):
+                faults.update(BASE64_FAULTS)
+            if old.isdigit() and old.isascii():
+                faults.update(INTEGER_FAULTS)
+            for name, how in faults.items():
+                new = how(old)
+                if new == old:
+                    continue
+                yield _case(base, route, "bundle", path, name, _bundle_change(path, new))
+            continue
+        old = _get(bundle, path)
+        for name, how in MEMBER_FAULTS.items():
+            if how is not _GONE and type(how) is type(old) and how == old:
+                continue
+            yield _case(base, route, "bundle", path, name, _bundle_change(path, how))
+        if isinstance(path[-1], str) and _snake(path[-1]) != path[-1]:
+            yield _case(base, route, "bundle", path, "snake-case-name",
+                        _bundle_change(path, _SNAKE))
+        if isinstance(path[-1], str):
+            yield _case(base, route, "bundle", path, "unknown-name",
+                        _bundle_change(path, _RENAMED))
+    chain = {"certificates": [copy.deepcopy(bundle["verificationMaterial"]["certificate"])]}
+    for name, change in (("certificate-as-chain", chain), ("chain-beside-certificate", chain)):
+        path = ("verificationMaterial",
+                "certificate" if name == "certificate-as-chain" else "x509CertificateChain")
+        if name == "certificate-as-chain":
+            yield _case(base, route, "bundle", path, name, _bundle_change(path, _AS_CHAIN))
+        else:
+            yield _case(base, route, "bundle", path, name, _bundle_change(path, change))
+    for name, keyid in KEYID_FAULTS.items():
+        path = ("dsseEnvelope", "signatures", 0, "keyid")
+        yield _case(base, route, "bundle", path, name, _bundle_change(path, keyid))
+
+
+#: The completion member whose value decides whether its line is a Sigstore bundle.
+_BUNDLE_SWITCH = ("predicate", "repository", "binding", "type")
+
+
+def _overlap(one: dict, two: dict) -> bool:
+    """True when two single faults cannot both be made in one receipt: the same line
+    changed as a whole, or one place inside the other."""
+    if one["kind"] != two["kind"]:
+        if two["kind"] == "bundle":
+            one, two = two, one
+        if one["kind"] != "bundle" or two["kind"] != "completion":
+            return False
+        # The bundle is written only while the completion's binding type names a
+        # certificate: a fault on that type, or on a member holding it, leaves no bundle.
+        shorter = min(len(two["path"]), len(_BUNDLE_SWITCH))
+        return two["path"][:shorter] == _BUNDLE_SWITCH[:shorter]
+    if not one["path"] or not two["path"]:
+        return True
+    shorter = min(len(one["path"]), len(two["path"]))
+    return one["path"][:shorter] == two["path"][:shorter]
+
+
+def pairs(route: str, count: int, fmt: str = "sha1", seed: int = 0) -> Iterator[dict]:
+    """``count`` cases of two single faults of :func:`cases` in one receipt, drawn the same
+    way every time: ids ``<route>/pair/<first id>+<second id>``. Pairs whose two faults
+    cannot both be made are skipped."""
+    singles = list(cases(route, fmt))
+    base = S.passing(route, fmt)
+    draw = random.Random(f"{route}/{fmt}/{seed}")
+    seen: set = set()
+    made = 0
+    while made < count and len(seen) < len(singles) ** 2:
+        one, two = draw.sample(singles, 2)
+        key = (one["id"], two["id"])
+        if key in seen or (two["id"], one["id"]) in seen or _overlap(one, two):
+            seen.add(key)
+            continue
+        seen.add(key)
+        changed = copy.deepcopy(base)
+        one["apply"](changed)
+        two["apply"](changed)
+        made += 1
+        yield {"id": f"{route}/pair/{one['id']}+{two['id']}", "kind": "pair",
+               "path": (), "fault": "pair", "case": changed}
 
 
 def receipt(case: dict) -> bytes:
     """The receipt file of a sweep case: re-linked and re-signed. A line left out (its
-    statement ``None``) is not written; the others are as :func:`assemble` writes them."""
-    signers = case.get("_signers")
+    statement ``None``) is not written; the others are as :func:`assemble` writes them,
+    with the line signers and the bundle edits the case names."""
+    case = dict(case)
+    options: dict = {}
+    signers = case.pop("_signers", None)
     if signers:
-        case = {key: value for key, value in case.items() if key != "_signers"}
-        return S.assemble(case, signers=signers)
-    order = [kind for kind in KINDS if kind in ("completion", "acceptance")
-             or case.get(kind) is not None]
+        options["signers"] = signers
+    edits = tuple(case.pop("_edit", ()))
+    if edits:
+        def edit(line: bytes) -> bytes:
+            for one in edits:
+                line = one(line)
+            return line
+        options["edit"] = {"completion": edit}
     gone = [kind for kind in ("completion", "acceptance") if case.get(kind) is None]
     if not gone:
-        return S.assemble(case)
+        return S.assemble(case, **options)
+    order = [kind for kind in KINDS if kind in ("completion", "acceptance")
+             or case.get(kind) is not None]
     stand_in = {"predicate": {"repository": {"binding": {}}}}
     whole = dict(case, **{kind: stand_in for kind in gone})
-    lines = S.assemble(whole).splitlines(keepends=True)
+    lines = S.assemble(whole, **options).splitlines(keepends=True)
     return b"".join(line for line, kind in zip(lines, order) if kind not in gone)
 
 
-__all__ = ["ROUTES", "KINDS", "STRING_FAULTS", "MEMBER_FAULTS", "LINE_FAULTS", "cases",
-           "receipt"]
+__all__ = ["ROUTES", "KINDS", "STRING_FAULTS", "MEMBER_FAULTS", "BASE64_FAULTS",
+           "INTEGER_FAULTS",
+           "KEYID_FAULTS", "LINE_FAULTS", "cases", "bundle_cases", "pairs", "receipt",
+           "standard_base64"]
