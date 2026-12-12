@@ -51,9 +51,10 @@ from typing import Any, Mapping
 from cryptography import x509
 
 from . import jsonio, leaf
+from .guard import lookup, member
 from .model import CertificateIdentity
 from .receipt import decode_base64, pem_certificate
-from .statements import GITHUB_TOKEN_ISSUER, ROUTE_GITHUB, ROUTE_PUBLIC_GOOD
+from .statements import ROUTE_GITHUB, ROUTE_PUBLIC_GOOD
 
 #: Why a certificate-route signature was not checked; each makes the verdict
 #: INCOMPLETE whatever else was asked.
@@ -110,61 +111,39 @@ def certificate_der(bundle: Any) -> bytes | None:
     return decode_base64(raw)
 
 
-def _utf8string(value: bytes) -> str | None:
-    """The text of a DER UTF8String (tag 0x0C, the definite length in its
-    shortest form, nothing after it), or None."""
-    if len(value) < 2 or value[0] != 0x0C:
-        return None
-    length, offset = value[1], 2
-    if length & 0x80:
-        size = length & 0x7F
-        if size == 0 or size > 4 or len(value) < 2 + size or value[2] == 0:
-            return None
-        length, offset = int.from_bytes(value[2:2 + size], "big"), 2 + size
-        if length < 0x80:
-            return None   # DER: a length under 128 has the short form
-    if len(value) != offset + length:
-        return None
-    try:
-        return value[offset:].decode("utf-8")
-    except UnicodeDecodeError:
-        return None
-
-
 def claims_of(bundle: Any, route: Any) -> CertificateIdentity | None:
     """The claims of the certificate a bundle carries, unverified, with ``route``
-    the route whose trust root the verifier uses for it. None when there is no
-    readable certificate. Never raises: any exception from the certificate
-    library on a hostile certificate (a duplicate extension, a general name type
-    it does not support, malformed DER, anything) means "no readable
-    certificate", which the level-2 rules refuse with their codes."""
+    the route whose trust root the verifier uses for it, read by this package's own
+    reader (:mod:`ztip.v2.leaf`), never by a certificate library (VF-14). None when there
+    is no certificate in its profile, which the level-2 rules refuse with their codes.
+    Never raises."""
     try:
-        return _claims_of(bundle, route)
-    except Exception:   # the library's errors on hostile input are many; each refuses
+        der = certificate_der(bundle)
+        material = bundle.get("verificationMaterial")
+        log_form = isinstance(material, Mapping) and "tlogEntries" in material
+    except Exception:   # a hostile bundle: no readable certificate
         return None
-
-
-def _claims_of(bundle: Any, route: Any) -> CertificateIdentity | None:
-    der = certificate_der(bundle)
-    if der is None:
+    read = leaf.leaf_claims(der, log_form=log_form) if der is not None else None
+    if read is None:
         return None
-    certificate = x509.load_der_x509_certificate(der)
-    claims: dict[str, str] = {}
-    signer = None
-    for extension in list(certificate.extensions):
-        oid = extension.oid.dotted_string
-        if isinstance(extension.value, x509.SubjectAlternativeName):
-            # Exactly one name, and it is a URI: anything else is no identity.
-            names = list(extension.value)
-            only = names[0] if len(names) == 1 else None
-            signer = only.value if isinstance(only, x509.UniformResourceIdentifier) else None
-        elif oid.startswith(_FULCIO) and oid[len(_FULCIO):] in _EXTENSIONS \
-                and isinstance(extension.value, x509.UnrecognizedExtension):
-            text = _utf8string(extension.value.value)
-            if text is not None:
-                claims[_EXTENSIONS[oid[len(_FULCIO):]]] = text
+    signer, fulcio = read
+    claims = {lookup(_EXTENSIONS, str(n)): text for n, text in fulcio.items()
+              if member(str(n), _EXTENSIONS)}
     return CertificateIdentity.from_claims(claims, issuer=claims.get("issuer"),
                                            signer=signer, route=route)
+
+
+class _NoIdentityPolicy:
+    """The identity policy handed to the Sigstore library: it asks nothing of the
+    certificate, since every claim is judged by the rules (VF-3, VF-14). The library's own
+    no-op policy would say "no verification performed" on every bundle, which is not so:
+    the library still confirms every signature, the chain and the log or time-stamp proof."""
+
+    def verify(self, cert: Any) -> None:
+        return None
+
+
+_NO_IDENTITY_POLICY = _NoIdentityPolicy()
 
 
 #: The versions of the optional Sigstore library this verifier works with.
@@ -230,9 +209,6 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
                               test_instance=test_instance)
     if refused is not None:
         return refused
-    problem = certificate_problem(bundle)
-    if problem is not None:
-        return BundleCheck("refused", problem)
     log_form = isinstance(bundle.get("verificationMaterial"), Mapping) \
         and "tlogEntries" in bundle["verificationMaterial"]
     if route == ROUTE_GITHUB and log_form:
@@ -266,7 +242,6 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
     try:
         from sigstore.models import Bundle, TrustedRoot
         from sigstore.verify import Verifier
-        from sigstore.verify.policy import OIDCIssuerV2
         from sigstore_models.trustroot import v1 as trustroot_v1
     except Exception as exc:   # installed but unusable: say what was found
         return BundleCheck("not_checked", f"not checked: the Sigstore library {installed} is "
@@ -283,10 +258,10 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
         root = TrustedRoot(trustroot_v1.TrustedRoot.from_json(windowed))
         verifier = Verifier(trusted_root=root)
         parsed = Bundle.from_json(_json_text(library_bundle(bundle)))
-        # The library checks the token issuer as well; every other identity claim
-        # is judged by rules R7 and R26 to R30 on the same certificate.
-        verified_type, verified_payload = verifier.verify_dsse(
-            parsed, OIDCIssuerV2(GITHUB_TOKEN_ISSUER))
+        # The library is handed no identity policy: it only confirms signatures. Every
+        # claim, the issuer included, is judged by rules R7 and R26 to R30 on the same
+        # certificate (VF-3, VF-14).
+        verified_type, verified_payload = verifier.verify_dsse(parsed, _NO_IDENTITY_POLICY)
     except Exception as exc:  # the library's errors are many; each is a refusal
         return BundleCheck("refused", "the Sigstore library refused the bundle: "
                            + _short(exc))
@@ -307,22 +282,6 @@ def library_bundle(bundle: Any) -> Any:
         if isinstance(entry, dict):
             entry.pop("keyid", None)
     return copied
-
-
-def certificate_problem(bundle: Any) -> str | None:
-    """Why a certificate-route bundle's leaf, already held to its profile at stage 2
-    (:mod:`ztip.v2.leaf`), is not one the certificate library reads, or None. Never
-    raises."""
-    try:
-        der = certificate_der(bundle)
-        if der is None:
-            return "the bundle holds no certificate"
-        certificate = x509.load_der_x509_certificate(der)
-        list(certificate.extensions)   # every extension must read
-        certificate.not_valid_before_utc
-    except Exception as exc:   # the library's errors on hostile input are many
-        return f"no readable certificate ({_short(exc)}) (VF-10)"
-    return None
 
 
 def ct_log_ids(*, test_instance: bool = False) -> list[bytes]:

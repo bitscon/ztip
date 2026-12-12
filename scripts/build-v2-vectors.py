@@ -3552,7 +3552,7 @@ def _leaf_der_cases() -> dict:
     return cases
 
 
-#: The rows of the review's leaf table, built on both certificate routes.
+#: The leaf cases built on both certificate routes.
 BOTH_ROUTES = ("compressed-key", "not-authority-path-length", "boolean-false-written",
                "tls-feature-malformed", "freshest-crl-malformed", "issuer-names-malformed",
                "template-malformed", "purposes-critical")
@@ -3957,6 +3957,409 @@ SETTLED.update(_identity_label_settled())
 SETTLED.update(_contract_closed_settled())
 SETTLED.update(_key_block_settled())
 SETTLED.update(_checkpoint_tree_id_settled())
+
+
+# -- every value that can change the verdict (VF-14): Fulcio's extensions (VF-10) -------------
+
+FULCIO_ARC = "1.3.6.1.4.1.57264.1."
+#: The Fulcio extensions the passing leaf carries, each a claim the rules read.
+READ_CLAIMS = (8, 9, 10, 11, 12, 13, 14, 15, 17, 20, 21)
+OTHER_ISSUER = "https://issuer.example.org"
+
+
+def _utf8(text: bytes, tag: int = 0x0C) -> bytes:
+    return _der().tlv(tag, text)
+
+
+def _claim_text(extension: bytes) -> bytes:
+    """The text of a claim extension written as one UTF8String."""
+    D = _der()
+    value = D.children(D.content(extension))[-1]
+    return D.content(D.content(value))
+
+
+#: How a claim's value is written: a function of its text giving the extension's value.
+CLAIM_FORMS = {
+    "raw-bytes": ("its text as raw bytes, not a UTF8String", lambda s: s),
+    "trailing-byte": ("a zero byte after the UTF8String", lambda s: _utf8(s) + b"\x00"),
+    "long-length": ("the UTF8String's length in the long form",
+                    lambda s: bytes([0x0C, 0x81, len(s)]) + s),
+    "invalid-utf8": ("a byte that is not UTF-8 in the string", lambda s: _utf8(s[:-1] + b"\xff")),
+    "overlong-utf8": ("its last character in an overlong UTF-8 form",
+                      lambda s: _utf8(s[:-1] + bytes([0xC0, 0x80 | s[-1] & 0x3F]))),
+    "surrogate-utf8": ("a UTF-8 surrogate after its text", lambda s: _utf8(s + b"\xed\xa0\x80")),
+    "constructed": ("a constructed UTF8String holding the string",
+                    lambda s: _der().tlv(0x2C, _utf8(s))),
+    "ia5-string": ("an IA5String", lambda s: _utf8(s, 0x16)),
+    "bmp-string": ("a BMPString", lambda s: _utf8(s.decode("ascii").encode("utf-16-be"), 0x1E)),
+    "empty": ("an empty UTF8String", lambda s: _utf8(b"")),
+    "non-ascii": ("a character outside ASCII after its text",
+                  lambda s: _utf8(s + "\u00e9".encode("utf-8"))),
+    "control": ("a control character after its text", lambda s: _utf8(s + b"\x1f")),
+}
+
+
+def _claim_form(number: int, form):
+    oid_text = FULCIO_ARC + str(number)
+    return lambda: {"tbs_edit": tbs_replace(oid_text, lambda e: _extension(
+        oid_text, form(_claim_text(e))))}
+
+
+def _fulcio_add(*pairs):
+    """Add the extensions ``(number, value bytes)``."""
+    return lambda: {"tbs_edit": tbs_add(*(_extension(FULCIO_ARC + str(n), v)
+                                          for n, v in pairs))}
+
+
+def _fulcio_settled() -> dict:
+    found = {}
+    proves = ["VF-10", "VF-14", "R1", "AR-12"]
+
+    def refused(name, what, leaf, routes=("public-good",)):
+        for route in routes:
+            suffix = "-github" if route == "github" else ""
+            found[f"certificate-fulcio-{name}{suffix}"] = (
+                f"{route}: the leaf certificate with {what}: not the one form of the leaf "
+                "profile's Fulcio extensions, refused at stage 2 by the verifier's own reader "
+                "before any library reads it", h_leaf(leaf, route), *LEAF_REFUSED, proves)
+
+    def read(name, what, leaf, routes=("public-good",)):
+        for route in routes:
+            suffix = "-github" if route == "github" else ""
+            verdict = "ACCEPTED" if route == "public-good" else "INCOMPLETE"
+            found[f"certificate-fulcio-{name}-read{suffix}"] = (
+                f"{route}: the leaf certificate with {what}: in the profile, and read",
+                h_leaf(leaf, route), verdict, [],
+                ["VF-10", "VF-14"] if route == "public-good" else [],
+                *([GITHUB] if route == "github" else []))
+
+    right = b"https://token.actions.githubusercontent.com"
+    both = ("public-good", "github")
+    refused("1-other-issuer", "the older issuer extension .1.1 naming another issuer beside "
+            "the right .1.8", _fulcio_add((1, OTHER_ISSUER.encode())), both)
+    refused("1-utf8string", "the older issuer extension .1.1 holding the right issuer "
+            "written as a UTF8String", _fulcio_add((1, _utf8(right))), both)
+    refused("1-alone", "the older issuer extension .1.1 holding the right issuer, and no .1.8",
+            lambda: {"tbs_edit": lambda items: tbs_add(_extension(FULCIO_ARC + "1", right))(
+                tbs_replace(FULCIO_ARC + "8", lambda e: None)(items))})
+    older = ((2, b"push"), (3, b"0123456789abcdef0123456789abcdef01234567"), (4, b"build"),
+             (5, b"example-org/example-repo"), (6, b"refs/heads/main"))
+    read("2-to-6", "the older extensions .1.2 to .1.6 in printable ASCII",
+         _fulcio_add(*older), both)
+    refused("2-utf8string", "the older extension .1.2 written as a UTF8String",
+            _fulcio_add((2, _utf8(b"push"))))
+    refused("6-empty", "the older extension .1.6 empty", _fulcio_add((6, b"")))
+    refused("4-control", "the older extension .1.4 holding a control character",
+            _fulcio_add((4, b"build\x1f")))
+    for number in (16, 18, 19):
+        read(str(number), f"the extension .1.{number}, not read, as a UTF8String",
+             _fulcio_add((number, _utf8(b"https://example.org/x"))))
+    for number in (19, 22):
+        refused(f"{number}-not-utf8string", f"the extension .1.{number} written as raw bytes",
+                _fulcio_add((number, b"public")), both)
+    for number in (16, 18):
+        refused(f"{number}-raw-bytes", f"the extension .1.{number} written as raw bytes",
+                _fulcio_add((number, b"https://example.org/x")))
+    for number in READ_CLAIMS:
+        for form, (what, make) in CLAIM_FORMS.items():
+            refused(f"{number}-{form}", f"the claim extension .1.{number} written with {what}",
+                    _claim_form(number, make))
+        refused(f"{number}-raw-bytes", f"the claim extension .1.{number} written as raw bytes",
+                _claim_form(number, CLAIM_FORMS["raw-bytes"][1]), ("github",))
+    found["certificate-fulcio-8-other-issuer"] = (
+        "public-good: the leaf certificate's issuer claim (.1.8) another issuer, in its form: "
+        "the library is handed no identity policy, so the issuer is judged by R26 itself",
+        h_leaf(lambda: {"tbs_edit": tbs_replace(FULCIO_ARC + "8", lambda e: _extension(
+            FULCIO_ARC + "8", _utf8(OTHER_ISSUER.encode())))}),
+        "REFUSED", ["SIGNER_NOT_ALLOWED"], ["R26", "VF-3", "VF-14", "AR-12"])
+    return found
+
+
+# -- the leaf reader's own checks, each alone (VF-10 to VF-12) --------------------------------
+
+_P256 = 2 ** 256 - 2 ** 224 + 2 ** 192 + 2 ** 96 - 1
+_P256_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
+
+
+def _small_x_point() -> tuple:
+    """A point of P-256 with a small x: x + p then still fits 32 bytes."""
+    x = 1
+    while True:
+        rhs = (x ** 3 - 3 * x + _P256_B) % _P256
+        y = pow(rhs, (_P256 + 1) // 4, _P256)
+        if y * y % _P256 == rhs:
+            return x, y
+        x += 1
+
+
+def _key_x_plus_p(_spki_old: bytes) -> bytes:
+    x, y = _small_x_point()
+    return _spki(b"\x04" + (x + _P256).to_bytes(32, "big") + y.to_bytes(32, "big"))
+
+
+def _length_leading_zero(certificate: bytes) -> bytes:
+    D = _der()
+    body = D.content(certificate)
+    return bytes([0x30, 0x83, 0x00]) + len(body).to_bytes(2, "big") + body
+
+
+def _signature_r(make):
+    def edit(certificate):
+        D = _der()
+        tbs, algorithm, signature = _cert_items(certificate)
+        r, s = D.children(D.content(D.content(signature)[1:]))
+        return D.seq(tbs, algorithm, D.tlv(0x03, b"\x00" + D.seq(make(r), s)))
+    return edit
+
+
+def _validity_century(validity: bytes) -> bytes:
+    D = _der()
+    first, second = D.children(D.content(validity))
+    return D.seq(first, D.tlv(0x17, b"55" + D.content(second)[2:]))
+
+
+def _sct_parts(value: bytes):
+    """(list length, timestamp length, timestamp) of the SCT extension's value element."""
+    D = _der()
+    listed = D.content(value)
+    return listed[:2], listed[2:4], listed[4:]
+
+
+def _sct_edit(change):
+    """Change the one timestamp of the list; the lengths follow."""
+    def edit(value):
+        D = _der()
+        _, _, sct = _sct_parts(value)
+        sct = change(sct)
+        inner = len(sct).to_bytes(2, "big") + sct
+        return D.octet(len(inner).to_bytes(2, "big") + inner)
+    return edit
+
+
+def _sct_list_long(value: bytes) -> bytes:
+    D = _der()
+    listed = D.content(value)
+    return D.octet((int.from_bytes(listed[:2], "big") + 1).to_bytes(2, "big") + listed[2:])
+
+
+def _sct_signature_padded(sct: bytes) -> bytes:
+    D = _der()
+    r, s = D.children(D.content(sct[47:]))
+    signature = D.seq(D.tlv(0x02, b"\x00" + D.content(r)), s)
+    return sct[:45] + len(signature).to_bytes(2, "big") + signature
+
+
+def _info_item(index: int, make):
+    def edit(info):
+        D = _der()
+        parts = D.children(D.content(info))
+        parts[index] = make(parts[index])
+        return D.seq(*parts)
+    return edit
+
+
+def _reader_alone_settled() -> dict:
+    D = _der()
+    SKI, AKI = "2.5.29.14", "2.5.29.35"
+    der = {
+        "length-leading-zero": ("the certificate's length written with a leading zero byte",
+                                {"cert_edit": _length_leading_zero}),
+        "issuer-attribute-oid-not-minimal": (
+            "its issuer attribute's identifier 2.5.4.3 with a needless 0x80 in an arc",
+            {"tbs_edit": tbs_item(3, lambda v: D.seq(D.set_of(D.seq(
+                D.tlv(0x06, b"\x55\x04\x80\x03"), D.tlv(0x0C, b"ztip test-only mock")))))}),
+        "issuer-value-empty": ("an empty issuer name", {"tbs_edit": tbs_item(3, lambda v: _name(""))}),
+        "validity-century": ("its notAfter written 55...Z, the year 1955",
+                             {"tbs_edit": tbs_item(4, _validity_century)}),
+        "key-x-plus-p": ("its key's x written as x plus the field's prime",
+                         {"tbs_edit": tbs_item(6, _key_x_plus_p)}),
+        "subject-key-identifier-empty": ("a subject key identifier of no bytes", {
+            "tbs_edit": tbs_replace(SKI, lambda e: _extension(SKI, D.octet(b"")))}),
+        "authority-key-identifier-tag-2": (
+            "an authority key identifier holding only an issuer serial number",
+            {"tbs_edit": tbs_replace(AKI, lambda e: _extension(AKI, D.seq(D.tlv(0x82, b"\x01"))))}),
+        "signature-integer-long": ("its signature's r an integer of 50 bytes", {
+            "cert_edit": _signature_r(lambda r: D.tlv(0x02, b"\x01" + b"\x02" * 49))}),
+        "signature-integer-zero": ("its signature's r zero",
+                                   {"cert_edit": _signature_r(lambda r: D.integer(0))}),
+        "extension-value-bare": ("an extension .1.22 whose value is a UTF8String holding "
+                                 "the claim's UTF8String, not an OCTET STRING",
+                                 {"tbs_edit": tbs_add(D.seq(D.oid(FULCIO_ARC + "22"),
+                                                            D.tlv(0x0C, _utf8(b"public"))))}),
+    }
+    found = {}
+    for name, (what, leaf) in der.items():
+        found[f"certificate-der-{name}"] = (
+            f"public-good: the leaf certificate with {what}: not the one form of the leaf "
+            "profile, refused at stage 2, for this reason alone", h_leaf(
+                (lambda leaf: lambda: dict(leaf))(leaf)), *LEAF_REFUSED, LEAF_PROVES + ["VF-14"])
+    for name, what, leaf in (
+            ("validity-equal-read", "notBefore equal to notAfter, the entry's time and the "
+             "timestamp's", {"not_before": 0, "not_after": 0}),
+            ("authority-key-identifier-other-read", "an authority key identifier naming "
+             "another key: its value is not compared", {"tbs_edit": tbs_replace(
+                 AKI, lambda e: _extension(AKI, D.seq(D.tlv(0x80, b"\x02" * 20))))})):
+        found[f"certificate-der-{name}"] = (
+            f"public-good: the leaf certificate with {what}: in the profile, and read",
+            h_leaf((lambda leaf: lambda: dict(leaf))(leaf)), "ACCEPTED", [],
+            ["VF-10", "VF-13", "VF-14"])
+    sct = {
+        "algorithm-other": ("its timestamp's algorithms written 04 01",
+                            _sct_edit(lambda s: s[:43] + b"\x04\x01" + s[45:])),
+        "list-length-long": ("the timestamp list's length one too long", _sct_list_long),
+        "signature-padded": ("its timestamp's signature r with a needless zero",
+                             _sct_edit(_sct_signature_padded)),
+    }
+    for name, (what, edit) in sct.items():
+        found[f"certificate-sct-{name}"] = (
+            f"public-good: the leaf certificate with {what}: not the one form of VF-11, "
+            "refused at stage 2, for this reason alone",
+            h_leaf((lambda edit: lambda: {"sct_value_edit": edit})(edit)), *LEAF_REFUSED,
+            ["VF-11", "VF-14", "R1", "AR-12"])
+
+    def ts(**options):
+        return lambda: {"timestamp": dict(options)}
+    sha256 = D.oid("2.16.840.1.101.3.4.2.1")
+    token = {
+        "fraction-trailing-zero-inside": ("a genTime fraction ending in 0, inside the window",
+                                          ts(fraction="50")),
+        "nonce-not-minimal": ("a nonce 5 written in two bytes",
+                              ts(after=[D.tlv(0x02, b"\x00\x05")])),
+        "two-nonces": ("two nonces", ts(after=[D.integer(5), D.integer(6)])),
+        "serial-negative": ("the serial number -1", ts(info_edit=_info_item(
+            3, lambda v: D.integer(-1)))),
+        "policy-not-minimal": ("the policy with a needless 0x80 in an arc", ts(
+            info_edit=_info_item(1, lambda v: D.tlv(0x06, D.content(v)[:-2] + b"\x80"
+                                                    + D.content(v)[-2:])))),
+        "null-not-empty": ("the imprint's digest algorithm with a NULL holding a byte", ts(
+            info_edit=_info_item(2, lambda v: D.seq(D.seq(sha256, D.tlv(0x05, b"\x00")),
+                                                    D.children(D.content(v))[1])))),
+    }
+    for name, (what, leaf) in token.items():
+        found[f"certificate-timestamp-{name}"] = (
+            f"github: the signed timestamp with {what}: not the one form of VF-12, refused "
+            "at stage 2, for this reason alone", h_leaf(leaf, "github"), *LEAF_REFUSED,
+            ["VF-12", "VF-14", "R1", "AR-12"])
+    import datetime as dt
+    span = int((dt.datetime(2026, 1, 1) - dt.datetime(1950, 1, 2)).total_seconds())
+    found["certificate-timestamp-gen-time-1969"] = (
+        "github: the leaf valid from 1950 and the signed timestamp's genTime 1969-12-31: "
+        "inside the window, but before 1970, refused at stage 2",
+        h_leaf(lambda: {"not_before": span, "timestamp": {"gen_time": "19691231235959Z"}},
+               "github"), *LEAF_REFUSED, ["VF-12", "VF-14", "R1", "AR-12"])
+    return found
+
+
+# -- contract texts: every fault is CONTRACT_INVALID (R0) -------------------------------------
+
+def h_contract_bytes(route: str, edit, case_edit=None):
+    """The passing ``route`` receipt under its contract, whose bytes are changed by ``edit``
+    (bytes to bytes); ``case_edit`` changes the case too."""
+    def build(fmt):
+        case = S.level2(route, fmt) if route != "level-1" else S.level1(fmt)
+        data = S.contract_bytes(route) if route != "level-1" else level1_contract()
+        changed = edit(data)
+        if changed == data:
+            raise SystemExit("the contract change changes nothing")
+        if case_edit is not None:
+            case_edit(case)
+        case["contracts"] = []
+        with_contract(case, changed)
+        return {"case": case}
+    return build
+
+
+def _drop_issuer(case):
+    del case["completion"]["predicate"]["issuer"]
+
+
+def _contract_text_settled() -> dict:
+    deep = b'"x": ' + b"[" * 3000 + b"]" * 3000 + b',\n  "checks":'
+    rows = {
+        "byte-order-mark": ("a byte order mark", lambda d: b"\xef\xbb\xbf" + d),
+        "utf-16": ("UTF-16", lambda d: d.decode("utf-8").encode("utf-16")),
+        "empty": ("no bytes", lambda d: b""),
+        "not-json": ("text that is not JSON", lambda d: b"contract\n"),
+        "two-objects": ("two objects", lambda d: d + d),
+        "trailing-nul": ("a NUL after the object", lambda d: d + b"\x00"),
+        "duplicate-escaped": ("the member checks twice, once with an escaped letter",
+                              lambda d: d.replace(b'"checks":', b'"ch\\u0065cks": [],\n  "checks":', 1)),
+        "duplicate-nested": ("the member id twice in a check",
+                             lambda d: d.replace(b'"id": "lint",', b'"id": "lint",\n      "id": "lint",', 1)),
+        "nesting-3000": ("an array nested 3000 deep", lambda d: d.replace(b'"checks":', deep, 1)),
+        "number-out-of-range": ("nonceLifetimeMinutes written 1e400",
+                                lambda d: d.replace(b'"nonceLifetimeMinutes": 60',
+                                                    b'"nonceLifetimeMinutes": 1e400', 1)),
+        "number-beyond-64-bits": ("minIssuerProfile written as a number beyond 64 bits",
+                                  lambda d: d.replace(b'"minIssuerProfile": 1',
+                                                      b'"minIssuerProfile": 18446744073709551617', 1)),
+        "nan": ("NaN for nonceLifetimeMinutes", lambda d: d.replace(
+            b'"nonceLifetimeMinutes": 60', b'"nonceLifetimeMinutes": NaN', 1)),
+        "lone-surrogate": ("an escaped lone surrogate in a check id", lambda d: d.replace(
+            b'"id": "lint"', b'"id": "lint\\ud800"', 1)),
+    }
+    found = {}
+    for name, (what, edit) in rows.items():
+        found[f"contract-text-{name}"] = (
+            f"level 1: the contract text with {what}: every fault of a contract text is "
+            "CONTRACT_INVALID and no other code", h_contract_bytes("level-1", edit), "REFUSED",
+            ["CONTRACT_INVALID"], ["R0", "AR-12"])
+    found["contract-text-byte-order-mark-public-good"] = (
+        "public-good: the contract text with a byte order mark: CONTRACT_INVALID",
+        h_contract_bytes("public-good", lambda d: b"\xef\xbb\xbf" + d), "REFUSED",
+        ["CONTRACT_INVALID"], ["R0", "AR-12"])
+    for name, edit in (("byte-order-mark", lambda d: b"\xef\xbb\xbf" + d),
+                       ("duplicate-escaped", rows["duplicate-escaped"][1])):
+        found[f"contract-text-{name}-beside-statement"] = (
+            f"level 1: the contract text with a fault ({name}) beside a completion outside "
+            "its schema: both stage 4 codes", h_contract_bytes("level-1", edit, _drop_issuer),
+            "REFUSED", ["CONTRACT_INVALID", "STATEMENT_INVALID"], ["R0", "AR-12"])
+    found["contract-closed-nonce-lifetime-twice"] = (
+        "level 1: the contract with nonceLifetimeMinutes twice: a strict reader refuses a "
+        "duplicate member", h_contract_bytes("level-1", lambda d: d.replace(
+            b'"nonceLifetimeMinutes": 60', b'"nonceLifetimeMinutes": 60,\n  '
+            b'"nonceLifetimeMinutes": 60', 1)), "REFUSED", ["CONTRACT_INVALID"],
+        ["R0", "AR-12"])
+    found["contract-closed-check-twice"] = (
+        "level 1: the contract lists the check lint twice, with the same definition: each "
+        "check id appears once", h_contract_text("level-1", _json_edit(
+            lambda d: d["checks"].append(dict(d["checks"][1])))), "REFUSED",
+        ["CONTRACT_INVALID"], ["R0", "AR-12"])
+    return found
+
+
+# -- key files: canonical base64 (VF-7) --------------------------------------------------------
+
+def _pad_bits(text: bytes) -> bytes:
+    """Set the unused bits of the last base64 character before its padding."""
+    alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    at = text.rindex(b"=") - 1
+    while text[at:at + 1] == b"=":
+        at -= 1
+    changed = alphabet[alphabet.index(text[at]) | 1]
+    return text[:at] + bytes([changed]) + text[at + 1:]
+
+
+def _key_canonical_settled() -> dict:
+    return {
+        "key-file-raw-pad-bits": (
+            "the plane's key file: one line of base64 of the raw key with the unused bits of "
+            "its last character set (it decodes to the same key): not RF-2's one form, bad "
+            "input (exit 2)", h_key_file(lambda pem: _pad_bits(_raw_line(S.PLANE)(pem)) + b"\n"),
+            "BAD_INPUT", [], ["VF-7", "VF-14"]),
+        "key-file-pem-pad-bits": (
+            "the plane's key file: the PEM block's base64 with the unused bits of its last "
+            "character set: not RF-2's one form, bad input (exit 2)",
+            h_key_file(lambda pem: pem.replace(pem.split(b"\n")[1], _pad_bits(
+                pem.split(b"\n")[1]))), "BAD_INPUT", [], ["VF-7", "VF-14"]),
+    }
+
+
+SETTLED.update(_fulcio_settled())
+SETTLED.update(_reader_alone_settled())
+SETTLED.update(_contract_text_settled())
+SETTLED.update(_key_canonical_settled())
+
 
 
 def s_check_copy(value, clean=True):

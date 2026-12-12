@@ -815,6 +815,70 @@ def algorithm_problems(docs: Path = DOCS, table: Path | None = None,
     return problems
 
 
+#: The parts of verifier.md that hold the leaf profile's identifiers: from its claims to its
+#: trusted root, and the table of every value that can change the verdict.
+IDENTIFIER_SECTIONS = (("## The certificate's claims", "## The Sigstore trusted root"),
+                       ("## Every value that can change the verdict", "## Known limits"))
+_CODE = re.compile(r"`([^`]+)`")
+_DOTTED = re.compile(r"^\d+(?:\.\d+){3,}$")
+_HEX = re.compile(r"^(?=[0-9a-f]*[a-f])[0-9a-f]{8,}$")
+
+
+def identifier_problems(docs: Path = DOCS, table: Path | None = None) -> list[Problem]:
+    """The leaf profile's object identifiers and fixed byte values are the table's
+    ``identifiers``: each stated place holds the table's value, and every object identifier
+    or hexadecimal value written in the leaf profile's parts of verifier.md is one the table
+    holds (a Fulcio extension is the table's arc and a number in its range)."""
+    table = table or CONSTANTS
+    problems: list[Problem] = []
+    entries = json.loads(table.read_text("utf-8")).get("identifiers", [])
+    values = {e["name"]: e["value"] for e in entries}
+    read = list(_number_units(docs, CONFORMANCE_MD))
+    for entry in entries:
+        for stated in entry["stated"]:
+            head, tail = stated.split("{}")
+            pattern = re.compile(re.escape(head) + r"(?P<value>[0-9A-Za-z.]+?)" + re.escape(tail))
+            found = False
+            for name, line, text in read:
+                for m in pattern.finditer(text):
+                    found = True
+                    if m.group("value") != entry["value"]:
+                        problems.append(Problem(f"{name}:{line}", f"names {m.group('value')} "
+                                                f"for {entry['name']}, but constants.json "
+                                                f"holds {entry['value']}"))
+            if not found:
+                problems.append(Problem(f"constants.json {entry['name']}", "stated at "
+                                        f"{stated!r}, which is in no document"))
+    arc = values.get("FULCIO_ARC", "")
+    try:
+        numbers = set(range(1, int(values["FULCIO_OLDER_LAST"]) + 1)) | set(
+            range(int(values["FULCIO_FIRST"]), int(values["FULCIO_LAST"]) + 1))
+    except (KeyError, ValueError):
+        numbers = set()
+    known = set(values.values())
+    text = (docs / "verifier.md").read_text("utf-8")
+    for start, end in IDENTIFIER_SECTIONS:
+        if start not in text or end not in text:
+            problems.append(Problem("verifier.md", f"no part from {start!r} to {end!r}"))
+            continue
+        offset = text.index(start)
+        part = text[offset:text.index(end, offset)]
+        first = text[:offset].count("\n") + 1
+        for m in _CODE.finditer(part):
+            span = m.group(1)
+            line = first + part[:m.start()].count("\n")
+            if _DOTTED.match(span):
+                fulcio = span.startswith(arc + ".") and span[len(arc) + 1:].isdigit() \
+                    and int(span[len(arc) + 1:]) in numbers
+                if span not in known and not fulcio:
+                    problems.append(Problem(f"verifier.md:{line}", f"names {span}, which the "
+                                            "table's identifiers do not hold"))
+            elif _HEX.match(span) and span not in known:
+                problems.append(Problem(f"verifier.md:{line}", f"names {span}, which the "
+                                        "table's identifiers do not hold"))
+    return problems
+
+
 def number_problems(docs: Path = DOCS, conformance: Path | None = None,
                     table: Path | None = None) -> list[Problem]:
     """Every number in docs/v2 and in the ZTIP 2.0 part of CONFORMANCE.md is a value
@@ -1132,6 +1196,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     problems += refusal_problems()
     problems += number_problems(docs, CONFORMANCE_MD, CONSTANTS)
     problems += algorithm_problems(docs, CONSTANTS, CONFORMANCE_MD)
+    problems += identifier_problems(docs, CONSTANTS)
     problems += reference_problems(statements, docs, CONFORMANCE_MD)
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)

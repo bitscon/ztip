@@ -87,7 +87,7 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
         found = list(W.cases(route)) + (list(W.pairs(route, pairs)) if pairs else [])
         for number, case in enumerate(found):
             path = work / f"{route}-{number}.intoto.jsonl"
-            path.write_bytes(W.receipt(case["case"]))
+            path.write_bytes(case.get("receipt") or W.receipt(case["case"]))
             argv = [str(path)] + text_args(vector, VECTORS)[1:] + ["--json"]
             root = case["case"].get("_root")
             if root is not None:   # judged with this trusted root instead of the vector's

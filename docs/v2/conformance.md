@@ -179,16 +179,33 @@ it leaves the process group or the session. The runner bounds every run:
   signal sent outside it; and a seccomp filter under which no socket of any family can be
   made (so no session bus, no `systemd/private`, no `systemd-run --user`, no remote shell to
   the local host, no network), and no `ptrace`, `process_vm_writev`, `pidfd_getfd`,
-  `io_uring_setup` or `bpf`; a call of another architecture's numbering ends the process.
+  `io_uring_setup` or `bpf`; no file's mode, owner, times or extended attributes may be
+  changed (`chmod`, `fchmod`, `fchmodat`, `fchmodat2`, `chown`, `fchown`, `lchown`,
+  `fchownat`, `utime`, `utimes`, `utimensat`, `futimesat`, `setxattr` and `removexattr` in
+  every form), since Landlock does not cover metadata; and no System V shared memory segment,
+  message queue or semaphore set, POSIX message queue or kernel key may be made (`shmget`,
+  `msgget`, `semget`, `mq_open`, `add_key`, `request_key`, `keyctl`), so nothing outlives the
+  run and no vector leaves a channel to the next; a call of another architecture's numbering
+  ends the process.
   So the implementation can neither have the user's service manager, a job scheduler or a
   remote shell start a process that outlives its vector, nor leave a file behind that one
   would start later (a unit file, a shell start-up file, a crontab). Before the first vector
-  the runner checks, in a contained child, that a UNIX socket cannot be made and that a file
-  outside the run's folder cannot be written; where the containment cannot be installed
+  the runner checks, in a contained child, that a UNIX socket cannot be made, that a file
+  outside the run's folder cannot be written and that each of the metadata and object calls
+  above is refused; where the containment cannot be installed
   (no Landlock, no seccomp, an architecture it does not know) or does not hold, the runner
   refuses to start any vector and says why in each vector's result ("not run: the runner
   cannot contain the implementation here: ..."). There is no flag that runs an
-  implementation uncontained. Shown in `tests/test_v2_runner_service_manager.py`.
+  implementation uncontained. Around every run the runner also checks this itself: before
+  the first vector it records the mode, owner, modification time and extended attributes of
+  each file it hands the implementation (the receipt, every input file of the vector and the
+  implementation's program), and the System V objects, POSIX message queues and keys the
+  user holds (keyrings whose name begins with `_`, made for each login, aside); after every
+  run it compares them: a file whose metadata changed is restored to what was recorded and
+  fails the vector ("changed the metadata of ...: restored"), and a new object or key fails
+  the vector ("left ... behind"). The runner never removes an object, since it cannot tell
+  the implementation's from another program's of the same user.
+  Shown in `tests/test_v2_runner_service_manager.py`.
 
 What this does not reach: a program the implementation can reach without a socket and
 without writing outside its folder (a device it may open, a shared memory segment another

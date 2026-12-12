@@ -39,7 +39,8 @@ from .keys import (
     UNSAFE_KEYS,
     is_unsafe_key,
 )
-from .limits import MAX_KEY_FILE_BYTES, MAX_SIGNATURES, PUBLIC_KEY_BYTES, SIGNATURE_BYTES
+from .limits import (IDENTIFIERS, MAX_KEY_FILE_BYTES, MAX_SIGNATURES, PUBLIC_KEY_BYTES,
+                     SIGNATURE_BYTES)
 from .receipt import decode_base64
 
 _FINGERPRINT = re.compile(r"SHA256:[0-9a-f]{64}")
@@ -70,7 +71,7 @@ def is_key_id(value: Any) -> bool:
 _PEM_BLOCK = re.compile(rb"-----BEGIN PUBLIC KEY-----\r?\n((?:[A-Za-z0-9+/=]+\r?\n)+)"
                         rb"-----END PUBLIC KEY-----")
 #: The DER an Ed25519 SubjectPublicKeyInfo begins with, before its 32-byte key.
-ED25519_SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
+ED25519_SPKI_PREFIX = bytes.fromhex(IDENTIFIERS["ED25519_SPKI_PREFIX"])
 
 
 def _pem_block_key(text: bytes) -> bytes:
@@ -125,6 +126,8 @@ def load_public_key(data: bytes) -> bytes:
             raise KeyFormatError("neither a PEM public key nor base64 of 32 bytes") from exc
         if len(raw) != PUBLIC_KEY_BYTES:
             raise KeyFormatError(f"base64 of {len(raw)} bytes, not {PUBLIC_KEY_BYTES}")
+        if base64.b64encode(raw) != text:
+            raise KeyFormatError("the raw key's base64 is not in its one form (VF-7)")
     if is_unsafe_key(raw):
         raise KeyFormatError(f"{UNSAFE_KEY_REASON}: refused")
     return raw

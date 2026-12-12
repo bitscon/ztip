@@ -25,7 +25,7 @@ Install it from the public package index pinned by hash, never from the party be
 |---|---|---|
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
 | `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 2), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
-| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 2). [VF-7] The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to an Ed25519 SubjectPublicKeyInfo: the bytes `302a300506032b6570032100` (hexadecimal), then the bytes of the raw 32 public key. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 2), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
+| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 2). [VF-7] The raw key's one line is base64 in the one form of RF-2: the unused bits of its last character are zero, as in the PEM block. The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to an Ed25519 SubjectPublicKeyInfo: the bytes `302a300506032b6570032100` (hexadecimal), then the bytes of the raw 32 public key. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 2), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). An id that is given is compared at every level. Vectors `settled-level-1-no-repository-id-*` (whose `limits` line the conformance runner checks), `settled-level-1-wrong-repository-id-*` and `settled-level-2-no-repository-id-*`. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
@@ -199,18 +199,26 @@ extensions of this table, and nothing else of the leaf as a claim.
 | `buildTrigger` | `1.3.6.1.4.1.57264.1.20` | R28 |
 | `runInvocationUri` | `1.3.6.1.4.1.57264.1.21` | R29 |
 
-String decoding: each of these extensions' value is one DER UTF8String (tag `0x0C`, the
-length in its shortest form, nothing after it), decoded as strict UTF-8; anything else is
-treated as an absent claim, which the rules refuse. The older Fulcio extensions
-`.1.1` to `.1.6`, which hold raw bytes, are not read. Each extension appears at most once
-(the library refuses a duplicate).
+String decoding: every Fulcio extension is in the one form of the [leaf
+profile](#the-leaf-certificate-profile) (VF-10), checked at stage 2 by the verifier's own
+reader: each of these claims' extensions holds one DER `UTF8String` of one or more printable
+ASCII characters, and its text is the claim. A claim is absent only when its extension is
+absent, which the rules refuse; an extension in any other form (raw bytes, a byte after the
+string, a length not in its shortest form, another string type, an empty string, a byte
+that is not printable ASCII) is refused with `ENVELOPE_INVALID` (R1), at stage 2, never read as
+an absent claim. The older Fulcio extensions `.1.1` to `.1.6` hold their text as raw bytes
+and are not read as claims; `.1.1`, the older issuer, appears only beside `.1.8` and holds
+exactly its text, so a reader that takes the issuer from either reads the same. Each
+extension appears at most once (VF-10).
 
-The Sigstore library's verification policy pins the issuer only (`OIDCIssuerV2` with GitHub
-Actions' token issuer). Everything else about the identity (the signing workflow and its
-commit, the repository, its owner, the runner, the trigger, the run, the route) is checked
-by ZTIP's own rules on the same certificate the library verified. A verifier MUST apply
-ZTIP's rules to the very certificate and the very payload bytes the Sigstore library
-verified, never to a second reading of the bundle. [VF-3]
+The Sigstore library is handed no identity policy: it confirms the certificate chain, the
+signed certificate timestamp, the log entry and the signature, and decides nothing else.
+Every claim, the token issuer included, is read by the verifier's own reader and judged by
+ZTIP's own rules (the issuer by R26, the signing workflow and its commit, the repository,
+its owner, the runner, the trigger, the run and the route by R7 and R26 to R30), on the same
+certificate the library verified. A verifier MUST apply ZTIP's rules to the very certificate
+and the very payload bytes the Sigstore library verified, never to a second reading of the
+bundle. [VF-3]
 
 A verifier MUST refuse with `ENVELOPE_INVALID` (R1), at stage 2 and before any library reads
 the leaf, a completion on the `github` or `public-good` route whose leaf certificate's identity
@@ -252,13 +260,13 @@ one encoding DER gives it, and no part, tag or byte the tables below do not name
 | version | `[0]` holding the `INTEGER` that names X.509 (version 3), always written |
 | serial number | an `INTEGER`, zero or positive, of at most 21 bytes |
 | signature algorithm | `ecdsa-with-SHA256` (`1.2.840.10045.4.3.2`) or `ecdsa-with-SHA384` (`1.2.840.10045.4.3.3`), with no parameters; the to-be-signed part's and the certificate's are the same bytes |
-| issuer | a name of at least one and at most 8 relative distinguished names, each holding exactly one attribute: an object identifier and a `PrintableString` or `UTF8String` of at least one and at most 64 printable ASCII characters |
+| issuer | a name of at least one and at most 8 relative distinguished names, each holding exactly one attribute: an object identifier in its shortest form and a `PrintableString` or `UTF8String` of at least one and at most 64 printable ASCII characters |
 | validity | `notBefore`, then `notAfter`, each a `UTCTime` of exactly `YYMMDDHHMMSSZ` (the years 1950 to 2049) naming a real instant, `notBefore` no later than `notAfter` |
 | subject | the empty name: a `SEQUENCE` holding nothing |
-| subject public key | an ECDSA key on the curve P-256: the algorithm `id-ecPublicKey` (`1.2.840.10045.2.1`) with the named curve `prime256v1` (`1.2.840.10045.3.1.7`), and the key a `BIT STRING` of no unused bits holding a point on the curve in its uncompressed form (RFC 5480) |
+| subject public key | an ECDSA key on the curve P-256: the algorithm `id-ecPublicKey` (`1.2.840.10045.2.1`) with the named curve `prime256v1` (`1.2.840.10045.3.1.7`), and the key a `BIT STRING` of no unused bits holding a point on the curve in its uncompressed form (RFC 5480), each coordinate below the field's prime |
 | unique identifiers | none |
 | extensions | `[3]` holding a `SEQUENCE` of one or more extensions; each an object identifier, the critical flag (absent when false, the `BOOLEAN` true when true) and an `OCTET STRING`; no object identifier twice; only the extensions of the next table, each with its flag and value |
-| an ECDSA signature value | a `SEQUENCE` of two `INTEGER`s, each positive, of at most 49 bytes, and nothing else |
+| an ECDSA signature value | a `SEQUENCE` of two `INTEGER`s, each above zero, in its shortest form and of at most 49 bytes, and nothing else |
 
 | Extension | Object identifier | Critical | Its value, exactly | Present |
 |---|---|---|---|---|
@@ -268,7 +276,8 @@ one encoding DER gives it, and no part, tag or byte the tables below do not name
 | subject key identifier | `2.5.29.14` | no | an `OCTET STRING` of at least one and at most 64 bytes | may be |
 | authority key identifier | `2.5.29.35` | no | a `SEQUENCE` holding only the key identifier (`[0]`) of at least one and at most 64 bytes | always (a chain is built from it) |
 | signed certificate timestamps | `1.3.6.1.4.1.11129.2.4.2` | no | the list of VF-11 | in the log form (`public-good`) always; in the timestamp form (`github`) never |
-| Fulcio's | `1.3.6.1.4.1.57264.1.1` to `.1.6` and `.1.8` to `.1.22` | no | any bytes: those the [claims table](#the-certificates-claims) names are read as it says; the others are not read | may be |
+| Fulcio's older | `1.3.6.1.4.1.57264.1.1` to `.1.6` | no | the text itself, with no tag or length: one or more characters of printable ASCII (`0x20` to `0x7E`) and nothing else; `.1.1` (the older issuer) only beside `.1.8`, holding exactly the text `.1.8` holds | may be |
+| Fulcio's | `1.3.6.1.4.1.57264.1.8` to `.1.22` | no | one DER `UTF8String` (tag `0x0C`, the length in its shortest form, nothing after it) of one or more characters of printable ASCII (`0x20` to `0x7E`) | may be |
 
 So a basic constraints extension (even `CA` false), name constraints, a TLS feature, a
 freshest CRL, an issuer alternative name, a certificate policy, any extension this table does
@@ -276,7 +285,13 @@ not name, critical or not, a critical extended key usage, a key usage not marked
 compressed or off-curve key, a key on another curve or of another type, a `BOOLEAN` false
 written out, and a value in a second encoding are each refused there, the same way by two
 verifiers whose certificate libraries read certificates differently. Vectors
-`settled-certificate-profile-*` and `settled-certificate-der-*`.
+`settled-certificate-profile-*`, `settled-certificate-der-*` and
+`settled-certificate-fulcio-*`.
+
+The authority key identifier's value is read for its form only and is not compared with the
+authority's key: the chain is confirmed from the pinned authority's certificates (VF-9), so
+a leaf whose identifier names another key verifies, or does not, exactly as one that names
+the right key. Vector `settled-certificate-der-authority-key-identifier-other-read`.
 
 **The validity window.** The leaf's `notBefore` and `notAfter` are compared, in whole
 seconds and both ends included, with each time the bundle carries, and with nothing else:
@@ -310,9 +325,9 @@ verifier's own DER reader as the leaf is:
 |---|---|
 | the token | a `SEQUENCE`: the object identifier `signedData` (`1.2.840.113549.1.7.2`), then `[0]` holding the signed data; nothing after |
 | the signed data | a `SEQUENCE`: the `INTEGER` that names its CMS (version 3); a `SET` of exactly one digest algorithm; the content; then optionally `[0]` (certificates, not read); then a `SET` of exactly one signer, a `SEQUENCE` (not read); nothing else |
-| a digest algorithm | a `SEQUENCE`: SHA-256 (`2.16.840.1.101.3.4.2.1`), SHA-384 (`2.16.840.1.101.3.4.2.2`) or SHA-512 (`2.16.840.1.101.3.4.2.3`), then either nothing or one `NULL` |
+| a digest algorithm | a `SEQUENCE`: SHA-256 (`2.16.840.1.101.3.4.2.1`), SHA-384 (`2.16.840.1.101.3.4.2.2`) or SHA-512 (`2.16.840.1.101.3.4.2.3`), then either nothing or one empty `NULL` |
 | the content | a `SEQUENCE`: the object identifier `id-ct-TSTInfo` (`1.2.840.113549.1.9.16.1.4`), then `[0]` holding one `OCTET STRING` holding the time-stamp information |
-| the time-stamp information | a `SEQUENCE`: the `INTEGER` `1`; the policy (an object identifier); the message imprint; the serial number (as the leaf's); `genTime`; then optionally, in this order: the accuracy (a `SEQUENCE`, not read), ordering (only ever the `BOOLEAN` true), a nonce (an `INTEGER`), the authority's name (`[0]`, not read); and no extensions |
+| the time-stamp information | a `SEQUENCE`: the `INTEGER` `1`; the policy (an object identifier in its shortest form); the message imprint; the serial number (as the leaf's); `genTime`; then optionally, in this order and each at most once: the accuracy (a `SEQUENCE`, not read), ordering (only ever the `BOOLEAN` true), a nonce (an `INTEGER` in its shortest form), the authority's name (`[0]`, not read); and no extensions |
 | the message imprint | a `SEQUENCE`: a digest algorithm as above, then an `OCTET STRING` of that digest's length holding the digest of the envelope's signature (its one `sig`, decoded) |
 | `genTime` | a `GeneralizedTime` of exactly `YYYYMMDDHHMMSS`, then an optional fraction of 1 to 9 digits (after `.`, not ending in `0`), then `Z`, naming a real instant in the years 1970 to 9999 |
 
@@ -408,6 +423,88 @@ The public-good list is Sigstore's public-good trusted root as the Sigstore libr
 
 When Sigstore adds or rotates an authority or a key, this list changes in a new version of
 this document and of the verifier; until then a receipt signed under the new one is refused.
+
+## Every value that can change the verdict
+
+On the `github` and `public-good` routes a verifier reads values from the leaf certificate,
+its extensions, the log entry, its checkpoint and the trusted root. This table lists every one
+of them that can change the verdict, once, with its one accepted form and the rule that judges
+it. A verifier MUST parse and judge each value itself, by this table, before any certificate,
+Sigstore or other library is called; a library is then handed only what is already judged and
+may only confirm signatures (the rows marked "the library confirms"), never decide a form,
+a claim or a time. [VF-14] A departure from a form is `ENVELOPE_INVALID` (R1) at stage 2; a
+value in its form that a rule refuses gets that rule's code at that rule's stage; a signature
+the library cannot confirm is `SIGNATURE_INVALID` (R2) at stage 5. Each row names at least one
+vector in which the value is in its form and read (an accepted receipt, or on the `github`
+route one that is `INCOMPLETE` with no code) and at least one in which it is refused;
+`tests/test_v2_value_table.py` fails when a row lacks either, or a vector it names is not in
+the suite with that outcome.
+
+| Value | Where | Its one form, and the rule | Accepted | Refused |
+|---|---|---|---|---|
+| the leaf's DER | `verificationMaterial.certificate.rawBytes` | one certificate of three parts, every length in its shortest form, nothing after it (VF-10) | `pass-public-good` | `settled-certificate-der-trailing-byte`, `settled-certificate-der-trailing-null`, `settled-certificate-der-length-long-form`, `settled-certificate-der-length-leading-zero` |
+| version | the leaf | the version the profile's table names, always written (VF-10) | `pass-public-good` | `settled-certificate-der-version-1`, `settled-certificate-der-version-2` |
+| serial number | the leaf | zero or positive, at most `LEAF_SERIAL_MAX_BYTES` bytes, shortest form (VF-10) | `settled-certificate-der-serial-21-bytes-read`, `settled-certificate-der-serial-zero-read` | `settled-certificate-der-serial-22-bytes`, `settled-certificate-der-serial-negative` |
+| signature algorithm | the leaf, twice | ecdsa-with-SHA256 or ecdsa-with-SHA384, no parameters, the same bytes in both places (VF-10) | `pass-public-good`, `settled-certificate-profile-authority-sha384-read` | `settled-certificate-der-algorithm-sha512`, `settled-certificate-der-algorithm-parameters`, `settled-certificate-der-algorithm-outer-differs` |
+| issuer's names | the leaf | at least one and at most `LEAF_ISSUER_MAX_NAMES` names, each of one attribute (VF-10) | `pass-public-good` | `settled-certificate-der-issuer-nine-names` |
+| issuer attribute's identifier | the leaf | an object identifier in its shortest form (VF-10) | `pass-public-good` | `settled-certificate-der-issuer-attribute-oid-not-minimal` |
+| issuer attribute's value | the leaf | a `PrintableString` or `UTF8String` of at least one and at most `LEAF_NAME_MAX_CHARACTERS` printable ASCII characters (VF-10) | `pass-public-good` | `settled-certificate-der-issuer-ia5-string`, `settled-certificate-der-issuer-65-characters`, `settled-certificate-der-issuer-value-empty` |
+| `notBefore`, `notAfter` | the leaf | each a `UTCTime` of `YYMMDDHHMMSSZ` naming a real instant, the century as the profile's table says (VF-10) | `pass-public-good` | `settled-certificate-der-validity-generalized`, `settled-certificate-der-validity-no-seconds`, `settled-certificate-der-validity-century` |
+| the validity's order | the leaf | `notBefore` no later than `notAfter`; equal is in the profile (VF-10) | `settled-certificate-der-validity-equal-read` | `settled-certificate-der-validity-reversed` |
+| subject | the leaf | the empty name (VF-10) | `pass-public-good` | `settled-certificate-der-subject-named` |
+| subject public key | the leaf | a P-256 key, uncompressed, each coordinate below the field's prime, on the curve (VF-10) | `pass-public-good` | `settled-certificate-der-compressed-key`, `settled-certificate-der-off-curve-key`, `settled-certificate-der-key-x-plus-p`, `settled-certificate-profile-p384`, `settled-certificate-profile-rsa`, `settled-certificate-profile-ed25519` |
+| unique identifiers | the leaf | none (VF-10) | `pass-public-good` | `settled-certificate-der-unique-identifier` |
+| the extension list | the leaf | one or more; each an object identifier, the flag absent or `TRUE`, an `OCTET STRING`; no identifier twice (VF-10) | `pass-public-good` | `settled-certificate-der-extension-twice`, `settled-certificate-der-critical-false-written`, `settled-certificate-der-boolean-false-written`, `settled-certificate-der-extension-value-bare` |
+| key usage | extension `2.5.29.15` | critical, digital signature alone (VF-10) | `pass-public-good` | `settled-certificate-der-key-usage-extra-bit`, `settled-certificate-der-key-usage-unused-bits`, `settled-certificate-profile-key-usage-not-critical`, `settled-certificate-profile-no-key-usage` |
+| extended key usage | extension `2.5.29.37` | not critical, code signing alone (VF-10) | `pass-public-good` | `settled-certificate-der-purposes-critical`, `settled-certificate-profile-no-purposes`, `settled-certificate-profile-server-auth` |
+| the identity | extension `2.5.29.17` | critical, exactly one URI in the form of VF-8 | `pass-public-good` | `settled-certificate-profile-names-not-critical`, `settled-certificate-identity-empty-label`, `settled-certificate-identity-nul`, `settled-certificate-identity-space` |
+| subject key identifier | extension `2.5.29.14` | absent, or at least one and at most `LEAF_KEY_ID_MAX_BYTES` bytes (VF-10) | `settled-certificate-der-no-subject-key-identifier-read` | `settled-certificate-der-subject-key-identifier-65`, `settled-certificate-der-subject-key-identifier-empty` |
+| authority key identifier | extension `2.5.29.35` | only the key identifier `[0]`, at least one and at most `LEAF_KEY_ID_MAX_BYTES` bytes; its value is not compared (VF-10) | `settled-certificate-der-authority-key-identifier-other-read` | `settled-certificate-der-authority-key-identifier-serial`, `settled-certificate-der-authority-key-identifier-tag-2`, `settled-certificate-der-no-authority-key-identifier` |
+| any other extension | the leaf | none (VF-10) | `pass-public-good` | `settled-certificate-der-tls-feature`, `settled-certificate-profile-unknown-not-critical`, `settled-certificate-der-fulcio-7`, `settled-certificate-der-fulcio-23`, `settled-certificate-der-fulcio-critical` |
+| the leaf's signature value | the leaf | a `BIT STRING` of no unused bits holding two positive integers, each in its shortest form and at most `ECDSA_INTEGER_MAX_BYTES` bytes (VF-10) | `pass-public-good` | `settled-certificate-der-signature-unused-bits`, `settled-certificate-der-signature-integer-padded`, `settled-certificate-der-signature-integer-long`, `settled-certificate-der-signature-integer-zero` |
+| the leaf's signature | the leaf | made by a pinned authority valid at the leaf's `notBefore` and the entry's `integratedTime` (VF-6, VF-9): the library confirms it | `pass-public-good` | `settled-trust-root-window-authority-start-not-before-plus-1`, `settled-trust-root-retired-authority` |
+| the older issuer | extension `1.3.6.1.4.1.57264.1.1` | raw printable ASCII, only beside `.1.8` and equal to it (VF-10) | `settled-certificate-der-fulcio-1-read` | `settled-certificate-fulcio-1-other-issuer`, `settled-certificate-fulcio-1-utf8string`, `settled-certificate-fulcio-1-alone`, `settled-certificate-fulcio-1-other-issuer-github` |
+| the older claims | extensions `.1.2` to `.1.6` | raw printable ASCII; not read (VF-10) | `settled-certificate-fulcio-2-to-6-read` | `settled-certificate-fulcio-2-utf8string`, `settled-certificate-fulcio-6-empty`, `settled-certificate-fulcio-4-control` |
+| `issuer` | extension `.1.8` | the form of VF-10's table; the value GitHub Actions' token issuer (R26, `SIGNER_NOT_ALLOWED`) | `pass-public-good` | `settled-certificate-fulcio-8-raw-bytes`, `settled-certificate-fulcio-8-ia5-string`, `settled-certificate-fulcio-8-other-issuer` |
+| `buildSignerUri` | extension `.1.9` | the form of VF-10's table; the value by R26 | `pass-public-good` | `settled-certificate-fulcio-9-raw-bytes`, `settled-certificate-fulcio-9-trailing-byte`, `settled-certificate-fulcio-9-raw-bytes-github` |
+| `buildSignerDigest` | extension `.1.10` | the form of VF-10's table; the value by R26 | `pass-public-good` | `settled-certificate-fulcio-10-raw-bytes`, `settled-certificate-fulcio-10-long-length`, `refuse-signer-not-allowed` |
+| `runnerEnvironment` | extension `.1.11` | the form of VF-10's table; the value by R27 | `pass-public-good` | `settled-certificate-fulcio-11-raw-bytes`, `settled-certificate-fulcio-11-empty` |
+| `sourceRepositoryUri` | extension `.1.12` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-12-raw-bytes`, `settled-certificate-fulcio-12-non-ascii` |
+| `sourceRepositoryDigest` | extension `.1.13` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-13-raw-bytes`, `settled-certificate-fulcio-13-invalid-utf8` |
+| `sourceRepositoryRef` | extension `.1.14` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-14-raw-bytes`, `settled-certificate-fulcio-14-overlong-utf8` |
+| `sourceRepositoryIdentifier` | extension `.1.15` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-15-raw-bytes`, `settled-certificate-fulcio-15-surrogate-utf8` |
+| `sourceRepositoryOwnerIdentifier` | extension `.1.17` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-17-raw-bytes`, `settled-certificate-fulcio-17-constructed` |
+| `buildTrigger` | extension `.1.20` | the form of VF-10's table; the value by R28 | `pass-public-good` | `settled-certificate-fulcio-20-raw-bytes`, `settled-certificate-fulcio-20-bmp-string`, `refuse-trigger-not-allowed` |
+| `runInvocationUri` | extension `.1.21` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-21-raw-bytes`, `settled-certificate-fulcio-21-ia5-string`, `refuse-run-mismatch` |
+| the claims not read | extensions `.1.16`, `.1.18`, `.1.19`, `.1.22` | the form of VF-10's table; not read | `settled-certificate-fulcio-16-read`, `settled-certificate-fulcio-18-read`, `settled-certificate-fulcio-19-read`, `settled-certificate-der-fulcio-22-read` | `settled-certificate-fulcio-19-not-utf8string`, `settled-certificate-fulcio-22-not-utf8string`, `settled-certificate-fulcio-16-raw-bytes`, `settled-certificate-fulcio-18-raw-bytes` |
+| the timestamp list | extension `1.3.6.1.4.1.11129.2.4.2` | in the log form only; its length its own, holding exactly one timestamp (VF-11) | `pass-public-good` | `settled-certificate-sct-twice`, `settled-certificate-sct-none`, `settled-certificate-sct-absent`, `settled-certificate-sct-trailing-byte`, `settled-certificate-sct-list-length-long`, `settled-certificate-sct-github-present` |
+| the timestamp's version | the timestamp | `v1` (VF-11) | `pass-public-good` | `settled-certificate-sct-version-1` |
+| the timestamp's log | the timestamp | a pinned certificate transparency log (VF-11) | `pass-public-good` | `settled-certificate-sct-unknown-log`, `settled-certificate-sct-unknown-log-beside-first` |
+| the timestamp's time | the timestamp | within the leaf's validity, whole seconds, both ends included (VF-11, VF-13) | `settled-certificate-time-sct-at-not-before-read`, `settled-certificate-time-sct-at-not-after-read` | `settled-certificate-time-sct-before-not-before`, `settled-certificate-time-sct-after-not-after` |
+| the timestamp's extensions | the timestamp | none (VF-11) | `pass-public-good` | `settled-certificate-sct-extensions` |
+| the timestamp's algorithms | the timestamp | SHA-256 and ECDSA (VF-11) | `pass-public-good` | `settled-certificate-sct-algorithm-other` |
+| the timestamp's signature value | the timestamp | its length its own, an ECDSA signature value as the leaf's (VF-11) | `pass-public-good` | `settled-certificate-sct-signature-padded` |
+| the time-stamp token | `timestampVerificationData` | signed data of the CMS version the table names, exactly one digest algorithm and one signer, time-stamp information as content (VF-12) | `settled-certificate-timestamp-nonce-read` | `settled-certificate-timestamp-other-content-type`, `settled-certificate-timestamp-signed-data-version-1`, `settled-certificate-timestamp-two-digest-algorithms`, `settled-certificate-timestamp-two-signers`, `settled-certificate-timestamp-trailing-byte` |
+| the token's digest algorithms | the token | SHA-256, SHA-384 or SHA-512, then nothing or one empty `NULL` (VF-12) | `settled-certificate-timestamp-sha384-read`, `settled-certificate-timestamp-null-parameters-read` | `settled-certificate-timestamp-sha1`, `settled-certificate-timestamp-null-not-empty` |
+| the information's version and policy | the token | the version the table names; the policy an object identifier in its shortest form (VF-12) | `settled-certificate-timestamp-accuracy-read` | `settled-certificate-timestamp-version-2`, `settled-certificate-timestamp-policy-not-minimal` |
+| the message imprint | the token | the digest of the envelope's signature (VF-12) | `settled-certificate-timestamp-sha384-read` | `settled-certificate-timestamp-imprint-other`, `settled-certificate-timestamp-imprint-short` |
+| the token's serial number | the token | as the leaf's serial number (VF-12) | `settled-certificate-timestamp-nonce-read` | `settled-certificate-timestamp-serial-negative` |
+| `genTime` | the token | the profile's form, a real instant in the years the profile names, within the leaf's validity (VF-12, VF-13) | `settled-certificate-timestamp-fraction-read`, `settled-certificate-time-gen-time-at-not-before-read` | `settled-certificate-timestamp-fraction-trailing-zero-inside`, `settled-certificate-timestamp-no-seconds`, `settled-certificate-timestamp-gen-time-1969`, `settled-certificate-time-gen-time-after-not-after` |
+| the optional elements | the token | in their order, each at most once; ordering only `TRUE`; a nonce an integer in its shortest form; no extensions (VF-12) | `settled-certificate-timestamp-ordering-true-read`, `settled-certificate-timestamp-nonce-read` | `settled-certificate-timestamp-ordering-false-written`, `settled-certificate-timestamp-extensions`, `settled-certificate-timestamp-nonce-not-minimal`, `settled-certificate-timestamp-two-nonces` |
+| the log entry's numbers | `tlogEntries` | `logIndex`, `integratedTime` and the proof's numbers as RF-14 says | `pass-public-good` | `settled-bundle-number-leading-zero`, `settled-bundle-number-sign`, `settled-bundle-number-json-number` |
+| the log entry's base64 values | `tlogEntries` | RF-2's one form | `pass-public-good` | `settled-bundle-base64-log-id-url-safe`, `settled-bundle-base64-promise-space`, `settled-bundle-base64-root-hash-unpadded`, `settled-bundle-base64-body-line-break` |
+| `kindVersion` | the log entry | present, the body's kind and version (RF-14) | `pass-public-good` | `settled-bundle-kind-version-empty`, `settled-bundle-kind-version-other-version` |
+| the entry's body | `canonicalizedBody` | RF-14's form, and about this envelope (VF-4) | `pass-public-good` | `settled-bundle-body-extra-member`, `settled-bundle-body-not-canonical`, `settled-bundle-about-payload-hash-other`, `settled-bundle-about-signature-other`, `settled-bundle-about-verifier-other` |
+| the entry's promise and proof | the log entry | present and in RF-14's form | `pass-public-good` | `settled-bundle-profile-no-promise`, `settled-bundle-profile-second-log-entry`, `settled-bundle-base64-second-hash` |
+| the checkpoint | the proof | RF-15's form: origin, tree size, root hash, one signature line | `settled-bundle-checkpoint-signed-origin-leading-zero-read` | `settled-bundle-checkpoint-extension-line`, `settled-bundle-checkpoint-second-signature`, `settled-bundle-checkpoint-signed-root-hash-other`, `settled-bundle-checkpoint-signed-size-other`, `settled-bundle-checkpoint-signed-tree-id-empty` |
+| `integratedTime` | the log entry | within the leaf's validity (VF-13) and the windows of VF-6 | `settled-certificate-time-entry-at-not-before-read` | `settled-certificate-time-entry-before-not-before`, `settled-trust-root-window-log-key-end-integrated-minus-1` |
+| the entry's signatures | the log entry | the promise, the checkpoint's signature and the inclusion proof: the library confirms them | `pass-public-good` | `settled-trust-root-retired-log-key` |
+| the bundle's `keyid` | the envelope | never read (RF-7) | `settled-bundle-keyid-other` | `settled-bundle-member-unknown` |
+| the trusted root's form | `--sigstore-root` | VF-5's form; anything else is bad input | `settled-trust-root-pinned-extras-read` | `settled-trust-root-byte-order-mark`, `settled-trust-root-media-type-other`, `settled-trust-root-extra-member`, `settled-trust-root-key-details-p384`, `settled-trust-root-hash-sha384`, `settled-trust-root-log-id-other`, `settled-trust-root-log-twice`, `settled-trust-root-fraction-10-digits`, `settled-trust-root-year-1969` |
+| the trusted root's entries | `--sigstore-root` | each a pinned entry, its window inside the pinned one (VF-9) | `settled-trust-root-second-authority-end-earlier-read` | `settled-trust-root-not-pinned-beside`, `settled-trust-root-widened-authority`, `settled-trust-root-second-authority-issuing-only`, `settled-trust-root-timestamp-authority-not-pinned` |
+| the trusted root's windows | `--sigstore-root` | each entry used only within its `validFor` (VF-6) | `settled-trust-root-window-authority-start-not-before`, `settled-trust-root-window-log-key-end-integrated` | `settled-trust-root-window-authority-start-not-before-plus-1`, `settled-trust-root-window-ct-log-end-integrated-minus-1`, `settled-trust-root-retired-ct-log` |
+| a key file | `--plane-key`, `--witness-key` | VF-7's one form: a PEM block or one line of base64, each in RF-2's one form | `settled-key-file-raw-line-read`, `settled-key-file-crlf-read` | `settled-key-file-raw-pad-bits`, `settled-key-file-pem-pad-bits`, `settled-key-file-pem-split-lines` |
+
 
 ## Known limits
 

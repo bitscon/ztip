@@ -18,8 +18,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from .limits import (ECDSA_INTEGER_MAX_BYTES, LEAF_ISSUER_MAX_NAMES, LEAF_KEY_ID_MAX_BYTES,
-                     LEAF_NAME_MAX_CHARACTERS, LEAF_SERIAL_MAX_BYTES)
+from .limits import (ECDSA_INTEGER_MAX_BYTES, IDENTIFIERS as ID, LEAF_ISSUER_MAX_NAMES,
+                     LEAF_KEY_ID_MAX_BYTES, LEAF_NAME_MAX_CHARACTERS, LEAF_SERIAL_MAX_BYTES)
 from .receipt import decode_base64
 
 
@@ -133,24 +133,37 @@ def ecdsa_value(data: bytes) -> None:
 
 # -- the leaf (VF-10) --------------------------------------------------------------------------
 
-ALGORITHMS = {oid("1.2.840.10045.4.3.2"), oid("1.2.840.10045.4.3.3")}
+ALGORITHMS = {oid(ID["ECDSA_SHA256"]), oid(ID["ECDSA_SHA384"])}
 _ALGORITHM_IDS = {bytes([0x30, len(a)]) + a for a in ALGORITHMS}
-_SPKI_PREFIX = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200")
+_KEY_ALGORITHM = oid(ID["EC_PUBLIC_KEY"]) + oid(ID["P256_CURVE"])
+#: A P-256 SubjectPublicKeyInfo up to its point: the algorithm, the curve, the bit string's
+#: header for 65 bytes of no unused bits.
+_SPKI_PREFIX = bytes([0x30, 0x59, 0x30, len(_KEY_ALGORITHM)]) + _KEY_ALGORITHM \
+    + bytes([0x03, 0x42, 0x00])
+_VERSION = bytes([0x02, 0x01, int(ID["X509_VERSION"]) - 1])
 _P = 2 ** 256 - 2 ** 224 + 2 ** 192 + 2 ** 96 - 1
 _B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
 _NAME_TEXT = re.compile(rb"[\x20-\x7e]{1,%d}" % LEAF_NAME_MAX_CHARACTERS)
 _UTC_TIME = re.compile(rb"([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})Z")
 
-KEY_USAGE = oid("2.5.29.15")
-EXTENDED_KEY_USAGE = oid("2.5.29.37")
-SUBJECT_ALT_NAME = oid("2.5.29.17")
-SUBJECT_KEY_ID = oid("2.5.29.14")
-AUTHORITY_KEY_ID = oid("2.5.29.35")
-SCT_LIST = oid("1.3.6.1.4.1.11129.2.4.2")
-#: Fulcio's extensions a leaf may carry: 1.3.6.1.4.1.57264.1.1 to .1.6 and .1.8 to .1.22.
-FULCIO = {oid(f"1.3.6.1.4.1.57264.1.{n}") for n in (*range(1, 7), *range(8, 23))}
+KEY_USAGE = oid(ID["KEY_USAGE"])
+EXTENDED_KEY_USAGE = oid(ID["EXTENDED_KEY_USAGE"])
+SUBJECT_ALT_NAME = oid(ID["SUBJECT_ALT_NAME"])
+SUBJECT_KEY_ID = oid(ID["SUBJECT_KEY_ID"])
+AUTHORITY_KEY_ID = oid(ID["AUTHORITY_KEY_ID"])
+SCT_LIST = oid(ID["SCT_LIST"])
+#: The last of Fulcio's older extensions (raw text) and the range of its newer ones (one
+#: UTF8String each): from the table.
+FULCIO_OLDER = range(1, int(ID["FULCIO_OLDER_LAST"]) + 1)
+FULCIO_NEWER = range(int(ID["FULCIO_FIRST"]), int(ID["FULCIO_LAST"]) + 1)
+#: Fulcio's extensions a leaf may carry, each with its number.
+FULCIO = {oid(f"{ID['FULCIO_ARC']}.{n}"): n for n in (*FULCIO_OLDER, *FULCIO_NEWER)}
+#: The older issuer (raw text) and the issuer (a UTF8String), which must agree.
+OLDER_ISSUER, ISSUER = 1, 8
 KEY_USAGE_VALUE = bytes.fromhex("03020780")
-CODE_SIGNING_VALUE = bytes.fromhex("300a06082b06010505070303")
+CODE_SIGNING_VALUE = bytes.fromhex(ID["CODE_SIGNING_VALUE"])
+#: Printable ASCII text, one character or more: a Fulcio extension's text (VF-10).
+_TEXT = re.compile(rb"[\x20-\x7e]+")
 #: The one form of the certificate's identity URI (VF-8).
 IDENTITY_URI = re.compile(r"https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*/[A-Za-z0-9\-._~/@:+=]+")
 
@@ -162,6 +175,8 @@ class Leaf:
     not_after: int
     identity: str
     scts: bytes | None
+    #: Fulcio's extensions in their form: the number of each to its text.
+    fulcio: dict
 
 
 def _on_curve(point: bytes) -> bool:
@@ -216,7 +231,7 @@ def read_leaf(der: bytes, *, log_form: bool) -> Leaf:
         raise DerError("the to-be-signed part is not version, serial, algorithm, issuer, "
                        "validity, subject, key and extensions")
     version, serial, inner, issuer, validity, subject, key, extensions = parts
-    if version.value != bytes.fromhex("020102"):
+    if version.value != _VERSION:
         raise DerError("the version is not 3")
     integer(serial, most=LEAF_SERIAL_MAX_BYTES)
     if inner.whole != algorithm.whole:
@@ -233,11 +248,22 @@ def read_leaf(der: bytes, *, log_form: bool) -> Leaf:
     if len(key.whole) != 91 or not key.whole.startswith(_SPKI_PREFIX) \
             or key.whole[26] != 0x04 or not _on_curve(key.whole[26:]):
         raise DerError("the key is not an uncompressed P-256 point on the curve")
-    identity, scts = _extensions(one(extensions.value, 0x30), log_form=log_form)
-    return Leaf(not_before, not_after, identity, scts)
+    identity, scts, fulcio = _extensions(one(extensions.value, 0x30), log_form=log_form)
+    return Leaf(not_before, not_after, identity, scts, fulcio)
 
 
-def _extensions(block: Element, *, log_form: bool) -> tuple[str, bytes | None]:
+def _fulcio_text(number: int, value: bytes) -> str:
+    """The text of Fulcio's extension ``number`` in its one form (VF-10): raw printable
+    ASCII for the older ones, one DER UTF8String of printable ASCII for the others."""
+    if number not in FULCIO_OLDER:
+        value = one(value, 0x0C).value
+    if not _TEXT.fullmatch(value):
+        raise DerError(f"Fulcio's extension .1.{number} is not one or more characters of "
+                       "printable ASCII in its one form")
+    return value.decode("ascii")
+
+
+def _extensions(block: Element, *, log_form: bool) -> tuple[str, bytes | None, dict]:
     found: dict[bytes, tuple[bool, bytes]] = {}
     listed = items(block, 0x30)
     if not listed:
@@ -258,10 +284,12 @@ def _extensions(block: Element, *, log_form: bool) -> tuple[str, bytes | None]:
         found[name.whole] = (critical, value.value)
     wanted = {KEY_USAGE: True, EXTENDED_KEY_USAGE: False, SUBJECT_ALT_NAME: True,
               SUBJECT_KEY_ID: False, AUTHORITY_KEY_ID: False, SCT_LIST: False}
+    fulcio: dict[int, str] = {}
     for name, (critical, value) in found.items():
         if name in FULCIO:
             if critical:
                 raise DerError("a Fulcio extension marked critical")
+            fulcio[FULCIO[name]] = _fulcio_text(FULCIO[name], value)
             continue
         if name not in wanted:
             raise DerError("an extension the leaf profile does not name")
@@ -295,7 +323,9 @@ def _extensions(block: Element, *, log_form: bool) -> tuple[str, bytes | None]:
     if log_form != (SCT_LIST in found):
         raise DerError("a signed certificate timestamp list in the timestamp form, or none in "
                        "the log form (VF-11)")
-    return identity, (found[SCT_LIST][1] if SCT_LIST in found else None)
+    if OLDER_ISSUER in fulcio and fulcio.get(ISSUER) != fulcio[OLDER_ISSUER]:
+        raise DerError("the older issuer extension .1.1 is not beside an equal .1.8")
+    return identity, (found[SCT_LIST][1] if SCT_LIST in found else None), fulcio
 
 
 # -- the signed certificate timestamp (VF-11) --------------------------------------------------
@@ -326,11 +356,13 @@ def read_sct(value: bytes, log_ids: Iterable[bytes]) -> int:
 
 # -- the signed timestamp (VF-12) --------------------------------------------------------------
 
-SIGNED_DATA = oid("1.2.840.113549.1.7.2")
-TST_INFO = oid("1.2.840.113549.1.9.16.1.4")
-DIGESTS = {oid("2.16.840.1.101.3.4.2.1"): hashlib.sha256,
-           oid("2.16.840.1.101.3.4.2.2"): hashlib.sha384,
-           oid("2.16.840.1.101.3.4.2.3"): hashlib.sha512}
+SIGNED_DATA = oid(ID["SIGNED_DATA"])
+TST_INFO = oid(ID["TST_INFO"])
+DIGESTS = {oid(ID["SHA256_ALGORITHM"]): hashlib.sha256,
+           oid(ID["SHA384_ALGORITHM"]): hashlib.sha384,
+           oid(ID["SHA512_ALGORITHM"]): hashlib.sha512}
+_CMS_VERSION = bytes([int(ID["CMS_VERSION"])])
+_TST_INFO_VERSION = bytes([0x02, 0x01, int(ID["TST_INFO_VERSION"])])
 _GEN_TIME = re.compile(rb"([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})"
                        rb"(?:\.[0-9]{0,8}[1-9])?Z")
 
@@ -353,7 +385,7 @@ def read_timestamp(token: bytes, signature: bytes) -> int:
     tags = [p.tag for p in parts]
     if tags not in ([0x02, 0x31, 0x30, 0x31], [0x02, 0x31, 0x30, 0xA0, 0x31]):
         raise DerError("the signed data is not in its form (VF-12)")
-    if parts[0].value != b"\x03":
+    if parts[0].value != _CMS_VERSION:
         raise DerError("the signed data is not of version 3 (VF-12)")
     algorithms = items(parts[1])
     if len(algorithms) != 1:
@@ -365,7 +397,7 @@ def read_timestamp(token: bytes, signature: bytes) -> int:
     if len(content) != 2 or content[0].whole != TST_INFO or content[1].tag != 0xA0:
         raise DerError("the signed data's content is not time-stamp information (VF-12)")
     info = items(one(one(content[1].value, 0x04).value, 0x30))
-    if len(info) < 5 or info[0].whole != b"\x02\x01\x01":
+    if len(info) < 5 or info[0].whole != _TST_INFO_VERSION:
         raise DerError("the time-stamp information is not of version 1 (VF-12)")
     _oid_well_formed(info[1])
     imprint = items(info[2], 0x30)
@@ -406,6 +438,17 @@ def read_timestamp(token: bytes, signature: bytes) -> int:
 
 # -- the bundle ---------------------------------------------------------------------------------
 
+def leaf_claims(der: bytes, *, log_form: bool) -> tuple[str, dict] | None:
+    """The identity URI and Fulcio's extensions (number to text) of a leaf in its profile,
+    read by this module's own reader; None when the leaf is not in its profile. Never
+    raises."""
+    try:
+        leaf = read_leaf(der, log_form=log_form)
+    except (DerError, IndexError, ValueError):
+        return None
+    return leaf.identity, dict(leaf.fulcio)
+
+
 def bundle_problem(bundle: Any, *, ct_log_ids: Iterable[bytes]) -> str | None:
     """Why the leaf of a bundle in its profile (RF-13) departs from the leaf profile, or a
     time it carries lies outside the leaf's validity (VF-8, VF-10 to VF-12), or None. The
@@ -434,5 +477,5 @@ def bundle_problem(bundle: Any, *, ct_log_ids: Iterable[bytes]) -> str | None:
     return None
 
 
-__all__ = ["bundle_problem", "read_leaf", "read_sct", "read_timestamp", "DerError",
-           "IDENTITY_URI"]
+__all__ = ["bundle_problem", "leaf_claims", "read_leaf", "read_sct", "read_timestamp",
+           "DerError", "IDENTITY_URI"]

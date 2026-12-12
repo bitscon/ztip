@@ -58,7 +58,13 @@ that does not match its schema with `CONTRACT_INVALID`, and a member that is the
 read as absent. A member that is absent takes its default. The same holds for the text's
 bytes: a contract that is not UTF-8 JSON as the receipt's lines are (RF-3 to RF-6, RF-9:
 no byte order mark, no duplicate member names, printable ASCII member names) is refused with
-`CONTRACT_INVALID`. Changing the repository's name, address or id counts as tightening.
+`CONTRACT_INVALID`. Every fault of a contract text, in its bytes, its JSON or its schema, is
+`CONTRACT_INVALID` and no other code, at stage 4 of the [stage
+order](acceptance-rules.md#the-stages), beside any other code of that stage (a statement
+outside its schema in the same receipt adds `STATEMENT_INVALID`). Each check's `id` appears
+once in a contract: a contract listing one id twice, with the same definition or another, is
+refused with `CONTRACT_INVALID`. Changing the repository's name, address or id counts as
+tightening.
 
 Integers (`minIssuerProfile`, `nonceLifetimeMinutes`) are JSON numbers written without a
 fraction: `1.0` is refused.

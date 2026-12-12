@@ -202,8 +202,6 @@ REVIEWED = {
         'an int index the DER reader computed and bounds-checked, into bytes',
     ('leaf.py', '_oid_well_formed', 'value[i - 1]'):
         'an int index the DER reader computed and bounds-checked, into bytes',
-    ('leaf.py', '<module>', "{oid('1.2.840.10045.4.3.2'), oid('1.2.840.10045.4.3.3')}"):
-        'OWN_TAG',
     ('leaf.py', 'read_leaf', 'algorithm.whole not in _ALGORITHM_IDS'):
         "bytes the package's own DER reader cut from the input: hashable, compared by value",
     ('leaf.py', '_extensions', 'parts[-1]'):
@@ -261,12 +259,6 @@ REVIEWED = {
     ("watcher.py", "_descendants", "found[pid]"): PROC,
     ("watcher.py", "_descendants", "table[pid]"): PROC,
     ("watcher.py", "kill_all", "pid not in escaped"): PROC,
-    ("certificates.py", "_claims_of", "oid[len(_FULCIO):] in _EXTENSIONS"):
-        "an OID's dotted string from the cryptography library: always a str",
-    ("certificates.py", "_claims_of", "_EXTENSIONS[oid[len(_FULCIO):]]"):
-        "an OID's dotted string from the cryptography library, checked in _EXTENSIONS",
-    ("certificates.py", "_claims_of", "claims[_EXTENSIONS[oid[len(_FULCIO):]]]"):
-        "a claim name from the package's own table",
     ("certificates.py", "_supported", "ch in '0123456789'"):
         "a character of a version string from importlib.metadata: a str",
     ("command.py", "gather", "check_id in outputs"):
@@ -367,6 +359,14 @@ REVIEWED = {
         "a rule status of the package",
     ("verify.py", "_verdict_word", "outcome not in EXIT_CODES"):
         "the verdict's outcome, one of the package's four words",
+    ("leaf.py", "<module>", "{oid(ID['ECDSA_SHA256']), oid(ID['ECDSA_SHA384'])}"):
+        "OWN_TAG",
+    ("leaf.py", "_fulcio_text", "number not in FULCIO_OLDER"):
+        "an int the reader took from FULCIO, the package's own table",
+    ("leaf.py", "_extensions", "FULCIO[name]"):
+        "the bytes of a DER element, already found in FULCIO",
+    ("leaf.py", "_extensions", "fulcio[FULCIO[name]]"):
+        "an int the reader took from FULCIO, the package's own table",
 }
 
 

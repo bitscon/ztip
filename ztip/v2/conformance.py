@@ -35,9 +35,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import selectors
 import shlex
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -49,7 +51,7 @@ from pathlib import Path
 
 from . import jsonio
 from .display import show
-from .guard import member
+from .guard import lookup, member
 from .limits import (
     EXIT_ACCEPTED,
     EXIT_BAD_INPUT,
@@ -111,9 +113,12 @@ class BadInput(Exception):
 #: The helper every run starts through.
 CONTAIN = Path(__file__).with_name("contain.py")
 #: Run contained: must make no socket, must not write outside its folder, must write
-#: inside it. Prints "held" when all three hold.
+#: inside it, must not change the metadata of what it wrote, and must have each call the
+#: filter refuses (its numbers follow the two folders) refused. Prints "held" when all hold.
+#: The calls are made with a bad descriptor or address and no "create" flag, so none
+#: of them can change or make anything even where the filter is missing.
 _CHECK = r'''
-import os, socket, sys
+import ctypes, os, socket, sys
 inside, outside = sys.argv[1], sys.argv[2]
 try:
     socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).close()
@@ -125,8 +130,24 @@ try:
     sys.exit("a file outside the run's folder could be written")
 except PermissionError:
     pass
-with open(os.path.join(inside, "probe"), "w") as f:
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.restype = ctypes.c_long
+for number in map(int, sys.argv[3:]):
+    ctypes.set_errno(0)
+    args = [ctypes.c_long(number), ctypes.c_long(-1)] + [ctypes.c_long(0)] * 5
+    if libc.syscall(*args) != -1 or ctypes.get_errno() != 1:
+        sys.exit(f"the call numbered {number} is not refused")
+probe = os.path.join(inside, "probe")
+with open(probe, "w") as f:
     f.write("probe")
+for change in (lambda: os.chmod(probe, 0o600), lambda: os.utime(probe, ns=(0, 0)),
+               lambda: os.chown(probe, os.getuid(), os.getgid()),
+               lambda: os.setxattr(probe, "user.ztip", b"probe")):
+    try:
+        change()
+        sys.exit("a file's metadata could be changed")
+    except PermissionError:
+        pass
 print("held")
 '''
 _CONTAINMENT: dict = {}
@@ -148,8 +169,11 @@ def containment() -> str:
             inside = os.path.join(base, "run")
             os.mkdir(inside)
             outside = os.path.join(base, "outside")
+            from . import contain
+            refused = lookup(contain.ARCHITECTURES, platform.machine(), (0, 0, ()))[2]
             done = subprocess.run(contained(inside, [sys.executable, "-I", "-S", "-c", _CHECK,
-                                                     inside, outside]),
+                                                     inside, outside,
+                                                     *map(str, refused)]),
                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
             said = (done.stderr or done.stdout).decode("ascii", "replace").strip()
             held = done.returncode == 0 and done.stdout.strip() == b"held" \
@@ -163,6 +187,139 @@ def containment() -> str:
         finally:
             shutil.rmtree(base, ignore_errors=True)
     return _CONTAINMENT["refusal"]
+
+
+# -- what a run leaves as it found -------------------------------------------------------
+#
+# The filter refuses every call that changes a file's metadata or makes an object that
+# outlives the process. Around every run the runner also checks it (conformance.md): the
+# mode, owner, modification time and extended attributes of each file it hands the
+# implementation are recorded before the first vector, compared after every run and
+# restored where they differ, and the user's System V objects, POSIX message queues and
+# keys are listed before the first vector and after every run; a new one fails the vector
+# and is reported once. The runner never removes an object: it cannot tell the
+# implementation's from another program's of the same user.
+
+def _metadata(path: str) -> tuple | None:
+    """What a run must leave as it found: mode, owner, group, modification time and
+    extended attributes (None where they cannot be read), or None for no file."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    try:
+        attrs: tuple | None = tuple((name, os.getxattr(path, name))
+                                    for name in sorted(os.listxattr(path)))
+    except OSError:
+        attrs = None
+    return (stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid, st.st_mtime_ns, attrs)
+
+
+def _restore(path: str, was: tuple) -> None:
+    mode, uid, gid, mtime, attrs = was
+    if attrs is not None:
+        for name in os.listxattr(path):
+            if not member(name, dict(attrs)):
+                os.removexattr(path, name)
+        for name, value in attrs:
+            os.setxattr(path, name, value)
+    st = os.stat(path)
+    if (st.st_uid, st.st_gid) != (uid, gid):
+        os.chown(path, uid, gid)
+    os.chmod(path, mode)
+    os.utime(path, ns=(os.stat(path).st_atime_ns, mtime))
+
+
+def _objects(proc: str = "/proc", mqueue: str = "/dev/mqueue") -> frozenset:
+    """The System V objects, POSIX message queues and keys the user holds (keyrings
+    whose name begins with "_", made for every login, aside)."""
+    uid = str(os.getuid())
+    found: list[str] = []
+    for kind in ("shm", "msg", "sem"):
+        try:
+            lines = Path(proc, "sysvipc", kind).read_text().splitlines()
+        except OSError:
+            continue
+        head = lines[0].split() if lines else []
+        for line in lines[1:]:
+            row = dict(zip(head, line.split()))
+            if lookup(row, "cuid") == uid and len(head) > 1:
+                found.append(f"{kind} {lookup(row, head[1])}")
+    try:
+        for name in os.listdir(mqueue):
+            if str(os.stat(os.path.join(mqueue, name)).st_uid) == uid:
+                found.append(f"mqueue {name}")
+    except OSError:
+        pass
+    try:
+        lines = Path(proc, "keys").read_text().splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        fields = line.split()
+        if len(fields) > 8 and fields[5] == uid and not (
+                fields[7] == "keyring" and fields[8].startswith("_")):
+            found.append(f"key {fields[0]}")
+    return frozenset(found)
+
+
+class Guard:
+    """The record a run is compared with: the handed files' metadata and the objects."""
+
+    def __init__(self, paths):
+        self.files = {p: _metadata(p) for p in sorted(set(paths))}
+        self.objects = _objects()
+        self.lock = threading.Lock()
+
+    def check(self, paths) -> str:
+        """Why the run fails ("" when it left everything as it found it)."""
+        changed, unrestored = [], []
+        for path in sorted(set(paths)):
+            was = lookup(self.files, path)
+            if was is None or _metadata(path) == was:
+                continue
+            changed.append(path)
+            try:
+                _restore(path, was)
+            except OSError:
+                pass
+            if _metadata(path) != was:
+                unrestored.append(path)
+        problems = []
+        if changed:
+            names = ", ".join(os.path.basename(p) for p in changed)
+            problems.append(f"changed the metadata of {show(names, 160)}: "
+                            + ("not restored" if unrestored else "restored"))
+        with self.lock:
+            now = _objects()
+            new = sorted(now - self.objects)
+            self.objects = self.objects | now
+        if new:
+            problems.append(f"left {len(new)} object(s) behind: {show(', '.join(new), 160)}")
+        return "; ".join(problems)
+
+
+def program_of(template: list[str]) -> list[str]:
+    """The implementation's program, where it is a file."""
+    import shutil
+    if not template:
+        return []
+    found = shutil.which(template[0])
+    return [os.path.realpath(found)] if found else []
+
+
+def handed(vector: dict, folder: Path) -> list[str]:
+    """Every file a vector hands the implementation."""
+    paths = [str(folder / vector["receipt"])]
+    for flag, value in vector["args"].items():
+        for item in value if isinstance(value, list) else [value]:
+            if value is True:
+                continue
+            if member(flag, PATH_FLAGS):
+                paths.append(str(folder / item))
+            elif flag == "--check-output":
+                paths.append(str(folder / item.partition("=")[2]))
+    return paths
 
 
 @dataclass(frozen=True)
@@ -602,11 +759,17 @@ def display_problem(text: bytes, verdict: str) -> str:
 
 
 def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
-            deadline: Deadline | None = None) -> Result:
+            deadline: Deadline | None = None, guard: Guard | None = None) -> Result:
     expected = _expected(vector)
     route = vector.get("route", "")
+    paths = handed(vector, folder) + program_of(template)
+    if guard is None:
+        guard = Guard(paths)
     command = command_for(template, vector_args(vector, folder))
     done = run_bounded(command, cwd=folder, timeout=timeout, deadline=deadline)
+    left = guard.check(paths)
+    if left:
+        return Result(vector["id"], route, expected, None, left)
     if done.problem:
         return Result(vector["id"], route, expected, None, done.problem)
     verdict, codes, problem = parse_report(done.stdout)
@@ -627,6 +790,9 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
     if vector.get("display") is True:
         text = run_bounded(command_for(template, text_args(vector, folder)), cwd=folder,
                            timeout=timeout, deadline=deadline)
+        left = guard.check(paths)
+        if left:
+            return Result(vector["id"], route, expected, got, "text report: " + left)
         if text.problem:
             return Result(vector["id"], route, expected, got, "text report: " + text.problem)
         if text.returncode != expected[2]:
@@ -657,8 +823,9 @@ def run(template: list[str], folder: Path, *, routes: list[str] | None = None,
         total: float = DEFAULT_TOTAL) -> list[Result]:
     vectors = select(folder, routes=routes, only=only)
     deadline = Deadline(total)
+    guard = Guard([p for v in vectors for p in handed(v, folder)] + program_of(template))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        return list(pool.map(lambda v: run_one(v, folder, template, timeout, deadline),
+        return list(pool.map(lambda v: run_one(v, folder, template, timeout, deadline, guard),
                              vectors))
 
 

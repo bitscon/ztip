@@ -509,23 +509,24 @@ def test_reading_a_hostile_certificate_never_raises(label, der):
         "rawBytes": base64.b64encode(der).decode() if der else ""}}}
     with deadline(10):
         claims = certificates.claims_of(bundle, "public-good")
-    if label.startswith("SAN ") and "URI and" not in label and "uniformResource" in label:
-        assert claims is not None and claims.signer == "https://example.org/x"
-    elif label.startswith("SAN") or "duplicate" in label or "truncated" in label \
-            or label in ("empty", "one byte"):
-        assert claims is None or claims.signer is None, label
+    # None of these is a leaf of the profile (no timestamp list, no key usage), so none
+    # gives claims (R13): the claims a profile leaf gives are shown by the vectors
+    # settled-certificate-fulcio-*.
+    assert claims is None, label
 
 
-def test_a_claim_whose_length_is_not_in_its_shortest_form_is_absent():
+@pytest.mark.requirement("VF-10")
+def test_a_claim_whose_length_is_not_in_its_shortest_form_is_refused_not_absent():
+    """R13: a claim not in its one form makes the leaf unreadable (ENVELOPE_INVALID at
+    stage 2), never an absent claim."""
+    from ztip.v2 import leaf
     issuer = b"https://token.actions.githubusercontent.com"
-    for value, read in ((_tlv(0x0C, issuer), True),
-                        (b"\x0c\x81" + bytes([len(issuer)]) + issuer, False),
-                        (b"\x0c\x82\x00" + bytes([len(issuer)]) + issuer, False)):
-        der = _certificate([_good_san(), (_fulcio(8), value, False)])
-        bundle = {"verificationMaterial": {"certificate": {
-            "rawBytes": base64.b64encode(der).decode()}}}
-        claims = certificates.claims_of(bundle, "public-good")
-        assert (claims.issuer == issuer.decode()) is read, value[:4]
+    assert leaf._fulcio_text(8, _tlv(0x0C, issuer)) == issuer.decode()
+    for value in (b"\x0c\x81" + bytes([len(issuer)]) + issuer,
+                  b"\x0c\x82\x00" + bytes([len(issuer)]) + issuer, issuer,
+                  _tlv(0x0C, issuer) + b"\x00", _tlv(0x0C, b""), _tlv(0x13, issuer)):
+        with pytest.raises(leaf.DerError):
+            leaf._fulcio_text(8, value)
 
 
 def test_exactly_one_uri_and_nothing_else_in_the_alternative_name():
@@ -1051,7 +1052,6 @@ def test_a_verified_certificate_route_still_says_ok(tmp_path):
 
 def test_an_older_sigstore_library_is_named_with_the_version_needed(monkeypatch):
     monkeypatch.setattr(certificates, "_installed_sigstore", lambda: "3.6.1")
-    monkeypatch.setattr(certificates, "certificate_problem", lambda bundle: None)
     monkeypatch.setattr(certificates, "stage_two_check", lambda bundle, **kw: None)
     log_form = {"verificationMaterial": {"tlogEntries": []}}
     check = certificates.verify_bundle(log_form, route="public-good", trusted_root=b"{}",
@@ -1194,7 +1194,7 @@ def test_the_certificate_claims_are_documented_extension_by_extension():
     doc = (DOCS / "verifier.md").read_text("utf-8")
     for n in (8, 9, 10, 11, 12, 13, 14, 15, 17, 20, 21):
         assert f"1.3.6.1.4.1.57264.1.{n}" in doc, n
-    assert "UTF8String" in doc and "exactly one" in doc and "pins the issuer only" in doc
+    assert "UTF8String" in doc and "exactly one" in doc and "handed no identity policy" in doc
 
 
 def test_the_one_library_limit_is_recorded():
@@ -1211,7 +1211,8 @@ def test_only_github_vectors_that_wait_on_the_timestamp_are_non_normative():
     for v in manifest["vectors"]:
         reads = v["id"].startswith(("settled-certificate-timestamp-",
                                     "settled-certificate-time-gen-time-")) \
-            and "-read-" in v["id"]
+            and "-read-" in v["id"] or v["id"].startswith("settled-certificate-fulcio-") \
+            and "-read-github-" in v["id"]
         assert v["normative"] is not (v["id"].startswith(waiting) or reads), v["id"]
         if not v["normative"]:
             assert v["route"] == "github" and v["expect"]["codes"] != ["ENVELOPE_INVALID"]

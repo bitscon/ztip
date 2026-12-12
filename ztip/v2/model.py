@@ -243,6 +243,10 @@ class ContractVersion:
         except jsonio.JSONFormatError as exc:
             return cls._make(version, digest, None, number, (f"contract text: {exc}",), None)
         problems = tuple(schema.validate("contract", doc))
+        if not problems:
+            ids = [check.get("id") for check in doc["checks"]]
+            problems = tuple(f"the check id {i!r} is listed more than once (each check id "
+                             "appears once)" for i in sorted({i for i in ids if ids.count(i) > 1}))
         if problems:
             return cls._make(version, digest, None, number, problems, doc)
         try:

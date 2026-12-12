@@ -168,3 +168,142 @@ def test_the_filter_refuses_the_listed_calls_and_kills_another_numbering():
         listed = [k for code, jt, jf, k in program if code == 0x15][1:]
         assert listed == list(refused)
         assert (second is None) == (not any(code == 0x35 for code, *_ in program))
+
+
+# -- metadata and objects (conformance.md: the runner leaves nothing behind) ----------------
+
+#: Per architecture, the numbers of add_key and keyctl, which libc does not wrap.
+_KEY_CALLS = {"x86_64": (248, 250), "aarch64": (217, 219)}
+
+
+def test_the_self_check_probes_every_call_the_filter_refuses(fresh, tmp_path, capsys):
+    """The runner's own check is handed each refused call's number to try."""
+    import platform
+    from ztip.v2 import contain
+    if platform.machine() not in contain.ARCHITECTURES:
+        pytest.skip("no filter is written for this architecture")
+    said = tmp_path / "argv.json"
+    fresh.setattr(conformance, "CONTAIN", _helper(
+        tmp_path, "import json, sys\n"
+                  f"open({str(said)!r}, 'w').write(json.dumps(sys.argv))\nsys.exit(125)\n"))
+    assert conformance.containment().startswith("not run: the runner cannot contain")
+    argv = json.loads(said.read_text())
+    refused = contain.ARCHITECTURES[platform.machine()][2]
+    assert argv[-len(refused):] == [str(n) for n in refused]
+    for call in ("os.chmod(probe", "os.utime(probe", "os.chown(probe", "os.setxattr(probe"):
+        assert call in conformance._CHECK
+
+
+def test_a_contained_run_changes_no_metadata_and_makes_no_object(held, tmp_path, capsys):
+    """Every metadata call on the receipt and on a file of its own, and every call that
+    makes a System V object, a POSIX message queue or a key, is refused; the receipt is
+    as it was and the user holds no new object."""
+    import platform
+    keys = _KEY_CALLS.get(platform.machine())
+    if keys is None:
+        pytest.skip("no filter is written for this architecture")
+    folder, template = _folder(tmp_path, (
+        "import ctypes, os, sys\n"
+        "libc = ctypes.CDLL(None, use_errno=True)\n"
+        f"receipt = {str(tmp_path / 'vectors' / 'r.jsonl')!r}\n"
+        "own = os.path.join(os.environ['TMPDIR'], 'own')\n"
+        "open(own, 'w').close()\n"
+        "changes = []\n"
+        "for path in (receipt, own):\n"
+        "    changes += [lambda p=path: os.chmod(p, 0o777),\n"
+        "                lambda p=path: os.utime(p, ns=(0, 0)),\n"
+        "                lambda p=path: os.chown(p, os.getuid(), os.getgid()),\n"
+        "                lambda p=path: os.setxattr(p, 'user.ztip', b'x'),\n"
+        "                lambda p=path: os.removexattr(p, 'user.ztip')]\n"
+        "for change in changes:\n"
+        "    try:\n"
+        "        change()\n"
+        f"        exec({WRONG!r}); raise SystemExit(0)\n"
+        "    except PermissionError:\n"
+        "        pass\n"
+        "made = [libc.shmget(0, 4096, 0o1600), libc.msgget(0, 0o1600),\n"
+        "        libc.semget(0, 1, 0o1600),\n"
+        "        libc.mq_open(b'/ztip-runner-test', 0o100 | 0o2, 0o600, None),\n"
+        f"        libc.syscall({keys[0]}, b'user', b'ztip-runner-test', b'x', 1, -3),\n"
+        f"        libc.syscall({keys[1]}, 0, -3, 0, 0, 0)]\n"
+        "if any(m != -1 for m in made) or ctypes.get_errno() != 1:\n"
+        f"    exec({WRONG!r}); raise SystemExit(0)\n") + ANSWER)
+    receipt = folder / "r.jsonl"
+    before = conformance._metadata(str(receipt))
+    objects = conformance._objects()
+    code, out = _run(capsys, folder, template)
+    assert code == 0 and out["results"][0]["problem"] == ""
+    assert conformance._metadata(str(receipt)) == before
+    assert conformance._objects() <= objects
+
+
+@pytest.fixture
+def uncontained(fresh, tmp_path):
+    """A runner whose helper installs nothing and whose check is skipped: so a stand-in
+    can do what the filter refuses, and the runner's own comparison is what is shown."""
+    fresh.setattr(conformance, "containment", lambda: "")
+    fresh.setattr(conformance, "CONTAIN", _helper(
+        tmp_path, "import os, sys\nos.execvp(sys.argv[3], sys.argv[3:])\n"))
+    return fresh
+
+
+def test_metadata_a_run_changed_is_restored_and_fails_the_vector(uncontained, tmp_path,
+                                                                  capsys):
+    folder, template = _folder(tmp_path, (
+        "import os\n"
+        f"receipt = {str(tmp_path / 'vectors' / 'r.jsonl')!r}\n"
+        "os.chmod(receipt, 0o600)\n"
+        "os.utime(receipt, ns=(0, 0))\n"
+        "try:\n"
+        "    os.setxattr(receipt, 'user.ztip', b'x')\n"
+        "except OSError:\n"
+        "    pass\n") + ANSWER)
+    receipt = folder / "r.jsonl"
+    receipt.chmod(0o644)
+    before = conformance._metadata(str(receipt))
+    code, out = _run(capsys, folder, template)
+    assert code != 0
+    assert out["results"][0]["problem"] == "changed the metadata of r.jsonl: restored"
+    assert conformance._metadata(str(receipt)) == before
+
+
+def test_an_object_a_run_left_fails_the_vector(uncontained, tmp_path, capsys):
+    """The stand-in "makes" an object: the user's object list grows by one once it has
+    run (a real one would fail the runs of other tests running beside this one). The
+    vector fails naming it, and the runner removes nothing."""
+    marker = tmp_path / "made"
+    real = conformance._objects
+    uncontained.setattr(conformance, "_objects", lambda: real() | (
+        {"msg 4242"} if marker.exists() else set()))
+    folder, template = _folder(tmp_path, f"open({str(marker)!r}, 'w').close()\n" + ANSWER)
+    code, out = _run(capsys, folder, template)
+    assert code != 0
+    assert out["results"][0]["problem"] == "left 1 object(s) behind: msg 4242"
+
+
+def test_the_objects_the_user_holds_are_read_from_the_kernel_tables(tmp_path):
+    """The System V tables (found by their "cuid" column), the message queue folder and
+    the key list, the user's only, login keyrings aside."""
+    import os
+    uid = os.getuid()
+    other = uid + 1
+    proc = tmp_path / "proc"
+    (proc / "sysvipc").mkdir(parents=True)
+    (proc / "sysvipc" / "shm").write_text(
+        "       key      shmid perms       size  cpid  lpid nattch   uid   gid  cuid  cgid\n"
+        f"         0         7   600       4096   100   100      0 {uid} {uid} {uid} {uid}\n"
+        f"         0         8   600       4096   100   100      0 {other} 0 {other} 0\n")
+    (proc / "sysvipc" / "msg").write_text(
+        "       key      msqid perms      cbytes       qnum lspid lrpid   uid   gid  cuid  cgid\n"
+        f"         0        12   600           0          0     0     0 {uid} {uid} {uid} {uid}\n")
+    (proc / "sysvipc" / "sem").write_text(
+        "       key      semid perms      nsems   uid   gid  cuid  cgid\n")
+    (proc / "keys").write_text(
+        f"0a1b2c3d I--Q---     1 perm 3f030000 {uid} {uid} keyring   _ses: 1\n"
+        f"0a1b2c3e I--Q---     1 perm 3f010000 {uid} {uid} user      ztip-left: 1\n"
+        f"0a1b2c3f I--Q---     1 perm 3f010000 {other} 0 user      not-ours: 1\n")
+    mqueue = tmp_path / "mqueue"
+    mqueue.mkdir()
+    (mqueue / "ztip-left").write_text("")
+    assert conformance._objects(str(proc), str(mqueue)) == {
+        "shm 7", "msg 12", "key 0a1b2c3e", "mqueue ztip-left"}

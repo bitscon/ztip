@@ -131,11 +131,11 @@ def test_a_key_file_holds_exactly_one_key():
 
 
 def test_a_certificate_identity_outside_its_form_is_not_in_the_profile():
-    assert certificates.certificate_problem(_bundle()) is None
+    assert certificates.claims_of(_bundle(), "public-good") is not None
     bundle = _bundle()
     bundle["verificationMaterial"]["certificate"]["rawBytes"] = base64.b64encode(
         b"not a certificate").decode()
-    assert certificates.certificate_problem(bundle)
+    assert certificates.claims_of(bundle, "public-good") is None
     assert leaf.IDENTITY_URI.fullmatch("https://github.com/o/r/.github/x.yml@refs/h")
     for uri in ("https://github.com/o r", "0https://github.com/o", "https://github.com/o\x00",
                 "http://github.com/o", "https://github.com", "https://github..com/o",

@@ -460,7 +460,8 @@ ROW_VECTORS = ("settled-trust-root-", "settled-certificate-profile-",
                "settled-witness-key-file-", "settled-bundle-route-form-", "settled-route-",
                "settled-certificate-der-", "settled-certificate-sct-",
                "settled-certificate-time-", "settled-certificate-timestamp-",
-               "settled-contract-closed-", "refuse-contract-invalid-")
+               "settled-contract-closed-", "refuse-contract-invalid-",
+               "settled-certificate-fulcio-", "settled-contract-text-")
 
 
 def vector_rows(manifest: list[dict]) -> list[dict]:
@@ -497,8 +498,10 @@ def _overlap(one: dict, two: dict) -> bool:
 
 def pairs(route: str, count: int, fmt: str = "sha1", seed: int = 0) -> Iterator[dict]:
     """``count`` cases of two single faults of :func:`cases` in one receipt, drawn the same
-    way every time: ids ``<route>/pair/<first id>+<second id>``. Pairs whose two faults
-    cannot both be made are skipped."""
+    way every time: ids ``<route>/pair/<first id>+<second id>``, each with its receipt
+    built (``"receipt"``). Pairs whose two faults cannot both be made are skipped: the
+    first change took away the place of the second, or left the second nothing to change
+    (the builder's ``SystemExit``)."""
     singles = list(cases(route, fmt))
     base = S.passing(route, fmt)
     draw = random.Random(f"{route}/{fmt}/{seed}")
@@ -515,11 +518,12 @@ def pairs(route: str, count: int, fmt: str = "sha1", seed: int = 0) -> Iterator[
         try:
             one["apply"](changed)
             two["apply"](changed)
-        except (IndexError, KeyError, TypeError):
-            continue   # the first change took away the place of the second
+            data = receipt(changed)
+        except (IndexError, KeyError, TypeError, SystemExit):
+            continue   # the first change took away the place, or the effect, of the second
         made += 1
         yield {"id": f"{route}/pair/{one['id']}+{two['id']}", "kind": "pair",
-               "path": (), "fault": "pair", "case": changed}
+               "path": (), "fault": "pair", "case": changed, "receipt": data}
 
 
 def receipt(case: dict) -> bytes:

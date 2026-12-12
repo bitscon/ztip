@@ -6,9 +6,11 @@ Before the command's first instruction this sets "no new privileges", installs a
 rule set under which nothing may be written, made, removed or renamed outside
 ``WRITABLE_DIR`` and ``/dev/null`` (and, where the kernel has them, no TCP connection made or
 port bound, no abstract UNIX socket reached and no signal sent outside the run), and a
-seccomp filter under which no socket can be made and no ``ptrace``, ``process_vm_writev``,
-``pidfd_getfd``, ``io_uring_setup`` or ``bpf`` call succeeds; a call of another
-architecture's numbering ends the process. Then it runs the command in its place. Where any
+seccomp filter under which no socket can be made, no ``ptrace``, ``process_vm_writev``,
+``pidfd_getfd``, ``io_uring_setup`` or ``bpf`` call succeeds, no file's mode, owner, times or
+extended attributes can be changed (Landlock does not cover them) and no System V object,
+POSIX message queue or kernel key can be made; a call of another architecture's numbering
+ends the process. Then it runs the command in its place. Where any
 of this cannot be installed it runs nothing, writes why on standard error and exits 125.
 Standard library only, Linux only; it imports nothing of this package.
 """
@@ -40,13 +42,24 @@ _RET_KILL_PROCESS, _RET_ERRNO, _RET_ALLOW = 0x80000000, 0x00050000, 0x7FFF0000
 _EPERM = 1
 _LD_W_ABS, _JEQ_K, _JGE_K, _RET_K = 0x20, 0x15, 0x35, 0x06
 
-#: Per architecture: the audit architecture, the seccomp call, the calls refused (socket,
-#: socketpair, ptrace, process_vm_writev, bpf, io_uring_setup, pidfd_getfd), and the lowest
-#: number of a second numbering on the same architecture (x32 on x86_64), which ends the
-#: process.
+#: Per architecture: the audit architecture, the seccomp call, the calls refused, and the
+#: lowest number of a second numbering on the same architecture (x32 on x86_64), which ends
+#: the process. The calls refused, in this order: socket, socketpair, ptrace,
+#: process_vm_writev, bpf, io_uring_setup, pidfd_getfd; then the metadata calls chmod,
+#: fchmod, fchmodat, fchmodat2, chown, fchown, lchown, fchownat, utime, utimes, utimensat,
+#: futimesat, setxattr, lsetxattr, fsetxattr, removexattr, lremovexattr, fremovexattr,
+#: setxattrat, removexattrat (aarch64 has no chmod, chown, lchown, utime, utimes or
+#: futimesat); then the object calls shmget, msgget, semget, mq_open, add_key, request_key,
+#: keyctl.
 ARCHITECTURES = {
-    "x86_64": (0xC000003E, 317, (41, 53, 101, 311, 321, 425, 438), 0x40000000),
-    "aarch64": (0xC00000B7, 277, (198, 199, 117, 271, 280, 425, 438), None),
+    "x86_64": (0xC000003E, 317, (41, 53, 101, 311, 321, 425, 438,
+                                 90, 91, 268, 452, 92, 93, 94, 260, 132, 235, 280, 261,
+                                 188, 189, 190, 197, 198, 199, 463, 466,
+                                 29, 68, 64, 240, 248, 249, 250), 0x40000000),
+    "aarch64": (0xC00000B7, 277, (198, 199, 117, 271, 280, 425, 438,
+                                  52, 53, 452, 55, 54, 88,
+                                  5, 6, 7, 14, 15, 16, 463, 466,
+                                  194, 186, 190, 180, 217, 218, 219), None),
 }
 
 

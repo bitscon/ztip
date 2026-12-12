@@ -108,7 +108,7 @@ def test_the_row_vectors_are_ones_the_comparison_runs():
 
 
 #: Row vectors the comparison runs with their own arguments.
-ROWS = 584
+ROWS = 994
 
 
 def test_pairs_are_drawn_the_same_way_every_time():
@@ -116,7 +116,14 @@ def test_pairs_are_drawn_the_same_way_every_time():
     assert first == [c["id"] for c in W.pairs("public-good", 40)]
     assert len(set(first)) == 40
     for case in W.pairs("public-good", 40):
-        W.receipt(case["case"])
+        assert case["receipt"] == W.receipt(case["case"])
+
+
+def test_a_pair_whose_second_change_has_nothing_left_to_change_is_skipped():
+    """Past the public-good route's 1288th pair the builder once stopped the sweep
+    ("the body change changes nothing"): such a pair is skipped like one whose first change
+    took away the place of the second, and the count asked for is still given."""
+    assert len(list(W.pairs("public-good", 1500))) == 1500
 
 
 @pytest.mark.skipif(not os.environ.get("ZTIP_SECOND_CHECKER"),

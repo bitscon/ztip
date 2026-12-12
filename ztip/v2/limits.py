@@ -117,3 +117,20 @@ LEAF_KEY_ID_MAX_BYTES = CONSTANTS["LEAF_KEY_ID_MAX_BYTES"]
 #: The same times as durations.
 CLOCK_SKEW = timedelta(seconds=CLOCK_SKEW_SECONDS)
 DEFAULT_REVOCATION_MAX_AGE = timedelta(days=DEFAULT_REVOCATION_MAX_AGE_DAYS)
+
+
+def _identifiers() -> dict[str, str]:
+    """The table's ``identifiers``: the leaf profile's object identifiers and fixed byte
+    values, each a string, by name (``scripts/conformance_index.py`` holds the documents to
+    them)."""
+    values: dict[str, str] = {}
+    for entry in json.loads(TABLE_PATH.read_text("utf-8")).get("identifiers", []):
+        name, value = entry["name"], entry["value"]
+        if not isinstance(name, str) or not isinstance(value, str) or name in values:
+            raise ValueError(f"constants.json: bad identifier {name}")
+        values[name] = value
+    return values
+
+
+#: The leaf profile's identifiers (VF-10 to VF-12, VF-7), by name.
+IDENTIFIERS: dict[str, str] = _identifiers()

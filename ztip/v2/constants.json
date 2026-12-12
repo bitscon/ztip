@@ -62,7 +62,7 @@
     {"name": "LEAF_SERIAL_MAX_BYTES", "value": 21, "unit": "bytes", "meaning": "longest serial number of a leaf certificate or a time-stamp token (RFC 5280: 20 octets of value, one of sign)", "stated": ["an `INTEGER`, zero or positive, of at most {} bytes |"]},
     {"name": "LEAF_ISSUER_MAX_NAMES", "value": 8, "unit": "count", "meaning": "relative distinguished names in a leaf's issuer", "stated": ["at least one and at most {} relative distinguished names"]},
     {"name": "LEAF_NAME_MAX_CHARACTERS", "value": 64, "unit": "characters", "meaning": "longest value of an attribute of a leaf's issuer (RFC 5280's upper bound for a common name)", "stated": ["at least one and at most {} printable ASCII characters"]},
-    {"name": "ECDSA_INTEGER_MAX_BYTES", "value": 49, "unit": "bytes", "meaning": "longest integer of an ECDSA signature value: P-384's 48 bytes and a sign byte", "stated": ["each positive, of at most {} bytes, and nothing else"]},
+    {"name": "ECDSA_INTEGER_MAX_BYTES", "value": 49, "unit": "bytes", "meaning": "longest integer of an ECDSA signature value: P-384's 48 bytes and a sign byte", "stated": ["in its shortest form and of at most {} bytes, and nothing else"]},
     {"name": "LEAF_KEY_ID_MAX_BYTES", "value": 64, "unit": "bytes", "meaning": "longest subject or authority key identifier of a leaf", "stated": ["an `OCTET STRING` of at least one and at most {} bytes", "the key identifier (`[0]`) of at least one and at most {} bytes"]}
   ],
   "figures": [
@@ -117,5 +117,32 @@
   "algorithms": [
     {"name": "PINNED_DIGEST", "value": "SHA-256", "meaning": "the digest that pins a trusted root's certificates and log keys, names a log, and that a log entry's payload hash, a signed certificate timestamp and a line digest use", "stated": ["MUST be the hex {} of the envelope's payload", "the hash algorithm {} and the signature", "The log's id MUST be the {} of the public key", "(base64 of exactly the {} of the bytes `rawBytes` decodes to)", "certificate authority and timestamp authority by the {} of each certificate", "certificate transparency log by the {} of its", "| List | Entry | {} of the DER, in chain order |", "A line's digest is the {} of the exact bytes"]},
     {"name": "LOG_HASH_ALGORITHM", "value": "SHA2_256", "meaning": "the one hashAlgorithm a trusted root's log may name", "stated": ["`hashAlgorithm` (exactly `{}`)"]}
+  ],
+  "identifiers": [
+    {"name": "ECDSA_SHA256", "value": "1.2.840.10045.4.3.2", "meaning": "a leaf's signature algorithm, ecdsa-with-SHA256", "stated": ["`ecdsa-with-SHA256` (`{}`)"]},
+    {"name": "ECDSA_SHA384", "value": "1.2.840.10045.4.3.3", "meaning": "a leaf's signature algorithm, ecdsa-with-SHA384", "stated": ["`ecdsa-with-SHA384` (`{}`)"]},
+    {"name": "EC_PUBLIC_KEY", "value": "1.2.840.10045.2.1", "meaning": "the leaf key's algorithm, id-ecPublicKey", "stated": ["`id-ecPublicKey` (`{}`)"]},
+    {"name": "P256_CURVE", "value": "1.2.840.10045.3.1.7", "meaning": "the leaf key's named curve, prime256v1", "stated": ["`prime256v1` (`{}`)"]},
+    {"name": "KEY_USAGE", "value": "2.5.29.15", "meaning": "the key usage extension", "stated": ["| key usage | `{}` |", "| key usage | extension `{}` |"]},
+    {"name": "EXTENDED_KEY_USAGE", "value": "2.5.29.37", "meaning": "the extended key usage extension", "stated": ["| extended key usage | `{}` |", "| extended key usage | extension `{}` |"]},
+    {"name": "SUBJECT_ALT_NAME", "value": "2.5.29.17", "meaning": "the subject alternative name extension", "stated": ["| subject alternative name | `{}` |", "| the identity | extension `{}` |"]},
+    {"name": "SUBJECT_KEY_ID", "value": "2.5.29.14", "meaning": "the subject key identifier extension", "stated": ["| subject key identifier | `{}` |", "| subject key identifier | extension `{}` |"]},
+    {"name": "AUTHORITY_KEY_ID", "value": "2.5.29.35", "meaning": "the authority key identifier extension", "stated": ["| authority key identifier | `{}` |", "| authority key identifier | extension `{}` |"]},
+    {"name": "SCT_LIST", "value": "1.3.6.1.4.1.11129.2.4.2", "meaning": "the signed certificate timestamp list extension", "stated": ["| signed certificate timestamps | `{}` |", "| the timestamp list | extension `{}` |"]},
+    {"name": "CODE_SIGNING", "value": "1.3.6.1.5.5.7.3.3", "meaning": "the code signing purpose", "stated": ["code signing (`{}`)"]},
+    {"name": "CODE_SIGNING_VALUE", "value": "300a06082b06010505070303", "meaning": "the extended key usage's one value, in hexadecimal", "stated": ["and no other purpose: the bytes `{}` (hexadecimal)"]},
+    {"name": "FULCIO_ARC", "value": "1.3.6.1.4.1.57264.1", "meaning": "the arc of Fulcio's extensions", "stated": ["| Fulcio's older | `{}.1` to", "| Fulcio's | `{}.8` to", "| the older issuer | extension `{}.1` |"]},
+    {"name": "FULCIO_OLDER_LAST", "value": "6", "meaning": "the last of Fulcio's older extensions, from .1.1", "stated": ["57264.1.1` to `.1.{}` |", "The older Fulcio extensions `.1.1` to `.1.{}`", "| extensions `.1.2` to `.1.{}` |"]},
+    {"name": "FULCIO_FIRST", "value": "8", "meaning": "the first of Fulcio's extensions in UTF8String form", "stated": ["| Fulcio's | `1.3.6.1.4.1.57264.1.{}` to"]},
+    {"name": "FULCIO_LAST", "value": "22", "meaning": "the last of Fulcio's extensions a leaf may carry", "stated": ["57264.1.8` to `.1.{}` |"]},
+    {"name": "SIGNED_DATA", "value": "1.2.840.113549.1.7.2", "meaning": "the time-stamp token's content type, signedData", "stated": ["`signedData` (`{}`)"]},
+    {"name": "TST_INFO", "value": "1.2.840.113549.1.9.16.1.4", "meaning": "the signed data's content type, id-ct-TSTInfo", "stated": ["`id-ct-TSTInfo` (`{}`)"]},
+    {"name": "SHA256_ALGORITHM", "value": "2.16.840.1.101.3.4.2.1", "meaning": "SHA-256 as a time-stamp token's digest algorithm", "stated": ["SHA-256 (`{}`)"]},
+    {"name": "SHA384_ALGORITHM", "value": "2.16.840.1.101.3.4.2.2", "meaning": "SHA-384 as a time-stamp token's digest algorithm", "stated": ["SHA-384 (`{}`)"]},
+    {"name": "SHA512_ALGORITHM", "value": "2.16.840.1.101.3.4.2.3", "meaning": "SHA-512 as a time-stamp token's digest algorithm", "stated": ["SHA-512 (`{}`)"]},
+    {"name": "CMS_VERSION", "value": "3", "meaning": "the signed data's CMS version", "stated": ["names its CMS (version {})"]},
+    {"name": "X509_VERSION", "value": "3", "meaning": "the leaf's X.509 version", "stated": ["names X.509 (version {})"]},
+    {"name": "TST_INFO_VERSION", "value": "1", "meaning": "the time-stamp information's version", "stated": ["the `INTEGER` `{}`; the policy"]},
+    {"name": "ED25519_SPKI_PREFIX", "value": "302a300506032b6570032100", "meaning": "the bytes before an Ed25519 key in its SubjectPublicKeyInfo, in hexadecimal", "stated": ["the bytes `{}` (hexadecimal), then the bytes of the raw"]}
   ]
 }

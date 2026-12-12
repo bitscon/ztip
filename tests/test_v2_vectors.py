@@ -123,3 +123,17 @@ def test_git_never_converts_the_signed_files():
     text = (REPO_ROOT / ".gitattributes").read_text("utf-8")
     assert "vectors/** -text" in text and "examples/v2/** -text" in text
     assert b"\r\n" in (VECTORS / "receipts" / "refuse-envelope-invalid-sha1.intoto.jsonl").read_bytes()
+
+
+@pytest.mark.requirement("VF-3")
+@pytest.mark.skipif(not HAVE_SIGSTORE, reason="the optional Sigstore library is not installed")
+def test_the_library_is_handed_no_identity_policy_and_says_nothing_of_it(caplog):
+    """The library confirms signatures only (VF-3, VF-14); the policy it is handed asks
+    nothing, and nothing is logged claiming that no verification was performed."""
+    import logging
+    vector = next(v for v in ALL if v["id"] == "pass-public-good-sha256")
+    out, err = io.StringIO(), io.StringIO()
+    with caplog.at_level(logging.WARNING), redirect_stdout(out), redirect_stderr(err):
+        assert cli.main(argv_of(vector)) == 0
+    said = " ".join(r.getMessage() for r in caplog.records) + err.getvalue()
+    assert "no verification performed" not in said and "unsafe" not in said
