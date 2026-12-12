@@ -6,13 +6,19 @@ Before the command's first instruction this sets "no new privileges", installs a
 rule set under which nothing may be written, made, removed or renamed outside
 ``WRITABLE_DIR`` and ``/dev/null`` (and, where the kernel has them, no TCP connection made or
 port bound, no abstract UNIX socket reached and no signal sent outside the run), and a
-seccomp filter under which no socket can be made, no ``ptrace``, ``process_vm_writev``,
-``pidfd_getfd``, ``io_uring_setup`` or ``bpf`` call succeeds, no file's mode, owner, times or
-extended attributes can be changed (Landlock does not cover them) and no System V object,
-POSIX message queue or kernel key can be made; a call of another architecture's numbering
-ends the process. Then it runs the command in its place. Where any
-of this cannot be installed it runs nothing, writes why on standard error and exits 125.
-Standard library only, Linux only; it imports nothing of this package.
+seccomp filter that allows only the calls a program needs to read its files, use its own
+memory, threads, signals, clocks and limits, write inside the run and start programs:
+``ALLOWED`` below, by name. Every other call fails with "operation not permitted", so no
+socket is made, no file's mode, owner, times, extended attributes or inode flags change,
+no System V object, POSIX message queue or kernel key is made, used or removed, and no
+other process's priority, limits, CPUs, scheduling, I/O class or memory is touched. Three
+calls are allowed only in part: ``ioctl`` for the terminal and descriptor requests of
+``IOCTL_REQUESTS`` (never the ones that set inode flags), ``prlimit64`` on the process
+itself (process id 0), and ``clone`` without a namespace flag; ``clone3``, whose flags the
+filter cannot read, answers "not implemented", so the C library falls back to ``clone``.
+A call of another architecture's numbering ends the process. Then it runs the command in
+its place. Where any of this cannot be installed it runs nothing, writes why on standard
+error and exits 125. Standard library only, Linux only; it imports nothing of this package.
 """
 
 import ctypes
@@ -35,31 +41,109 @@ _FS_REFER, _FS_TRUNCATE = 1 << 13, 1 << 14
 _NET_BIND_TCP, _NET_CONNECT_TCP = 1, 2
 _SCOPE_ABSTRACT_UNIX_SOCKET, _SCOPE_SIGNAL = 1, 2
 
-# seccomp (include/uapi/linux/seccomp.h, filter.h, audit.h).
+# seccomp (include/uapi/linux/seccomp.h, filter.h, audit.h, sched.h).
 _PR_SET_NO_NEW_PRIVS = 38
 _SECCOMP_SET_MODE_FILTER = 1
 _RET_KILL_PROCESS, _RET_ERRNO, _RET_ALLOW = 0x80000000, 0x00050000, 0x7FFF0000
-_EPERM = 1
-_LD_W_ABS, _JEQ_K, _JGE_K, _RET_K = 0x20, 0x15, 0x35, 0x06
+_EPERM, _ENOSYS = 1, 38
+_LD_W_ABS, _JEQ_K, _JGE_K, _JSET_K, _RET_K = 0x20, 0x15, 0x35, 0x45, 0x06
+#: Where seccomp_data holds the call's number, its architecture, and the low and high
+#: 32 bits of its first and second arguments (both architectures are little-endian).
+_NR, _ARCH, _ARG0_LOW, _ARG0_HIGH, _ARG1_LOW = 0, 4, 16, 20, 24
+#: clone's namespace flags: CLONE_NEWNS, NEWCGROUP, NEWUTS, NEWIPC, NEWUSER, NEWPID, NEWNET.
+CLONE_NAMESPACES = 0x00020000 | 0x02000000 | 0x04000000 | 0x08000000 | 0x10000000 | \
+    0x20000000 | 0x40000000
+#: The ioctl requests allowed: TCGETS, TIOCGPGRP, FIONREAD, FIONBIO, TIOCGWINSZ, FIONCLEX,
+#: FIOCLEX (the same numbers on both architectures).
+IOCTL_REQUESTS = (0x5401, 0x540F, 0x541B, 0x5421, 0x5413, 0x5450, 0x5451)
 
-#: Per architecture: the audit architecture, the seccomp call, the calls refused, and the
-#: lowest number of a second numbering on the same architecture (x32 on x86_64), which ends
-#: the process. The calls refused, in this order: socket, socketpair, ptrace,
-#: process_vm_writev, bpf, io_uring_setup, pidfd_getfd; then the metadata calls chmod,
-#: fchmod, fchmodat, fchmodat2, chown, fchown, lchown, fchownat, utime, utimes, utimensat,
-#: futimesat, setxattr, lsetxattr, fsetxattr, removexattr, lremovexattr, fremovexattr,
-#: setxattrat, removexattrat (aarch64 has no chmod, chown, lchown, utime, utimes or
-#: futimesat); then the object calls shmget, msgget, semget, mq_open, add_key, request_key,
-#: keyctl.
+#: Per architecture: the audit architecture, the seccomp call, the lowest number of a
+#: second numbering on the same architecture (x32 on x86_64), which ends the process, and
+#: the numbers of the calls allowed only in part: ioctl, prlimit64, clone, clone3.
 ARCHITECTURES = {
-    "x86_64": (0xC000003E, 317, (41, 53, 101, 311, 321, 425, 438,
-                                 90, 91, 268, 452, 92, 93, 94, 260, 132, 235, 280, 261,
-                                 188, 189, 190, 197, 198, 199, 463, 466,
-                                 29, 68, 64, 240, 248, 249, 250), 0x40000000),
-    "aarch64": (0xC00000B7, 277, (198, 199, 117, 271, 280, 425, 438,
-                                  52, 53, 452, 55, 54, 88,
-                                  5, 6, 7, 14, 15, 16, 463, 466,
-                                  194, 186, 190, 180, 217, 218, 219), None),
+    "x86_64": (0xC000003E, 317, 0x40000000, (16, 302, 56, 435)),
+    "aarch64": (0xC00000B7, 277, None, (29, 261, 220, 435)),
+}
+
+#: The calls allowed whatever their arguments, by name, with each architecture's number
+#: (from the kernel's unistd tables). Anything not here, and not one of the four above,
+#: fails with EPERM.
+ALLOWED = {
+    "x86_64": {
+        "read": 0, "write": 1, "open": 2, "close": 3, "stat": 4, "fstat": 5, "lstat": 6,
+        "poll": 7, "lseek": 8, "mmap": 9, "mprotect": 10, "munmap": 11, "brk": 12,
+        "rt_sigaction": 13, "rt_sigprocmask": 14, "rt_sigreturn": 15, "pread64": 17,
+        "pwrite64": 18, "readv": 19, "writev": 20, "access": 21, "pipe": 22, "select": 23,
+        "sched_yield": 24, "mremap": 25, "msync": 26, "mincore": 27, "madvise": 28, "dup": 32,
+        "dup2": 33, "pause": 34, "nanosleep": 35, "getitimer": 36, "alarm": 37,
+        "setitimer": 38, "getpid": 39, "sendfile": 40, "fork": 57, "vfork": 58, "execve": 59,
+        "exit": 60, "wait4": 61, "kill": 62, "uname": 63, "fcntl": 72, "flock": 73,
+        "fsync": 74, "fdatasync": 75, "truncate": 76, "ftruncate": 77, "getdents": 78,
+        "getcwd": 79, "chdir": 80, "fchdir": 81, "rename": 82, "mkdir": 83, "rmdir": 84,
+        "creat": 85, "link": 86, "unlink": 87, "symlink": 88, "readlink": 89, "umask": 95,
+        "gettimeofday": 96, "getrlimit": 97, "getrusage": 98, "sysinfo": 99, "times": 100,
+        "getuid": 102, "getgid": 104, "geteuid": 107, "getegid": 108, "setpgid": 109,
+        "getppid": 110, "getpgrp": 111, "setsid": 112, "getgroups": 115, "getresuid": 118,
+        "getresgid": 120, "getpgid": 121, "getsid": 124, "capget": 125, "rt_sigpending": 127,
+        "rt_sigtimedwait": 128, "rt_sigsuspend": 130, "sigaltstack": 131, "statfs": 137,
+        "fstatfs": 138, "getpriority": 140, "sched_getparam": 143, "sched_getscheduler": 145,
+        "sched_get_priority_max": 146, "sched_get_priority_min": 147,
+        "sched_rr_get_interval": 148, "prctl": 157, "arch_prctl": 158, "setrlimit": 160,
+        "gettid": 186, "readahead": 187, "getxattr": 191, "lgetxattr": 192, "fgetxattr": 193,
+        "listxattr": 194, "llistxattr": 195, "flistxattr": 196, "tkill": 200, "time": 201,
+        "futex": 202, "sched_getaffinity": 204, "epoll_create": 213, "getdents64": 217,
+        "set_tid_address": 218, "restart_syscall": 219, "fadvise64": 221, "timer_create": 222,
+        "timer_settime": 223, "timer_gettime": 224, "timer_getoverrun": 225,
+        "timer_delete": 226, "clock_gettime": 228, "clock_getres": 229,
+        "clock_nanosleep": 230, "exit_group": 231, "epoll_wait": 232, "epoll_ctl": 233,
+        "tgkill": 234, "waitid": 247, "openat": 257, "mkdirat": 258, "newfstatat": 262,
+        "unlinkat": 263, "renameat": 264, "linkat": 265, "symlinkat": 266, "readlinkat": 267,
+        "faccessat": 269, "pselect6": 270, "ppoll": 271, "set_robust_list": 273,
+        "get_robust_list": 274, "splice": 275, "epoll_pwait": 281, "timerfd_create": 283,
+        "eventfd": 284, "fallocate": 285, "timerfd_settime": 286, "timerfd_gettime": 287,
+        "eventfd2": 290, "epoll_create1": 291, "dup3": 292, "pipe2": 293, "preadv": 295,
+        "pwritev": 296, "getcpu": 309, "renameat2": 316, "getrandom": 318, "execveat": 322,
+        "membarrier": 324, "copy_file_range": 326, "preadv2": 327, "pwritev2": 328,
+        "statx": 332, "rseq": 334, "pidfd_open": 434, "close_range": 436, "openat2": 437,
+        "faccessat2": 439, "epoll_pwait2": 441, "futex_waitv": 449,
+    },
+    # aarch64 has no open, creat, stat, lstat, access, readlink, getdents, mkdir, rmdir,
+    # unlink, rename, link, symlink, dup2, pipe, poll, select, epoll_create, epoll_wait,
+    # eventfd, arch_prctl, fork, vfork, pause, alarm, time or getpgrp.
+    "aarch64": {
+        "getxattr": 8, "lgetxattr": 9, "fgetxattr": 10, "listxattr": 11, "llistxattr": 12,
+        "flistxattr": 13, "getcwd": 17, "eventfd2": 19, "epoll_create1": 20, "epoll_ctl": 21,
+        "epoll_pwait": 22, "dup": 23, "dup3": 24, "fcntl": 25, "flock": 32, "mkdirat": 34,
+        "unlinkat": 35, "symlinkat": 36, "linkat": 37, "renameat": 38, "statfs": 43,
+        "fstatfs": 44, "truncate": 45, "ftruncate": 46, "fallocate": 47, "faccessat": 48,
+        "chdir": 49, "fchdir": 50, "openat": 56, "close": 57, "pipe2": 59, "getdents64": 61,
+        "lseek": 62, "read": 63, "write": 64, "readv": 65, "writev": 66, "pread64": 67,
+        "pwrite64": 68, "preadv": 69, "pwritev": 70, "sendfile": 71, "pselect6": 72,
+        "ppoll": 73, "splice": 76, "readlinkat": 78, "newfstatat": 79, "fstat": 80,
+        "fsync": 82, "fdatasync": 83, "timerfd_create": 85, "timerfd_settime": 86,
+        "timerfd_gettime": 87, "capget": 90, "exit": 93, "exit_group": 94, "waitid": 95,
+        "set_tid_address": 96, "futex": 98, "set_robust_list": 99, "get_robust_list": 100,
+        "nanosleep": 101, "getitimer": 102, "setitimer": 103, "timer_create": 107,
+        "timer_gettime": 108, "timer_getoverrun": 109, "timer_settime": 110,
+        "timer_delete": 111, "clock_gettime": 113, "clock_getres": 114,
+        "clock_nanosleep": 115, "sched_getscheduler": 120, "sched_getparam": 121,
+        "sched_getaffinity": 123, "sched_yield": 124, "sched_get_priority_max": 125,
+        "sched_get_priority_min": 126, "sched_rr_get_interval": 127, "restart_syscall": 128,
+        "kill": 129, "tkill": 130, "tgkill": 131, "sigaltstack": 132, "rt_sigsuspend": 133,
+        "rt_sigaction": 134, "rt_sigprocmask": 135, "rt_sigpending": 136,
+        "rt_sigtimedwait": 137, "rt_sigreturn": 139, "getpriority": 141, "getresuid": 148,
+        "getresgid": 150, "times": 153, "setpgid": 154, "getpgid": 155, "getsid": 156,
+        "setsid": 157, "getgroups": 158, "uname": 160, "getrlimit": 163, "setrlimit": 164,
+        "getrusage": 165, "umask": 166, "prctl": 167, "getcpu": 168, "gettimeofday": 169,
+        "getpid": 172, "getppid": 173, "getuid": 174, "geteuid": 175, "getgid": 176,
+        "getegid": 177, "gettid": 178, "sysinfo": 179, "readahead": 213, "brk": 214,
+        "munmap": 215, "mremap": 216, "execve": 221, "mmap": 222, "fadvise64": 223,
+        "mprotect": 226, "msync": 227, "mincore": 232, "madvise": 233, "wait4": 260,
+        "renameat2": 276, "getrandom": 278, "execveat": 281, "membarrier": 283,
+        "copy_file_range": 285, "preadv2": 286, "pwritev2": 287, "statx": 291, "rseq": 293,
+        "pidfd_open": 434, "close_range": 436, "openat2": 437, "faccessat2": 439,
+        "epoll_pwait2": 441, "futex_waitv": 449,
+    },
 }
 
 
@@ -117,22 +201,45 @@ def landlock(libc, folder):
 
 def filter_program(arch):
     """The seccomp filter, as (code, jump if true, jump if false, k) instructions."""
-    audit, _, refused, second = ARCHITECTURES[arch]
-    # Labels: "kill" and "refuse" are the last two instructions.
-    body = [(_LD_W_ABS, 0, 0, 4), (_JEQ_K, "next", "kill", audit), (_LD_W_ABS, 0, 0, 0)]
+    audit, _, second, (ioctl, prlimit, clone, clone3) = ARCHITECTURES[arch]
+    allowed = sorted(set(ALLOWED[arch].values()))
+    body = [(_LD_W_ABS, 0, 0, _ARCH), (_JEQ_K, "next", "kill", audit), (_LD_W_ABS, 0, 0, _NR)]
     if second is not None:
         body.append((_JGE_K, "kill", "next", second))
-    for number in refused:
-        body.append((_JEQ_K, "refuse", "next", number))
-    body.append((_RET_K, 0, 0, _RET_ALLOW))
-    kill, refuse = len(body), len(body) + 1
+    body += [(_JEQ_K, "nosys", "next", clone3), (_JEQ_K, "ioctl", "next", ioctl),
+             (_JEQ_K, "prlimit", "next", prlimit), (_JEQ_K, "clone", "next", clone)]
+    body += [(_JEQ_K, "allow", "next", number) for number in allowed]
+    body.append(("refuse",))
+    body.append(("ioctl:", (_LD_W_ABS, 0, 0, _ARG1_LOW)))
+    body += [(_JEQ_K, "allow", "next", request) for request in IOCTL_REQUESTS]
+    body.append(("refuse",))
+    body.append(("prlimit:", (_LD_W_ABS, 0, 0, _ARG0_LOW)))
+    body += [(_JEQ_K, "next", "refuse", 0), (_LD_W_ABS, 0, 0, _ARG0_HIGH),
+             (_JEQ_K, "allow", "refuse", 0)]
+    body.append(("clone:", (_LD_W_ABS, 0, 0, _ARG0_LOW)))
+    body.append((_JSET_K, "refuse", "allow", CLONE_NAMESPACES))
+    # The returns: allow, refuse (EPERM), not implemented (ENOSYS), kill.
+    labels, flat = {}, []
+    for item in body:
+        if len(item) == 2:
+            labels[item[0].rstrip(":")] = len(flat)
+            item = item[1]
+        if len(item) == 1:      # a jump to "refuse", written as an always-true test
+            item = (_JEQ_K, "refuse", "refuse", 0)
+        flat.append(item)
+    for name in ("allow", "refuse", "nosys", "kill"):
+        labels[name] = len(flat) + ("allow", "refuse", "nosys", "kill").index(name)
     out = []
-    for at, (code, jt, jf, k) in enumerate(body):
-        jumps = [0 if j == "next" else {"kill": kill, "refuse": refuse}[j] - at - 1
-                 if isinstance(j, str) else j for j in (jt, jf)]
+    for at, (code, jt, jf, k) in enumerate(flat):
+        jumps = []
+        for j in (jt, jf):
+            offset = 0 if j == "next" else labels[j] - at - 1 if isinstance(j, str) else j
+            if not 0 <= offset <= 255:
+                raise CannotContain(f"the seccomp filter for {arch} has a jump of {offset}")
+            jumps.append(offset)
         out.append((code, jumps[0], jumps[1], k))
-    out.append((_RET_K, 0, 0, _RET_KILL_PROCESS))
-    out.append((_RET_K, 0, 0, _RET_ERRNO | _EPERM))
+    out += [(_RET_K, 0, 0, _RET_ALLOW), (_RET_K, 0, 0, _RET_ERRNO | _EPERM),
+            (_RET_K, 0, 0, _RET_ERRNO | _ENOSYS), (_RET_K, 0, 0, _RET_KILL_PROCESS)]
     return out
 
 

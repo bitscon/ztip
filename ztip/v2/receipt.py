@@ -180,6 +180,19 @@ def line_digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def over_caps(data: bytes) -> str | None:
+    """Why the whole file is over a receipt's caps (its bytes or its lines), or None.
+
+    A file over them is refused ``RECEIPT_TOO_LARGE`` and none of its lines is read; so
+    is another receipt the verifier is handed (R23)."""
+    if len(data) > MAX_RECEIPT_BYTES:
+        return f"the file is {len(data)} bytes, over the cap of {MAX_RECEIPT_BYTES} bytes"
+    count = data.count(b"\n") + (0 if data.endswith(b"\n") else 1)
+    if count > MAX_LINES:
+        return f"the file has {count} lines, over the cap of {MAX_LINES}"
+    return None
+
+
 def parse(data: Any) -> Receipt:
     """Split and read a receipt file. Never raises on its content."""
     if not isinstance(data, (bytes, bytearray)):
@@ -192,10 +205,9 @@ def parse(data: Any) -> Receipt:
     if len(data) > MAX_RECEIPT_BYTES:
         return Receipt((), (), ("no completion line",), (
             f"the file is {len(data)} bytes, over the cap of {MAX_RECEIPT_BYTES} bytes",))
-    count = data.count(b"\n") + (0 if data.endswith(b"\n") else 1)
-    if count > MAX_LINES:
-        return Receipt((), (), ("no completion line",), (
-            f"the file has {count} lines, over the cap of {MAX_LINES}",))
+    whole = over_caps(data)
+    if whole:
+        return Receipt((), (), ("no completion line",), (whole,))
     if b"\r" in data:
         framing.append("a CR byte is in the file: lines end with a single LF")
     if not data.endswith(b"\n"):

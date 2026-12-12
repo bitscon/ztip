@@ -122,6 +122,22 @@ def test_a_retired_authority_or_log_key_is_not_handed_to_the_library():
         assert windowed is None and "VF-6" in why, kind
 
 
+
+def test_the_leaf_issuer_is_matched_byte_for_byte_before_the_library():
+    """VF-6: an authority whose subject is not, byte for byte, the leaf's issuer name is
+    not handed to the library, whatever name comparison the library would make."""
+    for old, new in ((b"mock public-good", b"MOCK public-good"),
+                     (b"mock public-good", b"mock public-goo ")):
+        doc = json.loads(S.trusted_root())
+        for item in doc["certificateAuthorities"]:
+            for cert in item["certChain"]["certificates"]:
+                der = base64.b64decode(cert["rawBytes"])
+                assert old in der
+                cert["rawBytes"] = base64.b64encode(der.replace(old, new)).decode()
+        windowed, why = certificates.windowed_root(_bundle(), json.dumps(doc).encode())
+        assert windowed is None and "byte for byte" in why and "VF-6" in why, new
+
+
 def test_a_key_file_holds_exactly_one_key():
     pem = S.public_pem(S.PLANE)
     assert signatures.load_public_key(b"  \n" + pem)

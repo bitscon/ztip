@@ -108,7 +108,7 @@ def test_the_row_vectors_are_ones_the_comparison_runs():
 
 
 #: Row vectors the comparison runs with their own arguments.
-ROWS = 994
+ROWS = 1048
 
 
 def test_pairs_are_drawn_the_same_way_every_time():

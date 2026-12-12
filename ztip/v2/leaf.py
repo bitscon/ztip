@@ -146,6 +146,12 @@ _B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
 _NAME_TEXT = re.compile(rb"[\x20-\x7e]{1,%d}" % LEAF_NAME_MAX_CHARACTERS)
 _UTC_TIME = re.compile(rb"([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})Z")
 
+def _critical(name: str) -> bool:
+    """Whether the profile's table marks an extension critical: constants.json's
+    ``<name>_CRITICAL``, ``yes`` or ``no`` (VF-10)."""
+    return {"yes": True, "no": False}[ID[name + "_CRITICAL"]]
+
+
 KEY_USAGE = oid(ID["KEY_USAGE"])
 EXTENDED_KEY_USAGE = oid(ID["EXTENDED_KEY_USAGE"])
 SUBJECT_ALT_NAME = oid(ID["SUBJECT_ALT_NAME"])
@@ -212,6 +218,21 @@ def _name(element: Element) -> None:
         text = parts[1]
         if text.tag not in (0x13, 0x0C) or not _NAME_TEXT.fullmatch(text.value):
             raise DerError("an issuer attribute's value not in its form")
+
+
+def name_of(der: bytes, which: str) -> bytes:
+    """The exact DER bytes of a certificate's ``issuer`` or ``subject`` name, read by this
+    reader (the version is optional, as in any X.509 certificate). Raises
+    :class:`DerError` when the certificate does not read so far."""
+    tbs = items(one(der, 0x30))
+    if not tbs or tbs[0].tag != 0x30:
+        raise DerError("the certificate has no to-be-signed part")
+    parts = items(tbs[0])
+    at = 1 if parts and parts[0].tag == 0xA0 else 0
+    names = parts[at + 2:at + 5]
+    if len(names) != 3 or any(p.tag != 0x30 for p in (names[0], names[2])):
+        raise DerError("the to-be-signed part has no issuer and subject")
+    return names[0].whole if which == "issuer" else names[2].whole
 
 
 def read_leaf(der: bytes, *, log_form: bool) -> Leaf:
@@ -282,12 +303,14 @@ def _extensions(block: Element, *, log_form: bool) -> tuple[str, bytes | None, d
         if name.whole in found:
             raise DerError("an extension twice")
         found[name.whole] = (critical, value.value)
-    wanted = {KEY_USAGE: True, EXTENDED_KEY_USAGE: False, SUBJECT_ALT_NAME: True,
-              SUBJECT_KEY_ID: False, AUTHORITY_KEY_ID: False, SCT_LIST: False}
+    wanted = {KEY_USAGE: _critical("KEY_USAGE"), EXTENDED_KEY_USAGE: _critical("EXTENDED_KEY_USAGE"),
+              SUBJECT_ALT_NAME: _critical("SUBJECT_ALT_NAME"), SUBJECT_KEY_ID: _critical("SUBJECT_KEY_ID"),
+              AUTHORITY_KEY_ID: _critical("AUTHORITY_KEY_ID"), SCT_LIST: _critical("SCT_LIST")}
     fulcio: dict[int, str] = {}
     for name, (critical, value) in found.items():
         if name in FULCIO:
-            if critical:
+            older = FULCIO[name] in FULCIO_OLDER
+            if critical != _critical("FULCIO_OLDER" if older else "FULCIO"):
                 raise DerError("a Fulcio extension marked critical")
             fulcio[FULCIO[name]] = _fulcio_text(FULCIO[name], value)
             continue

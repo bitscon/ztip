@@ -251,3 +251,27 @@ def test_the_documents_name_the_table_s_digests(copy):
 def test_a_changed_digest_name_fails_the_check(copy, old, new):
     _edit(copy / "docs" / "v2" / "verifier.md", old, new)
     assert _algorithm_problems(copy)
+
+
+@pytest.mark.parametrize("name,old,new", [
+    ("verifier.md", "| `buildTrigger` | `1.3.6.1.4.1.57264.1.20` |",
+     "| `buildTrigger` | `1.3.6.1.4.1.57264.1.21` |"),
+    ("verifier.md", "| `issuer` (the token issuer) | extension `1.3.6.1.4.1.57264.1.8` |",
+     "| `issuer` (the token issuer) | extension `1.3.6.1.4.1.57264.1.9` |"),
+    ("acceptance-rules.md", "the Build Trigger (.1.20)", "the Build Trigger (.1.19)"),
+    ("verifier.md", "appears only beside `.1.8`", "appears only beside `.1.9`"),
+    ("verifier.md", "| key usage | `2.5.29.15` | yes |", "| key usage | `2.5.29.15` | no |"),
+    ("verifier.md", "| subject alternative name | `2.5.29.17` | yes |",
+     "| subject alternative name | `2.5.29.17` | no |"),
+    ("verifier.md", "| Fulcio's | `1.3.6.1.4.1.57264.1.8` to `.1.22` | no |",
+     "| Fulcio's | `1.3.6.1.4.1.57264.1.8` to `.1.22` | yes |"),
+    ("verifier.md", "its version `v1`, the log's id", "its version `v2`, the log's id"),
+    ("witness-v1.md", "`https://token.actions.githubusercontent.com` (R31)",
+     "`https://token.actions.example.com` (R31)"),
+])
+def test_a_changed_claim_number_criticality_version_or_issuer_fails_the_check(copy, name, old, new):
+    """Claim numbers, the profile's critical flags, the timestamp's version and the token
+    issuer are constants.json identifiers: a document that changes one alone fails."""
+    docs = copy / "docs" / "v2"
+    _edit(docs / name, old, new)
+    assert CI.identifier_problems(docs, copy / "constants.json")

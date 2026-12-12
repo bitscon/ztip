@@ -232,10 +232,12 @@ def test_plane_witnessed_wrong_role_is_refused(line, signer):
     refused_only(judge(case, S.assemble(case, signers={line: (signer,)})), "SIGNATURE_INVALID")
 
 
-def test_plane_witnessed_without_the_witness_key_is_refused():
+def test_plane_witnessed_without_the_witness_key_is_not_checked():
+    """verifier.md, the command line (VF-15): both witness flags left out leave the witness
+    line unchecked, never a refusal."""
     anchors = TrustAnchors(plane_key=S.public(S.PLANE))
     verdict = judge(S.level2("plane-witnessed"), anchors=anchors)
-    assert verdict.outcome == REFUSED and "SIGNATURE_INVALID" in verdict.codes
+    assert verdict.outcome == INCOMPLETE and "SIGNATURE_INVALID" not in verdict.codes
 
 
 def test_without_trust_anchors_nothing_verifies():

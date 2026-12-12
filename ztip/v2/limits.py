@@ -29,7 +29,8 @@ from pathlib import Path
 #: Where the table is.
 TABLE_PATH = Path(__file__).with_name("constants.json")
 #: The units a constant may have.
-UNITS = ("bytes", "seconds", "minutes", "days", "count", "characters", "columns", "exit")
+UNITS = ("bytes", "seconds", "minutes", "days", "count", "characters", "columns", "exit",
+         "years")
 
 
 def _load() -> dict[str, int]:
@@ -51,6 +52,9 @@ def _load() -> dict[str, int]:
 CONSTANTS: dict[str, int] = _load()
 
 MAX_CHECKS = CONSTANTS["MAX_CHECKS"]
+#: The years --now may name (verifier.md, inputs).
+NOW_FIRST_YEAR = CONSTANTS["NOW_FIRST_YEAR"]
+NOW_LAST_YEAR = CONSTANTS["NOW_LAST_YEAR"]
 MAX_PATH_PATTERNS = CONSTANTS["MAX_PATH_PATTERNS"]
 MAX_SIGNERS = CONSTANTS["MAX_SIGNERS"]
 MAX_SIGNER_DIGESTS = CONSTANTS["MAX_SIGNER_DIGESTS"]

@@ -27,17 +27,17 @@ Install it from the public package index pinned by hash, never from the party be
 | `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 2), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
 | `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 2). [VF-7] The raw key's one line is base64 in the one form of RF-2: the unused bits of its last character are zero, as in the PEM block. The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to an Ed25519 SubjectPublicKeyInfo: the bytes `302a300506032b6570032100` (hexadecimal), then the bytes of the raw 32 public key. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 2), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). An id that is given is compared at every level. Vectors `settled-level-1-no-repository-id-*` (whose `limits` line the conformance runner checks), `settled-level-1-wrong-repository-id-*` and `settled-level-2-no-repository-id-*`. |
-| `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. |
+| `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. Every contract text given is judged, not only the one the receipt names: one for another repository is refused (R7), one not in its form is refused (R0). |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
 | `--commit HEX` | no | Level 2: a commit you hold whose tree is the tree being judged. Optional: the acceptance records the certificate's commit ([acceptance rules](acceptance-rules.md#the-commit-at-level-2-and-pull-requests)). |
-| `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. The acceptance key given as the witness key is bad input (exit 2). |
+| `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. The acceptance key given as the witness key is bad input (exit 2), and so is one of the two without the other. Both left out on the `plane-witnessed` route: the witness line is not checked and the verdict is at best `INCOMPLETE` (`PARTIAL` with `--partial`), never a refusal. |
 | `--sigstore-root FILE` | on the `public-good` route | Sigstore's public-good trusted root (`trusted_root.json`), fetched on an online machine and carried in. It is held to the [trusted root profile](#the-sigstore-trusted-root) (VF-5): a file in any other form is bad input (exit 2). Its entries are only compared with the [pinned trusted root](#the-pinned-trusted-root) (VF-9), never trusted on their own: a file naming any other authority or log key, or widening a window, verifies nothing (`ENVELOPE_INVALID`, stage 2). |
 | `--sigstore-test-instance` | for the vectors only | Also pin the test-only stand-in instance the vectors are signed by (VF-9). Never for a real receipt: the stand-in's private keys are published with the vectors. |
 | `--revocations FILE` | no | The plane's signed revocation list ([revocations](revocations-v1.md)). Without it, revocation is not checked and the verdict is at best `PARTIAL`. |
 | `--revocation-max-age DAYS` | no | The oldest revocation list that counts, in whole days at the verifier's clock (0 to 36500; default 7). An older list gives "revocation not checked: list is N days old" and `PARTIAL`. |
-| `--check-output ID=FILE` | no, repeatable | A kept check output to compare with its digest (R25). |
-| `--other-receipt FILE` | no, repeatable | Other receipts for the same tree and repository (R23). Each one counts only when its acceptance line is signed by the plane's acceptance key; one that is not, or that is over the receipt size cap, refuses the verdict (`SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`). |
-| `--now TIME` | no | The verifier's clock, RFC 3339 UTC. Default: this machine's clock. |
+| `--check-output ID=FILE` | no, repeatable | A kept check output to compare with its digest (R25). The same check id twice is bad input. |
+| `--other-receipt FILE` | no, repeatable | Other receipts for the same tree and repository (R23). Each one counts only when its acceptance line is signed by the plane's acceptance key; one that is not, or that is over a receipt's caps (its bytes or its lines), refuses the verdict (`SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`), and one for another tree or another repository conflicts (`CONFLICTING_RECEIPTS`): it is never left out. |
+| `--now TIME` | no | The verifier's clock, RFC 3339 UTC, in the years 1970 to 9999; any other value is bad input. Default: this machine's clock. Every age and difference from it is computed without overflow. |
 | `--partial` | no | Ask for an offline partial verdict. It changes only how an otherwise incomplete verdict is reported: what was not given is listed and a verdict that would be `INCOMPLETE` is `PARTIAL` instead. A receipt with nothing refused and nothing unchecked is still `ACCEPTED` (exit 0); a certificate that could not be verified stays `INCOMPLETE` (AR-9, AR-11; vector `settled-partial-full-pass-*`). |
 | `--json` | no | Print the report as JSON. Every exit prints one JSON object then: the report, or `{"verdict": "BAD_INPUT", ...}` (exit 2) or `{"verdict": "INTERNAL_ERROR", ...}` (exit 5). |
 | `--debug` | no | On an internal error, print the traceback to standard error. |
@@ -68,6 +68,54 @@ outputs or the other receipts, their sizes included: an over-cap receipt or othe
 R3, an over-cap check output by R25, and another receipt without a plane-signed acceptance
 line by R23 (`SIGNATURE_INVALID`). An over-cap key file is bad input; an over-cap receipt is
 refused. The vector `settled-other-receipt-unsigned` shows the line.
+
+## The command line
+
+The command line is part of the protocol surface. A verifier MUST accept each command-line
+input only in the form the table below gives, and MUST answer each input that is missing,
+given twice, not in its form, or for another tree, repository or plane as the table says,
+with the same outcome, the same stage and the same code; no input it is given is ever left
+out or ignored without that showing in the verdict. [VF-15]
+
+These hold for every input:
+
+- A flag's value is the next argument or follows `=` in the same argument
+  (`--tree=<hex>`). An empty value, or a next argument that begins with `-`, is bad input
+  (exit 2): a value that is meant to begin with `-` is written with `=`.
+- A single-valued flag given twice is bad input, even with the same value; only
+  `--contract`, `--check-output` and `--other-receipt` repeat.
+- Every value given is held to its form whatever the route: a key, a trusted root or a
+  revocation list given where the route does not need it is still read and still bad
+  input when it is not in its form.
+- Bad input is decided before stage 1 and names no code. The stages and codes below are
+  those of the [acceptance rules](acceptance-rules.md#the-stage-order).
+
+| Input | Its one accepted form | Missing | Twice | Not in its form | For another tree, repository or plane |
+|---|---|---|---|---|---|
+| `RECEIPT` | a path to a regular file | bad input | bad input (a second receipt) | not a regular file: bad input; over the receipt's caps: `RECEIPT_TOO_LARGE` (R1, stage 1); not a receipt: `ENVELOPE_INVALID` or `STATEMENT_INVALID` (stages 1 to 4) | refused, never accepted: another tree is `SUBJECT_MISMATCH` (R6, stage 7) against `--tree`, and its contract is not one given (`CONTRACT_UNKNOWN`, stage 7) or another repository's (`REPOSITORY_MISMATCH`, R7, stage 6); another repository is `ACCEPTANCE_MISMATCH` (R22, stage 6) |
+| `--plane-id` | `urn:uuid:` and a lower-case UUID | bad input | bad input | bad input | another plane: refused at stage 5 (with the vectors' list, `KEY_REVOKED`, R3) |
+| `--plane-key`, `--plane-key-id` | one key file and its id, in the forms the inputs above give, the id the key's own | bad input | bad input | bad input, and so is a key that is not the one its id names | a key pair of another plane: no line verifies (`SIGNATURE_INVALID`, R2, stage 5) |
+| `--repository` | a `repositoryName` ([identifiers](identifiers.md)) | bad input | bad input | bad input | `REPOSITORY_MISMATCH` (R7, stage 6) |
+| `--repository-uri` | an `httpsUri` ([identifiers](identifiers.md)) | bad input | bad input | bad input | `REPOSITORY_MISMATCH` (R7, stage 6) and `ACCEPTANCE_MISMATCH` (R22, stage 6) |
+| `--repository-id` | decimal digits, as the platform's numeric id | below level 2: the contract's id is not compared (`limits`); at level 2: `REPOSITORY_MISMATCH` (R7, stage 6) | bad input | bad input | `REPOSITORY_MISMATCH` (R7, stage 6) |
+| `--contract` | a path to a regular file; repeats | `POLICY_NOT_PUBLISHED` (R10, stage 7) | the same text twice is one text | over its cap or not a contract: `CONTRACT_INVALID` (R0, stage 4) | another repository's, beside the right one or alone: `REPOSITORY_MISMATCH` (R7, stage 6); a level-1 contract where a level-2 one is named: `REPOSITORY_MISMATCH` (R7, stage 6) |
+| `--tree` | lower-case hex, as long as the object format's ids | R6 not checked: at best `INCOMPLETE` | bad input | bad input | `SUBJECT_MISMATCH` (R6, stage 7) |
+| `--commit` | lower-case hex, as long as the object format's ids | level 2: the acceptance's record is used | bad input | bad input | level 2: `SUBJECT_MISMATCH` (stage 7); below level 2 no commit is named, and it is not read |
+| `--witness-key`, `--witness-key-id` | as for the plane's key | both, on `plane-witnessed`: the witness line not checked, at best `INCOMPLETE`; one without the other: bad input | bad input | bad input, as for the plane's key | another key pair: `SIGNATURE_INVALID` (R2, stage 5) |
+| `--sigstore-root` | a trusted root in its profile (VF-5) | on `public-good`: the certificate not verified, at best `INCOMPLETE` | bad input | bad input | not the pinned root: refused at stage 2 (VF-9) |
+| `--sigstore-test-instance` | the switch alone | the stand-in instance is not pinned: its certificates are refused at stage 2 (VF-9) | bad input | with a value: bad input | not applicable |
+| `--revocations` | a path to a regular file | revocation not checked: at best `PARTIAL` | bad input | not a list in its form, or over its cap: `KEY_REVOKED` (R3, stage 5) | another plane's list, or another file: `KEY_REVOKED` (R3, stage 5) |
+| `--revocation-max-age` | whole days, in the range the inputs above give | the default the inputs above give | bad input | bad input | not applicable |
+| `--check-output` | `ID=FILE`, the id a check id and the file a regular file; repeats, once per id | that output is not compared (R25) | the same id twice: bad input | bad input; over its cap or not the digest: `EVIDENCE_DIGEST_MISMATCH` (R25, stage 7) | another check's output: `EVIDENCE_DIGEST_MISMATCH` (R25, stage 7) |
+| `--other-receipt` | a path to a regular file; repeats | no history beyond this receipt | each copy counts once; it never hides another | over a receipt's caps (bytes or lines): `RECEIPT_TOO_LARGE`; without an acceptance line signed by the plane's acceptance key: `SIGNATURE_INVALID` (both R23, stage 7) | another tree or another repository: `CONFLICTING_RECEIPTS` (R23, stage 7), never left out |
+| `--now` | RFC 3339 UTC, in the years the inputs above give | this machine's clock | bad input | bad input | not applicable |
+| `--partial`, `--json`, `--debug` | the switch alone | not asked | bad input | with a value: bad input | not applicable |
+
+The two checkers prove the table together: `scripts/v2-differential.py --command-line` gives
+every input of the table missing, twice, in each malformed form, empty, followed by a value
+that begins with `-`, and for another tree or repository, to both, and counts every
+difference in verdict, codes or exit code; the vectors `settled-cli-*` hold the outcomes
+that need a signed file.
 
 ## Output
 
@@ -110,8 +158,9 @@ On a narrower terminal rows do wrap; the verdict is still the exit code or the J
 values or `unknown`, with `levelClaimed` then), `route`, `certificate` (`verified`,
 `claims-read-not-verified`, or null off the certificate routes), `plane`, `timeVerified`,
 `tree`, `enforcement`, `window`, `revocationList` (`issuedOn`, `ageSeconds`, `ageDays`,
-`maxAgeDays`, or null), `codes`, `signers`, `rules` (each `result` is `ok`, `refused`,
-`not_checked` or `claims-read-not-verified`), `notChecked`, `limits`. JSON escapes every
+`maxAgeDays`, or null), `codes`, `signers`, `rules` (each an object of `id`, the rule; `result`, one of `ok`, `refused`,
+`not_checked` or `claims-read-not-verified`; `codes`; and `detail`), `notChecked` (each an
+object of `rule` and `detail`), `limits`. JSON escapes every
 string, and the output is ASCII.
 
 `codes` is sorted, and so is each rule's list. A `FAILED` acceptance's own reason codes are
@@ -129,7 +178,7 @@ exit code 0 means `ACCEPTED` and nothing else, ever.
 | 2 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 2 |
 | 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |
 | 4 | `PARTIAL` | only the revocation list was left out or too old, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |
-| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. An implementation MAY treat a standard output that is the null device opened for reading and writing as a closed stream, and so give the internal-error exit there: some runtimes put exactly that on a closed descriptor, and the choice errs towards an internal error, never towards success |
+| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. An implementation MAY treat a standard output that is the null device opened for reading and writing as a closed stream, and so give the internal-error exit there: some runtimes put exactly that on a closed descriptor, and the choice errs towards an internal error, never towards success. A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
 
 No behaviour of the command depends on a docstring or an `assert`: it gives the same
 verdicts, codes and exit codes under `python -OO`, and the test suite runs the command's
@@ -438,7 +487,9 @@ the library cannot confirm is `SIGNATURE_INVALID` (R2) at stage 5. Each row name
 vector in which the value is in its form and read (an accepted receipt, or on the `github`
 route one that is `INCOMPLETE` with no code) and at least one in which it is refused;
 `tests/test_v2_value_table.py` fails when a row lacks either, or a vector it names is not in
-the suite with that outcome.
+the suite with that outcome. The table's rows, in order, with the vectors each names, are
+`valueTable` in `ztip/v2/constants.json`: `scripts/build-conformance-index.py --check` fails
+when a row is added, removed or reworded, or a vector moves to another row, here alone.
 
 | Value | Where | Its one form, and the rule | Accepted | Refused |
 |---|---|---|---|---|
@@ -449,6 +500,7 @@ the suite with that outcome.
 | issuer's names | the leaf | at least one and at most `LEAF_ISSUER_MAX_NAMES` names, each of one attribute (VF-10) | `pass-public-good` | `settled-certificate-der-issuer-nine-names` |
 | issuer attribute's identifier | the leaf | an object identifier in its shortest form (VF-10) | `pass-public-good` | `settled-certificate-der-issuer-attribute-oid-not-minimal` |
 | issuer attribute's value | the leaf | a `PrintableString` or `UTF8String` of at least one and at most `LEAF_NAME_MAX_CHARACTERS` printable ASCII characters (VF-10) | `pass-public-good` | `settled-certificate-der-issuer-ia5-string`, `settled-certificate-der-issuer-65-characters`, `settled-certificate-der-issuer-value-empty` |
+| issuer name | the leaf | byte for byte the subject of the issuing certificate of a pinned authority valid at its `notBefore` and the log entry's `integratedTime`, judged before the library is asked (VF-6, `SIGNATURE_INVALID`) | `pass-public-good` | `settled-certificate-issuer-name-upper-case`, `settled-certificate-issuer-name-trailing-space`, `settled-certificate-issuer-name-printable-string`, `settled-certificate-issuer-name-reordered`, `settled-certificate-issuer-name-added-attribute`, `settled-certificate-issuer-name-organisation-missing` |
 | `notBefore`, `notAfter` | the leaf | each a `UTCTime` of `YYMMDDHHMMSSZ` naming a real instant, the century as the profile's table says (VF-10) | `pass-public-good` | `settled-certificate-der-validity-generalized`, `settled-certificate-der-validity-no-seconds`, `settled-certificate-der-validity-century` |
 | the validity's order | the leaf | `notBefore` no later than `notAfter`; equal is in the profile (VF-10) | `settled-certificate-der-validity-equal-read` | `settled-certificate-der-validity-reversed` |
 | subject | the leaf | the empty name (VF-10) | `pass-public-good` | `settled-certificate-der-subject-named` |
@@ -464,19 +516,19 @@ the suite with that outcome.
 | the leaf's signature value | the leaf | a `BIT STRING` of no unused bits holding two positive integers, each in its shortest form and at most `ECDSA_INTEGER_MAX_BYTES` bytes (VF-10) | `pass-public-good` | `settled-certificate-der-signature-unused-bits`, `settled-certificate-der-signature-integer-padded`, `settled-certificate-der-signature-integer-long`, `settled-certificate-der-signature-integer-zero` |
 | the leaf's signature | the leaf | made by a pinned authority valid at the leaf's `notBefore` and the entry's `integratedTime` (VF-6, VF-9): the library confirms it | `pass-public-good` | `settled-trust-root-window-authority-start-not-before-plus-1`, `settled-trust-root-retired-authority` |
 | the older issuer | extension `1.3.6.1.4.1.57264.1.1` | raw printable ASCII, only beside `.1.8` and equal to it (VF-10) | `settled-certificate-der-fulcio-1-read` | `settled-certificate-fulcio-1-other-issuer`, `settled-certificate-fulcio-1-utf8string`, `settled-certificate-fulcio-1-alone`, `settled-certificate-fulcio-1-other-issuer-github` |
-| the older claims | extensions `.1.2` to `.1.6` | raw printable ASCII; not read (VF-10) | `settled-certificate-fulcio-2-to-6-read` | `settled-certificate-fulcio-2-utf8string`, `settled-certificate-fulcio-6-empty`, `settled-certificate-fulcio-4-control` |
-| `issuer` | extension `.1.8` | the form of VF-10's table; the value GitHub Actions' token issuer (R26, `SIGNER_NOT_ALLOWED`) | `pass-public-good` | `settled-certificate-fulcio-8-raw-bytes`, `settled-certificate-fulcio-8-ia5-string`, `settled-certificate-fulcio-8-other-issuer` |
-| `buildSignerUri` | extension `.1.9` | the form of VF-10's table; the value by R26 | `pass-public-good` | `settled-certificate-fulcio-9-raw-bytes`, `settled-certificate-fulcio-9-trailing-byte`, `settled-certificate-fulcio-9-raw-bytes-github` |
-| `buildSignerDigest` | extension `.1.10` | the form of VF-10's table; the value by R26 | `pass-public-good` | `settled-certificate-fulcio-10-raw-bytes`, `settled-certificate-fulcio-10-long-length`, `refuse-signer-not-allowed` |
-| `runnerEnvironment` | extension `.1.11` | the form of VF-10's table; the value by R27 | `pass-public-good` | `settled-certificate-fulcio-11-raw-bytes`, `settled-certificate-fulcio-11-empty` |
-| `sourceRepositoryUri` | extension `.1.12` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-12-raw-bytes`, `settled-certificate-fulcio-12-non-ascii` |
-| `sourceRepositoryDigest` | extension `.1.13` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-13-raw-bytes`, `settled-certificate-fulcio-13-invalid-utf8` |
-| `sourceRepositoryRef` | extension `.1.14` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-14-raw-bytes`, `settled-certificate-fulcio-14-overlong-utf8` |
-| `sourceRepositoryIdentifier` | extension `.1.15` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-15-raw-bytes`, `settled-certificate-fulcio-15-surrogate-utf8` |
-| `sourceRepositoryOwnerIdentifier` | extension `.1.17` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-17-raw-bytes`, `settled-certificate-fulcio-17-constructed` |
-| `buildTrigger` | extension `.1.20` | the form of VF-10's table; the value by R28 | `pass-public-good` | `settled-certificate-fulcio-20-raw-bytes`, `settled-certificate-fulcio-20-bmp-string`, `refuse-trigger-not-allowed` |
-| `runInvocationUri` | extension `.1.21` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-21-raw-bytes`, `settled-certificate-fulcio-21-ia5-string`, `refuse-run-mismatch` |
-| the claims not read | extensions `.1.16`, `.1.18`, `.1.19`, `.1.22` | the form of VF-10's table; not read | `settled-certificate-fulcio-16-read`, `settled-certificate-fulcio-18-read`, `settled-certificate-fulcio-19-read`, `settled-certificate-der-fulcio-22-read` | `settled-certificate-fulcio-19-not-utf8string`, `settled-certificate-fulcio-22-not-utf8string`, `settled-certificate-fulcio-16-raw-bytes`, `settled-certificate-fulcio-18-raw-bytes` |
+| the older claims | extensions `.1.2` to `.1.6` | raw printable ASCII; not read (VF-10) | `settled-certificate-fulcio-2-to-6-read`, `settled-certificate-fulcio-2-space-read` | `settled-certificate-fulcio-2-utf8string`, `settled-certificate-fulcio-6-empty`, `settled-certificate-fulcio-4-control`, `settled-certificate-fulcio-2-del` |
+| `issuer` | extension `.1.8` | the form of VF-10's table; the value GitHub Actions' token issuer (R26, `SIGNER_NOT_ALLOWED`) | `pass-public-good` | `settled-certificate-fulcio-8-raw-bytes`, `settled-certificate-fulcio-8-ia5-string`, `settled-certificate-fulcio-8-other-issuer`, `settled-certificate-fulcio-8-upper-case-scheme`, `settled-certificate-fulcio-8-upper-case-host`, `settled-certificate-fulcio-8-del` |
+| `buildSignerUri` | extension `.1.9` | the form of VF-10's table; the value by R26 | `pass-public-good` | `settled-certificate-fulcio-9-raw-bytes`, `settled-certificate-fulcio-9-trailing-byte`, `settled-certificate-fulcio-9-raw-bytes-github`, `settled-certificate-fulcio-9-del` |
+| `buildSignerDigest` | extension `.1.10` | the form of VF-10's table; the value by R26 | `pass-public-good` | `settled-certificate-fulcio-10-raw-bytes`, `settled-certificate-fulcio-10-long-length`, `refuse-signer-not-allowed`, `settled-certificate-fulcio-10-upper-case`, `settled-certificate-fulcio-10-del` |
+| `runnerEnvironment` | extension `.1.11` | the form of VF-10's table; the value by R27 | `pass-public-good` | `settled-certificate-fulcio-11-raw-bytes`, `settled-certificate-fulcio-11-empty`, `settled-certificate-fulcio-11-del` |
+| `sourceRepositoryUri` | extension `.1.12` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-12-raw-bytes`, `settled-certificate-fulcio-12-non-ascii`, `settled-certificate-fulcio-12-upper-case-owner`, `settled-certificate-fulcio-12-del` |
+| `sourceRepositoryDigest` | extension `.1.13` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-13-raw-bytes`, `settled-certificate-fulcio-13-invalid-utf8`, `settled-certificate-fulcio-13-del` |
+| `sourceRepositoryRef` | extension `.1.14` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-14-raw-bytes`, `settled-certificate-fulcio-14-overlong-utf8`, `settled-certificate-fulcio-14-del` |
+| `sourceRepositoryIdentifier` | extension `.1.15` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-15-raw-bytes`, `settled-certificate-fulcio-15-surrogate-utf8`, `settled-certificate-fulcio-15-del` |
+| `sourceRepositoryOwnerIdentifier` | extension `.1.17` | the form of VF-10's table; the value by R7 | `pass-public-good` | `settled-certificate-fulcio-17-raw-bytes`, `settled-certificate-fulcio-17-constructed`, `settled-certificate-fulcio-17-del` |
+| `buildTrigger` | extension `.1.20` | the form of VF-10's table; the value by R28 | `pass-public-good` | `settled-certificate-fulcio-20-raw-bytes`, `settled-certificate-fulcio-20-bmp-string`, `refuse-trigger-not-allowed`, `settled-certificate-fulcio-20-upper-case`, `settled-certificate-fulcio-20-del` |
+| `runInvocationUri` | extension `.1.21` | the form of VF-10's table; the value by R29 | `pass-public-good` | `settled-certificate-fulcio-21-raw-bytes`, `settled-certificate-fulcio-21-ia5-string`, `refuse-run-mismatch`, `settled-certificate-fulcio-21-upper-case-owner`, `settled-certificate-fulcio-21-del` |
+| the claims not read | extensions `.1.16`, `.1.18`, `.1.19`, `.1.22` | the form of VF-10's table; not read | `settled-certificate-fulcio-16-read`, `settled-certificate-fulcio-18-read`, `settled-certificate-fulcio-19-read`, `settled-certificate-der-fulcio-22-read`, `settled-certificate-fulcio-16-space-read`, `settled-certificate-fulcio-16-tilde-read` | `settled-certificate-fulcio-19-not-utf8string`, `settled-certificate-fulcio-22-not-utf8string`, `settled-certificate-fulcio-16-raw-bytes`, `settled-certificate-fulcio-18-raw-bytes`, `settled-certificate-fulcio-16-del` |
 | the timestamp list | extension `1.3.6.1.4.1.11129.2.4.2` | in the log form only; its length its own, holding exactly one timestamp (VF-11) | `pass-public-good` | `settled-certificate-sct-twice`, `settled-certificate-sct-none`, `settled-certificate-sct-absent`, `settled-certificate-sct-trailing-byte`, `settled-certificate-sct-list-length-long`, `settled-certificate-sct-github-present` |
 | the timestamp's version | the timestamp | `v1` (VF-11) | `pass-public-good` | `settled-certificate-sct-version-1` |
 | the timestamp's log | the timestamp | a pinned certificate transparency log (VF-11) | `pass-public-good` | `settled-certificate-sct-unknown-log`, `settled-certificate-sct-unknown-log-beside-first` |
@@ -489,7 +541,7 @@ the suite with that outcome.
 | the information's version and policy | the token | the version the table names; the policy an object identifier in its shortest form (VF-12) | `settled-certificate-timestamp-accuracy-read` | `settled-certificate-timestamp-version-2`, `settled-certificate-timestamp-policy-not-minimal` |
 | the message imprint | the token | the digest of the envelope's signature (VF-12) | `settled-certificate-timestamp-sha384-read` | `settled-certificate-timestamp-imprint-other`, `settled-certificate-timestamp-imprint-short` |
 | the token's serial number | the token | as the leaf's serial number (VF-12) | `settled-certificate-timestamp-nonce-read` | `settled-certificate-timestamp-serial-negative` |
-| `genTime` | the token | the profile's form, a real instant in the years the profile names, within the leaf's validity (VF-12, VF-13) | `settled-certificate-timestamp-fraction-read`, `settled-certificate-time-gen-time-at-not-before-read` | `settled-certificate-timestamp-fraction-trailing-zero-inside`, `settled-certificate-timestamp-no-seconds`, `settled-certificate-timestamp-gen-time-1969`, `settled-certificate-time-gen-time-after-not-after` |
+| `genTime` | the token | the profile's form, a real instant in the years the profile names, within the leaf's validity (VF-12, VF-13) | `settled-certificate-timestamp-fraction-read`, `settled-certificate-time-gen-time-at-not-before-read` | `settled-certificate-timestamp-fraction-trailing-zero-inside`, `settled-certificate-timestamp-no-seconds`, `settled-certificate-timestamp-gen-time-1969`, `settled-certificate-time-gen-time-after-not-after`, `settled-certificate-timestamp-fraction-ten-digits` |
 | the optional elements | the token | in their order, each at most once; ordering only `TRUE`; a nonce an integer in its shortest form; no extensions (VF-12) | `settled-certificate-timestamp-ordering-true-read`, `settled-certificate-timestamp-nonce-read` | `settled-certificate-timestamp-ordering-false-written`, `settled-certificate-timestamp-extensions`, `settled-certificate-timestamp-nonce-not-minimal`, `settled-certificate-timestamp-two-nonces` |
 | the log entry's numbers | `tlogEntries` | `logIndex`, `integratedTime` and the proof's numbers as RF-14 says | `pass-public-good` | `settled-bundle-number-leading-zero`, `settled-bundle-number-sign`, `settled-bundle-number-json-number` |
 | the log entry's base64 values | `tlogEntries` | RF-2's one form | `pass-public-good` | `settled-bundle-base64-log-id-url-safe`, `settled-bundle-base64-promise-space`, `settled-bundle-base64-root-hash-unpadded`, `settled-bundle-base64-body-line-break` |

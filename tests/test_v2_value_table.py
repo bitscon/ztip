@@ -12,9 +12,13 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import conformance_index as CI  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = REPO_ROOT / "docs" / "v2" / "verifier.md"
@@ -55,7 +59,8 @@ def accepted_problem(vector: dict) -> str | None:
     expect = vector["expect"]
     if expect["verdict"] == "ACCEPTED" and not expect["codes"] and vector["normative"]:
         return None
-    if expect["verdict"] == "INCOMPLETE" and not expect["codes"] and vector["route"] == "github":
+    if (expect["verdict"] == "INCOMPLETE" and not expect["codes"] and vector["route"] == "github"
+            and vector["normative"]):
         return None
     return f"{vector['id']} expects {expect['verdict']} {expect['codes']}"
 
@@ -116,3 +121,33 @@ def test_a_vector_of_the_wrong_direction_or_missing_fails():
     assert len(problems([row], vectors)) == 4
     row = {"value": "x", "accepted": ["no-such-vector"], "refused": ["pass-public-good"]}
     assert any("not in the suite" in p for p in problems([row], vectors))
+
+
+@pytest.mark.requirement("VF-14")
+def test_the_table_is_the_constants_rows():
+    assert CI.value_table_problems() == []
+    assert len(json.loads(CI.CONSTANTS.read_text("utf-8"))["valueTable"]) == len(table_rows())
+
+
+def _problems_after(tmp_path, edit):
+    docs = tmp_path / "docs"
+    docs.mkdir(exist_ok=True)
+    (docs / "verifier.md").write_text(edit(VERIFIER.read_text("utf-8")), "utf-8")
+    return CI.value_table_problems(docs)
+
+
+def test_a_row_deleted_or_citing_another_rows_vector_fails(tmp_path):
+    serial = next(line for line in VERIFIER.read_text("utf-8").splitlines()
+                  if line.startswith("| the token's serial number |"))
+    assert _problems_after(tmp_path, lambda t: t.replace(serial + "\n", ""))
+    assert _problems_after(tmp_path, lambda t: t.replace(
+        "`settled-certificate-der-serial-22-bytes`", "`settled-certificate-der-version-1`"))
+    assert _problems_after(tmp_path, lambda t: t.replace(
+        "`settled-certificate-sct-version-1`", "`settled-certificate-sct-extensions`"))
+
+
+def test_a_github_vector_counts_as_read_only_when_normative():
+    vector = {"id": "x", "route": "github", "normative": False,
+              "expect": {"verdict": "INCOMPLETE", "codes": []}}
+    assert accepted_problem(vector)
+    assert accepted_problem(dict(vector, normative=True)) is None

@@ -51,6 +51,7 @@ from typing import Any, Mapping
 from cryptography import x509
 
 from . import jsonio, leaf
+from .limits import IDENTIFIERS as ID
 from .guard import lookup, member
 from .model import CertificateIdentity
 from .receipt import decode_base64, pem_certificate
@@ -64,19 +65,19 @@ NEEDS_TRUST_ROOT = "sigstore-trust-root"
 
 _FULCIO = "1.3.6.1.4.1.57264.1."
 #: Fulcio extension number to the claim name ZTIP uses (``model.CLAIM_FIELDS``).
-_EXTENSIONS = {
-    "8": "issuer",
-    "9": "buildSignerUri",
-    "10": "buildSignerDigest",
-    "11": "runnerEnvironment",
-    "12": "sourceRepositoryUri",
-    "13": "sourceRepositoryDigest",
-    "14": "sourceRepositoryRef",
-    "15": "sourceRepositoryIdentifier",
-    "17": "sourceRepositoryOwnerIdentifier",
-    "20": "buildTrigger",
-    "21": "runInvocationUri",
-}
+#: The numbers are constants.json's ``identifiers`` (VF-10's claims table).
+_EXTENSIONS = {ID[name]: field for name, field in (
+    ("CLAIM_ISSUER", "issuer"),
+    ("CLAIM_BUILD_SIGNER_URI", "buildSignerUri"),
+    ("CLAIM_BUILD_SIGNER_DIGEST", "buildSignerDigest"),
+    ("CLAIM_RUNNER_ENVIRONMENT", "runnerEnvironment"),
+    ("CLAIM_SOURCE_REPOSITORY_URI", "sourceRepositoryUri"),
+    ("CLAIM_SOURCE_REPOSITORY_DIGEST", "sourceRepositoryDigest"),
+    ("CLAIM_SOURCE_REPOSITORY_REF", "sourceRepositoryRef"),
+    ("CLAIM_SOURCE_REPOSITORY_IDENTIFIER", "sourceRepositoryIdentifier"),
+    ("CLAIM_SOURCE_REPOSITORY_OWNER_IDENTIFIER", "sourceRepositoryOwnerIdentifier"),
+    ("CLAIM_BUILD_TRIGGER", "buildTrigger"),
+    ("CLAIM_RUN_INVOCATION_URI", "runInvocationUri"))}
 
 
 @dataclass(frozen=True)
@@ -362,6 +363,21 @@ def windowed_root(bundle: Any, trusted_root: bytes) -> tuple[bytes | None, str]:
             return None, (f"no {kind} entry of the trusted root is valid at the "
                           "certificate's notBefore and the log entry's integratedTime: a "
                           "retired authority or key is never trusted (VF-6)")
+    # The leaf's issuer name is, byte for byte, the subject of the certificate that issues
+    # leaves (the first of the chain) of an authority left: judged here, before the library,
+    # which might compare names by RFC 5280's rules instead (VF-6).
+    try:
+        issuer = leaf.name_of(certificate_der(bundle), "issuer")
+        root["certificateAuthorities"] = [
+            item for item in root["certificateAuthorities"]
+            if leaf.name_of(decode_base64(item["certChain"]["certificates"][0]["rawBytes"]) or b"",
+                            "subject") == issuer]
+    except (leaf.DerError, KeyError, IndexError, TypeError, ValueError) as exc:
+        return None, f"the leaf's issuer or an authority's subject does not read ({_short(exc)})"
+    if not root["certificateAuthorities"]:
+        return None, ("the leaf's issuer name is not, byte for byte, the subject of the "
+                      "issuing certificate of an authority valid at its notBefore and the log "
+                      "entry's integratedTime (VF-6)")
     return json.dumps(root).encode(), ""
 
 

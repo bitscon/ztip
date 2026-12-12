@@ -10,6 +10,7 @@ here is bounded by the runner's own timeouts; the stand-ins are short scripts.""
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -156,42 +157,139 @@ def test_a_unit_the_implementation_asks_for_does_not_outlive_its_vector(held, tm
     assert unit not in listed.stdout
 
 
-def test_the_filter_refuses_the_listed_calls_and_kills_another_numbering():
-    """The seccomp program as written: the architecture checked first, then (x86_64) the
-    x32 numbering, then each refused call."""
+def _evaluate(program, arch_value, number, args=()):
+    """What a classic BPF seccomp program returns for one call: a small interpreter of the
+    four instructions contain.py writes (load word, jump if equal, at least, any bit)."""
+    args = (list(args) + [0] * 6)[:6]
+    words = {0: number, 4: arch_value}
+    for i, a in enumerate(args):
+        words[16 + 8 * i] = a & 0xFFFFFFFF
+        words[20 + 8 * i] = (a >> 32) & 0xFFFFFFFF
+    acc, at = 0, 0
+    while True:
+        code, jt, jf, k = program[at]
+        if code == 0x20:
+            acc, at = words[k], at + 1
+        elif code in (0x15, 0x35, 0x45):
+            taken = {0x15: acc == k, 0x35: acc >= k, 0x45: bool(acc & k)}[code]
+            at += 1 + (jt if taken else jf)
+        else:
+            assert code == 0x06
+            return k
+
+
+ALLOW, EPERM, ENOSYS, KILL = 0x7FFF0000, 0x00050001, 0x00050026, 0x80000000
+
+
+@pytest.mark.parametrize("arch", ["x86_64", "aarch64"])
+def test_the_filter_allows_its_list_and_refuses_everything_else(arch):
+    """The seccomp program as written, run on every number from 0 to 1023: the calls of
+    the allow-list pass, every probe of the runner's own list is refused with EPERM, any
+    other number is refused, the calls allowed in part pass only with their safe
+    arguments, and another architecture or numbering ends the process."""
     from ztip.v2 import contain
-    for arch, (audit, _, refused, second) in contain.ARCHITECTURES.items():
-        program = contain.filter_program(arch)
-        assert program[0] == (0x20, 0, 0, 4) and program[1][3] == audit
-        assert program[-2][3] == 0x80000000 and program[-1][3] == 0x00050001
-        assert program[-3][3] == 0x7FFF0000
-        listed = [k for code, jt, jf, k in program if code == 0x15][1:]
-        assert listed == list(refused)
-        assert (second is None) == (not any(code == 0x35 for code, *_ in program))
+    audit, _, second, (ioctl, prlimit, clone, clone3) = contain.ARCHITECTURES[arch]
+    program = contain.filter_program(arch)
+    allowed = set(contain.ALLOWED[arch].values())
+    for number in range(1024):
+        if number in (ioctl, prlimit, clone, clone3):
+            continue
+        want = ALLOW if number in allowed else EPERM
+        assert _evaluate(program, audit, number, [-1 & (2**64 - 1)]) == want, number
+    probes = conformance.PROBES[arch]
+    assert not set(probes.values()) & allowed
+    assert set(probes) >= {
+        "msgsnd", "msgrcv", "msgctl", "shmat", "shmctl", "semop", "semtimedop", "semctl",
+        "mq_unlink", "mq_timedsend", "setpriority", "sched_setaffinity",
+        "sched_setscheduler", "sched_setparam", "sched_setattr", "ioprio_set",
+        "migrate_pages", "move_pages", "file_setattr", "fchmodat2", "setxattrat", "mq_open"}
+    for request in contain.IOCTL_REQUESTS:
+        assert _evaluate(program, audit, ioctl, [0, request]) == ALLOW
+    for request in (0x40086602, 0x401C5820, 0x80086601):
+        assert _evaluate(program, audit, ioctl, [0, request]) == EPERM
+    assert _evaluate(program, audit, prlimit, [0]) == ALLOW
+    for pid in (1, 2**32, 2**32 - 1):
+        assert _evaluate(program, audit, prlimit, [pid]) == EPERM
+    assert _evaluate(program, audit, clone, [0x01200011]) == ALLOW
+    for flag in (0x10000000, 0x20000, 0x40000000, 0x08000000):
+        assert _evaluate(program, audit, clone, [0x01200011 | flag]) == EPERM
+    assert _evaluate(program, audit, clone3, [0, 88]) == ENOSYS
+    assert _evaluate(program, audit + 1, 0) == KILL
+    if second is not None:
+        assert _evaluate(program, audit, second + 1) == KILL
 
 
-# -- metadata and objects (conformance.md: the runner leaves nothing behind) ----------------
+@pytest.mark.parametrize("arch,header", [
+    ("x86_64", "/usr/include/x86_64-linux-gnu/asm/unistd_64.h"),
+    ("aarch64", "/usr/include/asm-generic/unistd.h")])
+def test_the_call_numbers_are_the_kernel_tables(arch, header):
+    """Both tables of numbers, the filter's and the runner's probes, against the kernel's
+    own unistd table where the machine has it (calls newer than the table aside)."""
+    import re
+    from ztip.v2 import contain
+    path = Path(header)
+    if not path.exists():
+        pytest.skip(f"no kernel table at {header}")
+    table = {}
+    for m in re.finditer(r"#define __NR(?:3264)?_([a-z0-9_]+)\s+(\d+)", path.read_text()):
+        table.setdefault(m.group(1), int(m.group(2)))
+    if "fstatat" in table:
+        table["newfstatat"] = table["fstatat"]
+    for name, number in (*contain.ALLOWED[arch].items(), *conformance.PROBES[arch].items(),
+                         *conformance.PARTIAL_CALLS[arch].items()):
+        if name in table:
+            assert table[name] == number, name
+        else:
+            assert number >= 453, name
 
-#: Per architecture, the numbers of add_key and keyctl, which libc does not wrap.
-_KEY_CALLS = {"x86_64": (248, 250), "aarch64": (217, 219)}
 
-
-def test_the_self_check_probes_every_call_the_filter_refuses(fresh, tmp_path, capsys):
-    """The runner's own check is handed each refused call's number to try."""
+def _weakened(tmp_path, name):
+    """A copy of contain.py whose allow-list also holds the call ``name``."""
+    from ztip.v2 import contain
+    source = Path(contain.__file__).read_text()
     import platform
-    from ztip.v2 import contain
-    if platform.machine() not in contain.ARCHITECTURES:
+    number = conformance.PROBES[platform.machine()][name]
+    anchor = f'    "{platform.machine()}": {{\n'
+    assert source.count(anchor) == 1
+    path = tmp_path / f"contain-{name}.py"
+    path.write_text(source.replace(anchor, anchor + f'        "{name}": {number},\n'))
+    return path
+
+
+@pytest.mark.parametrize("name", ["msgsnd", "fchmodat2", "setxattrat", "mq_open",
+                                  "setpriority", "file_setattr"])
+def test_a_filter_that_allows_a_refused_call_fails_the_self_check(held, tmp_path, name):
+    """The self-check's list is its own: a filter whose allow-list gains a call is seen,
+    and no vector starts."""
+    held.setattr(conformance, "_CONTAINMENT", {})
+    held.setattr(conformance, "CONTAIN", _weakened(tmp_path, name))
+    assert conformance.containment().endswith(f"the call {name} is not refused")
+
+
+def test_the_self_check_is_handed_its_own_list(fresh, tmp_path):
+    """What the runner's check is handed is conformance.PROBES and the partial probes,
+    never the filter's table."""
+    import platform
+    if platform.machine() not in conformance.PROBES:
         pytest.skip("no filter is written for this architecture")
     said = tmp_path / "argv.json"
     fresh.setattr(conformance, "CONTAIN", _helper(
         tmp_path, "import json, sys\n"
                   f"open({str(said)!r}, 'w').write(json.dumps(sys.argv))\nsys.exit(125)\n"))
     assert conformance.containment().startswith("not run: the runner cannot contain")
-    argv = json.loads(said.read_text())
-    refused = contain.ARCHITECTURES[platform.machine()][2]
-    assert argv[-len(refused):] == [str(n) for n in refused]
+    tried = json.loads(json.loads(said.read_text())[-1])
+    assert tried == conformance.probes(platform.machine())
+    names = [t[0] for t in tried]
+    assert set(conformance.PROBES[platform.machine()]) <= set(names)
+    assert "ioctl FS_IOC_SETFLAGS" in names and "clone3" in names
     for call in ("os.chmod(probe", "os.utime(probe", "os.chown(probe", "os.setxattr(probe"):
         assert call in conformance._CHECK
+
+
+# -- metadata and objects (conformance.md: the runner leaves nothing behind) ----------------
+
+#: Per architecture, the numbers of add_key and keyctl, which libc does not wrap.
+_KEY_CALLS = {"x86_64": (248, 250), "aarch64": (217, 219)}
 
 
 def test_a_contained_run_changes_no_metadata_and_makes_no_object(held, tmp_path, capsys):
@@ -234,7 +332,7 @@ def test_a_contained_run_changes_no_metadata_and_makes_no_object(held, tmp_path,
     code, out = _run(capsys, folder, template)
     assert code == 0 and out["results"][0]["problem"] == ""
     assert conformance._metadata(str(receipt)) == before
-    assert conformance._objects() <= objects
+    assert set(conformance._objects()) <= set(objects)
 
 
 @pytest.fixture
@@ -273,8 +371,8 @@ def test_an_object_a_run_left_fails_the_vector(uncontained, tmp_path, capsys):
     vector fails naming it, and the runner removes nothing."""
     marker = tmp_path / "made"
     real = conformance._objects
-    uncontained.setattr(conformance, "_objects", lambda: real() | (
-        {"msg 4242"} if marker.exists() else set()))
+    uncontained.setattr(conformance, "_objects", lambda: dict(real(), **(
+        {"msg 4242": "state"} if marker.exists() else {})))
     folder, template = _folder(tmp_path, f"open({str(marker)!r}, 'w').close()\n" + ANSWER)
     code, out = _run(capsys, folder, template)
     assert code != 0
@@ -305,5 +403,139 @@ def test_the_objects_the_user_holds_are_read_from_the_kernel_tables(tmp_path):
     mqueue = tmp_path / "mqueue"
     mqueue.mkdir()
     (mqueue / "ztip-left").write_text("")
-    assert conformance._objects(str(proc), str(mqueue)) == {
-        "shm 7", "msg 12", "key 0a1b2c3e", "mqueue ztip-left"}
+    found = conformance._objects(str(proc), str(mqueue))
+    assert set(found) == {"shm 7", "msg 12", "key 0a1b2c3e", "mqueue ztip-left"}
+    assert found["msg 12"].split()[:5] == ["0", "12", "600", "0", "0"]
+    assert found["key 0a1b2c3e"] == "user ztip-left: 1"
+
+
+@pytest.mark.parametrize("change,said", [
+    ({"msg 12": "0 12 600 0 1"}, "changed 1 object(s) it did not make: msg 12"),
+    ({}, "removed 1 object(s) it did not make: msg 12")])
+def test_an_object_a_run_changed_or_removed_fails_the_vector(uncontained, tmp_path, capsys,
+                                                              change, said):
+    """The listing of the user's objects is compared both ways: one whose state changed
+    (a message sent to a queue made outside the run) or that disappeared fails the
+    vector, and the runner restores and removes nothing."""
+    marker = tmp_path / "ran"
+    uncontained.setattr(conformance, "_objects", lambda: (
+        change if marker.exists() else {"msg 12": "0 12 600 0 0"}))
+    folder, template = _folder(tmp_path, f"open({str(marker)!r}, 'w').close()\n" + ANSWER)
+    code, out = _run(capsys, folder, template)
+    assert code != 0
+    assert out["results"][0]["problem"] == said
+
+
+@pytest.mark.parametrize("edit,said", [
+    ("os.remove(os.path.join(folder, 'other.json'))",
+     "removed 1 entry in the suite's folder: other.json"),
+    ("open(os.path.join(folder, 'new.json'), 'w').close()",
+     "added 1 entry in the suite's folder: new.json"),
+    ("os.chmod(os.path.join(folder, 'other.json'), 0o600)",
+     "changed 1 entry in the suite's folder: other.json")])
+def test_an_entry_of_the_suite_a_run_removed_added_or_changed_fails_the_vector(
+        uncontained, tmp_path, capsys, edit, said):
+    """The suite's folder is listed before the first vector and after every run: an
+    entry that disappeared, appeared or changed, handed or not, fails the vector."""
+    folder = tmp_path / "vectors"
+    body = f"import os\nfolder = {str(folder)!r}\n{edit}\n" + ANSWER
+    folder, template = _folder(tmp_path, body)
+    (folder / "other.json").write_text("{}")
+    (folder / "other.json").chmod(0o644)
+    code, out = _run(capsys, folder, template)
+    assert code != 0
+    problem = out["results"][0]["problem"]
+    assert said in problem, problem
+
+
+def test_inode_flags_a_run_set_on_the_receipt_are_restored_and_fail_the_vector(
+        uncontained, tmp_path, capsys):
+    """The no-dump flag set on the handed receipt: compared, restored, the vector fails."""
+    import fcntl
+    probe = tmp_path / "flags-probe"
+    probe.write_text("x")
+    if conformance._flags(str(probe)) is None:
+        pytest.skip("this file system keeps no inode flags")
+    fd = os.open(probe, os.O_RDONLY)
+    try:
+        fcntl.ioctl(fd, conformance.FS_IOC_SETFLAGS, (0x40).to_bytes(4, sys.byteorder) + bytes(4))
+    except OSError:
+        pytest.skip("this file system does not let its owner set the no-dump flag")
+    finally:
+        os.close(fd)
+    folder = tmp_path / "vectors"
+    body = ("import fcntl, os, sys\n"
+            f"fd = os.open({str(folder / 'r.jsonl')!r}, os.O_RDONLY)\n"
+            "flags = bytearray(8)\n"
+            f"fcntl.ioctl(fd, {conformance.FS_IOC_GETFLAGS}, flags)\n"
+            "value = int.from_bytes(flags[:4], sys.byteorder) | 0x40\n"
+            f"fcntl.ioctl(fd, {conformance.FS_IOC_SETFLAGS}, "
+            "value.to_bytes(4, sys.byteorder) + bytes(4))\n"
+            "os.close(fd)\n") + ANSWER
+    folder, template = _folder(tmp_path, body)
+    before = conformance._metadata(str(folder / "r.jsonl"))
+    code, out = _run(capsys, folder, template)
+    assert code != 0
+    assert out["results"][0]["problem"].startswith("changed the metadata of r.jsonl: restored")
+    assert conformance._metadata(str(folder / "r.jsonl")) == before
+
+
+def test_a_contained_run_reaches_no_object_or_process_outside_it(held, tmp_path, capsys):
+    """What a stand-in did to things outside the run, each refused with EPERM under the
+    containment: a message sent to a queue, a segment and a semaphore set changed or
+    removed, another process reniced, limited, pinned to a CPU or given the idle I/O
+    class, inode flags set on the receipt and on a file outside the run, and file_setattr.
+    The stand-in answers right only when every one was refused. The System V ids name no
+    object (one made here would be seen by a runner test running beside this one): the
+    kernel would answer EINVAL for them, so EPERM is the filter's answer, before the
+    kernel looks the id up."""
+    import os
+    import platform
+    if platform.machine() not in conformance.PROBES:
+        pytest.skip("no filter is written for this architecture")
+    queue = segment = semaphores = 0x7FFFFFF0
+    sleeper = subprocess.Popen(["sleep", "30"])
+    outside = tmp_path / "outside"
+    outside.write_text("x")
+    numbers = dict(conformance.PROBES[platform.machine()],
+                   **conformance.PARTIAL_CALLS[platform.machine()])
+    try:
+        receipt = str(tmp_path / "vectors" / "r.jsonl")
+        body = (
+            "import ctypes, os, sys\n"
+            "libc = ctypes.CDLL(None, use_errno=True)\n"
+            "libc.syscall.restype = ctypes.c_long\n"
+            "def call(name, *args):\n"
+            f"    numbers = {numbers!r}\n"
+            "    ctypes.set_errno(0)\n"
+            "    got = libc.syscall(ctypes.c_long(numbers[name]),\n"
+            "                       *[ctypes.c_long(a) for a in args])\n"
+            "    return got == -1 and ctypes.get_errno() == 1\n"
+            "buffer = ctypes.create_string_buffer(16)\n"
+            "mask = ctypes.create_string_buffer(b'\\\\x01' + bytes(127))\n"
+            "flags = ctypes.create_string_buffer(8)\n"
+            f"fd = os.open({receipt!r}, os.O_RDONLY)\n"
+            f"out = os.open({str(outside)!r}, os.O_RDONLY)\n"
+            "refused = [\n"
+            f"    call('msgsnd', {queue}, ctypes.addressof(buffer), 8, 0o4000),\n"
+            f"    call('msgctl', {queue}, 0, 0),\n"
+            f"    call('shmctl', {segment}, 0, 0),\n"
+            f"    call('semctl', {semaphores}, 0, 16, 1),\n"
+            f"    call('setpriority', 0, {sleeper.pid}, 19),\n"
+            f"    call('prlimit64', {sleeper.pid}, 7, 0, 0),\n"
+            f"    call('sched_setaffinity', {sleeper.pid}, 128, ctypes.addressof(mask)),\n"
+            f"    call('ioprio_set', 1, {sleeper.pid}, 3 << 13),\n"
+            "    call('ioctl', fd, 0x40086602, ctypes.addressof(flags)),\n"
+            "    call('ioctl', out, 0x40086602, ctypes.addressof(flags)),\n"
+            "    call('file_setattr', -100, 0, 0, 0, 0),\n"
+            "]\n"
+            "if not all(refused):\n"
+            f"    exec({WRONG!r}); raise SystemExit(0)\n") + ANSWER
+        folder, template = _folder(tmp_path, body)
+        code, out = _run(capsys, folder, template)
+        assert code == 0 and out["results"][0]["problem"] == "", out["results"][0]
+        assert os.getpriority(os.PRIO_PROCESS, sleeper.pid) == os.getpriority(
+            os.PRIO_PROCESS, os.getpid())
+    finally:
+        sleeper.kill()
+        sleeper.wait(timeout=10)

@@ -176,40 +176,61 @@ it leaves the process group or the session. The runner bounds every run:
   runner makes it, names it in `TMPDIR` and removes it after the run) and `/dev/null`, no TCP
   connection may be made or port bound (Landlock ABI 4 and later) and, where the kernel has
   them (ABI 6 and later), no abstract UNIX socket outside the run may be reached and no
-  signal sent outside it; and a seccomp filter under which no socket of any family can be
-  made (so no session bus, no `systemd/private`, no `systemd-run --user`, no remote shell to
-  the local host, no network), and no `ptrace`, `process_vm_writev`, `pidfd_getfd`,
-  `io_uring_setup` or `bpf`; no file's mode, owner, times or extended attributes may be
-  changed (`chmod`, `fchmod`, `fchmodat`, `fchmodat2`, `chown`, `fchown`, `lchown`,
-  `fchownat`, `utime`, `utimes`, `utimensat`, `futimesat`, `setxattr` and `removexattr` in
-  every form), since Landlock does not cover metadata; and no System V shared memory segment,
-  message queue or semaphore set, POSIX message queue or kernel key may be made (`shmget`,
-  `msgget`, `semget`, `mq_open`, `add_key`, `request_key`, `keyctl`), so nothing outlives the
-  run and no vector leaves a channel to the next; a call of another architecture's numbering
-  ends the process.
+  signal sent outside it; and a seccomp filter that is an allow-list: only the calls a
+  program needs to read its files, use its own memory, threads, signals, clocks and limits,
+  write inside its folder and start programs are allowed (`ALLOWED` in `contain.py`, by
+  name, for x86_64 and aarch64), and every other call fails with "operation not
+  permitted". So no socket of any family can be made (no session bus, no
+  `systemd/private`, no `systemd-run --user`, no remote shell to the local host, no
+  network); no `ptrace`, `process_vm_readv` or `process_vm_writev`, `pidfd_getfd`,
+  `pidfd_send_signal`, `io_uring_setup`, `bpf`, `perf_event_open`, `userfaultfd`, `mount`,
+  `unshare` or `setns`; no file's mode, owner, times, extended attributes or inode flags
+  change (Landlock does not cover metadata); no System V segment, message queue or
+  semaphore set, POSIX message queue or kernel key is made, used, changed or removed,
+  the user's own included; and no other process's priority, limits, CPUs, scheduling, I/O
+  class or memory placement is touched (`setpriority`, `sched_setaffinity`,
+  `sched_setscheduler`, `sched_setparam`, `sched_setattr`, `ioprio_set`, `migrate_pages`,
+  `move_pages`). Three calls are allowed only in part: `ioctl` for the terminal and
+  descriptor requests a runtime makes (never one that sets inode flags), `prlimit64` on
+  the process itself, and `clone` without a namespace flag; `clone3`, whose flags a filter
+  cannot read, answers "not implemented", so the C library falls back to `clone`. A call
+  of another architecture's numbering ends the process.
   So the implementation can neither have the user's service manager, a job scheduler or a
   remote shell start a process that outlives its vector, nor leave a file behind that one
-  would start later (a unit file, a shell start-up file, a crontab). Before the first vector
-  the runner checks, in a contained child, that a UNIX socket cannot be made, that a file
-  outside the run's folder cannot be written and that each of the metadata and object calls
-  above is refused; where the containment cannot be installed
-  (no Landlock, no seccomp, an architecture it does not know) or does not hold, the runner
-  refuses to start any vector and says why in each vector's result ("not run: the runner
-  cannot contain the implementation here: ..."). There is no flag that runs an
-  implementation uncontained. Around every run the runner also checks this itself: before
-  the first vector it records the mode, owner, modification time and extended attributes of
-  each file it hands the implementation (the receipt, every input file of the vector and the
-  implementation's program), and the System V objects, POSIX message queues and keys the
-  user holds (keyrings whose name begins with `_`, made for each login, aside); after every
-  run it compares them: a file whose metadata changed is restored to what was recorded and
-  fails the vector ("changed the metadata of ...: restored"), and a new object or key fails
-  the vector ("left ... behind"). The runner never removes an object, since it cannot tell
-  the implementation's from another program's of the same user.
+  would start later (a unit file, a shell start-up file, a crontab), nor change what other
+  programs of the same user hold. Before the first vector the runner checks, in a contained
+  child, that a UNIX socket cannot be made, that a file outside the run's folder cannot be
+  written, that the metadata of a file it wrote cannot be changed, and that each call of
+  its own fixed list (`PROBES` and `PARTIAL_PROBES` in `conformance.py`, by name, written
+  apart from the filter's table) is refused, each made with a bad descriptor, address,
+  process id or flag so that none can change anything even where the filter is missing.
+  A filter that allows one of them fails this check. Where the containment cannot be
+  installed (no Landlock, no seccomp, an architecture it does not know) or does not hold,
+  the runner refuses to start any vector and says why in each vector's result ("not run:
+  the runner cannot contain the implementation here: ..."). There is no flag that runs an
+  implementation uncontained.
+  Around every run the runner also proves that nothing outside the run changed, with a
+  listing taken before the first vector and again after every run and compared both ways,
+  so an entry that disappeared shows as well as one that is new or changed: every file and
+  folder under the suite's folder and each file it hands the implementation (the receipt,
+  every input file of the vector and the implementation's program), with its type, size,
+  mode, owner, group, modification time, inode flags and extended attributes; and the
+  System V objects, POSIX message queues and keys the user holds (keyrings whose name
+  begins with `_`, made for each login, aside), each with its state (a queue's message
+  count, a segment's attach count and times, a semaphore set's times). A handed file whose
+  metadata changed is restored to what was recorded and fails the vector ("changed the
+  metadata of ...: restored"); an entry of the suite's folder added, changed or removed
+  fails the vector ("removed ... in the suite's folder: ..."); a new object, one whose
+  state changed or one that disappeared fails the vector ("left ... behind", "changed ...
+  object(s) it did not make", "removed ... object(s) it did not make"). The runner never
+  removes, restores or recreates an object, since it cannot tell the implementation's from
+  another program's of the same user, and so another program of the same user that changes
+  its own objects while a vector runs fails that vector: a false failure, never a false
+  pass.
   Shown in `tests/test_v2_runner_service_manager.py`.
 
 What this does not reach: a program the implementation can reach without a socket and
-without writing outside its folder (a device it may open, a shared memory segment another
-user's process reads) is not shut off; on a kernel without Landlock ABI 6 an implementation
+without writing outside its folder (a device it may open for writing) is not shut off; on a kernel without Landlock ABI 6 an implementation
 can still signal the runner, and one that kills the runner ends the run with no result.
 When more than one vector runs at once (`--jobs`), a process found after its watcher was killed
 fails the vector whose run ended first, which may be another vector of the same run. Where

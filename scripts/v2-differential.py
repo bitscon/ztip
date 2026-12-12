@@ -2,7 +2,7 @@
 """TEST ONLY: judge every case of the single-field sweep with two verifiers.
 
     python scripts/v2-differential.py --checker PATH [--route level-1] [--pairs N] [--rows]
-                                      [--json]
+                                      [--command-line] [--json]
 
 Each case of ``scripts/v2_sweep.py`` (one change to one statement of a passing
 receipt, re-linked and re-signed, one line left out, or on the public-good route one
@@ -11,7 +11,10 @@ by the verifier at ``PATH`` (run as a separate process, like the conformance run
 runs one), both with the arguments of the pass vector the case was built from. With
 ``--pairs N`` each route also gives N cases of two faults at once, which is where the
 order of the stages shows. Any difference in verdict, reason codes or exit code is a
-difference (the runner's contract judges all three). Exit 0 only when there is none.
+difference (the runner's contract judges all three). With ``--command-line`` it also
+judges every case of ``scripts/v2_cli_sweep.py``: each command-line input of three passing
+vectors missing, given twice, malformed, or for another tree or repository (VF-15). Exit 0
+only when there is no difference.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT))
 
+import v2_cli_sweep as CLI  # noqa: E402
 import v2_sweep as W  # noqa: E402
 
 from ztip.v2 import command  # noqa: E402
@@ -71,14 +75,17 @@ def other(checker: list[str], argv: list[str]) -> tuple:
 
 
 def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
-          pairs: int = 0, rows: bool = False) -> dict:
+          pairs: int = 0, rows: bool = False, command_line: bool = False) -> dict:
     """Every case of ``routes``, ``pairs`` cases of two faults for each route and, with
     ``rows``, every row vector (``v2_sweep.ROW_VECTORS``: pinned root, leaf, checkpoint, key
     file, route) with its own
-    arguments: ``{"cases": n, "differences": [...]}``."""
+    arguments and, with ``command_line``, every command-line case (``v2_cli_sweep``):
+    ``{"cases": n, "differences": [...]}``."""
     manifest = load_manifest(VECTORS)
     vectors = {v["id"]: v for v in manifest}
     planned = []
+    if command_line:
+        planned += list(CLI.cases(manifest, VECTORS, work / "command-line"))
     if rows:
         for vector in W.vector_rows(manifest):
             planned.append((f"vector/{vector['id']}", text_args(vector, VECTORS) + ["--json"]))
@@ -122,13 +129,17 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--rows", action="store_true",
                         help="also every row vector (v2_sweep.ROW_VECTORS), with its own "
                              "arguments")
+    parser.add_argument("--command-line", action="store_true",
+                        help="also every command-line case (v2_cli_sweep): each input "
+                             "missing, twice, malformed, for another tree or repository")
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     args = parser.parse_args(argv)
-    routes = args.route or list(W.ROUTES)
+    # --command-line alone judges only the command-line cases; --route adds a route.
+    routes = args.route or ([] if args.command_line else list(W.ROUTES))
     work = Path(tempfile.mkdtemp(prefix="ztip-differential-"))
     try:
         result = sweep([args.checker], routes, work, jobs=args.jobs, pairs=args.pairs,
-                       rows=args.rows)
+                       rows=args.rows, command_line=args.command_line)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if args.json:

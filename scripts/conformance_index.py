@@ -879,6 +879,52 @@ def identifier_problems(docs: Path = DOCS, table: Path | None = None) -> list[Pr
     return problems
 
 
+
+VALUE_TABLE = ("## Every value that can change the verdict", "## Known limits")
+
+
+def value_table_rows(text: str) -> list[dict]:
+    """The rows of verifier.md's value table (VF-14): value, where, and the vector names in
+    the accepted and refused cells, in the table's order."""
+    start, end = VALUE_TABLE
+    part = text[text.index(start):text.index(end)]
+    rows = []
+    for line in part.splitlines():
+        if not line.startswith("| ") or line.startswith("| Value |"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
+        if len(cells) != 5:
+            raise ValueError(f"a value-table row of other than five cells: {line[:80]}")
+        rows.append({"value": cells[0], "where": cells[1],
+                     "accepted": re.findall(r"`([a-z0-9-]+)`", cells[3]),
+                     "refused": re.findall(r"`([a-z0-9-]+)`", cells[4])})
+    return rows
+
+
+def value_table_problems(docs: Path = DOCS, table: Path | None = None) -> list[Problem]:
+    """verifier.md's value table is constants.json's ``valueTable``, row for row: the same
+    rows in the same order, each naming the same value, place and vectors. A row deleted,
+    added or reworded, or a vector moved to another row, is a problem until the table of
+    record is changed with it."""
+    table = table or CONSTANTS
+    want = json.loads(table.read_text("utf-8")).get("valueTable", [])
+    try:
+        rows = value_table_rows((docs / "verifier.md").read_text("utf-8"))
+    except ValueError as exc:
+        return [Problem("verifier.md", str(exc))]
+    problems: list[Problem] = []
+    if len(rows) != len(want):
+        problems.append(Problem("verifier.md", f"the value table has {len(rows)} rows, "
+                                f"constants.json's valueTable {len(want)}"))
+    for i, (row, held) in enumerate(zip(rows, want), 1):
+        for key in ("value", "where", "accepted", "refused"):
+            if row[key] != held.get(key):
+                problems.append(Problem(f"verifier.md value table row {i}",
+                                        f"{key} is {row[key]!r}, constants.json holds "
+                                        f"{held.get(key)!r}"))
+    return problems
+
+
 def number_problems(docs: Path = DOCS, conformance: Path | None = None,
                     table: Path | None = None) -> list[Problem]:
     """Every number in docs/v2 and in the ZTIP 2.0 part of CONFORMANCE.md is a value
@@ -1197,6 +1243,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     problems += number_problems(docs, CONFORMANCE_MD, CONSTANTS)
     problems += algorithm_problems(docs, CONSTANTS, CONFORMANCE_MD)
     problems += identifier_problems(docs, CONSTANTS)
+    problems += value_table_problems(docs, CONSTANTS)
     problems += reference_problems(statements, docs, CONFORMANCE_MD)
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)

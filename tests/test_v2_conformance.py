@@ -156,7 +156,8 @@ def test_a_vector_naming_an_identifier_that_does_not_exist_is_found(tmp_path):
 
 def test_a_non_normative_vector_cannot_prove_anything(tmp_path):
     def change(data):
-        github = next(v for v in data["vectors"] if v["normative"] is False)
+        github = next(v for v in data["vectors"] if v["route"] == "github")
+        github["normative"] = False
         github["requirements"] = ["AR-2"]
     problems = _problems(tmp_path, change_manifest=change)
     assert any("is not normative" in p for p in problems)
@@ -345,7 +346,7 @@ def test_the_args_placeholder_places_the_vector_arguments(tmp_path):
     [],
     ["--implementation", ""],
     ["--implementation", "x", "--vectors", "/nonexistent/folder"],
-    ["--implementation", "x", "--route", "github"],
+    ["--implementation", "x", "--route", "no-such-route"],
     ["--implementation", "x", "--jobs", "0"],
     ["--implementation", "x", "--timeout", "-1"],
     ["--implementation", "x", "--unknown"],
@@ -356,27 +357,25 @@ def test_bad_input_to_the_runner_exits_2(args):
     assert done.returncode == 2, done.stdout + done.stderr
 
 
-def test_the_runner_runs_only_the_github_vectors_that_need_no_live_claims():
-    # A github vector is normative only where the verdict is settled before the signed
-    # timestamp's signature is read: refused at stage 2 (the bundle's own form, the leaf
-    # profile, the identity form, the token's form, imprint or time: VF-8, VF-10 to VF-13)
-    # or by the route's form (RF-13), or INCOMPLETE because the default route list holds
-    # github. The vectors that wait on the token's signature are non-normative.
+def test_every_github_vector_is_normative_and_none_waits_on_live_claims():
+    # Every github vector is normative. Each is settled before the signed timestamp's
+    # signature is read: refused at stage 2 (the bundle's own form, the leaf profile, the
+    # identity form, the token's form, imprint or time: VF-8, VF-10 to VF-13), by the
+    # route's form (RF-13) or by a rule, or INCOMPLETE with no code, which is what the
+    # documents give for this route until the timestamp-capable helper exists.
     manifest = json.loads((VECTORS / "manifest.json").read_text())["vectors"]
     github = [v for v in manifest if v["route"] == "github"]
     normative = [v for v in github if v["normative"] is True]
-    assert github and normative and len(normative) < len(github)
+    assert github and len(normative) == len(github)
     for v in normative:
-        settled = (v["expect"]["codes"] == ["ENVELOPE_INVALID"]
+        settled = (v["expect"]["verdict"] in ("REFUSED", "BAD_INPUT")
+                   or (v["expect"]["verdict"] == "INCOMPLETE" and not v["expect"]["codes"])
+                   or v["expect"]["codes"] == ["ENVELOPE_INVALID"]
                    or (v["id"].startswith("settled-bundle-route-form-github-")
                        and v["expect"]["codes"] == ["SIGNATURE_INVALID"])
                    or (v["id"].startswith("settled-route-default-github-")
                        and v["expect"]["verdict"] == "INCOMPLETE"))
         assert settled, v["id"]
-    waiting = ("incomplete-github-", "settled-route-all-github-", "settled-route-only-github-",
-               "settled-route-unlisted-github-")
-    assert not [v["id"] for v in normative if v["id"].startswith(waiting)]
-    assert all(v["normative"] is False for v in github if v["id"].startswith(waiting))
 
 
 # -- statements nothing proved before -----------------------------------------------------------

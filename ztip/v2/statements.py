@@ -17,6 +17,8 @@ the plane's level-2 witness key. Lines are found by predicate type, never by
 position (``ztip.v2.receipt``).
 """
 
+from .limits import IDENTIFIERS as _ID
+
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
 
@@ -96,8 +98,9 @@ CHECK_COPY_PER_RUN = "per-run"
 BINDING_OF_ROUTE = {ROUTE_GITHUB: BINDING_CERTIFICATE, ROUTE_PUBLIC_GOOD: BINDING_CERTIFICATE,
                     ROUTE_WITNESSED: BINDING_WITNESSED}
 
-#: The issuer of GitHub Actions sign-in tokens (certificate extension .1.8).
-GITHUB_TOKEN_ISSUER = "https://token.actions.githubusercontent.com"
+#: The issuer of GitHub Actions sign-in tokens (certificate extension .1.8); its host is
+#: constants.json's ``GITHUB_TOKEN_ISSUER_HOST``.
+GITHUB_TOKEN_ISSUER = "https://" + _ID["GITHUB_TOKEN_ISSUER_HOST"]
 #: The only runner environment level 2 accepts (certificate extension .1.11).
 HOSTED_RUNNER = "github-hosted"
 #: The events a level-2 run may be triggered by, unless a contract narrows the

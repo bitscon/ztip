@@ -45,7 +45,6 @@ from typing import Any, Mapping
 from . import certificates, schema, signatures
 from . import codes as C
 from . import rules as R
-from .limits import MAX_RECEIPT_BYTES
 from .model import (
     CertificateIdentity,
     ContractHistory,
@@ -54,7 +53,7 @@ from .model import (
     SessionRecord,
     TrustAnchors,
 )
-from .receipt import Receipt, decode_base64, parse
+from .receipt import Receipt, decode_base64, over_caps, parse
 from .statements import (
     BINDING_CERTIFICATE,
     BINDING_WITNESSED,
@@ -313,9 +312,10 @@ def _other_receipts(inputs: Inputs) -> tuple[tuple[Any, ...], tuple[tuple[str, s
         if not isinstance(data, (bytes, bytearray)):
             refused.append((C.SIGNATURE_INVALID, f"other receipt {number} is not a file's bytes"))
             continue
-        if len(data) > MAX_RECEIPT_BYTES:
-            refused.append((C.RECEIPT_TOO_LARGE, f"other receipt {number} is over the cap of "
-                                                 f"{MAX_RECEIPT_BYTES} bytes"))
+        whole = over_caps(bytes(data))
+        if whole:
+            # Over a receipt's caps, as this receipt would be (RF-14): refused, never read.
+            refused.append((C.RECEIPT_TOO_LARGE, f"other receipt {number}: {whole}"))
             continue
         line = parse(bytes(data)).line("acceptance")
         if line is None or plane_key is None or "plane" not in signatures.signed_by(

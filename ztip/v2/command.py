@@ -50,10 +50,14 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from . import identifiers
 from .certificates import trusted_root_problem
 from .display import show
+from .guard import member
 from .limits import (
     MAX_REVOCATION_AGE_DAYS,
+    NOW_FIRST_YEAR,
+    NOW_LAST_YEAR,
     MAX_CONTRACT_BYTES,
     MAX_KEY_FILE_BYTES,
     MAX_OUTPUT_BYTES,
@@ -276,6 +280,35 @@ def _key(path: str, pinned: str | None, what: str) -> bytes:
     return raw
 
 
+#: Every flag that takes a value (VF-15).
+VALUE_FLAGS = ("--plane-id", "--plane-key", "--plane-key-id", "--repository", "--repository-uri",
+               "--repository-id", "--contract", "--tree", "--commit", "--witness-key",
+               "--witness-key-id", "--sigstore-root", "--revocations", "--revocation-max-age",
+               "--check-output", "--other-receipt", "--now")
+#: The years ``--now`` may name (VF-15).
+NOW_YEARS = (NOW_FIRST_YEAR, NOW_LAST_YEAR)
+
+
+def check_values(argv: list[str]) -> None:
+    """VF-15: a flag's value is never empty, and a value given as its own argument never
+    begins with ``-`` (it would be read as a flag): ``--flag=VALUE`` carries one that does.
+    Raises :class:`BadInput`; a flag left without any value is the parser's to report."""
+    for at, token in enumerate(argv):
+        name, equals, value = token.partition("=")
+        if not member(name, VALUE_FLAGS):
+            continue
+        if not equals:
+            following = argv[at + 1:at + 2]
+            if not following:
+                continue
+            value = following[0]
+            if value.startswith("-"):
+                raise BadInput(f"{name} needs a value; a value that begins with - is given "
+                               f"as {name}=VALUE")
+        if not value:
+            raise BadInput(f"{name} needs a value; an empty one is not a value")
+
+
 def gather(args: argparse.Namespace) -> dict:
     """Every input, read and checked; raises :class:`BadInput` for anything the
     auditor supplied about themselves. Anything about the receipt, the contracts,
@@ -283,6 +316,10 @@ def gather(args: argparse.Namespace) -> dict:
     and their size) is judged by the rules instead: REFUSED, never bad input."""
     if not _PLANE_ID.fullmatch(args.plane_id):
         raise BadInput("--plane-id is not urn:uuid: and a UUID in lower-case hexadecimal")
+    if not identifiers.is_valid("repository", args.repository):
+        raise BadInput("--repository is not a repository name (identifiers: repositoryName)")
+    if not identifiers.is_valid("https_uri", args.repository_uri):
+        raise BadInput("--repository-uri is not an https address (identifiers: httpsUri)")
     plane_key = _key(args.plane_key, args.plane_key_id, "plane acceptance key")
     witness_key = None
     if args.witness_key or args.witness_key_id:
@@ -319,6 +356,9 @@ def gather(args: argparse.Namespace) -> dict:
         now = parse_time(args.now)
         if now is None:
             raise BadInput("--now must be RFC 3339 UTC with a Z suffix")
+        if not NOW_YEARS[0] <= now.year <= NOW_YEARS[1]:
+            raise BadInput(f"--now must name a time in the years {NOW_YEARS[0]} to "
+                           f"{NOW_YEARS[1]}")
     else:
         now = datetime.now(timezone.utc)
     outputs = {}
@@ -400,6 +440,24 @@ def _silence(stream: Any) -> None:
         pass
 
 
+def _stdout_missing() -> bool:
+    """Whether standard output is closed or missing before anything runs. It is an output
+    failure whatever the verdict would have been (exit 5), even where nothing would be
+    written to it, as after bad input in text mode (verifier.md, exit codes)."""
+    stream = sys.stdout
+    if stream is None:
+        return True
+    try:
+        fd = stream.fileno()
+    except Exception:   # not a real file (a test's stand-in): it is open
+        return False
+    try:
+        os.fstat(fd)
+    except OSError:
+        return True
+    return False
+
+
 def _output_failed(debug: bool) -> int:
     if debug:
         try:
@@ -419,6 +477,9 @@ def main(argv: list[str]) -> int:
     argv = list(argv)
     as_json_wanted = "--json" in argv
     debug = "--debug" in argv
+    if _stdout_missing():
+        _err("ERROR  internal error: standard output is closed; no verdict")
+        return EXIT_INTERNAL_ERROR
     try:
         return _run(argv, as_json_wanted)
     except OutputFailed:
@@ -444,6 +505,7 @@ def main(argv: list[str]) -> int:
 
 def _run(argv: list[str], as_json_wanted: bool) -> int:
     try:
+        check_values(argv)
         args = build_parser().parse_args(argv)
         inputs = gather(args)
     except _Stop:

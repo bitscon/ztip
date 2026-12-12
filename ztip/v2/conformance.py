@@ -112,11 +112,76 @@ class BadInput(Exception):
 
 #: The helper every run starts through.
 CONTAIN = Path(__file__).with_name("contain.py")
+#: The calls the runner's own check tries, by name, with each architecture's number. This
+#: list is written here, apart from the filter's table in ``contain.py``, so a call left
+#: out of the filter's allow-list stays refused and one wrongly added to it is seen: each
+#: is made with a bad descriptor, address, process id or flag first, so none can change or
+#: make anything even where the filter is missing, and each must fail with EPERM.
+PROBES = {
+    "x86_64": {
+        "socket": 41, "socketpair": 53, "ptrace": 101, "process_vm_readv": 310,
+        "process_vm_writev": 311, "bpf": 321, "io_uring_setup": 425, "pidfd_getfd": 438,
+        "pidfd_send_signal": 424, "chmod": 90, "fchmod": 91, "fchmodat": 268,
+        "fchmodat2": 452, "chown": 92, "fchown": 93, "lchown": 94, "fchownat": 260,
+        "utime": 132, "utimes": 235, "utimensat": 280, "futimesat": 261, "setxattr": 188,
+        "lsetxattr": 189, "fsetxattr": 190, "removexattr": 197, "lremovexattr": 198,
+        "fremovexattr": 199, "setxattrat": 463, "removexattrat": 466, "file_setattr": 469,
+        "shmget": 29, "shmat": 30, "shmdt": 67, "shmctl": 31, "msgget": 68, "msgsnd": 69,
+        "msgrcv": 70, "msgctl": 71, "semget": 64, "semop": 65, "semtimedop": 220,
+        "semctl": 66, "mq_open": 240, "mq_unlink": 241, "mq_timedsend": 242,
+        "mq_timedreceive": 243, "mq_notify": 244, "mq_getsetattr": 245, "add_key": 248,
+        "request_key": 249, "keyctl": 250, "setpriority": 141, "sched_setaffinity": 203,
+        "sched_setscheduler": 144, "sched_setparam": 142, "sched_setattr": 314,
+        "ioprio_set": 251, "migrate_pages": 256, "move_pages": 279, "unshare": 272,
+        "setns": 308, "mount": 165, "perf_event_open": 298, "userfaultfd": 323, "kcmp": 312,
+    },
+    "aarch64": {
+        "socket": 198, "socketpair": 199, "ptrace": 117, "process_vm_readv": 270,
+        "process_vm_writev": 271, "bpf": 280, "io_uring_setup": 425, "pidfd_getfd": 438,
+        "pidfd_send_signal": 424, "fchmod": 52, "fchmodat": 53, "fchmodat2": 452,
+        "fchown": 55, "fchownat": 54, "utimensat": 88, "setxattr": 5, "lsetxattr": 6,
+        "fsetxattr": 7, "removexattr": 14, "lremovexattr": 15, "fremovexattr": 16,
+        "setxattrat": 463, "removexattrat": 466, "file_setattr": 469, "shmget": 194,
+        "shmat": 196, "shmdt": 197, "shmctl": 195, "msgget": 186, "msgsnd": 189,
+        "msgrcv": 188, "msgctl": 187, "semget": 190, "semop": 193, "semtimedop": 192,
+        "semctl": 191, "mq_open": 180, "mq_unlink": 181, "mq_timedsend": 182,
+        "mq_timedreceive": 183, "mq_notify": 184, "mq_getsetattr": 185, "add_key": 217,
+        "request_key": 218, "keyctl": 219, "setpriority": 140, "sched_setaffinity": 122,
+        "sched_setscheduler": 119, "sched_setparam": 118, "sched_setattr": 274,
+        "ioprio_set": 30, "migrate_pages": 238, "move_pages": 239, "unshare": 97,
+        "setns": 268, "mount": 40, "perf_event_open": 241, "userfaultfd": 282, "kcmp": 272,
+    },
+}
+#: The calls the filter allows only in part, each tried with what it must refuse: ioctl
+#: with the requests that set inode flags (FS_IOC_SETFLAGS, FS_IOC_FSSETXATTR), prlimit64 on
+#: another process (and on a process id that is 0 only in its low 32 bits), clone into a
+#: new user namespace (with CLONE_FS, which the kernel would refuse anyway), and clone3,
+#: which must answer ENOSYS: (name, call, arguments, errno), the call by its name in
+#: ``PARTIAL_CALLS``.
+PARTIAL_PROBES = (
+    ("ioctl FS_IOC_SETFLAGS", "ioctl", (-1, 0x40086602), 1),
+    ("ioctl FS_IOC_FSSETXATTR", "ioctl", (-1, 0x401C5820), 1),
+    ("prlimit64 on another process", "prlimit64", (-1,), 1),
+    ("prlimit64 on a process id over 32 bits", "prlimit64", (1 << 32,), 1),
+    ("clone into a new user namespace", "clone", (0x10000200,), 1),
+    ("clone3", "clone3", (0, 0), 38),
+)
+PARTIAL_CALLS = {"x86_64": {"ioctl": 16, "prlimit64": 302, "clone": 56, "clone3": 435},
+                 "aarch64": {"ioctl": 29, "prlimit64": 261, "clone": 220, "clone3": 435}}
+
+
+def probes(arch: str) -> list:
+    """What the runner's check tries on ``arch``: [name, number, arguments, errno]."""
+    found = [[name, number, [-1], 1] for name, number in lookup(PROBES, arch, {}).items()]
+    calls = lookup(PARTIAL_CALLS, arch, {})
+    found += [[name, lookup(calls, call), list(args), errno]
+              for name, call, args, errno in PARTIAL_PROBES if member(call, calls)]
+    return found
+
+
 #: Run contained: must make no socket, must not write outside its folder, must write
-#: inside it, must not change the metadata of what it wrote, and must have each call the
-#: filter refuses (its numbers follow the two folders) refused. Prints "held" when all hold.
-#: The calls are made with a bad descriptor or address and no "create" flag, so none
-#: of them can change or make anything even where the filter is missing.
+#: inside it, must not change the metadata of what it wrote, and must have each probe (a
+#: JSON list after the two folders) fail with its errno. Prints "held" when all hold.
 _CHECK = r'''
 import ctypes, os, socket, sys
 inside, outside = sys.argv[1], sys.argv[2]
@@ -132,11 +197,12 @@ except PermissionError:
     pass
 libc = ctypes.CDLL(None, use_errno=True)
 libc.syscall.restype = ctypes.c_long
-for number in map(int, sys.argv[3:]):
+import json
+for name, number, args, errno in json.loads(sys.argv[3]):
     ctypes.set_errno(0)
-    args = [ctypes.c_long(number), ctypes.c_long(-1)] + [ctypes.c_long(0)] * 5
-    if libc.syscall(*args) != -1 or ctypes.get_errno() != 1:
-        sys.exit(f"the call numbered {number} is not refused")
+    args = [ctypes.c_long(number)] + [ctypes.c_long(a) for a in (args + [0] * 6)[:6]]
+    if libc.syscall(*args) != -1 or ctypes.get_errno() != errno:
+        sys.exit(f"the call {name} is not refused")
 probe = os.path.join(inside, "probe")
 with open(probe, "w") as f:
     f.write("probe")
@@ -169,11 +235,9 @@ def containment() -> str:
             inside = os.path.join(base, "run")
             os.mkdir(inside)
             outside = os.path.join(base, "outside")
-            from . import contain
-            refused = lookup(contain.ARCHITECTURES, platform.machine(), (0, 0, ()))[2]
+            tried = json.dumps(probes(platform.machine()))
             done = subprocess.run(contained(inside, [sys.executable, "-I", "-S", "-c", _CHECK,
-                                                     inside, outside,
-                                                     *map(str, refused)]),
+                                                     inside, outside, tried]),
                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
             said = (done.stderr or done.stdout).decode("ascii", "replace").strip()
             held = done.returncode == 0 and done.stdout.strip() == b"held" \
@@ -191,18 +255,46 @@ def containment() -> str:
 
 # -- what a run leaves as it found -------------------------------------------------------
 #
-# The filter refuses every call that changes a file's metadata or makes an object that
-# outlives the process. Around every run the runner also checks it (conformance.md): the
-# mode, owner, modification time and extended attributes of each file it hands the
-# implementation are recorded before the first vector, compared after every run and
-# restored where they differ, and the user's System V objects, POSIX message queues and
-# keys are listed before the first vector and after every run; a new one fails the vector
-# and is reported once. The runner never removes an object: it cannot tell the
+# The filter allows no call that changes a file's metadata or makes, uses or removes an
+# object that outlives the process. Around every run the runner also checks it
+# (conformance.md), with a listing taken before the first vector and again after every
+# run, compared both ways so an entry that disappeared shows as well as one that is new
+# or changed:
+# - every file and folder under the suite's folder, and each file handed to the
+#   implementation: its type, mode, owner, group, size, modification time, inode flags
+#   and extended attributes. A handed file that changed is restored; any other change,
+#   new entry or missing entry is reported;
+# - the user's System V objects with their state (a message queue's count, a segment's
+#   attach count and times, a semaphore set's times), POSIX message queues with their
+#   state, and keys. A new, changed or missing one fails the vector and is reported once.
+# The runner never removes, restores or recreates an object: it cannot tell the
 # implementation's from another program's of the same user.
 
+#: The ioctl requests that read and set a file's inode flags (linux/fs.h, 64-bit).
+FS_IOC_GETFLAGS, FS_IOC_SETFLAGS = 0x80086601, 0x40086602
+
+
+def _flags(path: str) -> int | None:
+    """A file's inode flags (no-dump, append-only, immutable and the like), or None where
+    the file system keeps none."""
+    import fcntl
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return None
+    try:
+        buffer = bytearray(8)
+        fcntl.ioctl(fd, FS_IOC_GETFLAGS, buffer)
+        return int.from_bytes(buffer[:4], sys.byteorder)
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+
+
 def _metadata(path: str) -> tuple | None:
-    """What a run must leave as it found: mode, owner, group, modification time and
-    extended attributes (None where they cannot be read), or None for no file."""
+    """What a run must leave as it found: mode, owner, group, modification time, extended
+    attributes and inode flags (None where they cannot be read), or None for no file."""
     try:
         st = os.stat(path)
     except OSError:
@@ -212,11 +304,19 @@ def _metadata(path: str) -> tuple | None:
                                     for name in sorted(os.listxattr(path)))
     except OSError:
         attrs = None
-    return (stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid, st.st_mtime_ns, attrs)
+    return (stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid, st.st_mtime_ns, attrs,
+            _flags(path))
 
 
 def _restore(path: str, was: tuple) -> None:
-    mode, uid, gid, mtime, attrs = was
+    mode, uid, gid, mtime, attrs, flags = was
+    if flags is not None and _flags(path) != flags:
+        import fcntl
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            fcntl.ioctl(fd, FS_IOC_SETFLAGS, flags.to_bytes(4, sys.byteorder) + bytes(4))
+        finally:
+            os.close(fd)
     if attrs is not None:
         for name in os.listxattr(path):
             if not member(name, dict(attrs)):
@@ -230,11 +330,33 @@ def _restore(path: str, was: tuple) -> None:
     os.utime(path, ns=(os.stat(path).st_atime_ns, mtime))
 
 
-def _objects(proc: str = "/proc", mqueue: str = "/dev/mqueue") -> frozenset:
+def _listing(folder: str | None) -> dict:
+    """Every entry under ``folder`` (symbolic links not followed), by its path below it:
+    type, size and :func:`_metadata`. Empty for no folder."""
+    found: dict = {}
+    if not folder:
+        return found
+    for top, dirs, files in os.walk(folder):
+        dirs.sort()
+        for name in sorted(dirs + files):
+            path = os.path.join(top, name)
+            try:
+                st = os.lstat(path)
+            except OSError:
+                continue
+            found[os.path.relpath(path, folder)] = (
+                stat.S_IFMT(st.st_mode), st.st_size,
+                None if stat.S_ISLNK(st.st_mode) else _metadata(path))
+    return found
+
+
+def _objects(proc: str = "/proc", mqueue: str = "/dev/mqueue") -> dict:
     """The System V objects, POSIX message queues and keys the user holds (keyrings
-    whose name begins with "_", made for every login, aside)."""
+    whose name begins with "_", made for every login, aside), each with its state: the
+    kernel table's row for a System V object, the queue's size line and modification time for a message
+    queue, and the key's type and description for a key."""
     uid = str(os.getuid())
-    found: list[str] = []
+    found: dict = {}
     for kind in ("shm", "msg", "sem"):
         try:
             lines = Path(proc, "sysvipc", kind).read_text().splitlines()
@@ -244,11 +366,15 @@ def _objects(proc: str = "/proc", mqueue: str = "/dev/mqueue") -> frozenset:
         for line in lines[1:]:
             row = dict(zip(head, line.split()))
             if lookup(row, "cuid") == uid and len(head) > 1:
-                found.append(f"{kind} {lookup(row, head[1])}")
+                found[f"{kind} {lookup(row, head[1])}"] = " ".join(line.split())
     try:
-        for name in os.listdir(mqueue):
-            if str(os.stat(os.path.join(mqueue, name)).st_uid) == uid:
-                found.append(f"mqueue {name}")
+        for name in sorted(os.listdir(mqueue)):
+            path = os.path.join(mqueue, name)
+            st = os.stat(path)
+            if str(st.st_uid) == uid:
+                # Reading the queue's file sets its change time, so only the size line
+                # and the modification time (a message sent or taken) are compared.
+                found[f"mqueue {name}"] = Path(path).read_text().strip() + f" {st.st_mtime_ns}"
     except OSError:
         pass
     try:
@@ -259,15 +385,26 @@ def _objects(proc: str = "/proc", mqueue: str = "/dev/mqueue") -> frozenset:
         fields = line.split()
         if len(fields) > 8 and fields[5] == uid and not (
                 fields[7] == "keyring" and fields[8].startswith("_")):
-            found.append(f"key {fields[0]}")
-    return frozenset(found)
+            found[f"key {fields[0]}"] = " ".join(fields[7:])
+    return found
+
+
+def _compared(before: dict, after: dict) -> tuple[list, list, list]:
+    """(new, changed, missing): the keys of ``after`` not in ``before``, those in both
+    whose values differ, and those of ``before`` not in ``after``."""
+    return (sorted(set(after) - set(before)),
+            sorted(k for k in set(after) & set(before) if lookup(after, k) != lookup(before, k)),
+            sorted(set(before) - set(after)))
 
 
 class Guard:
-    """The record a run is compared with: the handed files' metadata and the objects."""
+    """The record a run is compared with: the handed files' metadata, the listing of the
+    suite's folder and the user's objects."""
 
-    def __init__(self, paths):
+    def __init__(self, paths, folder=None):
         self.files = {p: _metadata(p) for p in sorted(set(paths))}
+        self.folder = str(folder) if folder else None
+        self.listing = _listing(self.folder)
         self.objects = _objects()
         self.lock = threading.Lock()
 
@@ -291,11 +428,27 @@ class Guard:
             problems.append(f"changed the metadata of {show(names, 160)}: "
                             + ("not restored" if unrestored else "restored"))
         with self.lock:
+            listing = _listing(self.folder)
+            added, altered, missing = _compared(self.listing, listing)
+            self.listing = listing
             now = _objects()
-            new = sorted(now - self.objects)
-            self.objects = self.objects | now
+            new, used, gone = _compared(self.objects, now)
+            self.objects = now
+        restored = {os.path.relpath(p, self.folder) for p in changed
+                    if self.folder and not member(p, unrestored)}
+        altered = [name for name in altered if not member(name, restored)]
+        for what, names in (("added", added), ("changed", altered), ("removed", missing)):
+            if names:
+                problems.append(f"{what} {len(names)} entr{'y' if len(names) == 1 else 'ies'}"
+                                f" in the suite's folder: {show(', '.join(names), 160)}")
         if new:
             problems.append(f"left {len(new)} object(s) behind: {show(', '.join(new), 160)}")
+        if used:
+            problems.append(f"changed {len(used)} object(s) it did not make: "
+                            + show(", ".join(used), 160))
+        if gone:
+            problems.append(f"removed {len(gone)} object(s) it did not make: "
+                            + show(", ".join(gone), 160))
         return "; ".join(problems)
 
 
@@ -656,7 +809,7 @@ def text_args(vector: dict, folder: Path) -> list[str]:
             args.append(flag)
             continue
         for item in value if isinstance(value, list) else [value]:
-            if member(flag, PATH_FLAGS):
+            if member(flag, PATH_FLAGS) and item:   # an empty value is passed as it is
                 item = str(folder / item)
             elif flag == "--check-output":
                 check_id, _, path = item.partition("=")
@@ -764,7 +917,7 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
     route = vector.get("route", "")
     paths = handed(vector, folder) + program_of(template)
     if guard is None:
-        guard = Guard(paths)
+        guard = Guard(paths, folder)
     command = command_for(template, vector_args(vector, folder))
     done = run_bounded(command, cwd=folder, timeout=timeout, deadline=deadline)
     left = guard.check(paths)
@@ -823,7 +976,8 @@ def run(template: list[str], folder: Path, *, routes: list[str] | None = None,
         total: float = DEFAULT_TOTAL) -> list[Result]:
     vectors = select(folder, routes=routes, only=only)
     deadline = Deadline(total)
-    guard = Guard([p for v in vectors for p in handed(v, folder)] + program_of(template))
+    guard = Guard([p for v in vectors for p in handed(v, folder)] + program_of(template),
+                  folder)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         return list(pool.map(lambda v: run_one(v, folder, template, timeout, deadline, guard),
                              vectors))
@@ -887,9 +1041,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the role under test: verifier (default), plane or issuer")
     p.add_argument("--vectors", default="vectors/v2", metavar="DIR",
                    help="the vectors folder holding manifest.json (default vectors/v2)")
-    p.add_argument("--route", action="append", choices=ROUTES[:3], metavar="ROUTE",
-                   help="run only the vectors of this route (repeatable): gate-key, "
-                        "plane-witnessed, public-good")
+    p.add_argument("--route", action="append", choices=ROUTES, metavar="ROUTE",
+                   help="run only the normative vectors of this route (repeatable): "
+                        "gate-key, plane-witnessed, public-good, github")
     p.add_argument("--only", action="append", metavar="CASE",
                    help="run only this vector or case (repeatable)")
     p.add_argument("--jobs", type=int, default=1, metavar="N",
@@ -939,7 +1093,9 @@ def main(argv: list[str]) -> int:
             raise BadInput(f"--total-timeout is 0 to {RUNNER_MAX_TOTAL_SECONDS} seconds")
         folder = Path(args.vectors).resolve()
         if args.mode == "verifier":
-            routes = args.route or [r for r in ROUTES if r != "github"]
+            # The summary names every route whose normative vectors ran: github's are run
+            # too (those refused before any signature, and the default route list's).
+            routes = args.route or list(ROUTES)
             if args.list:
                 return _listed(args.mode, [v["id"] for v in select(
                     folder, routes=args.route, only=args.only)], args.json)

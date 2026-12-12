@@ -1202,20 +1202,22 @@ def test_the_one_library_limit_is_recorded():
     assert "one Sigstore library" in doc
 
 
-def test_only_github_vectors_that_wait_on_the_timestamp_are_non_normative():
+def test_the_github_vectors_that_wait_on_the_timestamp_are_normative_and_incomplete():
+    """They expect INCOMPLETE with no code, which a verifier without the timestamp-capable
+    helper gives; one that gives anything else fails them."""
     readme = (REPO_ROOT / "vectors" / "v2" / "README.md").read_text("utf-8")
-    assert "non-normative" in readme and "timestamp-capable helper" in readme
+    assert "non-normative" not in readme and "timestamp-capable helper" in readme
     manifest = json.loads((REPO_ROOT / "vectors" / "v2" / "manifest.json").read_text())
-    waiting = ("incomplete-github-", "settled-route-all-github-", "settled-route-only-github-",
-               "settled-route-unlisted-github-")
+    waiting = ("incomplete-github-", "settled-route-all-github-", "settled-route-only-github-")
+    assert all(v["normative"] is True for v in manifest["vectors"])
     for v in manifest["vectors"]:
         reads = v["id"].startswith(("settled-certificate-timestamp-",
                                     "settled-certificate-time-gen-time-")) \
             and "-read-" in v["id"] or v["id"].startswith("settled-certificate-fulcio-") \
             and "-read-github-" in v["id"]
-        assert v["normative"] is not (v["id"].startswith(waiting) or reads), v["id"]
-        if not v["normative"]:
-            assert v["route"] == "github" and v["expect"]["codes"] != ["ENVELOPE_INVALID"]
+        if v["id"].startswith(waiting) or reads:
+            assert v["route"] == "github", v["id"]
+            assert (v["expect"]["verdict"], v["expect"]["codes"]) == ("INCOMPLETE", []), v["id"]
 
 
 def test_evaluate_never_raises_on_hostile_side_inputs():

@@ -184,6 +184,24 @@ OWN = "the key is a value of the package's own making, never read from an input"
 CONSTANT = "the key is a constant string of the package"
 PROC = "a process id the watcher parsed with int() from /proc, never read from an input"
 REVIEWED = {
+    ('leaf.py', '_extensions', 'FULCIO[name] in FULCIO_OLDER'):
+        "an int from the package's own table, tested against a range of ints",
+    ('conformance.py', '_listing', 'found[os.path.relpath(path, folder)]'):
+        'a path below the suite folder the runner itself walked, a str it made',
+    ('conformance.py', '_objects', "found[f'key {fields[0]}']"):
+        'an f-string the runner made, a str',
+    ('conformance.py', '_objects', "found[f'mqueue {name}']"):
+        'an f-string the runner made, a str',
+    ('conformance.py', '_objects', "found[f'{kind} {lookup(row, head[1])}']"):
+        'an f-string the runner made, a str',
+    ('contain.py', 'filter_program', 'ALLOWED[arch]'):
+        'platform.machine(), a str',
+    ('contain.py', 'filter_program', "labels[item[0].rstrip(':')]"):
+        "one of the filter program's own label strings",
+    ('leaf.py', '_critical', "ID[name + '_CRITICAL']"):
+        'a constant name of the package plus a constant suffix, a str',
+    ('leaf.py', '_critical', "{'yes': True, 'no': False}[ID[name + '_CRITICAL']]"):
+        "constants.json's own value, a str",
     ('contain.py', 'filter_program', 'ARCHITECTURES[arch]'):
         'platform.machine(), a str',
     ('contain.py', 'seccomp', 'ARCHITECTURES[arch]'):

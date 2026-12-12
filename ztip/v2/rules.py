@@ -384,6 +384,7 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
     codes: set[str] = set()
     signers: dict[str, str] = {}
     unchecked = None
+    witness_missing = False
     for line in receipt.lines:
         kind = line.kind
         if kind is None:
@@ -427,6 +428,11 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
                             "plane's own keys")
             codes.add(C.SIGNATURE_INVALID)
             continue
+        if role == "witness" and keys.get("witness") is None:
+            # The plane-witnessed route's key was not given: an input left out, so the
+            # lines it signs are not checked (INCOMPLETE), never a bad signature.
+            witness_missing = True
+            continue
         why = _signed_line(line.envelope, role, keys, kind)
         if why:
             problems.append(why)
@@ -436,6 +442,9 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
     if problems:
         return RuleResult(rule, REFUSED, tuple(sorted(codes or {C.SIGNATURE_INVALID})),
                           "; ".join(problems[:4]), None, {"signers": signers})
+    if witness_missing:
+        return RuleResult(rule, NOT_CHECKED, (), "the plane's witness key was not given, so "
+                          "the lines it signs are not checked", None, {"signers": signers})
     if unchecked is not None:
         return RuleResult(rule, NOT_CHECKED, (), unchecked.detail, unchecked.needs,
                           {"signers": signers})
@@ -532,7 +541,7 @@ def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = No
         return RuleResult(rule, NOT_CHECKED, (), "revocation not checked: no maximum age for "
                                                  "the list was given",
                           NEEDS_REVOCATION_LIST, facts)
-    if listed.issued_on > now + _SKEW:
+    if listed.issued_on - now > _SKEW:
         return RuleResult(rule, REFUSED, (C.TIME_INVALID,),
                           f"the revocation list is dated {issued_on}, later than the verifier's "
                           f"clock ({_iso(now)}) plus five minutes", None, facts)
@@ -1126,7 +1135,9 @@ def _expired(issued_at: Any, lifetime: timedelta, time_verified: Any) -> bool | 
             and isinstance(time_verified, datetime) and _aware(time_verified)):
         return None
     lifetime = min(max(lifetime, timedelta(0)), timedelta(minutes=MAX_NONCE_LIFETIME_MINUTES))
-    return time_verified > issued_at + lifetime
+    # A difference, never a sum: a time near the year 9999 plus the lifetime would not
+    # be a time at all.
+    return time_verified - issued_at > lifetime
 
 
 def r19_times(completion: Any, *, nonce_issued_at: datetime | None,
@@ -1154,11 +1165,11 @@ def r19_times(completion: Any, *, nonce_issued_at: datetime | None,
         problems.append("times are out of order")
     known = all(isinstance(t, datetime) and _aware(t) for t in (nonce_issued_at, time_verified))
     if known:
-        if issued < nonce_issued_at - _SKEW:
+        if nonce_issued_at - issued > _SKEW:
             problems.append("issued before the plane issued the nonce")
-        if issued > time_verified + _SKEW:
+        if issued - time_verified > _SKEW:
             problems.append("issued after the plane verified it")
-        if isinstance(now, datetime) and _aware(now) and time_verified > now + _SKEW:
+        if isinstance(now, datetime) and _aware(now) and time_verified - now > _SKEW:
             problems.append("the plane's verification time is in the future")
     if problems:
         return _refuse(rule, [C.TIME_INVALID], "; ".join(problems))
@@ -1491,7 +1502,7 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
         entries.append((when, verdict))
     clock = now if isinstance(now, datetime) and _aware(now) else None
     if clock is not None:
-        future = [i for i, (when, _) in enumerate(entries) if when > clock + _SKEW]
+        future = [i for i, (when, _) in enumerate(entries) if when - clock > _SKEW]
         if future:
             which = ", ".join("this receipt's" if i == 0 else f"other {i}" for i in future[:4])
             return _refuse(rule, [C.TIME_INVALID],
@@ -1866,9 +1877,9 @@ def r31_witness(completion: Any, *, witness: Any = None,
     verified = parse_time(_get(acceptance, "predicate", "timeVerified"))
     if None in (witnessed, issued_at, expires_at) or not issued_at <= witnessed <= expires_at:
         problems.append("the plane did not witness the token while it was valid")
-    elif issued_on is not None and witnessed < issued_on - _SKEW:
+    elif issued_on is not None and issued_on - witnessed > _SKEW:
         problems.append("witnessed before the completion was issued")
-    if witnessed is not None and verified is not None and witnessed > verified + _SKEW:
+    if witnessed is not None and verified is not None and witnessed - verified > _SKEW:
         problems.append("witnessed after the plane accepted the completion")
     if problems:
         return _refuse(rule, [C.WITNESS_MISMATCH], "; ".join(problems))

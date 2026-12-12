@@ -30,6 +30,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -2256,7 +2257,10 @@ def h_route(route: str, routes):
 
 
 ALL_ROUTES = ("plane-witnessed", "github", "public-good")
-GITHUB = {"normative": False}
+#: The github route's vectors whose verdict waits on the signed timestamp's signature: they are
+#: normative and expect INCOMPLETE with no code, as the documents give for this route until
+#: the timestamp-capable helper exists (verifier.md, what each route checks).
+GITHUB = {"normative": True}
 #: name: (description, builder, verdict, codes, identifiers[, options]).
 ROUTE_CASES = {
     "route-default-plane-witnessed": (
@@ -2277,10 +2281,10 @@ ROUTE_CASES = {
         h_route("public-good", ALL_ROUTES), "ACCEPTED", [], ["R30"]),
     "route-all-github": (
         "a github receipt under a contract that lists all three routes: allowed, and the "
-        "signature not checked (non-normative)", h_route("github", ALL_ROUTES), "INCOMPLETE",
+        "signature not checked", h_route("github", ALL_ROUTES), "INCOMPLETE",
         [], [], GITHUB),
     "route-only-github": (
-        "a github receipt under a contract that lists github alone (non-normative)",
+        "a github receipt under a contract that lists github alone",
         h_route("github", ["github"]), "INCOMPLETE", [], [], GITHUB),
     "route-unlisted-plane-witnessed": (
         "a plane-witnessed receipt under a contract that lists public-good alone",
@@ -2291,8 +2295,8 @@ ROUTE_CASES = {
         h_route("public-good", ["github", "plane-witnessed"]), "REFUSED",
         ["ROUTE_NOT_ALLOWED"], ["R30", "AR-12"]),
     "route-unlisted-github": (
-        "a github receipt under a contract that lists plane-witnessed and public-good "
-        "(non-normative)", h_route("github", ["plane-witnessed", "public-good"]), "REFUSED",
+        "a github receipt under a contract that lists plane-witnessed and public-good",
+        h_route("github", ["plane-witnessed", "public-good"]), "REFUSED",
         ["ROUTE_NOT_ALLOWED"], [], GITHUB),
 }
 
@@ -3739,7 +3743,7 @@ def _timestamp_settled() -> dict:
     for name, (what, leaf) in read.items():
         found[f"certificate-timestamp-{name}-read"] = (
             f"github: the signed timestamp with {what}: in its form, read; the route is not "
-            "checked", h_leaf(leaf, "github"), "INCOMPLETE", [], [], GITHUB)
+            "checked", h_leaf(leaf, "github"), "INCOMPLETE", [], ["VF-12", "VF-14"], GITHUB)
     return found
 
 
@@ -3996,6 +4000,8 @@ CLAIM_FORMS = {
     "non-ascii": ("a character outside ASCII after its text",
                   lambda s: _utf8(s + "\u00e9".encode("utf-8"))),
     "control": ("a control character after its text", lambda s: _utf8(s + b"\x1f")),
+    "del": ("a DEL (0x7F), one past the printable range, after its text",
+            lambda s: _utf8(s + b"\x7f")),
 }
 
 
@@ -4223,6 +4229,8 @@ def _reader_alone_settled() -> dict:
     token = {
         "fraction-trailing-zero-inside": ("a genTime fraction ending in 0, inside the window",
                                           ts(fraction="50")),
+        "fraction-ten-digits": ("a genTime fraction of 10 digits, one more than VF-12 allows",
+                                ts(fraction="1234567891")),
         "nonce-not-minimal": ("a nonce 5 written in two bytes",
                               ts(after=[D.tlv(0x02, b"\x00\x05")])),
         "two-nonces": ("two nonces", ts(after=[D.integer(5), D.integer(6)])),
@@ -4423,6 +4431,262 @@ SETTLED.update({
 })
 
 
+# -- every claim value compared exactly, and the allow-lists' edges (VF-14) --------------------
+# A claim the verdict reads is compared byte for byte (no letter case folded); the printable
+# range of a Fulcio text is 0x20 to 0x7E, both ends included; the identity's characters are
+# VF-8's. Each vector fails, or passes, for that one reason.
+
+def _claim_edit(number: int, edit):
+    """The claim .1.``number`` with its text changed by ``edit`` (bytes to bytes), still one
+    UTF8String in its form."""
+    return _claim_form(number, lambda s: _utf8(edit(s)))
+
+
+def _exact_settled() -> dict:
+    found = {}
+    exact = {
+        "8-upper-case-scheme": (8, lambda s: s.replace(b"https", b"HTTPS"),
+                                "the token issuer with its scheme in upper case",
+                                ["SIGNER_NOT_ALLOWED"], "R26"),
+        "8-upper-case-host": (8, lambda s: s.replace(b"token", b"TOKEN"),
+                              "the token issuer with a host label in upper case",
+                              ["SIGNER_NOT_ALLOWED"], "R26"),
+        "12-upper-case-owner": (12, lambda s: s.replace(b"example-org", b"Example-Org"),
+                                "the repository address with its owner in another letter case",
+                                ["REPOSITORY_MISMATCH"], "R7"),
+        "10-upper-case": (10, lambda s: s.upper(),
+                          "the build signer digest in upper-case hexadecimal",
+                          ["SIGNER_NOT_ALLOWED"], "R26"),
+        "20-upper-case": (20, lambda s: s.upper(), "the trigger in upper case",
+                          ["TRIGGER_NOT_ALLOWED"], "R28"),
+        "21-upper-case-owner": (21, lambda s: s.replace(b"example-org", b"Example-Org"),
+                                "the run address with the repository owner in another letter "
+                                "case", ["RUN_MISMATCH"], "R29"),
+    }
+    for name, (number, edit, what, codes, rule) in exact.items():
+        found[f"certificate-fulcio-{name}"] = (
+            f"public-good: the leaf certificate with {what}: in the claim's form, and compared "
+            f"byte for byte with what {rule} wants, so refused for that alone",
+            h_leaf(_claim_edit(number, edit)), "REFUSED", codes, [rule, "VF-14"])
+    edges = {
+        "2-del": ((2, b"push\x7f"), "the older extension .1.2 ending in DEL (0x7F)", False),
+        "16-del": ((16, _utf8(b"https://example.org/x\x7f")),
+                   "the extension .1.16 ending in DEL (0x7F)", False),
+        "16-space-read": ((16, _utf8(b" ")), "the extension .1.16 one space (0x20), the "
+                          "first printable character", True),
+        "2-space-read": ((2, b" push"), "the older extension .1.2 beginning with a space "
+                         "(0x20)", True),
+        "16-tilde-read": ((16, _utf8(b"~")), "the extension .1.16 one tilde (0x7E), the last "
+                          "printable character", True),
+    }
+    for name, (pair, what, read) in edges.items():
+        found[f"certificate-fulcio-{name}"] = (
+            f"public-good: the leaf certificate with {what}: "
+            + ("inside the printable range, read" if read else
+               "outside the printable range, refused at stage 2 by the verifier's own reader"),
+            h_leaf(_fulcio_add(pair)), *(("ACCEPTED", []) if read else LEAF_REFUSED),
+            ["VF-10", "VF-14"] + ([] if read else ["R1", "AR-12"]))
+    for name, char in (("plus", "+"), ("tilde", "~"), ("colon", ":"), ("equals", "=")):
+        found[f"certificate-identity-{name}-read"] = (
+            f"public-good: the certificate's identity URI with {char!r} in its workflow's file "
+            "name: in VF-8's form and read, then refused only because the completion's issuer "
+            "id is the old identity (R7)",
+            _identity(lambda u, c=char: u.replace("level2.yml", f"level{c}2.yml")),
+            "REFUSED", ["REPOSITORY_MISMATCH"], ["VF-8", "R7"])
+    return found
+
+
+
+ISSUER_TEXT = b"ztip test-only mock public-good"
+
+
+def _issuer(*parts) -> bytes:
+    """An issuer name from (attribute, string tag, value) parts, one attribute per RDN."""
+    D = _der()
+    return D.seq(*(D.set_of(D.seq(D.oid(oid), D.tlv(tag, value))) for oid, tag, value in parts))
+
+
+def _issuer_settled() -> dict:
+    org, common = "2.5.4.10", "2.5.4.3"
+    upper = ISSUER_TEXT.replace(b"mock", b"MOCK")
+    names = {
+        "upper-case": ("its common name with a word in upper case",
+                       [(org, 0x0C, ISSUER_TEXT), (common, 0x0C, upper)]),
+        "trailing-space": ("its common name ending in a space",
+                           [(org, 0x0C, ISSUER_TEXT), (common, 0x0C, ISSUER_TEXT + b" ")]),
+        "printable-string": ("its common name written as a PrintableString",
+                             [(org, 0x0C, ISSUER_TEXT), (common, 0x13, ISSUER_TEXT)]),
+        "reordered": ("its two attributes in the other order",
+                      [(common, 0x0C, ISSUER_TEXT), (org, 0x0C, ISSUER_TEXT)]),
+        "added-attribute": ("a third attribute added",
+                            [(org, 0x0C, ISSUER_TEXT), (common, 0x0C, ISSUER_TEXT),
+                             ("2.5.4.6", 0x13, b"US")]),
+        "organisation-missing": ("its organisation attribute left out",
+                                 [(common, 0x0C, ISSUER_TEXT)]),
+    }
+    return {
+        f"certificate-issuer-name-{name}": (
+            f"public-good: the leaf certificate, signed by the pinned authority's key, with "
+            f"{what}: its issuer name is no longer byte for byte the subject of the issuing "
+            "certificate, so the chain is refused before any library is asked (VF-6)",
+            h_leaf(lambda parts=parts: {"tbs_edit": tbs_item(3, lambda v: _issuer(*parts))}),
+            "REFUSED", ["SIGNATURE_INVALID"], ["VF-6", "VF-14"])
+        for name, (what, parts) in names.items()}
+
+
+SETTLED.update(_exact_settled())
+SETTLED.update(_issuer_settled())
+
+
+# -- the command line (VF-15) -------------------------------------------------------------------
+# Each input the auditor gives is part of the protocol: a second contract, another receipt for
+# another tree or repository, a missing witness key and the clock's range are judged the same
+# way by every verifier, never ignored.
+
+#: The revocation list's age, in whole days, at the latest clock VF-15 allows
+#: (9999-12-31T23:59:59Z against the list's issuedOn of 2026-12-03T18:00:00Z).
+AGE_AT_LAST_CLOCK = 2912106
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+OTHER_REPOSITORY_URI = "https://github.com/example-org/other-repo"
+
+
+def c_contracts(route: str, alone: bool):
+    """``route``'s passing receipt with the level-1 contract given beside its own contract,
+    or (``alone``) instead of it."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        extra = level1_contract()
+        case["contracts"] = [extra] if alone else case["contracts"] + [extra]
+        return {"case": case}
+    return build
+
+
+def c_other(route: str, *makers):
+    """``route``'s passing receipt and one other receipt for each of ``makers`` (each a
+    function of the format and this receipt's case giving the other receipt's bytes)."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        files = {f"other-{n}": make(fmt, case) for n, make in enumerate(makers)}
+        return {"case": case, "files": files, "args": {"--other-receipt": sorted(files)}}
+    return build
+
+
+def o_route(name: str):
+    """The passing receipt of route ``name``: another tree."""
+    return lambda fmt, case: S.assemble(S.passing(name, fmt))
+
+
+def o_repository(fmt, case):
+    """This receipt again, its acceptance for another repository."""
+    other = copy.deepcopy(case)
+    other["acceptance"]["predicate"]["resourceUri"] = OTHER_REPOSITORY_URI
+    return S.assemble(other)
+
+
+def o_at(minutes: int, result: str):
+    """This receipt's tree and repository, accepted ``minutes`` after it with ``result``."""
+    def make(fmt, case):
+        when = (datetime.strptime(case["acceptance"]["predicate"]["timeVerified"], STAMP)
+                + timedelta(minutes=minutes)).strftime(STAMP)
+        return other_acceptance(case, when, result)
+    return make
+
+
+def o_lines(fmt, case):
+    """A file of one line more than a receipt may hold."""
+    return b"{}\n" * 17
+
+
+def c_args(route: str, args: dict, files: dict | None = None):
+    def build(fmt):
+        return {"case": S.passing(route, fmt), "args": dict(args), "files": dict(files or {})}
+    return build
+
+
+def _cli_settled() -> dict:
+    found = {}
+    for route in ("plane-witnessed", "public-good"):
+        found[f"cli-contract-level-1-beside-{route}"] = (
+            f"{route}: the level-1 contract is given beside the route's own: every contract "
+            "text in hand is judged, and a level-2 contract text without the repository id "
+            "and owner id is refused, never ignored", c_contracts(route, False), "REFUSED",
+            ["REPOSITORY_MISMATCH"], ["R7", "VF-15"])
+        found[f"cli-contract-level-1-alone-{route}"] = (
+            f"{route}: only the level-1 contract is given: refused by R7 at stage 6 for a "
+            "level-2 contract text without the repository id and owner id, before R10 looks "
+            "for the named version", c_contracts(route, True), "REFUSED",
+            ["REPOSITORY_MISMATCH"], ["R7", "AR-12", "VF-15"])
+    for route, other in (("level-1", "public-good"), ("plane-witnessed", "public-good"),
+                         ("public-good", "level-1")):
+        found[f"cli-other-receipt-another-tree-{route}"] = (
+            f"{route}: another receipt, plane-signed, for another tree ({other}'s) is given: "
+            "it cannot be part of this tree's history and is refused, never left out",
+            c_other(route, o_route(other)), "REFUSED", ["CONFLICTING_RECEIPTS"],
+            ["R23", "VF-15"])
+    found["cli-other-receipt-another-tree-twice-level-1"] = (
+        "level-1: two other receipts for another tree: refused once, with one code",
+        c_other("level-1", o_route("public-good"), o_route("plane-witnessed")), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R23", "VF-15"])
+    found["cli-other-receipt-another-repository-level-1"] = (
+        "level-1: another receipt for this tree whose acceptance names another repository: "
+        "refused, never left out", c_other("level-1", o_repository), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R23", "VF-15"])
+    found["cli-other-receipt-newest-passed-level-1"] = (
+        "level-1: a FAILED acceptance one minute after this receipt's and a PASSED one two "
+        "minutes after: the newest decides, and it is PASSED (passed after 1 failure)",
+        c_other("level-1", o_at(1, "FAILED"), o_at(2, "PASSED")), "ACCEPTED", [],
+        ["R23", "VF-15"])
+    found["cli-other-receipt-line-cap-level-1"] = (
+        "level-1: another receipt of 17 lines, one more than a receipt may hold: over a "
+        "receipt's caps, as this receipt would be, so RECEIPT_TOO_LARGE",
+        c_other("level-1", o_lines), "REFUSED", ["RECEIPT_TOO_LARGE"], ["R23", "VF-15"])
+    for route in ("level-1", "public-good"):
+        found[f"cli-now-last-second-{route}"] = (
+            f"{route}: the verifier's clock is 9999-12-31T23:59:59Z, the last second VF-15 "
+            "allows: every age is computed without overflow, and the revocation list is "
+            f"{AGE_AT_LAST_CLOCK} days old, so not counted (PARTIAL; the report's "
+            "revocationList.ageDays, which the runner does not compare, is that number)",
+            c_args(route, {"--now": "9999-12-31T23:59:59Z"}), "PARTIAL", [], ["R3", "VF-15"])
+    found["cli-now-before-1970"] = (
+        "the verifier's clock is 1969-12-31T23:59:59Z, before the years VF-15 allows: bad "
+        "input (exit 2)", c_args("level-1", {"--now": "1969-12-31T23:59:59Z"}), "BAD_INPUT",
+        [], ["VF-15", "CF-2"])
+    bad_values = {
+        "repository-empty": ("--repository", "", "the repository's name is empty"),
+        "repository-space-after": ("--repository", "example-org/example-repo ",
+                                   "the repository's name has a space after it"),
+        "repository-dash": ("--repository", "-x/y", "the repository's name begins with -, "
+                            "given as its own argument"),
+        "repository-uri-empty": ("--repository-uri", "", "the repository's address is empty"),
+        "repository-uri-http": ("--repository-uri", "http://github.com/example-org/example-repo",
+                                "the repository's address is http, not https"),
+        "sigstore-root-empty": ("--sigstore-root", "", "the trusted root's path is empty"),
+        "revocations-empty": ("--revocations", "", "the revocation list's path is empty"),
+    }
+    for name, (flag, value, what) in bad_values.items():
+        found[f"cli-{name}"] = (
+            f"{what}: not the input's one form (VF-15), so bad input (exit 2), never compared "
+            "and never read as not given", c_args("level-1", {flag: value}), "BAD_INPUT", [],
+            ["VF-15", "CF-2"])
+    found["cli-check-output-twice"] = (
+        "one check id given two kept outputs: bad input (exit 2)",
+        c_args("level-1", {"--check-output": ["unit-tests=out", "unit-tests=out"]},
+               {"out": b"output\n"}), "BAD_INPUT", [], ["VF-15", "CF-2"])
+    found["cli-witness-key-missing"] = (
+        "plane-witnessed: neither the witness key nor its id is given: an input the route "
+        "needs is not given, so its lines are not checked (INCOMPLETE), never a bad signature",
+        c_args("plane-witnessed", {"--witness-key": None, "--witness-key-id": None}),
+        "INCOMPLETE", [], ["R2", "VF-15"])
+    found["cli-witness-key-missing-partial"] = (
+        "plane-witnessed: no witness key, with --partial: PARTIAL",
+        c_args("plane-witnessed", {"--witness-key": None, "--witness-key-id": None,
+                                   "--partial": True}), "PARTIAL", [], ["R2", "VF-15"])
+    return found
+
+
+SETTLED.update(_cli_settled())
+
+
 # -- pinned cases of the differential sweep ----------------------------------------------------
 # scripts/v2_sweep.py builds every single-field fault of two passing routes and
 # scripts/v2-differential.py runs it against a second checker. These cases of it are pinned
@@ -4553,8 +4817,8 @@ PASSES = {
     "level-1": "level 1, separate-account gate key",
     "plane-witnessed": "level 2, plane-witnessed route",
     "public-good": "level 2, public-good route (needs the optional Sigstore library)",
-    "github": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper; "
-              "non-normative (its signed timestamp's signature is never checked)",
+    "github": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper "
+              "(its signed timestamp's signature is not checked)",
 }
 
 
@@ -4606,6 +4870,17 @@ def base_args(case: dict, files: dict) -> dict:
     }
 
 
+def _input_path(vid: str, flag: str, value: str) -> str:
+    """The path of a vector's own input file ``value`` (``ID=name`` for a check output); a
+    value that is no name (empty, or beginning with ``-``) is passed as it is."""
+    if flag == "--check-output":
+        check_id, _, name = value.partition("=")
+        return f"{check_id}=inputs/{vid}-{name}"
+    if not value or value.startswith("-"):
+        return value
+    return f"inputs/{vid}-{value}"
+
+
 def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt,
            files: dict, normative: bool = True, requirements: list | None = None) -> dict:
     case = built["case"]
@@ -4622,13 +4897,9 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
             args[flag] = True
             continue
         if flag in ("--other-receipt", "--revocations", "--sigstore-root", "--plane-key",
-                    "--witness-key") \
-                or flag == "--check-output":
-            if flag == "--check-output":
-                check_id, _, name = value.partition("=")
-                value = f"{check_id}=inputs/{vid}-{name}"
-            else:
-                value = f"inputs/{vid}-{value}"
+                    "--witness-key", "--check-output"):
+            value = [_input_path(vid, flag, item) for item in value] \
+                if isinstance(value, list) else _input_path(vid, flag, value)
         args[flag] = value
     route = case.get("route", "gate key")
     entry = {"id": vid, "code": code, "format": fmt, "how": how, "description": description,
@@ -4657,7 +4928,7 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
             vectors.append(vector(vid, {"case": S.passing(name, fmt)}, code=None,
                                   verdict=verdict, codes=[], how="all rules",
                                   description=description, fmt=fmt, files=files,
-                                  normative=name != "github",
+                                  normative=True,
                                   requirements=PASS_PROVES if name != "github" else []))
     for code, (how, description, builder) in sorted(REFUSALS.items()):
         for fmt in S.FORMATS:
@@ -4717,14 +4988,14 @@ def readme(vectors: list[dict]) -> str:
         "The GitHub-route vectors whose verdict waits on the signed timestamp's signature",
         "(`incomplete-github-*`, `settled-route-all-github-*`, `settled-route-only-github-*`,",
         "`settled-route-unlisted-github-*` and the `-read` vectors of the signed timestamp",
-        "and its time) are non-normative (`\"normative\": false` in the manifest). Each",
-        "carries one RFC 3161 time-stamp token issued by the stand-in's test-only timestamp",
-        "authority, in the one form of VF-12, over the envelope's signature, and its leaf in",
-        "the one form of VF-10. A verifier reads the token's form, imprint and time itself;",
-        "whether its signature verifies under the timestamp authority is the",
-        "timestamp-capable helper's, which is not built, so this verifier gives INCOMPLETE and",
-        "no implementation has yet proven the token's signature. Every other GitHub-route",
-        "vector is normative: each is refused before any signature is read (at stage 2 by the",
+        "and its time) are normative and expect INCOMPLETE with no code. Each carries one",
+        "RFC 3161 time-stamp token issued by the stand-in's test-only timestamp authority, in",
+        "the one form of VF-12, over the envelope's signature, and its leaf in the one form of",
+        "VF-10. A verifier reads the token's form, imprint and time itself; whether its",
+        "signature verifies under the timestamp authority is the timestamp-capable helper's,",
+        "which is not built, so a verifier gives INCOMPLETE, and one that gives anything else",
+        "for them fails them. Every other GitHub-route vector is normative as well: each is",
+        "refused before any signature is read (at stage 2 by the",
         "bundle profile, the leaf profile, the identity form or the token's form, imprint or",
         "time, or by the route's form), or is `settled-route-default-github-*`, INCOMPLETE",
         "because the default route list holds `github`.",
