@@ -18,6 +18,7 @@ position (``ztip.v2.receipt``).
 """
 
 from .limits import IDENTIFIERS as _ID
+from .limits import SHA256_HEX_LENGTH
 
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
@@ -48,6 +49,13 @@ CURRENT_CONTRACT_EXTENSION = ZTIP_BASE + "currentContract"
 SESSION_EXTENSION = ZTIP_BASE + "session"
 #: Level 2: the build run the plane bound the nonce to, its id and attempt (R29).
 RUN_EXTENSION = ZTIP_BASE + "run"
+#: The acceptance's link to the previous acceptance of the same repository (acceptance-v1.md,
+#: the chain): ``{"seq", "previousDigest", "repositoryId"}``, closed.
+CHAIN_EXTENSION = ZTIP_BASE + "chain"
+#: The previous digest of the first acceptance of a chain (seq 0).
+GENESIS_DIGEST = "0" * SHA256_HEX_LENGTH
+#: A key-change entry of the plane's key history (acceptance-v1.md, key changes).
+KEY_CHANGE_PREDICATE = ZTIP_BASE + "key-change/v1"
 
 #: Assurance levels, lowest first.
 EARLY_WARNING = "early-warning"

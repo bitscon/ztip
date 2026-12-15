@@ -916,6 +916,162 @@
       }
     },
     {
+      "id": "refuse-chain-gap-sha1",
+      "code": "CHAIN_GAP",
+      "format": "sha1",
+      "how": "R32",
+      "description": "level-1 at seq 3, the previous receipt given is at seq 1",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R32"
+      ],
+      "receipt": "receipts/refuse-chain-gap-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_GAP"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/refuse-chain-gap-sha1-previous"
+      }
+    },
+    {
+      "id": "refuse-chain-gap-sha256",
+      "code": "CHAIN_GAP",
+      "format": "sha256",
+      "how": "R32",
+      "description": "level-1 at seq 3, the previous receipt given is at seq 1",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R32"
+      ],
+      "receipt": "receipts/refuse-chain-gap-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_GAP"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/refuse-chain-gap-sha256-previous"
+      }
+    },
+    {
+      "id": "refuse-chain-link-mismatch-sha1",
+      "code": "CHAIN_LINK_MISMATCH",
+      "format": "sha1",
+      "how": "R32",
+      "description": "level-1 at seq 1, its link names another acceptance than the previous receipt's",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R32"
+      ],
+      "receipt": "receipts/refuse-chain-link-mismatch-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/refuse-chain-link-mismatch-sha1-previous"
+      }
+    },
+    {
+      "id": "refuse-chain-link-mismatch-sha256",
+      "code": "CHAIN_LINK_MISMATCH",
+      "format": "sha256",
+      "how": "R32",
+      "description": "level-1 at seq 1, its link names another acceptance than the previous receipt's",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R32"
+      ],
+      "receipt": "receipts/refuse-chain-link-mismatch-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/refuse-chain-link-mismatch-sha256-previous"
+      }
+    },
+    {
       "id": "refuse-check-definition-mismatch-sha1",
       "code": "CHECK_DEFINITION_MISMATCH",
       "format": "sha1",
@@ -6584,16 +6740,18 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "level 1 with a numeric repository id other than the contract's: when the id is given it is compared at every level, refused",
+      "description": "level 1 with a numeric repository id other than the contract's and the acceptance chain's: when the id is given it is compared at every level, refused (R7 the contract's, R22 the chain's)",
       "normative": true,
       "route": "gate-key",
       "requirements": [
+        "R22",
         "R7"
       ],
       "receipt": "receipts/settled-level-1-wrong-repository-id-sha1.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
         "codes": [
+          "ACCEPTANCE_MISMATCH",
           "REPOSITORY_MISMATCH"
         ],
         "exitCode": 1
@@ -6622,16 +6780,18 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "level 1 with a numeric repository id other than the contract's: when the id is given it is compared at every level, refused",
+      "description": "level 1 with a numeric repository id other than the contract's and the acceptance chain's: when the id is given it is compared at every level, refused (R7 the contract's, R22 the chain's)",
       "normative": true,
       "route": "gate-key",
       "requirements": [
+        "R22",
         "R7"
       ],
       "receipt": "receipts/settled-level-1-wrong-repository-id-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
         "codes": [
+          "ACCEPTANCE_MISMATCH",
           "REPOSITORY_MISMATCH"
         ],
         "exitCode": 1
@@ -40024,6 +40184,80 @@
       }
     },
     {
+      "id": "settled-limit-gen-time-fraction-max-digits-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "github: the signed timestamp's genTime with a fraction of exactly GEN_TIME_FRACTION_MAX_DIGITS (9) digits: in its form, read; the route is not checked (one digit more is settled-certificate-timestamp-fraction-ten-digits)",
+      "normative": true,
+      "route": "github",
+      "requirements": [
+        "VF-12",
+        "VF-14"
+      ],
+      "receipt": "receipts/settled-limit-gen-time-fraction-max-digits-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "6a0b3f9e2c4d8a1b7e5f0c3d9a2b4e6f8a0c1d3e",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-limit-gen-time-fraction-max-digits-at-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "github: the signed timestamp's genTime with a fraction of exactly GEN_TIME_FRACTION_MAX_DIGITS (9) digits: in its form, read; the route is not checked (one digit more is settled-certificate-timestamp-fraction-ten-digits)",
+      "normative": true,
+      "route": "github",
+      "requirements": [
+        "VF-12",
+        "VF-14"
+      ],
+      "receipt": "receipts/settled-limit-gen-time-fraction-max-digits-at-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "INCOMPLETE",
+        "codes": [],
+        "exitCode": 3
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "659d0aef4ac6a49701b8f5d9016ca465f62085814970fced60e7baf08cedfd7d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
       "id": "settled-trust-root-pinned-extras-read-sha1",
       "code": null,
       "format": "sha1",
@@ -72470,10 +72704,11 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "plane-witnessed: --repository-id names another repository's id: REPOSITORY_MISMATCH",
+      "description": "plane-witnessed: --repository-id names another repository's id: REPOSITORY_MISMATCH (the contract's, R7) and ACCEPTANCE_MISMATCH (the acceptance chain's, R22)",
       "normative": true,
       "route": "plane-witnessed",
       "requirements": [
+        "R22",
         "R7",
         "VF-15"
       ],
@@ -72481,6 +72716,7 @@
       "expect": {
         "verdict": "REFUSED",
         "codes": [
+          "ACCEPTANCE_MISMATCH",
           "REPOSITORY_MISMATCH"
         ],
         "exitCode": 1
@@ -72509,10 +72745,11 @@
       "code": null,
       "format": "sha256",
       "how": "settled",
-      "description": "plane-witnessed: --repository-id names another repository's id: REPOSITORY_MISMATCH",
+      "description": "plane-witnessed: --repository-id names another repository's id: REPOSITORY_MISMATCH (the contract's, R7) and ACCEPTANCE_MISMATCH (the acceptance chain's, R22)",
       "normative": true,
       "route": "plane-witnessed",
       "requirements": [
+        "R22",
         "R7",
         "VF-15"
       ],
@@ -72520,6 +72757,7 @@
       "expect": {
         "verdict": "REFUSED",
         "codes": [
+          "ACCEPTANCE_MISMATCH",
           "REPOSITORY_MISMATCH"
         ],
         "exitCode": 1
@@ -79087,6 +79325,3228 @@
       }
     },
     {
+      "id": "settled-binding-digest-other-acceptance-right-level-1-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, the completion's binding digest names a line not in the receipt, and the acceptance names lines 1 and 2 by their real digests: R7 refuses the binding (REPOSITORY_MISMATCH); R22 does not read the completion's binding, so no ACCEPTANCE_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R7"
+      ],
+      "receipt": "receipts/settled-binding-digest-other-acceptance-right-level-1-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "REPOSITORY_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-binding-digest-other-acceptance-right-level-1-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1, the completion's binding digest names a line not in the receipt, and the acceptance names lines 1 and 2 by their real digests: R7 refuses the binding (REPOSITORY_MISMATCH); R22 does not read the completion's binding, so no ACCEPTANCE_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R7"
+      ],
+      "receipt": "receipts/settled-binding-digest-other-acceptance-right-level-1-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "REPOSITORY_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-binding-digest-other-acceptance-right-early-warning-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "early-warning, the completion's binding digest names a line not in the receipt, and the acceptance names lines 1 and 2 by their real digests: R7 refuses the binding (REPOSITORY_MISMATCH); R22 does not read the completion's binding, so no ACCEPTANCE_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R7"
+      ],
+      "receipt": "receipts/settled-binding-digest-other-acceptance-right-early-warning-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "REPOSITORY_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-b4e011626ae68fc5.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-binding-digest-other-acceptance-right-early-warning-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "early-warning, the completion's binding digest names a line not in the receipt, and the acceptance names lines 1 and 2 by their real digests: R7 refuses the binding (REPOSITORY_MISMATCH); R22 does not read the completion's binding, so no ACCEPTANCE_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R7"
+      ],
+      "receipt": "receipts/settled-binding-digest-other-acceptance-right-early-warning-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "REPOSITORY_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-b4e011626ae68fc5.json"
+        ],
+        "--tree": "694086a8413365cb1cda4d8d2c4aab48a31c11e202738dd58e5a74118ea77941",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-genesis-accepted-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 0, the genesis (previousDigest the hex digit 0 written 64 times), no previous receipt: the link holds, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-20",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-genesis-accepted-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-genesis-accepted-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 0, the genesis (previousDigest the hex digit 0 written 64 times), no previous receipt: the link holds, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-20",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-genesis-accepted-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-linked-accepted-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, its previous receipt (seq 0) given and named by the link: accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-21",
+        "AR-22",
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-linked-accepted-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-linked-accepted-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-linked-accepted-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1, its previous receipt (seq 0) given and named by the link: accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-21",
+        "AR-22",
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-linked-accepted-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-linked-accepted-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-chain-linked-plane-witnessed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "plane-witnessed at seq 1, its previous receipt given and named: accepted",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "AR-21",
+        "AR-22",
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-linked-plane-witnessed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-linked-plane-witnessed-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-link-not-checked-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 without the previous receipt: the link is not checked, the report lists link not checked, and the verdict is partial without being asked for",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-20",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-link-not-checked-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "link not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-link-not-checked-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1 without the previous receipt: the link is not checked, the report lists link not checked, and the verdict is partial without being asked for",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-20",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-link-not-checked-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "link not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-link-not-checked-and-revocation-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 without the previous receipt and without the revocation list: both not checked, partial without being asked for, never accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-20",
+        "AR-8",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-link-not-checked-and-revocation-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "link not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-link-stale-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 2, the previous receipt at seq 1, but the link names another acceptance's digest: a stale link, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-link-stale-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-link-stale-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-link-stale-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 2, the previous receipt at seq 1, but the link names another acceptance's digest: a stale link, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-link-stale-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-link-stale-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-chain-gap-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 3, the previous receipt given is at seq 1: the acceptance between was not given, CHAIN_GAP",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-gap-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_GAP"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-gap-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-gap-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 3, the previous receipt given is at seq 1: the acceptance between was not given, CHAIN_GAP",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-gap-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_GAP"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-gap-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-chain-gap-one-short-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 2, the previous receipt at seq 1 and named: exactly one below, the link holds, accepted (the other side of CHAIN_GAP)",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-gap-one-short-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-gap-one-short-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-reordered-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt given is at seq 2, after it: reordered, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-reordered-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-reordered-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-reordered-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt given is at seq 2, after it: reordered, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-reordered-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-reordered-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-chain-fork-previous-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt given is another statement at seq 1: a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-fork-previous-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-fork-previous-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-fork-previous-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt given is another statement at seq 1: a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-fork-previous-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-fork-previous-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-is-itself-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, the receipt itself given as its previous receipt: not below its own seq, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-is-itself-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-is-itself-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-another-repository-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt's chain is for repository 100002: cross-repository, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-another-repository-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-another-repository-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-another-repository-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt's chain is for repository 100002: cross-repository, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-another-repository-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-another-repository-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-no-chain-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt's acceptance has no chain block: CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-no-chain-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-no-chain-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-unsigned-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt's acceptance signed by a stranger key: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-21",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-unsigned-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-unsigned-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-unsigned-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1, the previous receipt's acceptance signed by a stranger key: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-21",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-unsigned-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-unsigned-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-over-cap-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, a previous receipt of 17 lines, one more than a receipt may hold: RECEIPT_TOO_LARGE",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-21",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-over-cap-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "RECEIPT_TOO_LARGE"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-over-cap-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-previous-at-genesis-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 0, a previous receipt given anyway, another statement at seq 0: a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-22",
+        "R32"
+      ],
+      "receipt": "receipts/settled-chain-previous-at-genesis-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-chain-previous-at-genesis-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-chain-missing-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, the acceptance without its chain block: refused at stage 4, never taken as the genesis",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-missing-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-missing-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1, the acceptance without its chain block: refused at stage 4, never taken as the genesis",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-missing-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-extra-member-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, the chain block with a member it does not name: closed, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-extra-member-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-genesis-digest-above-zero-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 with the genesis value as previousDigest: only seq 0 has it, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-genesis-digest-above-zero-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-zero-without-genesis-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 0 with another previousDigest than the genesis value: STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-zero-without-genesis-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-seq-negative-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, chain seq -1: STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-seq-negative-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-seq-text-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, chain seq the text \"0\": exact types, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-seq-text-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-repository-id-not-digits-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, chain repositoryId \"x1\": not a numeric id, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-repository-id-not-digits-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-digest-upper-case-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, previousDigest in upper-case hex: exact form, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/settled-chain-digest-upper-case-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-repository-id-mismatch-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, the chain's repositoryId is 100002 and --repository-id is 100001: ACCEPTANCE_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22"
+      ],
+      "receipt": "receipts/settled-chain-repository-id-mismatch-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-repository-id-mismatch-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1, the chain's repositoryId is 100002 and --repository-id is 100001: ACCEPTANCE_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22"
+      ],
+      "receipt": "receipts/settled-chain-repository-id-mismatch-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-chain-repository-id-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, the chain's repositoryId is 100002 and no --repository-id is given: R22 compares it only with an id given, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22"
+      ],
+      "receipt": "receipts/settled-chain-repository-id-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-history-older-time-higher-seq-failed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, another receipt for this tree at seq 2 that is FAILED and dated a minute BEFORE this one: the chain decides, TREE_DECIDED_FAILED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-history-older-time-higher-seq-failed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "TREE_DECIDED_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-history-older-time-higher-seq-failed-sha1-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-history-older-time-higher-seq-failed-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-history-older-time-higher-seq-failed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1, another receipt for this tree at seq 2 that is FAILED and dated a minute BEFORE this one: the chain decides, TREE_DECIDED_FAILED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-history-older-time-higher-seq-failed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "TREE_DECIDED_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-history-older-time-higher-seq-failed-sha256-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-history-older-time-higher-seq-failed-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-history-newer-time-lower-seq-failed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, another receipt at seq 0 that is FAILED and dated a minute AFTER this one: this receipt is newer by the chain, passed after 1 failure",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-history-newer-time-lower-seq-failed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-history-newer-time-lower-seq-failed-sha1-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-history-newer-time-lower-seq-failed-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-history-newer-time-lower-seq-failed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1, another receipt at seq 0 that is FAILED and dated a minute AFTER this one: this receipt is newer by the chain, passed after 1 failure",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-history-newer-time-lower-seq-failed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-history-newer-time-lower-seq-failed-sha256-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-history-newer-time-lower-seq-failed-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-history-fork-same-seq-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, another receipt at seq 1 that is another statement (PASSED a minute later): a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-history-fork-same-seq-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-history-fork-same-seq-sha1-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-history-fork-same-seq-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-history-other-another-repository-id-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, another receipt at seq 2 whose chain is for repository 100002: CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-15",
+        "R23"
+      ],
+      "receipt": "receipts/settled-history-other-another-repository-id-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-history-other-another-repository-id-sha1-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-history-other-another-repository-id-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-history-other-no-chain-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, another receipt whose acceptance has no chain block: it cannot be ordered, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-15",
+        "R23"
+      ],
+      "receipt": "receipts/settled-history-other-no-chain-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-history-other-no-chain-sha1-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-history-other-no-chain-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-key-change-followed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the plane's next key, the key history holding the change at seq 1 signed by the pinned key, the previous receipt (seq 0) signed by the pinned key: followed offline, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature",
+        "R32"
+      ],
+      "receipt": "receipts/settled-key-change-followed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-key-change-followed-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-change-followed-sha1-previous",
+        "--key-history": "inputs/settled-key-change-followed-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-change-followed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the plane's next key, the key history holding the change at seq 1 signed by the pinned key, the previous receipt (seq 0) signed by the pinned key: followed offline, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature",
+        "R32"
+      ],
+      "receipt": "receipts/settled-key-change-followed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-key-change-followed-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-change-followed-sha256-previous",
+        "--key-history": "inputs/settled-key-change-followed-sha256-history"
+      }
+    },
+    {
+      "id": "settled-key-change-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the same receipt without the key history: the pinned key signs every seq, so SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-change-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-change-not-given-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-key-change-not-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the same receipt without the key history: the pinned key signs every seq, so SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-change-not-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-change-not-given-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-key-change-at-next-seq-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the pinned key, the change at seq 2: below it the key before signs, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-change-at-next-seq-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-change-at-next-seq-sha1-previous",
+        "--key-history": "inputs/settled-key-change-at-next-seq-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-change-old-key-after-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the pinned key, the change at seq 1: the old key no longer signs it, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-change-old-key-after-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-key-change-old-key-after-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-change-old-key-after-sha1-previous",
+        "--key-history": "inputs/settled-key-change-old-key-after-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-change-two-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 2 signed by a third key, the history holding two changes (seq 1, seq 2): followed across both; the previous receipt not given, so partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-change-two-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-key-change-two-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-key-change-two-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-unsigned-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry signed by a stranger key: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-unsigned-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-unsigned-sha1-previous",
+        "--key-history": "inputs/settled-key-history-unsigned-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-another-plane-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry for another plane: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-another-plane-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-another-plane-sha1-previous",
+        "--key-history": "inputs/settled-key-history-another-plane-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-another-repository-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry for repository 100002: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-another-repository-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-another-repository-sha1-previous",
+        "--key-history": "inputs/settled-key-history-another-repository-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-previous-key-id-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry naming another key as previousKeyId: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-previous-key-id-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-previous-key-id-sha1-previous",
+        "--key-history": "inputs/settled-key-history-previous-key-id-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-seq-not-above-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding two entries at seq 1: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-seq-not-above-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-seq-not-above-sha1-previous",
+        "--key-history": "inputs/settled-key-history-seq-not-above-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-witness-key-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry whose new key is the witness key: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-witness-key-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-witness-key-sha1-previous",
+        "--key-history": "inputs/settled-key-history-witness-key-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-same-key-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry whose new key is the key in force: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-same-key-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-same-key-sha1-previous",
+        "--key-history": "inputs/settled-key-history-same-key-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-subject-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry whose subject is not the new key's: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-subject-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-subject-sha1-previous",
+        "--key-history": "inputs/settled-key-history-subject-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-extra-member-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry with a predicate member the schema does not name: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-extra-member-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-extra-member-sha1-previous",
+        "--key-history": "inputs/settled-key-history-extra-member-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-seq-zero-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry at seq 0: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-seq-zero-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-seq-zero-sha1-previous",
+        "--key-history": "inputs/settled-key-history-seq-zero-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-no-final-lf-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 signed by the next key, the key history holding an entry without its LF: the history cannot be used (KEY_INVALID) and the pinned key alone is in force, so the acceptance's signature is SIGNATURE_INVALID too",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-no-final-lf-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-history-no-final-lf-sha1-previous",
+        "--key-history": "inputs/settled-key-history-no-final-lf-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-history-unusable-at-genesis-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 0 signed by the pinned key, a key history whose entry is for another plane: refused KEY_INVALID, though the pinned key signs seq 0",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-unusable-at-genesis-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-key-history-unusable-at-genesis-sha1-history"
+      }
+    },
+    {
+      "id": "settled-key-change-revocations-old-key-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 under the next key, the history given, but the revocation list signed by the key before: the list is the key in force's, so it cannot be used (KEY_REVOKED)",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature",
+        "R3"
+      ],
+      "receipt": "receipts/settled-key-change-revocations-old-key-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_REVOKED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-key-change-revocations-old-key-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-key-change-revocations-old-key-sha1-previous",
+        "--key-history": "inputs/settled-key-change-revocations-old-key-sha1-history"
+      }
+    },
+    {
+      "id": "settled-limit-max-key-changes-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 16, a key history of exactly MAX_KEY_CHANGES (16) changes in a row, the receipt signed by the last key: read, followed, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-max-key-changes-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-limit-max-key-changes-at-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-limit-max-key-changes-at-sha1-previous",
+        "--key-history": "inputs/settled-limit-max-key-changes-at-sha1-history"
+      }
+    },
+    {
+      "id": "settled-limit-max-key-changes-over-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the same with one change more (17): over its cap, the history cannot be used, so only the pinned key is in force (KEY_INVALID; the acceptance's signature and the revocation list fail under it)",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-max-key-changes-over-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "KEY_REVOKED",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-limit-max-key-changes-over-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-limit-max-key-changes-over-sha1-previous",
+        "--key-history": "inputs/settled-limit-max-key-changes-over-sha1-history"
+      }
+    },
+    {
+      "id": "settled-limit-max-key-history-bytes-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1 under the next key, its one change padded with blanks to exactly MAX_KEY_HISTORY_BYTES (65536) bytes: read, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-max-key-history-bytes-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-limit-max-key-history-bytes-at-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-limit-max-key-history-bytes-at-sha1-previous",
+        "--key-history": "inputs/settled-limit-max-key-history-bytes-at-sha1-history"
+      }
+    },
+    {
+      "id": "settled-limit-max-key-history-bytes-over-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the same file one byte longer: over its cap, the history cannot be used (KEY_INVALID; the acceptance's signature and the revocation list fail under the pinned key)",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-max-key-history-bytes-over-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID",
+          "KEY_REVOKED",
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-limit-max-key-history-bytes-over-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-limit-max-key-history-bytes-over-sha1-previous",
+        "--key-history": "inputs/settled-limit-max-key-history-bytes-over-sha1-history"
+      }
+    },
+    {
+      "id": "settled-cli-previous-receipt-twice-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 1, --previous-receipt given twice: a single-valued flag, bad input",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "CF-1",
+        "VF-15",
+        "VF-16"
+      ],
+      "receipt": "receipts/settled-cli-previous-receipt-twice-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": [
+          "inputs/settled-cli-previous-receipt-twice-sha1-previous",
+          "inputs/settled-cli-previous-receipt-twice-sha1-previous"
+        ]
+      }
+    },
+    {
+      "id": "settled-cli-key-history-twice-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, --key-history given twice: a single-valued flag, bad input",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "CF-1",
+        "VF-15",
+        "VF-16"
+      ],
+      "receipt": "receipts/settled-cli-key-history-twice-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-cli-key-history-twice-sha1-history",
+          "inputs/settled-cli-key-history-twice-sha1-history"
+        ]
+      }
+    },
+    {
+      "id": "settled-key-history-empty-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1 at seq 0, an empty key history: no change, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-key-history-empty-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-key-history-empty-sha1-history"
+      }
+    },
+    {
+      "id": "settled-limit-uri-host-max-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, --repository-uri with a host of exactly URI_HOST_MAX (253) characters: in its form, so judged: not the contract's repository, refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R7",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-uri-host-max-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISMATCH",
+          "REPOSITORY_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-limit-uri-host-max-over-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, --repository-uri with a host of 254 characters: not in its form, bad input (exit 6)",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "VF-15",
+        "VF-16"
+      ],
+      "receipt": "receipts/settled-limit-uri-host-max-over-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-limit-uri-port-max-digits-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, --repository-uri with a port of exactly URI_PORT_MAX_DIGITS (5) digits: in its form, so judged: not the contract's repository, refused",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R7",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-uri-port-max-digits-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISMATCH",
+          "REPOSITORY_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com:66666/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-limit-uri-port-max-digits-over-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, --repository-uri with a port of 6 digits: not in its form, bad input (exit 6)",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "VF-15",
+        "VF-16"
+      ],
+      "receipt": "receipts/settled-limit-uri-port-max-digits-over-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com:666666/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-limit-path-segment-max-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, its contract allowing a path whose one segment is exactly PATH_SEGMENT_MAX (255) characters: in its form, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-path-segment-max-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-5646f4a7d3a58cd4.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-limit-path-segment-max-over-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, the same path segment one character longer (256): not a path pattern, CONTRACT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0",
+        "VF-15"
+      ],
+      "receipt": "receipts/settled-limit-path-segment-max-over-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONTRACT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-9681198bc5452f77.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
       "id": "settled-cli-print-h-exit-6-sha1",
       "code": null,
       "format": "sha1",
@@ -79154,7 +82614,7 @@
         "receipts/settled-cli-print-h-exit-6-sha1.intoto.jsonl",
         "-h"
       ],
-      "plainText": true
+      "plainText": "help"
     },
     {
       "id": "settled-cli-print-help-exit-6-sha1",
@@ -79224,7 +82684,7 @@
         "receipts/settled-cli-print-help-exit-6-sha1.intoto.jsonl",
         "--help"
       ],
-      "plainText": true
+      "plainText": "help"
     },
     {
       "id": "settled-cli-print-version-exit-6-sha1",
@@ -79294,7 +82754,364 @@
         "receipts/settled-cli-print-version-exit-6-sha1.intoto.jsonl",
         "--version"
       ],
-      "plainText": true
+      "plainText": "version"
+    },
+    {
+      "id": "settled-cli-print-repeat-help-twice-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, every flag and the receipt, --help given twice: a printing flag may repeat, and when help is asked for at all it is help that is printed, with exit 6",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "CF-1",
+        "VF-15",
+        "VF-16",
+        "VF-2"
+      ],
+      "receipt": "receipts/settled-cli-print-repeat-help-twice-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "argv": [
+        "--plane-id",
+        "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key",
+        "keys/plane-acceptance.pem",
+        "--plane-key-id",
+        "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository",
+        "example-org/example-repo",
+        "--repository-uri",
+        "https://github.com/example-org/example-repo",
+        "--repository-id",
+        "100001",
+        "--contract",
+        "contracts/contract-02947b6f4d66942a.json",
+        "--tree",
+        "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key",
+        "keys/witness.pem",
+        "--witness-key-id",
+        "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root",
+        "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance",
+        "--revocations",
+        "revocations/current.intoto.jsonl",
+        "--now",
+        "2026-12-03T19:00:00Z",
+        "receipts/settled-cli-print-repeat-help-twice-sha1.intoto.jsonl",
+        "--help",
+        "--help"
+      ],
+      "plainText": "help"
+    },
+    {
+      "id": "settled-cli-print-repeat-h-and-help-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, every flag and the receipt, -h and --help: a printing flag may repeat, and when help is asked for at all it is help that is printed, with exit 6",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "VF-15",
+        "VF-16",
+        "VF-2"
+      ],
+      "receipt": "receipts/settled-cli-print-repeat-h-and-help-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "argv": [
+        "--plane-id",
+        "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key",
+        "keys/plane-acceptance.pem",
+        "--plane-key-id",
+        "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository",
+        "example-org/example-repo",
+        "--repository-uri",
+        "https://github.com/example-org/example-repo",
+        "--repository-id",
+        "100001",
+        "--contract",
+        "contracts/contract-02947b6f4d66942a.json",
+        "--tree",
+        "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key",
+        "keys/witness.pem",
+        "--witness-key-id",
+        "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root",
+        "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance",
+        "--revocations",
+        "revocations/current.intoto.jsonl",
+        "--now",
+        "2026-12-03T19:00:00Z",
+        "receipts/settled-cli-print-repeat-h-and-help-sha1.intoto.jsonl",
+        "-h",
+        "--help"
+      ],
+      "plainText": "help"
+    },
+    {
+      "id": "settled-cli-print-repeat-version-twice-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, every flag and the receipt, --version given twice: a printing flag may repeat, and when help is asked for at all it is help that is printed, with exit 6",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "CF-1",
+        "VF-15",
+        "VF-16",
+        "VF-2"
+      ],
+      "receipt": "receipts/settled-cli-print-repeat-version-twice-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "argv": [
+        "--plane-id",
+        "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key",
+        "keys/plane-acceptance.pem",
+        "--plane-key-id",
+        "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository",
+        "example-org/example-repo",
+        "--repository-uri",
+        "https://github.com/example-org/example-repo",
+        "--repository-id",
+        "100001",
+        "--contract",
+        "contracts/contract-02947b6f4d66942a.json",
+        "--tree",
+        "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key",
+        "keys/witness.pem",
+        "--witness-key-id",
+        "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root",
+        "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance",
+        "--revocations",
+        "revocations/current.intoto.jsonl",
+        "--now",
+        "2026-12-03T19:00:00Z",
+        "receipts/settled-cli-print-repeat-version-twice-sha1.intoto.jsonl",
+        "--version",
+        "--version"
+      ],
+      "plainText": "version"
+    },
+    {
+      "id": "settled-cli-print-repeat-version-then-help-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, every flag and the receipt, --version, then --help: help wins: a printing flag may repeat, and when help is asked for at all it is help that is printed, with exit 6",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "VF-15",
+        "VF-16",
+        "VF-2"
+      ],
+      "receipt": "receipts/settled-cli-print-repeat-version-then-help-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "argv": [
+        "--plane-id",
+        "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key",
+        "keys/plane-acceptance.pem",
+        "--plane-key-id",
+        "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository",
+        "example-org/example-repo",
+        "--repository-uri",
+        "https://github.com/example-org/example-repo",
+        "--repository-id",
+        "100001",
+        "--contract",
+        "contracts/contract-02947b6f4d66942a.json",
+        "--tree",
+        "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key",
+        "keys/witness.pem",
+        "--witness-key-id",
+        "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root",
+        "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance",
+        "--revocations",
+        "revocations/current.intoto.jsonl",
+        "--now",
+        "2026-12-03T19:00:00Z",
+        "receipts/settled-cli-print-repeat-version-then-help-sha1.intoto.jsonl",
+        "--version",
+        "--help"
+      ],
+      "plainText": "help"
+    },
+    {
+      "id": "settled-cli-print-repeat-help-then-version-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1, every flag and the receipt, -h, then --version: help wins: a printing flag may repeat, and when help is asked for at all it is help that is printed, with exit 6",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "VF-15",
+        "VF-16",
+        "VF-2"
+      ],
+      "receipt": "receipts/settled-cli-print-repeat-help-then-version-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "BAD_INPUT",
+        "codes": [],
+        "exitCode": 6
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "argv": [
+        "--plane-id",
+        "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key",
+        "keys/plane-acceptance.pem",
+        "--plane-key-id",
+        "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository",
+        "example-org/example-repo",
+        "--repository-uri",
+        "https://github.com/example-org/example-repo",
+        "--repository-id",
+        "100001",
+        "--contract",
+        "contracts/contract-02947b6f4d66942a.json",
+        "--tree",
+        "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key",
+        "keys/witness.pem",
+        "--witness-key-id",
+        "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root",
+        "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance",
+        "--revocations",
+        "revocations/current.intoto.jsonl",
+        "--now",
+        "2026-12-03T19:00:00Z",
+        "receipts/settled-cli-print-repeat-help-then-version-sha1.intoto.jsonl",
+        "-h",
+        "--version"
+      ],
+      "plainText": "help"
     },
     {
       "id": "settled-cli-print-help-beside-bad-value-sha1",
@@ -79364,7 +83181,7 @@
         "receipts/settled-cli-print-help-beside-bad-value-sha1.intoto.jsonl",
         "--help"
       ],
-      "plainText": true
+      "plainText": "help"
     },
     {
       "id": "settled-cli-print-help-missing-flags-sha1",
@@ -79406,7 +83223,7 @@
       "argv": [
         "--help"
       ],
-      "plainText": true
+      "plainText": "help"
     },
     {
       "id": "settled-cli-unreadable-beside-help-flag-without-value-sha1",
@@ -91196,6 +95013,450 @@
           "contracts/contract-02947b6f4d66942a.json"
         ],
         "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-seq-minimum-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/seq minimum 0, exactly at its bound (0), every copy of the value the same: in its schema, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-seq-minimum-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-seq-minimum-under-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/seq minimum 0, one past its bound (-1), nothing else changed: out of its schema, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-seq-minimum-under-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-previous-digest-sha256-min-length-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/previousDigest/sha256 minLength 64, exactly at its bound (64 characters), every copy of the value the same: in its schema, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-previous-digest-sha256-min-length-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-previous-digest-sha256-min-length-under-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/previousDigest/sha256 minLength 64, one past its bound (63 characters), nothing else changed: out of its schema, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-previous-digest-sha256-min-length-under-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-previous-digest-sha256-max-length-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/previousDigest/sha256 maxLength 64, exactly at its bound (64 characters), every copy of the value the same: in its schema, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-previous-digest-sha256-max-length-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-previous-digest-sha256-max-length-over-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/previousDigest/sha256 maxLength 64, one past its bound (65 characters), nothing else changed: out of its schema, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-previous-digest-sha256-max-length-over-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-repository-id-min-length-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/repositoryId minLength 1, exactly at its bound (1 characters), every copy of the value the same: in its schema, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-repository-id-min-length-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "1",
+        "--contract": [
+          "contracts/contract-68e69ed5b9f7a7cf.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-repository-id-min-length-under-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/repositoryId minLength 1, one past its bound (0 characters), nothing else changed: out of its schema, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-repository-id-min-length-under-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-repository-id-max-length-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/repositoryId maxLength 20, exactly at its bound (20 characters), every copy of the value the same: in its schema, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-repository-id-max-length-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "10000100000000000000",
+        "--contract": [
+          "contracts/contract-ae29f92ceea365be.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-repository-id-max-length-over-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "level-1: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/repositoryId maxLength 20, one past its bound (21 characters), nothing else changed: out of its schema, STATEMENT_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-repository-id-max-length-over-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-any-of1-seq-minimum-at-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "plane-witnessed: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/anyOf1/seq minimum 1, exactly at its bound (1), every copy of the value the same: in its schema, and the verdict is PARTIAL ",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-any-of1-seq-minimum-at-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "limit-acceptance-predicate-chain-any-of1-seq-minimum-under-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "plane-witnessed: acceptance /predicate/https://zerotrustintelligence.io/ztip/chain/anyOf1/seq minimum 1, one past its bound (0), nothing else changed: out of its schema, STATEMENT_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R0"
+      ],
+      "receipt": "receipts/limit-acceptance-predicate-chain-any-of1-seq-minimum-under-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "STATEMENT_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
         "--witness-key": "keys/witness.pem",
         "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
         "--sigstore-root": "trust/public-good-trusted-root.json",

@@ -554,8 +554,112 @@ def receipt(case: dict) -> bytes:
     return b"".join(line for line, kind in zip(lines, order) if kind not in gone)
 
 
+# -- link faults, not linked again, and the chain link ------------------------------------------
+
+#: Every link between the lines, by the route: the line it is written in, and where.
+_STALE = S.sha256(b"ztip test only: a line that is not in this receipt")
+
+
+def _links(route: str, base: dict) -> list[tuple[str, str, Callable[[dict], None]]]:
+    """``(name, line kind, change)`` for each link of ``route``'s passing receipt."""
+    found = []
+    binding = base["completion"]["predicate"]["repository"]["binding"]
+    if binding.get("type") == "plane-enrollment":
+        found.append(("completion-binding", "completion", lambda s: s["predicate"]["repository"]
+                      ["binding"].__setitem__("digest", {"sha256": _STALE})))
+    if base.get("witness") is not None:
+        found.append(("witness-subject", "witness",
+                      lambda s: s.__setitem__("subject", [{"digest": {"sha256": _STALE}}])))
+        found.append(("witness-token-audience", "witness", lambda s: s["predicate"]["token"]
+                      .__setitem__("audience", "sha256:" + _STALE)))
+    for item in base["acceptance"]["predicate"]["inputAttestations"]:
+        name = item["name"]
+        found.append((f"acceptance-names-{name}", "acceptance",
+                      lambda s, name=name: next(
+                          i for i in s["predicate"]["inputAttestations"] if i["name"] == name)
+                      ["digest"].__setitem__("sha256", _STALE)))
+    return found
+
+
+def _signer(route: str, kind: str) -> bytes:
+    if kind == "completion":
+        return S.GATE
+    return S.WITNESS if kind == "witness" else S.PLANE
+
+
+def _resign(route: str, kind: str, changes: list) -> Callable[[bytes], bytes]:
+    """An ``assemble`` edit: the written line of ``kind`` with ``changes`` made to its
+    statement and signed again by its role's key, before any digest of it is taken. The
+    link is not written again: it stays stale."""
+    def edit(line: bytes) -> bytes:
+        statement = json.loads(base64.b64decode(json.loads(line)["payload"]))
+        for change in changes:
+            change(statement)
+        return S.compact(S.envelope(S.render(statement), _signer(route, kind)))
+    return edit
+
+
+def link_cases(route: str, fmt: str = "sha1", partial: bool = True) -> Iterator[dict]:
+    """Each link of ``route``'s passing receipt set to a line not in the receipt and NOT
+    linked again, alone and two at a time (review 20, finding 1: the builder re-links every
+    digest, so a stale link was never built). With ``partial`` each case is judged also with
+    ``--partial``. Each case: ``{"id", "receipt", "args"}``."""
+    base = S.passing(route, fmt)
+    links = _links(route, base)
+    groups = [(one,) for one in links] + [
+        (one, two) for i, one in enumerate(links) for two in links[i + 1:]]
+    for group in groups:
+        by_kind: dict = {}
+        for _, kind, change in group:
+            by_kind.setdefault(kind, []).append(change)
+        data = S.assemble(base, edit={kind: _resign(route, kind, changes)
+                                      for kind, changes in by_kind.items()})
+        name = "+".join(n for n, _, _ in group)
+        yield {"id": f"{route}/stale-link/{name}", "receipt": data, "args": []}
+        if partial:
+            yield {"id": f"{route}/stale-link/{name}/partial", "receipt": data,
+                   "args": ["--partial"]}
+
+
+def chain_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
+    """The chain link of ``route``'s passing receipt given each kind of previous receipt:
+    linked, missing, stale, forked, reordered, from another repository, with a gap, and
+    the receipt itself (C6). Each case: ``{"id", "receipt", "args", "files"}``, ``files``
+    mapping a flag to the bytes of the file it names."""
+    def made(seq: int, previous_seq: int | None, *, stale: bool = False,
+             repository_id: str = S.REPO_ID, fork: bool = False, given: bool = True):
+        case = S.passing(route, fmt)
+        previous = copy.deepcopy(case)
+        when = S.parse_time(case["acceptance"]["predicate"]["timeVerified"]) \
+            - __import__("datetime").timedelta(minutes=1)
+        previous["acceptance"]["predicate"]["timeVerified"] = when.strftime(
+            "%Y-%m-%dT%H:%M:%SZ")
+        S.set_chain(previous, seq if fork else previous_seq, repository_id=repository_id)
+        data = S.assemble(previous)
+        S.set_chain(case, seq, _STALE if stale else S.acceptance_digest(data))
+        files = {"--previous-receipt": data} if given else {}
+        return S.assemble(case), files
+
+    for name, kwargs in (("linked", {"seq": 1, "previous_seq": 0}),
+                         ("missing", {"seq": 1, "previous_seq": 0, "given": False}),
+                         ("stale", {"seq": 2, "previous_seq": 1, "stale": True}),
+                         ("forked", {"seq": 1, "previous_seq": 0, "fork": True}),
+                         ("reordered", {"seq": 1, "previous_seq": 2}),
+                         ("another-repository", {"seq": 1, "previous_seq": 0,
+                                                 "repository_id": "100002"}),
+                         ("gap", {"seq": 3, "previous_seq": 1}),
+                         ("gap-at-zero", {"seq": 2, "previous_seq": 0})):
+        data, files = made(**kwargs)
+        yield {"id": f"{route}/chain/{name}", "receipt": data, "args": [], "files": files}
+    case = S.passing(route, fmt)
+    S.chained(case, 1)
+    itself = S.assemble(case)
+    yield {"id": f"{route}/chain/itself", "receipt": itself, "args": [],
+           "files": {"--previous-receipt": itself}}
+
+
 __all__ = ["ROUTES", "KINDS", "STRING_FAULTS", "MEMBER_FAULTS", "BASE64_FAULTS",
            "INTEGER_FAULTS",
            "KEYID_FAULTS", "LINE_FAULTS", "cases", "bundle_cases", "row_cases", "root_cases",
-           "pairs", "receipt",
+           "pairs", "receipt", "link_cases", "chain_cases",
            "standard_base64"]

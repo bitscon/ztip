@@ -81,7 +81,8 @@ ROUTES = ("gate-key", "plane-witnessed", "public-good", "github")
 MODES = ("verifier", "plane", "issuer")
 #: Flags whose value is a path in the vectors folder.
 PATH_FLAGS = frozenset({"--plane-key", "--witness-key", "--sigstore-root", "--revocations",
-                        "--other-receipt", "--contract"})
+                        "--other-receipt", "--contract", "--previous-receipt",
+                        "--key-history"})
 MAX_STDOUT = RUNNER_MAX_OUTPUT_BYTES
 MAX_STDERR = RUNNER_MAX_ERROR_BYTES
 DEFAULT_TIMEOUT = float(RUNNER_DEFAULT_TIMEOUT_SECONDS)
@@ -932,10 +933,10 @@ def load_manifest(folder: Path) -> list[dict]:
             argv = vector.get("argv", [])
             if not isinstance(argv, list) or not all(isinstance(x, str) for x in argv):
                 raise ValueError(f"vector {vector['id']}: argv is not a list of arguments")
-            if vector.get("plainText", False) not in (True, False) \
-                    or (vector.get("plainText") is True and expect["exitCode"] != EXIT_BAD_INPUT):
-                raise ValueError(f"vector {vector['id']}: plainText is not a switch of a "
-                                 "bad-input exit")
+            if "plainText" in vector and (not member(vector["plainText"], PLAIN_TEXTS)
+                                          or expect["exitCode"] != EXIT_BAD_INPUT):
+                raise ValueError(f"vector {vector['id']}: plainText is not help or version "
+                                 "of a bad-input exit")
             limits = expect.get("limits", [])
             if not isinstance(limits, list) or not all(isinstance(x, str) and x
                                                        for x in limits):
@@ -971,6 +972,23 @@ def parse_report(out: bytes) -> tuple[str | None, list | None, str]:
         return (verdict if isinstance(verdict, str) else None), None, \
             "the JSON object has no verdict word and list of codes"
     return verdict, codes, ""
+
+
+#: Which text a plainText vector asks for (docs/v2/conformance.md).
+PLAIN_TEXTS = ("help", "version")
+
+
+def plain_text_problem(out: bytes, which: str) -> str:
+    """Why ``out`` is not the text ``which`` names, "" when it is: help's first line
+    begins ``usage:``; the version is one line that does not."""
+    lines = out.removesuffix(b"\n").split(b"\n") if out else []
+    first = next(iter(lines), b"")
+    if which == "help":
+        return "" if first.startswith(b"usage:") else \
+            "the help text's first line does not begin usage:"
+    if len(lines) != 1 or first.startswith(b"usage:"):
+        return "the version text is not one line that does not begin usage:"
+    return ""
 
 
 def limits_problem(out: bytes, wanted: list) -> bool:
@@ -1022,7 +1040,7 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
         return Result(vector["id"], route, expected, None, left)
     if done.problem:
         return Result(vector["id"], route, expected, None, done.problem)
-    if vector.get("plainText") is True:
+    if "plainText" in vector:
         # help or version: their text and exit 6, never a JSON object, never a verdict
         got = (None, (), done.returncode)
         if done.returncode != expected[2]:
@@ -1030,6 +1048,9 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
         if not done.stdout.strip() or not parse_report(done.stdout)[2]:
             return Result(vector["id"], route, expected, got,
                           "the help or version text is empty or a JSON object")
+        why = plain_text_problem(done.stdout, vector["plainText"])
+        if why:
+            return Result(vector["id"], route, expected, got, why)
         return Result(vector["id"], route, expected, expected, "")
     verdict, codes, problem = parse_report(done.stdout)
     if problem:

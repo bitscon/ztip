@@ -122,6 +122,8 @@ def test_a_newer_failed_acceptance_for_the_tree_refuses_an_older_pass(signatures
     newer["predicate"].update(timeVerified="2026-12-03T15:05:00Z", verificationResult="FAILED",
                               verifiedLevels=["FAILED"])
     newer["predicate"][ZTIP + "reasonCodes"] = ["COMPLETION_FAILED"]
+    # Newer in the chain: R23 orders by seq, never by time.
+    newer["predicate"][ZTIP + "chain"].update(seq=1, previousDigest={"sha256": "a" * 64})
     result = evaluate(inputs(other_acceptances=(newer,)))
     assert result.outcome == REFUSED
     assert "TREE_DECIDED_FAILED" in result.codes

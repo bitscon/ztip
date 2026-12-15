@@ -1,10 +1,10 @@
 {
   "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, the vectors it holds and breaks in (holds, breaks), and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 93,
-    "rules": 33,
-    "keywords": 60,
-    "vectors": 2481,
+    "statements": 98,
+    "rules": 34,
+    "keywords": 64,
+    "vectors": 2585,
     "tests": 216
   },
   "statements": [
@@ -492,6 +492,7 @@
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
         "pass-public-good-sha256",
+        "settled-chain-link-not-checked-and-revocation-sha1",
         "settled-no-revocations-sha1",
         "settled-no-revocations-sha256",
         "settled-revocations-stale-sha1",
@@ -524,6 +525,7 @@
         "pass-public-good-sha256"
       ],
       "breaks": [
+        "settled-chain-link-not-checked-and-revocation-sha1",
         "settled-no-revocations-sha1",
         "settled-no-revocations-sha256",
         "settled-revocations-stale-sha1",
@@ -608,6 +610,42 @@
         "settled-route-default-github-sha256",
         "settled-route-only-github-sha1",
         "settled-route-only-github-sha256"
+      ]
+    },
+    {
+      "id": "AR-20",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#the-verdict",
+      "kind": "MUST NOT",
+      "rules": [],
+      "codes": [],
+      "text": "A verifier MUST then list `link not checked` in the report's limits and MUST NOT report the receipt accepted: when the link, alone or with revocation, is all that was not checked, the verdict is **partial** without being asked for.",
+      "sha256": "d79fd1eeffd33943241606f499b8fc829a4a9c000916ca79348a1a365fb76ddb",
+      "vectors": [
+        "settled-chain-genesis-accepted-sha1",
+        "settled-chain-genesis-accepted-sha256",
+        "settled-chain-link-not-checked-and-revocation-sha1",
+        "settled-chain-link-not-checked-sha1",
+        "settled-chain-link-not-checked-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "chain-genesis-one-above",
+        "limit-genesis-seq-minus-one",
+        "limit-genesis-seq-plus-one",
+        "link-not-checked-not-partial"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-chain-genesis-accepted-sha1",
+        "settled-chain-genesis-accepted-sha256"
+      ],
+      "breaks": [
+        "settled-chain-link-not-checked-and-revocation-sha1",
+        "settled-chain-link-not-checked-sha1",
+        "settled-chain-link-not-checked-sha256"
       ]
     },
     {
@@ -1687,6 +1725,7 @@
         "limit-allowed-liveness-gaps-minus-one",
         "limit-ecdsa-integer-max-bytes-minus-one",
         "limit-ecdsa-integer-max-bytes-plus-one",
+        "limit-gen-time-fraction-max-digits-plus-one",
         "limit-leaf-issuer-max-names-minus-one",
         "limit-leaf-issuer-max-names-plus-one",
         "limit-leaf-key-id-max-bytes-minus-one",
@@ -2802,6 +2841,18 @@
       "text": "| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt holds one completion and at most one statement of each known kind, counted in the lines that are read ([receipt file](receipt-file.md#carriers-a-verifier-recognises)); a known-kind line the completion's binding does not use is refused (an enrollment line unless the binding is `plane-enrollment`, a witness line unless it is `plane-witnessed`); a payload that is not one strict JSON value is a stage 1 finding, one that is not an object or has a `predicateType` that is not a string a stage 2 finding, every other one stage 4 ([stage order](#the-stage-order)); a contract text in hand that does not match its schema, which is closed at every level ([contract terms](contract-terms-v1.md)), or is not UTF-8 JSON as a line is, or is over its cap, is `CONTRACT_INVALID` at stage 4: a member the schema does not name and a value it does not list are refused, never read as absent, and an absent member takes its default | `STATEMENT_INVALID`, `CONTRACT_INVALID` | the receipt; the contract texts | same |",
       "sha256": "fc3358f3645240f2505717ff631d455242fae17e1f609f1a0ef283ac0ed4c117",
       "vectors": [
+        "limit-acceptance-predicate-chain-any-of1-seq-minimum-at-sha1",
+        "limit-acceptance-predicate-chain-any-of1-seq-minimum-under-sha1",
+        "limit-acceptance-predicate-chain-previous-digest-sha256-max-length-at-sha1",
+        "limit-acceptance-predicate-chain-previous-digest-sha256-max-length-over-sha1",
+        "limit-acceptance-predicate-chain-previous-digest-sha256-min-length-at-sha1",
+        "limit-acceptance-predicate-chain-previous-digest-sha256-min-length-under-sha1",
+        "limit-acceptance-predicate-chain-repository-id-max-length-at-sha1",
+        "limit-acceptance-predicate-chain-repository-id-max-length-over-sha1",
+        "limit-acceptance-predicate-chain-repository-id-min-length-at-sha1",
+        "limit-acceptance-predicate-chain-repository-id-min-length-under-sha1",
+        "limit-acceptance-predicate-chain-seq-minimum-at-sha1",
+        "limit-acceptance-predicate-chain-seq-minimum-under-sha1",
         "limit-acceptance-predicate-current-contract-digest-max-members-at-sha1",
         "limit-acceptance-predicate-current-contract-digest-max-members-over-sha1",
         "limit-acceptance-predicate-current-contract-digest-sha256-max-length-at-sha1",
@@ -3221,6 +3272,15 @@
         "settled-carrier-bundle-certificate-bound-sha256",
         "settled-carrier-bundle-empty-statement-sha1",
         "settled-carrier-bundle-empty-statement-sha256",
+        "settled-chain-digest-upper-case-sha1",
+        "settled-chain-extra-member-sha1",
+        "settled-chain-genesis-digest-above-zero-sha1",
+        "settled-chain-missing-sha1",
+        "settled-chain-missing-sha256",
+        "settled-chain-repository-id-not-digits-sha1",
+        "settled-chain-seq-negative-sha1",
+        "settled-chain-seq-text-sha1",
+        "settled-chain-zero-without-genesis-sha1",
         "settled-check-copy-missing-sha1",
         "settled-check-copy-missing-sha256",
         "settled-check-copy-other-sha1",
@@ -3323,6 +3383,8 @@
         "settled-limit-max-exact-integer-contract-at-sha256",
         "settled-limit-max-exact-integer-contract-over-sha1",
         "settled-limit-max-exact-integer-contract-over-sha256",
+        "settled-limit-path-segment-max-at-sha1",
+        "settled-limit-path-segment-max-over-sha1",
         "settled-no-completion-sha1",
         "settled-no-completion-sha256",
         "settled-no-completion-subject-wrong-sha1",
@@ -3359,12 +3421,16 @@
         "limit-max-contract-bytes-plus-one",
         "limit-max-nonce-lifetime-minutes-minus-one",
         "limit-numeric-id-max-digits-minus-one",
+        "limit-path-segment-max-minus-one",
         "limit-public-key-bytes-minus-one",
         "limit-public-key-bytes-plus-one",
         "limit-repository-max-minus-one",
         "limit-signature-bytes-minus-one",
         "limit-signature-bytes-plus-one",
         "rule-R0-off",
+        "schema-acceptance-v1-chain-any-of-1-seq-minimum-minus-one",
+        "schema-acceptance-v1-chain-any-of-1-seq-minimum-plus-one",
+        "schema-acceptance-v1-chain-seq-minimum-plus-one",
         "schema-acceptance-v1-summary-current-contract-number-minimum-minus-one",
         "schema-acceptance-v1-summary-current-contract-number-minimum-plus-one",
         "schema-acceptance-v1-summary-input-attestations-maxitems-minus-one",
@@ -3482,6 +3548,11 @@
       "reason": "",
       "shownBy": "vectors",
       "holds": [
+        "limit-acceptance-predicate-chain-previous-digest-sha256-max-length-at-sha1",
+        "limit-acceptance-predicate-chain-previous-digest-sha256-min-length-at-sha1",
+        "limit-acceptance-predicate-chain-repository-id-max-length-at-sha1",
+        "limit-acceptance-predicate-chain-repository-id-min-length-at-sha1",
+        "limit-acceptance-predicate-chain-seq-minimum-at-sha1",
         "limit-acceptance-predicate-current-contract-digest-max-members-at-sha1",
         "limit-acceptance-predicate-current-contract-digest-sha256-max-length-at-sha1",
         "limit-acceptance-predicate-current-contract-digest-sha256-min-length-at-sha1",
@@ -3680,9 +3751,17 @@
         "pass-public-good-sha256",
         "settled-limit-max-contract-bytes-at-sha1",
         "settled-limit-max-exact-integer-contract-at-sha1",
-        "settled-limit-max-exact-integer-contract-at-sha256"
+        "settled-limit-max-exact-integer-contract-at-sha256",
+        "settled-limit-path-segment-max-at-sha1"
       ],
       "breaks": [
+        "limit-acceptance-predicate-chain-any-of1-seq-minimum-at-sha1",
+        "limit-acceptance-predicate-chain-any-of1-seq-minimum-under-sha1",
+        "limit-acceptance-predicate-chain-previous-digest-sha256-max-length-over-sha1",
+        "limit-acceptance-predicate-chain-previous-digest-sha256-min-length-under-sha1",
+        "limit-acceptance-predicate-chain-repository-id-max-length-over-sha1",
+        "limit-acceptance-predicate-chain-repository-id-min-length-under-sha1",
+        "limit-acceptance-predicate-chain-seq-minimum-under-sha1",
         "limit-acceptance-predicate-current-contract-digest-max-members-over-sha1",
         "limit-acceptance-predicate-current-contract-digest-sha256-max-length-over-sha1",
         "limit-acceptance-predicate-current-contract-digest-sha256-min-length-under-sha1",
@@ -3906,6 +3985,15 @@
         "settled-carrier-bundle-certificate-bound-sha256",
         "settled-carrier-bundle-empty-statement-sha1",
         "settled-carrier-bundle-empty-statement-sha256",
+        "settled-chain-digest-upper-case-sha1",
+        "settled-chain-extra-member-sha1",
+        "settled-chain-genesis-digest-above-zero-sha1",
+        "settled-chain-missing-sha1",
+        "settled-chain-missing-sha256",
+        "settled-chain-repository-id-not-digits-sha1",
+        "settled-chain-seq-negative-sha1",
+        "settled-chain-seq-text-sha1",
+        "settled-chain-zero-without-genesis-sha1",
         "settled-check-copy-missing-sha1",
         "settled-check-copy-missing-sha256",
         "settled-check-copy-other-sha1",
@@ -4005,6 +4093,7 @@
         "settled-limit-max-contract-bytes-over-sha1",
         "settled-limit-max-exact-integer-contract-over-sha1",
         "settled-limit-max-exact-integer-contract-over-sha256",
+        "settled-limit-path-segment-max-over-sha1",
         "settled-no-completion-sha1",
         "settled-no-completion-sha256",
         "settled-no-completion-subject-wrong-sha1",
@@ -5036,6 +5125,7 @@
         "limit-allowed-liveness-gaps-minus-one",
         "limit-ecdsa-integer-max-bytes-minus-one",
         "limit-ecdsa-integer-max-bytes-plus-one",
+        "limit-gen-time-fraction-max-digits-plus-one",
         "limit-leaf-issuer-max-names-minus-one",
         "limit-leaf-issuer-max-names-plus-one",
         "limit-leaf-key-id-max-bytes-minus-one",
@@ -6068,8 +6158,8 @@
         "KEY_INVALID",
         "SIGNATURE_INVALID"
       ],
-      "text": "| R2 | For each line, at least one signature verifies under the key of that line's role (enrollment and acceptance: the plane's acceptance key; witness: the plane's witness key; completion: the gate key the verified enrollment names, the witness key, or on a certificate route the Sigstore bundle verified by the Sigstore library); a valid signature by another role is refused; other signatures on the line are ignored; the `keyid` is never read; a gate key that is a small-order or non-canonical Ed25519 key is refused and never used | `SIGNATURE_INVALID`, `KEY_INVALID` | every line; the trust anchors; Sigstore trust roots by route | same; the `github` route is not checked (needs the timestamp-capable helper), and `public-good` is not checked without the library or its root: both keep the verdict not accepted |",
-      "sha256": "625f3aee3b497744183ff22c1159f4f2046fbe3a3e18a69f35d1e4176e7d4293",
+      "text": "| R2 | For each line, at least one signature verifies under the key of that line's role (enrollment and acceptance: the plane's acceptance key in force at the acceptance's seq, as R22.signature says; witness: the plane's witness key; completion: the gate key the verified enrollment names, the witness key, or on a certificate route the Sigstore bundle verified by the Sigstore library); a valid signature by another role is refused; other signatures on the line are ignored; the `keyid` is never read; a gate key that is a small-order or non-canonical Ed25519 key is refused and never used | `SIGNATURE_INVALID`, `KEY_INVALID` | every line; the trust anchors; Sigstore trust roots by route | same; the `github` route is not checked (needs the timestamp-capable helper), and `public-good` is not checked without the library or its root: both keep the verdict not accepted |",
+      "sha256": "6af6ae87952091ca9272f879ea38a058bfa008a3e6562649edc87d6169302e1f",
       "vectors": [
         "pass-early-warning-sha1",
         "pass-early-warning-sha256",
@@ -6115,6 +6205,11 @@
         "settled-cli-witness-key-other-pair-sha256",
         "settled-first-signature-sha1",
         "settled-first-signature-sha256",
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
+        "settled-key-change-not-given-sha1",
+        "settled-key-change-not-given-sha256",
+        "settled-key-change-old-key-after-sha1",
         "settled-limit-max-signatures-acceptance-at-sha1",
         "settled-limit-max-signatures-acceptance-at-sha256",
         "settled-limit-max-signatures-acceptance-over-sha1",
@@ -6210,6 +6305,8 @@
         "settled-bundle-keyid-other-sha256",
         "settled-first-signature-sha1",
         "settled-first-signature-sha256",
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
         "settled-limit-max-signatures-acceptance-at-sha1",
         "settled-limit-max-signatures-acceptance-at-sha256",
         "settled-limit-max-signatures-completion-at-sha1",
@@ -6254,6 +6351,9 @@
         "settled-cli-witness-key-missing-sha256",
         "settled-cli-witness-key-other-pair-sha1",
         "settled-cli-witness-key-other-pair-sha256",
+        "settled-key-change-not-given-sha1",
+        "settled-key-change-not-given-sha256",
+        "settled-key-change-old-key-after-sha1",
         "settled-limit-max-signatures-acceptance-over-sha1",
         "settled-limit-max-signatures-acceptance-over-sha256",
         "settled-limit-max-signatures-completion-over-sha1",
@@ -6369,6 +6469,7 @@
         "settled-cli-revocations-another-file-sha256",
         "settled-cli-revocations-other-plane-sha1",
         "settled-cli-revocations-other-plane-sha256",
+        "settled-key-change-revocations-old-key-sha1",
         "settled-limit-default-revocation-max-age-days-at-sha1",
         "settled-limit-default-revocation-max-age-days-at-sha256",
         "settled-limit-default-revocation-max-age-days-over-sha1",
@@ -6484,6 +6585,7 @@
         "settled-cli-revocations-another-file-sha256",
         "settled-cli-revocations-other-plane-sha1",
         "settled-cli-revocations-other-plane-sha256",
+        "settled-key-change-revocations-old-key-sha1",
         "settled-limit-default-revocation-max-age-days-over-sha1",
         "settled-limit-default-revocation-max-age-days-over-sha256",
         "settled-limit-max-revocation-bytes-over-sha1",
@@ -6688,6 +6790,10 @@
         "pass-public-good-sha256",
         "refuse-repository-mismatch-sha1",
         "refuse-repository-mismatch-sha256",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha1",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha256",
+        "settled-binding-digest-other-acceptance-right-level-1-sha1",
+        "settled-binding-digest-other-acceptance-right-level-1-sha256",
         "settled-certificate-fulcio-12-upper-case-owner-sha1",
         "settled-certificate-fulcio-12-upper-case-owner-sha256",
         "settled-certificate-identity-colon-read-sha1",
@@ -6751,7 +6857,9 @@
         "settled-level-1-wrong-repository-id-sha1",
         "settled-level-1-wrong-repository-id-sha256",
         "settled-level-2-no-repository-id-sha1",
-        "settled-level-2-no-repository-id-sha256"
+        "settled-level-2-no-repository-id-sha256",
+        "settled-limit-uri-host-max-at-sha1",
+        "settled-limit-uri-port-max-digits-at-sha1"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r7_a_contract_for_another_repository_is_refused",
@@ -6776,6 +6884,8 @@
         "limit-public-key-bytes-plus-one",
         "limit-signature-bytes-minus-one",
         "limit-signature-bytes-plus-one",
+        "limit-uri-host-max-minus-one",
+        "limit-uri-port-max-digits-minus-one",
         "limits-line-dropped",
         "repository-address-folded",
         "rule-R7-off",
@@ -6804,6 +6914,10 @@
       "breaks": [
         "refuse-repository-mismatch-sha1",
         "refuse-repository-mismatch-sha256",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha1",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha256",
+        "settled-binding-digest-other-acceptance-right-level-1-sha1",
+        "settled-binding-digest-other-acceptance-right-level-1-sha256",
         "settled-certificate-fulcio-12-upper-case-owner-sha1",
         "settled-certificate-fulcio-12-upper-case-owner-sha256",
         "settled-certificate-identity-colon-read-sha1",
@@ -6865,7 +6979,9 @@
         "settled-level-1-wrong-repository-id-sha1",
         "settled-level-1-wrong-repository-id-sha256",
         "settled-level-2-no-repository-id-sha1",
-        "settled-level-2-no-repository-id-sha256"
+        "settled-level-2-no-repository-id-sha256",
+        "settled-limit-uri-host-max-at-sha1",
+        "settled-limit-uri-port-max-digits-at-sha1"
       ]
     },
     {
@@ -7730,8 +7846,8 @@
         "ACCEPTANCE_MISMATCH",
         "ACCEPTANCE_MISSING"
       ],
-      "text": "| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line); at level 2 its `.../ztip/run` is the completion's run; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |",
-      "sha256": "350566c7cc9da9a2b4835a3df3aeca23af416f0d45897a6e88dfc186b091ceb3",
+      "text": "| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line), judged by the acceptance's `inputAttestations` alone: the completion's own `repository.binding.digest` is R7's and R22 does not read it; at level 2 its `.../ztip/run` is the completion's run; its chain's `repositoryId` is the judged repository's id when that id is given; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |",
+      "sha256": "cd0495d9404815e6f51f2a1c2bbfc7b4085af32c967072f72d225aee86a9cc0a",
       "vectors": [
         "pass-early-warning-sha1",
         "pass-early-warning-sha256",
@@ -7745,8 +7861,17 @@
         "refuse-acceptance-mismatch-sha256",
         "refuse-acceptance-missing-sha1",
         "refuse-acceptance-missing-sha256",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha1",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha256",
+        "settled-binding-digest-other-acceptance-right-level-1-sha1",
+        "settled-binding-digest-other-acceptance-right-level-1-sha256",
+        "settled-chain-repository-id-mismatch-sha1",
+        "settled-chain-repository-id-mismatch-sha256",
+        "settled-chain-repository-id-not-given-sha1",
         "settled-cli-other-receipt-no-own-acceptance-level-1-sha1",
         "settled-cli-other-receipt-no-own-acceptance-level-1-sha256",
+        "settled-cli-repository-id-other-sha1",
+        "settled-cli-repository-id-other-sha256",
         "settled-cli-repository-uri-other-sha1",
         "settled-cli-repository-uri-other-sha256",
         "settled-exact-acceptance-nonce-upper-case-sha1",
@@ -7756,7 +7881,11 @@
         "settled-exact-acceptance-resource-uri-host-upper-case-plane-witnessed-sha1",
         "settled-exact-acceptance-resource-uri-host-upper-case-plane-witnessed-sha256",
         "settled-exact-completion-nonce-upper-case-sha1",
-        "settled-exact-completion-nonce-upper-case-sha256"
+        "settled-exact-completion-nonce-upper-case-sha256",
+        "settled-level-1-wrong-repository-id-sha1",
+        "settled-level-1-wrong-repository-id-sha256",
+        "settled-limit-uri-host-max-at-sha1",
+        "settled-limit-uri-port-max-digits-at-sha1"
       ],
       "tests": [
         "tests/test_v2_rules.py::test_r22_a_failed_completion_needs_completion_failed_in_the_summary",
@@ -7768,11 +7897,15 @@
         "tests/test_v2_rules.py::test_r22_without_the_completion_digest_it_is_not_checked"
       ],
       "mutants": [
+        "acceptance-binding-digest-again",
+        "acceptance-chain-repository-unchecked",
         "limit-allowed-liveness-gaps-minus-one",
         "limit-public-key-bytes-minus-one",
         "limit-public-key-bytes-plus-one",
         "limit-signature-bytes-minus-one",
         "limit-signature-bytes-plus-one",
+        "limit-uri-host-max-minus-one",
+        "limit-uri-port-max-digits-minus-one",
         "nonce-folded",
         "resource-uri-folded",
         "rule-R22-off",
@@ -7789,15 +7922,24 @@
         "pass-plane-witnessed-sha1",
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
-        "pass-public-good-sha256"
+        "pass-public-good-sha256",
+        "settled-chain-repository-id-not-given-sha1"
       ],
       "breaks": [
         "refuse-acceptance-mismatch-sha1",
         "refuse-acceptance-mismatch-sha256",
         "refuse-acceptance-missing-sha1",
         "refuse-acceptance-missing-sha256",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha1",
+        "settled-binding-digest-other-acceptance-right-early-warning-sha256",
+        "settled-binding-digest-other-acceptance-right-level-1-sha1",
+        "settled-binding-digest-other-acceptance-right-level-1-sha256",
+        "settled-chain-repository-id-mismatch-sha1",
+        "settled-chain-repository-id-mismatch-sha256",
         "settled-cli-other-receipt-no-own-acceptance-level-1-sha1",
         "settled-cli-other-receipt-no-own-acceptance-level-1-sha256",
+        "settled-cli-repository-id-other-sha1",
+        "settled-cli-repository-id-other-sha256",
         "settled-cli-repository-uri-other-sha1",
         "settled-cli-repository-uri-other-sha256",
         "settled-exact-acceptance-nonce-upper-case-sha1",
@@ -7807,7 +7949,11 @@
         "settled-exact-acceptance-resource-uri-host-upper-case-plane-witnessed-sha1",
         "settled-exact-acceptance-resource-uri-host-upper-case-plane-witnessed-sha256",
         "settled-exact-completion-nonce-upper-case-sha1",
-        "settled-exact-completion-nonce-upper-case-sha256"
+        "settled-exact-completion-nonce-upper-case-sha256",
+        "settled-level-1-wrong-repository-id-sha1",
+        "settled-level-1-wrong-repository-id-sha256",
+        "settled-limit-uri-host-max-at-sha1",
+        "settled-limit-uri-port-max-digits-at-sha1"
       ]
     },
     {
@@ -7819,21 +7965,87 @@
         "R22.signature"
       ],
       "codes": [
+        "KEY_INVALID",
         "SIGNATURE_INVALID"
       ],
-      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key; a valid signature by another role is refused | `SIGNATURE_INVALID` | line 3's envelope; the plane's public key | same |",
-      "sha256": "6e23694c4ff95c4774f5b1ef4830e14f81b0e8f22c89b09ccada6fa37e1fd162",
-      "vectors": [],
+      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq: the key the verifier pinned, or, given a key history, the new key of the last entry whose seq is at or below it; a receipt with no acceptance whose seq reads is judged under the pinned key; a valid signature by another role is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by the key in force before it, or names another key as `previousKeyId`, another plane or another repository than this acceptance's chain, a seq not above the entry before it, or a new key that is small-order, non-canonical, the key in force or the witness key, or whose id or subject is not the new key's | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |",
+      "sha256": "9b75fe89d7f3dcce4eeaba0182648c073a97ebc607cf8a2d6beab2c5c469a96b",
+      "vectors": [
+        "settled-key-change-at-next-seq-sha1",
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
+        "settled-key-change-not-given-sha1",
+        "settled-key-change-not-given-sha256",
+        "settled-key-change-old-key-after-sha1",
+        "settled-key-change-revocations-old-key-sha1",
+        "settled-key-change-two-sha1",
+        "settled-key-history-another-plane-sha1",
+        "settled-key-history-another-repository-sha1",
+        "settled-key-history-empty-sha1",
+        "settled-key-history-extra-member-sha1",
+        "settled-key-history-no-final-lf-sha1",
+        "settled-key-history-previous-key-id-sha1",
+        "settled-key-history-same-key-sha1",
+        "settled-key-history-seq-not-above-sha1",
+        "settled-key-history-seq-zero-sha1",
+        "settled-key-history-subject-sha1",
+        "settled-key-history-unsigned-sha1",
+        "settled-key-history-unusable-at-genesis-sha1",
+        "settled-key-history-witness-key-sha1",
+        "settled-limit-max-key-changes-at-sha1",
+        "settled-limit-max-key-changes-over-sha1",
+        "settled-limit-max-key-history-bytes-at-sha1",
+        "settled-limit-max-key-history-bytes-over-sha1"
+      ],
       "tests": [
         "tests/test_v2_rules.py::test_signature_rules_refuse_without_trust_anchors",
         "tests/test_v2_signatures.py::test_level_1_wrong_role_is_refused"
       ],
-      "mutants": [],
+      "mutants": [
+        "key-change-in-force-late",
+        "key-history-another-plane-counts",
+        "key-history-another-repository-counts",
+        "key-history-equal-seq",
+        "key-history-previous-key-unchecked",
+        "key-history-unsigned-entry-counts",
+        "key-history-witness-key-allowed",
+        "limit-max-key-changes-minus-one",
+        "limit-max-key-changes-plus-one",
+        "limit-max-key-history-bytes-minus-one",
+        "limit-max-key-history-bytes-plus-one"
+      ],
       "harness": [],
       "reason": "R2 checks the acceptance line's signatures under the plane acceptance key first and refuses the same receipts with the same code",
       "shownBy": "not testable",
-      "holds": [],
-      "breaks": []
+      "holds": [
+        "settled-key-change-at-next-seq-sha1",
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
+        "settled-key-history-empty-sha1",
+        "settled-limit-max-key-changes-at-sha1",
+        "settled-limit-max-key-history-bytes-at-sha1"
+      ],
+      "breaks": [
+        "settled-key-change-not-given-sha1",
+        "settled-key-change-not-given-sha256",
+        "settled-key-change-old-key-after-sha1",
+        "settled-key-change-revocations-old-key-sha1",
+        "settled-key-change-two-sha1",
+        "settled-key-history-another-plane-sha1",
+        "settled-key-history-another-repository-sha1",
+        "settled-key-history-extra-member-sha1",
+        "settled-key-history-no-final-lf-sha1",
+        "settled-key-history-previous-key-id-sha1",
+        "settled-key-history-same-key-sha1",
+        "settled-key-history-seq-not-above-sha1",
+        "settled-key-history-seq-zero-sha1",
+        "settled-key-history-subject-sha1",
+        "settled-key-history-unsigned-sha1",
+        "settled-key-history-unusable-at-genesis-sha1",
+        "settled-key-history-witness-key-sha1",
+        "settled-limit-max-key-changes-over-sha1",
+        "settled-limit-max-key-history-bytes-over-sha1"
+      ]
     },
     {
       "id": "R23",
@@ -7899,6 +8111,13 @@
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha256",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
+        "settled-history-fork-same-seq-sha1",
+        "settled-history-newer-time-lower-seq-failed-sha1",
+        "settled-history-newer-time-lower-seq-failed-sha256",
+        "settled-history-older-time-higher-seq-failed-sha1",
+        "settled-history-older-time-higher-seq-failed-sha256",
+        "settled-history-other-another-repository-id-sha1",
+        "settled-history-other-no-chain-sha1",
         "settled-other-receipt-future-sha1",
         "settled-other-receipt-future-sha256",
         "settled-other-receipt-unsigned-sha1",
@@ -7918,7 +8137,9 @@
       "mutants": [
         "another-tree-left-out",
         "future-acceptance-decides",
+        "history-fork-not-seen",
         "history-never-decided",
+        "history-time-decides",
         "limit-allowed-liveness-gaps-minus-one",
         "limit-public-key-bytes-minus-one",
         "limit-public-key-bytes-plus-one",
@@ -7954,7 +8175,9 @@
         "settled-cli-other-receipt-same-twice-level-1-sha1",
         "settled-cli-other-receipt-same-twice-level-1-sha256",
         "settled-cli-value-dash-after-equals-sha1",
-        "settled-cli-value-dash-after-equals-sha256"
+        "settled-cli-value-dash-after-equals-sha256",
+        "settled-history-newer-time-lower-seq-failed-sha1",
+        "settled-history-newer-time-lower-seq-failed-sha256"
       ],
       "breaks": [
         "refuse-conflicting-receipts-sha1",
@@ -7987,6 +8210,11 @@
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha256",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
+        "settled-history-fork-same-seq-sha1",
+        "settled-history-older-time-higher-seq-failed-sha1",
+        "settled-history-older-time-higher-seq-failed-sha256",
+        "settled-history-other-another-repository-id-sha1",
+        "settled-history-other-no-chain-sha1",
         "settled-other-receipt-future-sha1",
         "settled-other-receipt-future-sha256",
         "settled-other-receipt-unsigned-sha1",
@@ -8431,6 +8659,108 @@
       ]
     },
     {
+      "id": "R32",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#the-rules",
+      "kind": "rule",
+      "rules": [
+        "R32"
+      ],
+      "codes": [
+        "CHAIN_GAP",
+        "CHAIN_LINK_MISMATCH",
+        "CONFLICTING_RECEIPTS",
+        "RECEIPT_TOO_LARGE",
+        "SIGNATURE_INVALID"
+      ],
+      "text": "| R32 | The acceptance's chain link holds ([the chain](acceptance-v1.md#the-chain)): at seq 0 it is the genesis and holds with no previous receipt; above 0 the previous receipt's acceptance is the one the link names, judged in the order of [its steps](#r32-step-by-step) (AR-21 to AR-23) | `CHAIN_LINK_MISMATCH`, `CHAIN_GAP`, `CONFLICTING_RECEIPTS`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE` | this receipt's acceptance; the receipt holding the repository's previous acceptance; the trust anchors and the key history | same; without the previous receipt the link is not checked (AR-20) |",
+      "sha256": "7a2c22cb52d1896bdb5a967b81a1eefabbc995d8ab952363c6846534444b9377",
+      "vectors": [
+        "refuse-chain-gap-sha1",
+        "refuse-chain-gap-sha256",
+        "refuse-chain-link-mismatch-sha1",
+        "refuse-chain-link-mismatch-sha256",
+        "settled-chain-fork-previous-sha1",
+        "settled-chain-fork-previous-sha256",
+        "settled-chain-gap-one-short-sha1",
+        "settled-chain-gap-sha1",
+        "settled-chain-gap-sha256",
+        "settled-chain-genesis-accepted-sha1",
+        "settled-chain-genesis-accepted-sha256",
+        "settled-chain-link-not-checked-and-revocation-sha1",
+        "settled-chain-link-not-checked-sha1",
+        "settled-chain-link-not-checked-sha256",
+        "settled-chain-link-stale-sha1",
+        "settled-chain-link-stale-sha256",
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1",
+        "settled-chain-previous-another-repository-sha1",
+        "settled-chain-previous-another-repository-sha256",
+        "settled-chain-previous-at-genesis-sha1",
+        "settled-chain-previous-is-itself-sha1",
+        "settled-chain-previous-no-chain-sha1",
+        "settled-chain-previous-over-cap-sha1",
+        "settled-chain-previous-unsigned-sha1",
+        "settled-chain-previous-unsigned-sha256",
+        "settled-chain-reordered-sha1",
+        "settled-chain-reordered-sha256",
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "chain-another-repository-links",
+        "chain-digest-not-compared",
+        "chain-fork-not-a-conflict",
+        "chain-gap-of-two-allowed",
+        "chain-genesis-one-above",
+        "chain-previous-refusal-ignored",
+        "limit-genesis-seq-minus-one",
+        "limit-genesis-seq-plus-one",
+        "link-not-checked-not-partial",
+        "rule-R32-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-chain-gap-one-short-sha1",
+        "settled-chain-genesis-accepted-sha1",
+        "settled-chain-genesis-accepted-sha256",
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1",
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256"
+      ],
+      "breaks": [
+        "refuse-chain-gap-sha1",
+        "refuse-chain-gap-sha256",
+        "refuse-chain-link-mismatch-sha1",
+        "refuse-chain-link-mismatch-sha256",
+        "settled-chain-fork-previous-sha1",
+        "settled-chain-fork-previous-sha256",
+        "settled-chain-gap-sha1",
+        "settled-chain-gap-sha256",
+        "settled-chain-link-not-checked-and-revocation-sha1",
+        "settled-chain-link-not-checked-sha1",
+        "settled-chain-link-not-checked-sha256",
+        "settled-chain-link-stale-sha1",
+        "settled-chain-link-stale-sha256",
+        "settled-chain-previous-another-repository-sha1",
+        "settled-chain-previous-another-repository-sha256",
+        "settled-chain-previous-at-genesis-sha1",
+        "settled-chain-previous-is-itself-sha1",
+        "settled-chain-previous-no-chain-sha1",
+        "settled-chain-previous-over-cap-sha1",
+        "settled-chain-previous-unsigned-sha1",
+        "settled-chain-previous-unsigned-sha256",
+        "settled-chain-reordered-sha1",
+        "settled-chain-reordered-sha256"
+      ]
+    },
+    {
       "id": "AR-13",
       "document": "docs/v2/acceptance-rules.md",
       "location": "docs/v2/acceptance-rules.md#r23-step-by-step",
@@ -8442,8 +8772,8 @@
         "RECEIPT_TOO_LARGE",
         "SIGNATURE_INVALID"
       ],
-      "text": "A verifier MUST first report every other receipt it was given that cannot count, and then judge nothing more of R23: one over a receipt's caps (its bytes or its lines) is `RECEIPT_TOO_LARGE`, and one without an acceptance line signed by the plane's acceptance key is `SIGNATURE_INVALID`.",
-      "sha256": "7dd839e8137efd9ad14c754bd7106a01535f46462728239f4ddd88a74e531ad9",
+      "text": "A verifier MUST first report every other receipt it was given that cannot count, and then judge nothing more of R23: one over a receipt's caps (its bytes or its lines) is `RECEIPT_TOO_LARGE`, and one without an acceptance line signed by the plane's acceptance key in force at that acceptance's seq is `SIGNATURE_INVALID`.",
+      "sha256": "f307276c19b4dd634a8ce0d7245c6ccfb598eb0e65432ab6fb5d5cd47be9957f",
       "vectors": [
         "settled-cli-other-receipt-cap-plus-one-level-1-sha1",
         "settled-cli-other-receipt-cap-plus-one-level-1-sha256",
@@ -8528,8 +8858,8 @@
       "codes": [
         "CONFLICTING_RECEIPTS"
       ],
-      "text": "An acceptance whose time or result does not read, or that is for another tree or another repository, MUST be refused `CONFLICTING_RECEIPTS` and never left out.",
-      "sha256": "4e4ea907c3dd0f34c10ca8d7f30d53be507c49d06fb042ae8f8a7749e4ed9368",
+      "text": "An acceptance whose time, result or chain block does not read, or that is for another tree or another repository (its `resourceUri`, or its chain's `repositoryId`), MUST be refused `CONFLICTING_RECEIPTS` and never left out.",
+      "sha256": "6701c372fe2883b0b81c0a4d763e0d50289fd609279d1ccba65062bd03ef01e8",
       "vectors": [
         "settled-cli-other-receipt-another-repository-level-1-sha1",
         "settled-cli-other-receipt-another-repository-level-1-sha256",
@@ -8548,7 +8878,9 @@
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha1",
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha256",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
-        "settled-exact-other-receipt-owner-upper-case-public-good-sha256"
+        "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
+        "settled-history-other-another-repository-id-sha1",
+        "settled-history-other-no-chain-sha1"
       ],
       "tests": [
         "tests/test_v2_records.py::test_a_reworded_statement_fails_even_when_the_index_is_written_again"
@@ -8580,7 +8912,9 @@
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha1",
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha256",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
-        "settled-exact-other-receipt-owner-upper-case-public-good-sha256"
+        "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
+        "settled-history-other-another-repository-id-sha1",
+        "settled-history-other-no-chain-sha1"
       ]
     },
     {
@@ -8628,8 +8962,8 @@
         "CONFLICTING_RECEIPTS",
         "TREE_DECIDED_FAILED"
       ],
-      "text": "The newest acceptance MUST decide: two newest with the same time and different results are `CONFLICTING_RECEIPTS`; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`.",
-      "sha256": "57068cf6037699ad85c034d9c3c3b2ef649417d4bc8f3c84982f7904baefee2d",
+      "text": "The newest acceptance MUST decide, and the newest is the one with the highest chain seq, never the latest `timeVerified`: acceptances at one seq that are different statements are `CONFLICTING_RECEIPTS` (a fork), and the same statement given twice counts once; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`.",
+      "sha256": "482fad9d9a908073c0c81fe38eabc239ac1fe4bcbbc918a03e7988297445b35d",
       "vectors": [
         "refuse-conflicting-receipts-sha1",
         "refuse-conflicting-receipts-sha256",
@@ -8638,11 +8972,18 @@
         "settled-cli-other-receipt-newest-passed-level-1-sha1",
         "settled-cli-other-receipt-newest-passed-level-1-sha256",
         "settled-cli-other-receipt-same-twice-level-1-sha1",
-        "settled-cli-other-receipt-same-twice-level-1-sha256"
+        "settled-cli-other-receipt-same-twice-level-1-sha256",
+        "settled-history-fork-same-seq-sha1",
+        "settled-history-newer-time-lower-seq-failed-sha1",
+        "settled-history-newer-time-lower-seq-failed-sha256",
+        "settled-history-older-time-higher-seq-failed-sha1",
+        "settled-history-older-time-higher-seq-failed-sha256"
       ],
       "tests": [],
       "mutants": [
+        "history-fork-not-seen",
         "history-never-decided",
+        "history-time-decides",
         "oldest-decides"
       ],
       "harness": [],
@@ -8652,13 +8993,18 @@
         "settled-cli-other-receipt-newest-passed-level-1-sha1",
         "settled-cli-other-receipt-newest-passed-level-1-sha256",
         "settled-cli-other-receipt-same-twice-level-1-sha1",
-        "settled-cli-other-receipt-same-twice-level-1-sha256"
+        "settled-cli-other-receipt-same-twice-level-1-sha256",
+        "settled-history-newer-time-lower-seq-failed-sha1",
+        "settled-history-newer-time-lower-seq-failed-sha256"
       ],
       "breaks": [
         "refuse-conflicting-receipts-sha1",
         "refuse-conflicting-receipts-sha256",
         "refuse-tree-decided-failed-sha1",
-        "refuse-tree-decided-failed-sha256"
+        "refuse-tree-decided-failed-sha256",
+        "settled-history-fork-same-seq-sha1",
+        "settled-history-older-time-higher-seq-failed-sha1",
+        "settled-history-older-time-higher-seq-failed-sha256"
       ]
     },
     {
@@ -8714,6 +9060,138 @@
       "breaks": [
         "settled-cli-other-receipt-junk-line-failed-level-1-sha1",
         "settled-cli-other-receipt-junk-line-failed-level-1-sha256"
+      ]
+    },
+    {
+      "id": "AR-21",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#r32-step-by-step",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [
+        "RECEIPT_TOO_LARGE",
+        "SIGNATURE_INVALID"
+      ],
+      "text": "A verifier MUST refuse a previous receipt over a receipt's caps (its bytes or its lines) `RECEIPT_TOO_LARGE`, and one without an acceptance line signed by the plane's acceptance key in force at that acceptance's seq `SIGNATURE_INVALID`.",
+      "sha256": "bf977ef2b85a27265b55a61c1b45b25a5cf36447c8d0e33ed18b08faa425b015",
+      "vectors": [
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1",
+        "settled-chain-previous-over-cap-sha1",
+        "settled-chain-previous-unsigned-sha1",
+        "settled-chain-previous-unsigned-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "chain-previous-refusal-ignored"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1"
+      ],
+      "breaks": [
+        "settled-chain-previous-over-cap-sha1",
+        "settled-chain-previous-unsigned-sha1",
+        "settled-chain-previous-unsigned-sha256"
+      ]
+    },
+    {
+      "id": "AR-22",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#r32-step-by-step",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [
+        "CHAIN_LINK_MISMATCH",
+        "CONFLICTING_RECEIPTS"
+      ],
+      "text": "A previous acceptance whose chain block does not read, that is for another repository (its chain's `repositoryId`), or whose seq is not below this acceptance's MUST be refused `CHAIN_LINK_MISMATCH`, except that one at this acceptance's own seq that is another statement is a fork, `CONFLICTING_RECEIPTS`.",
+      "sha256": "ec2d8cbbdeae8af648ada81b6565dd057cfa0a9e97d7f5809b966d25c13d67c3",
+      "vectors": [
+        "settled-chain-fork-previous-sha1",
+        "settled-chain-fork-previous-sha256",
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1",
+        "settled-chain-previous-another-repository-sha1",
+        "settled-chain-previous-another-repository-sha256",
+        "settled-chain-previous-at-genesis-sha1",
+        "settled-chain-previous-is-itself-sha1",
+        "settled-chain-previous-no-chain-sha1",
+        "settled-chain-reordered-sha1",
+        "settled-chain-reordered-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "chain-another-repository-links",
+        "chain-fork-not-a-conflict"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1"
+      ],
+      "breaks": [
+        "settled-chain-fork-previous-sha1",
+        "settled-chain-fork-previous-sha256",
+        "settled-chain-previous-another-repository-sha1",
+        "settled-chain-previous-another-repository-sha256",
+        "settled-chain-previous-at-genesis-sha1",
+        "settled-chain-previous-is-itself-sha1",
+        "settled-chain-previous-no-chain-sha1",
+        "settled-chain-reordered-sha1",
+        "settled-chain-reordered-sha256"
+      ]
+    },
+    {
+      "id": "AR-23",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#r32-step-by-step",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [
+        "CHAIN_GAP",
+        "CHAIN_LINK_MISMATCH"
+      ],
+      "text": "A previous acceptance whose seq is more than one below this acceptance's MUST be refused `CHAIN_GAP` (the acceptances between were not given, or the plane skipped a number), and one exactly one below whose line digest is not the link's `previousDigest` MUST be refused `CHAIN_LINK_MISMATCH` (the link is stale or names another acceptance at that seq); times are not compared along the chain.",
+      "sha256": "e5f865eab12c9d43f922d5184845e96ab32298a92bbdc96d79a07bd4e329abde",
+      "vectors": [
+        "settled-chain-gap-one-short-sha1",
+        "settled-chain-gap-sha1",
+        "settled-chain-gap-sha256",
+        "settled-chain-link-stale-sha1",
+        "settled-chain-link-stale-sha256",
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1"
+      ],
+      "tests": [],
+      "mutants": [
+        "chain-digest-not-compared",
+        "chain-gap-of-two-allowed"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-chain-gap-one-short-sha1",
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-linked-plane-witnessed-sha1"
+      ],
+      "breaks": [
+        "settled-chain-gap-sha1",
+        "settled-chain-gap-sha256",
+        "settled-chain-link-stale-sha1",
+        "settled-chain-link-stale-sha256"
       ]
     },
     {
@@ -8785,6 +9263,7 @@
         "settled-cli-debug-twice-sha256",
         "settled-cli-end-twice-sha1",
         "settled-cli-end-twice-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-twice-sha1",
         "settled-cli-now-twice-sha256",
         "settled-cli-other-receipt-another-tree-twice-level-1-sha1",
@@ -8799,6 +9278,9 @@
         "settled-cli-plane-key-id-twice-sha256",
         "settled-cli-plane-key-twice-sha1",
         "settled-cli-plane-key-twice-sha256",
+        "settled-cli-previous-receipt-twice-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-receipt-twice-sha1",
         "settled-cli-receipt-twice-sha256",
         "settled-cli-repository-id-twice-sha1",
@@ -8867,6 +9349,7 @@
         "settled-cli-debug-twice-sha256",
         "settled-cli-end-twice-sha1",
         "settled-cli-end-twice-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-twice-sha1",
         "settled-cli-now-twice-sha256",
         "settled-cli-other-receipt-another-tree-twice-level-1-sha1",
@@ -8879,6 +9362,9 @@
         "settled-cli-plane-key-id-twice-sha256",
         "settled-cli-plane-key-twice-sha1",
         "settled-cli-plane-key-twice-sha256",
+        "settled-cli-previous-receipt-twice-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-receipt-twice-sha1",
         "settled-cli-receipt-twice-sha256",
         "settled-cli-repository-id-twice-sha1",
@@ -11286,6 +11772,7 @@
         "settled-cli-end-twice-sha256",
         "settled-cli-flag-after-end-of-options-sha1",
         "settled-cli-flag-after-end-of-options-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-before-1970-sha1",
         "settled-cli-now-before-1970-sha256",
         "settled-cli-now-last-second-level-1-sha1",
@@ -11340,10 +11827,16 @@
         "settled-cli-plane-key-other-pair-sha256",
         "settled-cli-plane-key-twice-sha1",
         "settled-cli-plane-key-twice-sha256",
+        "settled-cli-previous-receipt-twice-sha1",
         "settled-cli-print-h-exit-6-sha1",
         "settled-cli-print-help-beside-bad-value-sha1",
         "settled-cli-print-help-exit-6-sha1",
         "settled-cli-print-help-missing-flags-sha1",
+        "settled-cli-print-repeat-h-and-help-sha1",
+        "settled-cli-print-repeat-help-then-version-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-then-help-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-print-version-exit-6-sha1",
         "settled-cli-receipt-dash-number-after-end-sha1",
         "settled-cli-receipt-dash-number-after-end-sha256",
@@ -11489,6 +11982,10 @@
         "settled-limit-max-fraction-digits-now-at-sha256",
         "settled-limit-max-fraction-digits-now-over-sha1",
         "settled-limit-max-fraction-digits-now-over-sha256",
+        "settled-limit-max-key-changes-at-sha1",
+        "settled-limit-max-key-changes-over-sha1",
+        "settled-limit-max-key-history-bytes-at-sha1",
+        "settled-limit-max-key-history-bytes-over-sha1",
         "settled-limit-max-output-bytes-at-sha1",
         "settled-limit-max-output-bytes-over-sha1",
         "settled-limit-max-revocation-age-days-at-sha1",
@@ -11506,7 +12003,13 @@
         "settled-limit-now-first-year-under-sha1",
         "settled-limit-now-first-year-under-sha256",
         "settled-limit-now-last-year-over-sha1",
-        "settled-limit-now-last-year-over-sha256"
+        "settled-limit-now-last-year-over-sha256",
+        "settled-limit-path-segment-max-at-sha1",
+        "settled-limit-path-segment-max-over-sha1",
+        "settled-limit-uri-host-max-at-sha1",
+        "settled-limit-uri-host-max-over-sha1",
+        "settled-limit-uri-port-max-digits-at-sha1",
+        "settled-limit-uri-port-max-digits-over-sha1"
       ],
       "tests": [
         "tests/test_v2_command_line_edges.py::test_the_clock_at_the_last_second_gives_the_list_its_true_age",
@@ -11532,6 +12035,10 @@
         "limit-max-contract-bytes-minus-one",
         "limit-max-contract-bytes-plus-one",
         "limit-max-fraction-digits-minus-one",
+        "limit-max-key-changes-minus-one",
+        "limit-max-key-changes-plus-one",
+        "limit-max-key-history-bytes-minus-one",
+        "limit-max-key-history-bytes-plus-one",
         "limit-max-output-bytes-minus-one",
         "limit-max-output-bytes-plus-one",
         "limit-max-revocation-age-days-minus-one",
@@ -11543,7 +12050,12 @@
         "limit-now-first-year-plus-one",
         "limit-now-last-year-minus-one",
         "limit-numeric-id-max-digits-plus-one",
+        "limit-path-segment-max-minus-one",
         "limit-repository-max-plus-one",
+        "limit-uri-host-max-minus-one",
+        "limit-uri-host-max-plus-one",
+        "limit-uri-port-max-digits-minus-one",
+        "limit-uri-port-max-digits-plus-one",
         "max-age-range-free",
         "now-offset-read",
         "now-plus-skew",
@@ -11596,10 +12108,13 @@
         "settled-limit-max-contract-bytes-at-sha1",
         "settled-limit-max-fraction-digits-now-at-sha1",
         "settled-limit-max-fraction-digits-now-at-sha256",
+        "settled-limit-max-key-changes-at-sha1",
+        "settled-limit-max-key-history-bytes-at-sha1",
         "settled-limit-max-output-bytes-at-sha1",
         "settled-limit-max-revocation-age-days-at-sha1",
         "settled-limit-max-revocation-age-days-at-sha256",
-        "settled-limit-max-revocation-bytes-at-sha1"
+        "settled-limit-max-revocation-bytes-at-sha1",
+        "settled-limit-path-segment-max-at-sha1"
       ],
       "breaks": [
         "settled-cli-bad-input-before-stage-1-sha1",
@@ -11640,6 +12155,7 @@
         "settled-cli-end-twice-sha256",
         "settled-cli-flag-after-end-of-options-sha1",
         "settled-cli-flag-after-end-of-options-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-before-1970-sha1",
         "settled-cli-now-before-1970-sha256",
         "settled-cli-now-last-second-level-1-sha1",
@@ -11690,10 +12206,16 @@
         "settled-cli-plane-key-other-pair-sha256",
         "settled-cli-plane-key-twice-sha1",
         "settled-cli-plane-key-twice-sha256",
+        "settled-cli-previous-receipt-twice-sha1",
         "settled-cli-print-h-exit-6-sha1",
         "settled-cli-print-help-beside-bad-value-sha1",
         "settled-cli-print-help-exit-6-sha1",
         "settled-cli-print-help-missing-flags-sha1",
+        "settled-cli-print-repeat-h-and-help-sha1",
+        "settled-cli-print-repeat-help-then-version-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-then-help-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-print-version-exit-6-sha1",
         "settled-cli-receipt-dash-number-sha1",
         "settled-cli-receipt-dash-number-sha256",
@@ -11826,6 +12348,8 @@
         "settled-limit-max-contract-bytes-over-sha1",
         "settled-limit-max-fraction-digits-now-over-sha1",
         "settled-limit-max-fraction-digits-now-over-sha256",
+        "settled-limit-max-key-changes-over-sha1",
+        "settled-limit-max-key-history-bytes-over-sha1",
         "settled-limit-max-output-bytes-over-sha1",
         "settled-limit-max-revocation-age-days-over-sha1",
         "settled-limit-max-revocation-age-days-over-sha256",
@@ -11839,7 +12363,12 @@
         "settled-limit-now-first-year-under-sha1",
         "settled-limit-now-first-year-under-sha256",
         "settled-limit-now-last-year-over-sha1",
-        "settled-limit-now-last-year-over-sha256"
+        "settled-limit-now-last-year-over-sha256",
+        "settled-limit-path-segment-max-over-sha1",
+        "settled-limit-uri-host-max-at-sha1",
+        "settled-limit-uri-host-max-over-sha1",
+        "settled-limit-uri-port-max-digits-at-sha1",
+        "settled-limit-uri-port-max-digits-over-sha1"
       ]
     },
     {
@@ -11921,6 +12450,11 @@
         "settled-cli-print-help-beside-bad-value-sha1",
         "settled-cli-print-help-exit-6-sha1",
         "settled-cli-print-help-missing-flags-sha1",
+        "settled-cli-print-repeat-h-and-help-sha1",
+        "settled-cli-print-repeat-help-then-version-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-then-help-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-print-version-exit-6-sha1",
         "settled-cli-unreadable-beside-help-abbreviated-flag-sha1",
         "settled-cli-unreadable-beside-help-abbreviated-flag-sha256",
@@ -11968,6 +12502,11 @@
         "settled-cli-print-help-beside-bad-value-sha1",
         "settled-cli-print-help-exit-6-sha1",
         "settled-cli-print-help-missing-flags-sha1",
+        "settled-cli-print-repeat-h-and-help-sha1",
+        "settled-cli-print-repeat-help-then-version-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-then-help-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-print-version-exit-6-sha1",
         "settled-cli-unreadable-beside-help-abbreviated-flag-sha1",
         "settled-cli-unreadable-beside-help-abbreviated-flag-sha256",
@@ -12017,6 +12556,7 @@
         "settled-cli-end-twice-sha256",
         "settled-cli-flag-after-end-of-options-sha1",
         "settled-cli-flag-after-end-of-options-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-before-1970-sha1",
         "settled-cli-now-before-1970-sha256",
         "settled-cli-now-offset-sha1",
@@ -12043,10 +12583,16 @@
         "settled-cli-plane-key-other-id-sha256",
         "settled-cli-plane-key-twice-sha1",
         "settled-cli-plane-key-twice-sha256",
+        "settled-cli-previous-receipt-twice-sha1",
         "settled-cli-print-h-exit-6-sha1",
         "settled-cli-print-help-beside-bad-value-sha1",
         "settled-cli-print-help-exit-6-sha1",
         "settled-cli-print-help-missing-flags-sha1",
+        "settled-cli-print-repeat-h-and-help-sha1",
+        "settled-cli-print-repeat-help-then-version-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-then-help-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-print-version-exit-6-sha1",
         "settled-cli-receipt-dash-number-sha1",
         "settled-cli-receipt-dash-number-sha256",
@@ -12185,6 +12731,8 @@
         "settled-limit-public-key-bytes-key-file-under-sha256",
         "settled-limit-root-year-last-over-sha1",
         "settled-limit-root-year-last-over-sha256",
+        "settled-limit-uri-host-max-over-sha1",
+        "settled-limit-uri-port-max-digits-over-sha1",
         "settled-plane-id-trailing-space-sha1",
         "settled-plane-id-trailing-space-sha256",
         "settled-plane-id-upper-case-sha1",
@@ -12258,6 +12806,8 @@
         "limit-signature-bytes-minus-one",
         "limit-signature-bytes-plus-one",
         "limit-time-fraction-max-digits-plus-one",
+        "limit-uri-host-max-plus-one",
+        "limit-uri-port-max-digits-plus-one",
         "schema-acceptance-v1-summary-input-attestations-minitems-plus-one"
       ],
       "harness": [],
@@ -12292,6 +12842,7 @@
         "settled-cli-end-twice-sha256",
         "settled-cli-flag-after-end-of-options-sha1",
         "settled-cli-flag-after-end-of-options-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-before-1970-sha1",
         "settled-cli-now-before-1970-sha256",
         "settled-cli-now-offset-sha1",
@@ -12318,10 +12869,16 @@
         "settled-cli-plane-key-other-id-sha256",
         "settled-cli-plane-key-twice-sha1",
         "settled-cli-plane-key-twice-sha256",
+        "settled-cli-previous-receipt-twice-sha1",
         "settled-cli-print-h-exit-6-sha1",
         "settled-cli-print-help-beside-bad-value-sha1",
         "settled-cli-print-help-exit-6-sha1",
         "settled-cli-print-help-missing-flags-sha1",
+        "settled-cli-print-repeat-h-and-help-sha1",
+        "settled-cli-print-repeat-help-then-version-sha1",
+        "settled-cli-print-repeat-help-twice-sha1",
+        "settled-cli-print-repeat-version-then-help-sha1",
+        "settled-cli-print-repeat-version-twice-sha1",
         "settled-cli-print-version-exit-6-sha1",
         "settled-cli-receipt-dash-number-sha1",
         "settled-cli-receipt-dash-number-sha256",
@@ -12460,6 +13017,8 @@
         "settled-limit-public-key-bytes-key-file-under-sha256",
         "settled-limit-root-year-last-over-sha1",
         "settled-limit-root-year-last-over-sha256",
+        "settled-limit-uri-host-max-over-sha1",
+        "settled-limit-uri-port-max-digits-over-sha1",
         "settled-plane-id-trailing-space-sha1",
         "settled-plane-id-trailing-space-sha256",
         "settled-plane-id-upper-case-sha1",
@@ -14110,11 +14669,15 @@
         "settled-certificate-timestamp-two-signers-sha1",
         "settled-certificate-timestamp-two-signers-sha256",
         "settled-certificate-timestamp-version-2-sha1",
-        "settled-certificate-timestamp-version-2-sha256"
+        "settled-certificate-timestamp-version-2-sha256",
+        "settled-limit-gen-time-fraction-max-digits-at-sha1",
+        "settled-limit-gen-time-fraction-max-digits-at-sha256"
       ],
       "tests": [],
       "mutants": [
         "gen-time-fraction-ten-read",
+        "limit-gen-time-fraction-max-digits-minus-one",
+        "limit-gen-time-fraction-max-digits-plus-one",
         "timestamp-elements-repeat",
         "timestamp-extensions-read",
         "timestamp-fraction-zero-read",
@@ -14202,7 +14765,9 @@
         "settled-certificate-timestamp-two-signers-sha1",
         "settled-certificate-timestamp-two-signers-sha256",
         "settled-certificate-timestamp-version-2-sha1",
-        "settled-certificate-timestamp-version-2-sha256"
+        "settled-certificate-timestamp-version-2-sha256",
+        "settled-limit-gen-time-fraction-max-digits-at-sha1",
+        "settled-limit-gen-time-fraction-max-digits-at-sha256"
       ]
     },
     {
@@ -15132,6 +15697,8 @@
         "settled-key-file-raw-pad-bits-sha256",
         "settled-limit-ecdsa-integer-max-bytes-at-sha1",
         "settled-limit-ecdsa-integer-max-bytes-at-sha256",
+        "settled-limit-gen-time-fraction-max-digits-at-sha1",
+        "settled-limit-gen-time-fraction-max-digits-at-sha256",
         "settled-limit-leaf-issuer-max-names-at-sha1",
         "settled-limit-leaf-issuer-max-names-at-sha256",
         "settled-limit-leaf-key-id-max-bytes-at-sha1",
@@ -15157,6 +15724,8 @@
         "issuer-by-library",
         "limit-ecdsa-integer-max-bytes-minus-one",
         "limit-ecdsa-integer-max-bytes-plus-one",
+        "limit-gen-time-fraction-max-digits-minus-one",
+        "limit-gen-time-fraction-max-digits-plus-one",
         "limit-leaf-issuer-max-names-minus-one",
         "limit-leaf-key-id-max-bytes-minus-one",
         "limit-leaf-name-max-characters-minus-one",
@@ -15618,6 +16187,8 @@
         "settled-key-file-raw-pad-bits-sha256",
         "settled-limit-ecdsa-integer-max-bytes-at-sha1",
         "settled-limit-ecdsa-integer-max-bytes-at-sha256",
+        "settled-limit-gen-time-fraction-max-digits-at-sha1",
+        "settled-limit-gen-time-fraction-max-digits-at-sha256",
         "settled-limit-leaf-issuer-max-names-at-sha1",
         "settled-limit-leaf-issuer-max-names-at-sha256",
         "settled-limit-leaf-name-max-characters-at-sha1",
@@ -15676,7 +16247,7 @@
       {
         "id": "R2",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "| R2 | For each line, at least one signature verifies under the key of that line's role (enrollment and acceptance: the plane's acceptance key; witness: the plane's witness key; completion: the gate key the verified enrollment names, the witness key, or on a certificate route the Sigstore bundle verified by the Sigstore library); a valid signature by another role is refused; other signatures on the line are ignored; the `keyid` is never read; a gate key that is a small-order or non-canonical Ed25519 key is refused and never used | `SIGNATURE_INVALID`, `KEY_INVALID` | every line; the trust anchors; Sigstore trust roots by route | same; the `github` route is not checked (needs the timestamp-capable helper), and `public-good` is not checked without the library or its root: both keep the verdict not accepted |"
+        "text": "| R2 | For each line, at least one signature verifies under the key of that line's role (enrollment and acceptance: the plane's acceptance key in force at the acceptance's seq, as R22.signature says; witness: the plane's witness key; completion: the gate key the verified enrollment names, the witness key, or on a certificate route the Sigstore bundle verified by the Sigstore library); a valid signature by another role is refused; other signatures on the line are ignored; the `keyid` is never read; a gate key that is a small-order or non-canonical Ed25519 key is refused and never used | `SIGNATURE_INVALID`, `KEY_INVALID` | every line; the trust anchors; Sigstore trust roots by route | same; the `github` route is not checked (needs the timestamp-capable helper), and `public-good` is not checked without the library or its root: both keep the verdict not accepted |"
       },
       {
         "id": "R3",
@@ -15736,7 +16307,12 @@
       {
         "id": "R22",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line); at level 2 its `.../ztip/run` is the completion's run; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |"
+        "text": "| R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line), judged by the acceptance's `inputAttestations` alone: the completion's own `repository.binding.digest` is R7's and R22 does not read it; at level 2 its `.../ztip/run` is the completion's run; its chain's `repositoryId` is the judged repository's id when that id is given; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |"
+      },
+      {
+        "id": "R22.signature",
+        "location": "docs/v2/acceptance-rules.md#the-rules",
+        "text": "A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by the key in force before it, or names another key as `previousKeyId`, another plane or another repository than this acceptance's chain, a seq not above the entry before it, or a new key that is small-order, non-canonical, the key in force or the witness key, or whose id or subject is not the new key's | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |"
       },
       {
         "id": "R24",
@@ -15756,17 +16332,22 @@
       {
         "id": "AR-13",
         "location": "docs/v2/acceptance-rules.md#r23-step-by-step",
-        "text": "A verifier MUST first report every other receipt it was given that cannot count, and then judge nothing more of R23: one over a receipt's caps (its bytes or its lines) is `RECEIPT_TOO_LARGE`, and one without an acceptance line signed by the plane's acceptance key is `SIGNATURE_INVALID`."
+        "text": "A verifier MUST first report every other receipt it was given that cannot count, and then judge nothing more of R23: one over a receipt's caps (its bytes or its lines) is `RECEIPT_TOO_LARGE`, and one without an acceptance line signed by the plane's acceptance key in force at that acceptance's seq is `SIGNATURE_INVALID`."
       },
       {
         "id": "AR-15",
         "location": "docs/v2/acceptance-rules.md#r23-step-by-step",
-        "text": "An acceptance whose time or result does not read, or that is for another tree or another repository, MUST be refused `CONFLICTING_RECEIPTS` and never left out."
+        "text": "An acceptance whose time, result or chain block does not read, or that is for another tree or another repository (its `resourceUri`, or its chain's `repositoryId`), MUST be refused `CONFLICTING_RECEIPTS` and never left out."
       },
       {
         "id": "AR-16",
         "location": "docs/v2/acceptance-rules.md#r23-step-by-step",
         "text": "An acceptance, this receipt's or any other, whose `timeVerified` is later than the verifier's clock plus the five minutes of skew MUST be refused `TIME_INVALID`, and it never decides which result is newest."
+      },
+      {
+        "id": "AR-17",
+        "location": "docs/v2/acceptance-rules.md#r23-step-by-step",
+        "text": "The newest acceptance MUST decide, and the newest is the one with the highest chain seq, never the latest `timeVerified`: acceptances at one seq that are different statements are `CONFLICTING_RECEIPTS` (a fork), and the same statement given twice counts once; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`."
       },
       {
         "id": "AR-19",
@@ -15941,6 +16522,11 @@
         "sha256": "af7322b98dbc41d3f470fa54e48c624459da2ef12a36fb589cb0cf972230c41e"
       },
       {
+        "location": "docs/v2/acceptance-rules.md#r32-step-by-step",
+        "text": "Of the previous receipt only the acceptance line is read, as of another receipt (AR-19).",
+        "sha256": "b10e8f9acdd60b284602b200f2e870f00eb67321b93271ba1f0bedc9f6e1a81b"
+      },
+      {
         "location": "docs/v2/acceptance-rules.md#which-contract-version-a-rule-reads",
         "text": "Without either, R9, R11, R12 and R20 are not checked, and the verdict cannot be accepted.",
         "sha256": "095044e730adac9a8959b200a69ea2296705076fe46c003a6572881a46519c6a"
@@ -16017,8 +16603,8 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#stated-limits",
-        "text": "**Receipts never shown.** R23 orders the acceptances it is given; a failure that was never submitted, or that the holder does not have, cannot be seen.",
-        "sha256": "8c16e14d40c50e1bc23bd842686fb7ba414e04bd5ca71876fc53b3fd375de65b"
+        "text": "**Receipts never shown.** R23 orders the acceptances it is given, and R32 checks one link at a time; an acceptance newer than the newest a reader holds cannot be seen without a head kept outside the plane ([why a hash chain](acceptance-v1.md#why-a-hash-chain)); a failure that was never submitted, or that the holder does not have, cannot be seen.",
+        "sha256": "6756c51851b4f3f7c712919bc3966ebafc5797f830de619ac081ffdef2a9aad1"
       },
       {
         "location": "docs/v2/acceptance-rules.md#stated-limits",
@@ -16062,8 +16648,8 @@
       },
       {
         "location": "docs/v2/acceptance-v1.md#fields",
-        "text": "The newest acceptance for a tree decides (R23); the key's enrollment is judged at this time (R3); the completion's `issuedOn` may not be later, beyond the skew (R19). |",
-        "sha256": "e1289d13939bd302381a0573a72a9a7a9f5a683d5b8a54a74b3b0411f5dd6f9c"
+        "text": "The key's enrollment is judged at this time (R3); the completion's `issuedOn` may not be later, beyond the skew (R19).",
+        "sha256": "1ec490bd1bc85fe5897b2feb84e2ab215e7116a9f8bd88081cfeeff5c476ad26"
       },
       {
         "location": "docs/v2/acceptance-v1.md#fields",
@@ -16084,6 +16670,46 @@
         "location": "docs/v2/acceptance-v1.md#fields",
         "text": "| `https://zerotrustintelligence.io/ztip/reasonCodes` | yes | The acceptance reason codes of every rule that refused, from the acceptance vocabulary only.",
         "sha256": "e0d8eba9f86aaed38058744ade9476c04e447cdfa5c8a3a42c662f1057d2da02"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "An integer, never negative. |",
+        "sha256": "0454e52173f037813cf09061a4bc973f86d7b7788f9abcf35813ecad67f164f2"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#fields",
+        "text": "| `https://zerotrustintelligence.io/ztip/chain.previousDigest.sha256` | yes, in the block | That digest in lowercase hex: the genesis value at the genesis seq and only there. |",
+        "sha256": "2c72b5322abeefa1291f5fc029b94720f1b751c0043f5391dc64ef06084a6320"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#the-chain",
+        "text": "The block is required at every level.",
+        "sha256": "27fd2f9cd98cb76bf9d3c96b2cd7af7e5d4ea1919c9cc7d38104301949a18ebe"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#the-chain",
+        "text": "Absence never means the genesis: an acceptance without the block is refused, never taken as the first.",
+        "sha256": "ae894e99a5a5dd3fbaecabba2abd00b9e12e9b462a087ececaf1383b7d7e0f6f"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#the-chain",
+        "text": "R23 decides which acceptance for a tree is the newest by `seq`, never by `timeVerified`.",
+        "sha256": "e57705dd9ce130d4cc22206f109fcfa73dbd465a9c9724402b22ef161151ca9b"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#why-a-hash-chain",
+        "text": "**A hash chain, a signature on each link, and heads held outside the plane.** Each acceptance names the one before it by the digest of its exact bytes, and the plane signs it, so an acceptance cannot be taken out of a repository's history, put into it or moved without a link that fails.",
+        "sha256": "f4be6e5623e08e91170a351fbf6c38501b5ccfe7fd62d57fa10b61eb2e135519"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#why-a-hash-chain",
+        "text": "What a chain cannot show alone is a plane that forks it: signs different acceptances at one seq and shows each to a different reader.",
+        "sha256": "e7280aaa1890db050d2d9ec2be56413d479bacac2fede8b772935260df7d30f3"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#key-changes",
+        "text": "| Field | Required | ZTIP value |",
+        "sha256": "f1b1a19d852b04ed0e4709b0048e8416f080c19370ed9ddeffe7dfc093829fd7"
       },
       {
         "location": "docs/v2/completion-v1.md#predicate-ztip-completion-v1",
@@ -16447,8 +17073,8 @@
       },
       {
         "location": "docs/v2/contract-terms-v1.md#path-patterns",
-        "text": "A segment uses ASCII letters, digits, `.`, `_`, `-`, `*` and `?` only (the `pathPattern` rule of [identifiers](identifiers.md)).",
-        "sha256": "f2e262fb82c95523ae490147b610a7f6ef4cb08ef2c9b74e5f4c96b66cd95b26"
+        "text": "A segment uses ASCII letters, digits, `.`, `_`, `-`, `*` and `?` only (the `pathPattern` rule of [identifiers](identifiers.md)), and is at most 255 characters long.",
+        "sha256": "c8c72bc5c31cb5502dc2309d4838c963bbcaab1c37983d70d5595cf739e1b916"
       },
       {
         "location": "docs/v2/contract-terms-v1.md#path-patterns",
@@ -16782,6 +17408,16 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
+        "text": "Read as another receipt is: only its acceptance line, signed by the plane's acceptance key in force at its seq.",
+        "sha256": "00a9b8fe50c009288f10304e07493e6bb1bd63ce55512419593f88e99b0a138b"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "A history that cannot be used is refused (`KEY_INVALID`, R22.signature, stage 5). |",
+        "sha256": "c2973928fda0ba88c5f19f44dca33c06d99292179d92a1d26537da30c7e19d21"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
         "text": "It changes only how an otherwise incomplete verdict is reported: what was not given is listed and a verdict that would be `INCOMPLETE` is `PARTIAL` instead.",
         "sha256": "da3850e2fd94ba003275fb3eeaafd1db6ef81a679c0e6d8ba00c0566af0e15fb"
       },
@@ -16792,8 +17428,8 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
-        "text": "An argument the command line cannot be read with is bad input beside them ([the command line](#the-command-line)). |",
-        "sha256": "a4566c7db513999978be4a9319269be53b80b64aae2678ce7e7f9693ec1fb212"
+        "text": "An argument the command line cannot be read with is bad input beside them ([the command line](#the-command-line)).",
+        "sha256": "5fa55db635764d1ef2004c4dd07ab4a2d935fd073ae76b699ab8d62b8a8501c8"
       },
       {
         "location": "docs/v2/verifier.md#inputs",
@@ -16802,8 +17438,8 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
-        "text": "Only `--contract`, `--check-output` and `--other-receipt` repeat.",
-        "sha256": "740a919aaf62eb56b80f2cc7de7ce07ffe76753d01a4a74439e223f2fed774fd"
+        "text": "Only `--contract`, `--check-output` and `--other-receipt` repeat, and the printing flags `-h`, `--help` and `--version`, which may be given more than once.",
+        "sha256": "5057170e3644725a7501b01a0a2cd9a4e629bf5315bf9ce793c24a91a3ddcf59"
       },
       {
         "location": "docs/v2/verifier.md#inputs",
@@ -16872,8 +17508,8 @@
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",
-        "text": "| 4 | `PARTIAL` | only the revocation list was left out or too old, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |",
-        "sha256": "7e42b83aeea43b568466b86d917bcafbd65167e200d45ae6cfee5fec5be22f06"
+        "text": "| 4 | `PARTIAL` | only the revocation list was left out or too old, or the chain link was not checked (no previous receipt), or both, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |",
+        "sha256": "3f507dad1b5be29bf086b20aa9ad6d6fa34b83364a4e0634f612e2c26672baf7"
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",
@@ -17139,6 +17775,11 @@
         "location": "docs/v2/verifier.md#known-limits",
         "text": "A terminal narrower than 80 columns wraps rows of the text report; the verdict is still the exit code or `verdict` in the JSON, never a search of the text.",
         "sha256": "e3633e820b51292f7e29329b181d3fae4d2e2d86b0f6e740b91c7cac6868863e"
+      },
+      {
+        "location": "docs/v2/verifier.md#known-limits",
+        "text": "A supported version that is installed but cannot be loaded or run (a module of it fails to import, memory runs out while it loads or verifies) is the runtime's own failure: no verdict and the internal-error exit (VF-16), never `INCOMPLETE` and never a refusal.",
+        "sha256": "6795bc9d6e854cd8c3f08487a1aa359ca6c40e634ee8c670ae781e1439606573"
       },
       {
         "location": "docs/v2/witness-v1.md#predicate-ztip-witness-v1",

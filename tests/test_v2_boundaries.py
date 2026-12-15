@@ -121,3 +121,68 @@ def test_each_generated_vector_sits_where_it_says(spec):
     docs = _documents(BY_ID[spec.id])
     measured = B.measure(spec.place, docs, docs.get("contract"), docs.get("revocations"))
     assert measured == spec.size, (spec.id, measured, spec.size)
+
+
+# -- numbers inside patterns (review 20, finding 2) ----------------------------------------------
+
+import ast  # noqa: E402
+import re  # noqa: E402
+
+_QUANTIFIER = re.compile(r"\{(\d+)(?:,(\d*))?\}")
+#: The only numbers a pattern may write itself: the widths of fixed forms the documents name
+#: whole. Every other count in a pattern is a constant of the table, held on both sides.
+FIXED_QUANTIFIERS = {
+    "{2}": "a two-digit field of a time (month, day, hour, minute, second) or a percent-"
+           "encoded byte",
+    "{4}": "a four-digit year, or a group of a UUID",
+    "{8}": "the first group of a UUID",
+    "{12}": "the last group of a UUID",
+    "{0,2}": "the padding of base64",
+    "{42}": "base64 of a fixed 32 bytes: 42 characters, then the last character's form",
+}
+
+
+def _regex_literals():
+    """Every string or bytes literal of ``ztip/v2`` that reads as a pattern, with where."""
+    for path in sorted((ROOT / "ztip" / "v2").glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
+                text = node.value if isinstance(node.value, str) else node.value.decode("latin-1")
+                if re.search(r"[\[\]\\(]", text):
+                    yield f"{path.name}:{node.lineno}", text
+
+
+def test_no_code_pattern_writes_a_count_of_its_own():
+    found = [(where, m.group()) for where, text in _regex_literals()
+             for m in _QUANTIFIER.finditer(text) if m.group() not in FIXED_QUANTIFIERS]
+    assert not found, ("counts written in code patterns, not read from constants.json: "
+                       + ", ".join(f"{w} {q}" for w, q in found))
+
+
+def _schema_patterns():
+    def walk(node, where):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "pattern" and isinstance(value, str):
+                    yield where, value
+                yield from walk(value, f"{where}/{key}")
+        elif isinstance(node, list):
+            for i, value in enumerate(node):
+                yield from walk(value, f"{where}/{i}")
+    for path in sorted((ROOT / "ztip" / "v2" / "schemas").glob("*.json")):
+        yield from walk(json.loads(path.read_text("utf-8")), path.name)
+
+
+def test_every_count_in_a_schema_pattern_is_a_held_limit():
+    """A count in a schema pattern is a held limit (a constant of the ledger, read as it is,
+    or less the one or two characters the pattern writes before it) or a fixed form."""
+    held = {NUMBERS[name] for name in set(B.CODE_LIMITS) | set(B.SCHEMA_LIMITS)}
+    loose = []
+    for where, pattern in _schema_patterns():
+        for m in _QUANTIFIER.finditer(pattern):
+            if m.group() in FIXED_QUANTIFIERS:
+                continue
+            top = int(m.group(2) or m.group(1))
+            if not {top, top + 1, top + 2} & held:
+                loose.append(f"{where} {m.group()}")
+    assert not loose, "counts in schema patterns that no held limit names: " + ", ".join(loose)

@@ -7,6 +7,7 @@
         [--witness-key FILE --witness-key-id SHA256:<hex>] \\
         [--sigstore-root FILE] [--sigstore-test-instance] [--revocations FILE] [--revocation-max-age DAYS] \\
         [--check-output ID=FILE ...] [--other-receipt FILE ...] \\
+        [--previous-receipt FILE] [--key-history FILE] \\
         [--now TIME] [--partial] [--json] [--debug]
 
 It reads only the files it is given, never the network, and writes nothing but
@@ -59,6 +60,8 @@ from .certificates import trusted_root_problem
 from .display import show
 from .guard import member
 from .limits import (
+    SHA1_HEX_LENGTH,
+    SHA256_HEX_LENGTH,
     MAX_REVOCATION_AGE_DAYS,
     MIN_REVOCATION_MAX_AGE_DAYS,
     NUMERIC_ID_MAX_DIGITS,
@@ -66,6 +69,7 @@ from .limits import (
     NOW_LAST_YEAR,
     MAX_CONTRACT_BYTES,
     MAX_KEY_FILE_BYTES,
+    MAX_KEY_HISTORY_BYTES,
     MAX_OUTPUT_BYTES,
     MAX_RECEIPT_BYTES,
     MAX_REVOCATION_BYTES,
@@ -83,9 +87,9 @@ from .verify import (
     verify_receipt,
 )
 
-_HEX_OBJECT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+_HEX_OBJECT = re.compile(r"[0-9a-f]{%d}|[0-9a-f]{%d}" % (SHA1_HEX_LENGTH, SHA256_HEX_LENGTH))
 _DIGITS = re.compile(r"[0-9]{1,%d}" % NUMERIC_ID_MAX_DIGITS)
-_DAYS = re.compile(r"[0-9]{1,5}")
+_DAYS = re.compile(r"[0-9]{1,%d}" % len(str(MAX_REVOCATION_AGE_DAYS)))
 #: A plane id as the plane writes it (verifier.md, Inputs): anything else is bad input.
 _PLANE_ID = re.compile(r"urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -220,6 +224,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="a kept check output, to compare with its digest (repeatable)")
     p.add_argument("--other-receipt", action=AppendFlag, default=[], metavar="FILE",
                    help="another receipt for the same tree and repository (repeatable)")
+    p.add_argument("--previous-receipt", metavar="FILE",
+                   help="the receipt holding the repository's previous acceptance, the one "
+                        "this acceptance's chain link names; without it the link is not "
+                        "checked and the verdict is at best PARTIAL", **once)
+    p.add_argument("--key-history", metavar="FILE",
+                   help="the plane's key history: its key-change entries, oldest first, "
+                        "each signed by the key before it, starting from --plane-key", **once)
     p.add_argument("--now", metavar="TIME",
                    help="the verifier's clock, RFC 3339 UTC (default: this machine's clock)",
                    **once)
@@ -293,7 +304,8 @@ def _key(path: str, pinned: str | None, what: str) -> bytes:
 VALUE_FLAGS = ("--plane-id", "--plane-key", "--plane-key-id", "--repository", "--repository-uri",
                "--repository-id", "--contract", "--tree", "--commit", "--witness-key",
                "--witness-key-id", "--sigstore-root", "--revocations", "--revocation-max-age",
-               "--check-output", "--other-receipt", "--now")
+               "--check-output", "--other-receipt", "--previous-receipt", "--key-history",
+               "--now")
 #: The years ``--now`` may name (VF-15).
 NOW_YEARS = (NOW_FIRST_YEAR, NOW_LAST_YEAR)
 
@@ -437,6 +449,10 @@ def gather(args: argparse.Namespace) -> dict:
         "outputs": outputs or None,
         "other_receipts": [_read(path, MAX_RECEIPT_BYTES, "other receipt", over_cap_ok=True)
                            for path in args.other_receipt],
+        "previous_receipt": (_read(args.previous_receipt, MAX_RECEIPT_BYTES, "previous receipt",
+                                   over_cap_ok=True) if args.previous_receipt else None),
+        "key_history": (_read(args.key_history, MAX_KEY_HISTORY_BYTES, "key history",
+                              over_cap_ok=True) if args.key_history else None),
         "now": now,
         "partial": args.partial,
     }

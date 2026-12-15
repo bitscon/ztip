@@ -837,7 +837,7 @@ def identifier_problems(docs: Path = DOCS, table: Path | None = None) -> list[Pr
     for entry in entries:
         for stated in entry["stated"]:
             head, tail = stated.split("{}")
-            pattern = re.compile(re.escape(head) + r"(?P<value>[0-9A-Za-z.]+?)" + re.escape(tail))
+            pattern = re.compile(re.escape(head) + r"(?P<value>[0-9A-Za-z.<>=,]+?)" + re.escape(tail))
             found = False
             for name, line, text in read:
                 for m in pattern.finditer(text):
@@ -1032,12 +1032,12 @@ def command_line_rule_problems(record: dict, manifest: Path = MANIFEST) -> list[
                     continue
                 for entry in got:
                     verdict = entry["expect"]["verdict"]
-                    keeps = verdict != "BAD_INPUT" or entry.get("plainText") is True
+                    keeps = verdict != "BAD_INPUT" or bool(entry.get("plainText"))
                     if side == "holds" and not keeps:
                         problems.append(Problem("constants.json commandLineRuleVectors",
                                                 f"{entry['id']} does not keep {fragment!r}"))
                     if side == "breaks" and (verdict == "ACCEPTED"
-                                             or entry.get("plainText") is True):
+                                             or bool(entry.get("plainText"))):
                         problems.append(Problem("constants.json commandLineRuleVectors",
                                                 f"{entry['id']} does not break {fragment!r}"))
     fragments = [item.get("rule", "") for item in held]

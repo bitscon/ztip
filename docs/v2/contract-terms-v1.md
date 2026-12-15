@@ -128,7 +128,7 @@ path relative to the repository root, with `/` between segments:
 - A pattern is one or more segments joined by `/`: no leading `/`, no empty segment, no
   segment made of dots only (`.`, `..`), no leading `-`. A segment uses ASCII letters,
   digits, `.`, `_`, `-`, `*` and `?` only (the `pathPattern` rule of
-  [identifiers](identifiers.md)).
+  [identifiers](identifiers.md)), and is at most 255 characters long.
 - `*` matches any run of characters within one segment (never `/`); `?` matches exactly
   one character other than `/`; a segment that is exactly `**` matches zero or more whole
   segments. Every other character matches itself, case-sensitively. There are no character

@@ -84,10 +84,11 @@ def plane_reported(code: str):
     return build
 
 
-def other_acceptance(case: dict, when: str, result: str) -> bytes:
-    """Another receipt for the same tree, accepted or refused by the plane at ``when``."""
-    other = copy.deepcopy(case)
-    other["acceptance"]["predicate"]["timeVerified"] = when
+def other_acceptance(case: dict, when: str, result: str, seq: int | None = None) -> bytes:
+    """Another receipt for the same tree, accepted or refused by the plane at ``when``,
+    at chain ``seq`` (default: this receipt's seq when ``when`` is its time, else the one
+    after it). The chain, not the time, orders them (R23)."""
+    other = other_case(case, when, seq)
     if result == "FAILED":
         acceptance_failed(other, "RESULTS_CONTRADICT_STATUS")
     return S.assemble(other)
@@ -434,10 +435,22 @@ def v_witness_mismatch(fmt):
     return {"case": case}
 
 
+def v_chain_gap(fmt):
+    return ch(m_previous(own_seq=3, previous_seq=1))(fmt)
+
+
+def v_chain_link_mismatch(fmt):
+    return ch(m_previous(stale=True))(fmt)
+
+
 #: Every acceptance reason code, the rule that refuses it here, and how its vector is made.
 REFUSALS = {
     "ACCEPTANCE_MISMATCH": ("R22", "the acceptance's verifiedLevels is not the level claimed",
                             v_acceptance_mismatch),
+    "CHAIN_GAP": ("R32", "level-1 at seq 3, the previous receipt given is at seq 1",
+                  v_chain_gap),
+    "CHAIN_LINK_MISMATCH": ("R32", "level-1 at seq 1, its link names another acceptance than "
+                            "the previous receipt's", v_chain_link_mismatch),
     "ACCEPTANCE_MISSING": ("R22", "the acceptance line is missing", v_acceptance_missing),
     "CHECK_DEFINITION_MISMATCH": ("R13", "a check's definition digest is not the contract's",
                                   v_check_definition_mismatch),
@@ -556,9 +569,15 @@ def s_unsigned_other_receipt(fmt):
     return {"case": case, "files": {"other": other}, "args": {"--other-receipt": "other"}}
 
 
-def other_case(case: dict, when: str) -> dict:
+def other_case(case: dict, when: str, seq: int | None = None) -> dict:
     other = copy.deepcopy(case)
     other["acceptance"]["predicate"]["timeVerified"] = when
+    own = S.chain_seq(case)
+    if seq is None:
+        seq = own if when == case["acceptance"]["predicate"]["timeVerified"] else own + 1
+    if seq != own:
+        S.set_chain(other, seq, S.acceptance_digest(S.assemble(case)) if seq == own + 1
+                    else None)
     return other
 
 
@@ -1387,10 +1406,12 @@ SETTLED = {
                                  "ACCEPTED", [],
                                  ["R7"]),
     "level-1-wrong-repository-id": ("level 1 with a numeric repository id other than the "
-                                    "contract's: when the id is given it is compared at "
-                                    "every level, refused",
+                                    "contract's and the acceptance chain's: when the id is "
+                                    "given it is compared at every level, refused (R7 the "
+                                    "contract's, R22 the chain's)",
                                     s_args(S.level1, {"--repository-id": "100002"}),
-                                    "REFUSED", ["REPOSITORY_MISMATCH"], ["R7"]),
+                                    "REFUSED", ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH"],
+                                    ["R7", "R22"]),
     "level-2-no-repository-id": ("level 2 without the repository's numeric id: required at "
                                  "level 2, refused",
                                  s_args(lambda fmt: S.level2("public-good", fmt),
@@ -3750,6 +3771,13 @@ def _timestamp_settled() -> dict:
         found[f"certificate-timestamp-{name}-read"] = (
             f"github: the signed timestamp with {what}: in its form, read; the route is not "
             "checked", h_leaf(leaf, "github"), "INCOMPLETE", [], ["VF-12", "VF-14"], GITHUB)
+    digits = LIMITS.GEN_TIME_FRACTION_MAX_DIGITS
+    found["limit-gen-time-fraction-max-digits-at"] = (
+        f"github: the signed timestamp's genTime with a fraction of exactly "
+        f"GEN_TIME_FRACTION_MAX_DIGITS ({digits}) digits: in its form, read; the route is not "
+        "checked (one digit more is settled-certificate-timestamp-fraction-ten-digits)",
+        h_leaf(ts(fraction=("123456789" * 2)[:digits]), "github"), "INCOMPLETE", [],
+        ["VF-12", "VF-14"], GITHUB)
     return found
 
 
@@ -4614,7 +4642,7 @@ def o_at(minutes: int, result: str):
     def make(fmt, case):
         when = (datetime.strptime(case["acceptance"]["predicate"]["timeVerified"], STAMP)
                 + timedelta(minutes=minutes)).strftime(STAMP)
-        return other_acceptance(case, when, result)
+        return other_acceptance(case, when, result, S.chain_seq(case) + minutes)
     return make
 
 
@@ -4776,9 +4804,11 @@ def c_contract_copy(route: str, change):
 
 
 def o_repository_upper(fmt, case):
-    """This receipt again, its acceptance naming the repository with its owner upper case."""
+    """This receipt again, its acceptance naming the repository with its owner upper case,
+    one seq later and linked to this one: only the address keeps it from counting."""
     other = copy.deepcopy(case)
     other["acceptance"]["predicate"]["resourceUri"] = UPPER_OWNER_URI
+    S.set_chain(other, S.chain_seq(case) + 1, S.acceptance_digest(S.assemble(case)))
     return S.assemble(other)
 
 
@@ -4843,12 +4873,14 @@ def c_argv_receipt(route: str, make, receipt: bytes):
     return build
 
 
-def c_plain(route: str, make):
-    """:func:`c_argv` for a command line that prints help or version text: the runner holds
-    its exit code and that it prints something other than a JSON object."""
+def c_plain(route: str, make, which: str = "help"):
+    """:func:`c_argv` for a command line that prints help (``which`` ``help``) or version
+    text (``version``): the runner holds its exit code, that it prints something other than
+    a JSON object, and which text it is (help's first line begins ``usage:``; the version is
+    one line that does not)."""
     def build(fmt):
         built = c_argv(route, make)(fmt)
-        built["plain_text"] = True
+        built["plain_text"] = which
         return built
     return build
 
@@ -5136,9 +5168,10 @@ def _cell_settled() -> dict:
         c_args("level-1", {"--repository-uri": OTHER_REPOSITORY_URI}), "REFUSED",
         ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH"], ["VF-15", "R7", "R22"])
     found["cli-repository-id-other"] = (
-        "plane-witnessed: --repository-id names another repository's id: REPOSITORY_MISMATCH",
+        "plane-witnessed: --repository-id names another repository's id: REPOSITORY_MISMATCH "
+        "(the contract's, R7) and ACCEPTANCE_MISMATCH (the acceptance chain's, R22)",
         c_args("plane-witnessed", {"--repository-id": "100002"}), "REFUSED",
-        ["REPOSITORY_MISMATCH"], ["VF-15", "R7"])
+        ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH"], ["VF-15", "R7", "R22"])
     found["cli-repository-id-missing-plane-witnessed"] = (
         "plane-witnessed: --repository-id is not given: at level 2 the id is needed, so "
         "REPOSITORY_MISMATCH", c_args("plane-witnessed", {"--repository-id": None}), "REFUSED",
@@ -5745,6 +5778,569 @@ def _long_repository(n: int) -> str:
 SETTLED.update(_code_limit_settled())
 
 
+# -- the chain link (R32), the chain order (R23) and the key history ---------------------------
+
+NEXT_SIGNS = {"enrollment": (S.PLANE_NEXT,), "acceptance": (S.PLANE_NEXT,)}
+
+
+def _next_revocations() -> bytes:
+    """The revocation list signed by the key in force after the change, about that key."""
+    return S.revocation_list(signer=S.PLANE_NEXT, subject_key=S.PLANE_NEXT)
+
+
+def ch(make, route: str = "level-1"):
+    """``route``'s passing case changed by ``make(case)``, which returns the vector's files
+    and arguments; ``receipt`` in the result, when given, is the receipt's own bytes."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        out = make(case) or {}
+        built = {"case": case, "files": dict(out.get("files", {})),
+                 "args": dict(out.get("args", {}))}
+        if "receipt" in out:
+            built["receipt"] = out["receipt"](case)
+        if "limits" in out:
+            built["limits"] = list(out["limits"])
+        return built
+    return build
+
+
+def m_linked(seq: int = 1, **more):
+    def make(case):
+        previous = S.chained(case, seq)
+        return {"files": {"previous": previous}, "args": {"--previous-receipt": "previous"},
+                **more}
+    return make
+
+
+def m_unlinked(seq: int, *, revocations: bool = True):
+    def make(case):
+        S.chained(case, seq)
+        out = {"limits": ["link not checked"]}
+        if not revocations:
+            out["args"] = {"--revocations": None}
+        return out
+    return make
+
+
+def m_previous(edit_previous=None, *, own_seq: int = 1, previous_seq: int | None = None,
+               stale: bool = False, signers: dict | None = None):
+    """A previous receipt at ``previous_seq`` (default ``own_seq - 1``), changed by
+    ``edit_previous(previous case)``; ``stale``: the link names another acceptance."""
+    def make(case):
+        previous = copy.deepcopy(case)
+        when = S.parse_time(case["acceptance"]["predicate"]["timeVerified"]) \
+            - timedelta(minutes=1)
+        previous["acceptance"]["predicate"]["timeVerified"] = when.strftime(STAMP)
+        S.set_chain(previous, own_seq - 1 if previous_seq is None else previous_seq)
+        if edit_previous is not None:
+            edit_previous(previous)
+        data = S.assemble(previous, signers=signers)
+        named = S.acceptance_digest(data)
+        if stale:
+            named = S.sha256(b"ztip test only: an acceptance the plane signed before")
+        S.set_chain(case, own_seq, named)
+        return {"files": {"previous": data}, "args": {"--previous-receipt": "previous"}}
+    return make
+
+
+def m_previous_bytes(own_seq: int, data):
+    def make(case):
+        S.set_chain(case, own_seq)
+        return {"files": {"previous": data(case) if callable(data) else data},
+                "args": {"--previous-receipt": "previous"}}
+    return make
+
+
+def m_fork(case):
+    """The previous receipt is another statement at this acceptance's own seq."""
+    S.chained(case, 1)
+    other = copy.deepcopy(case)
+    other["acceptance"]["predicate"]["timeVerified"] = "2026-12-03T15:05:43Z"
+    return {"files": {"previous": S.assemble(other)}, "args": {"--previous-receipt": "previous"}}
+
+
+def m_itself(case):
+    S.chained(case, 1)
+    return {"files": {"previous": S.assemble(case)}, "args": {"--previous-receipt": "previous"}}
+
+
+def m_chain_edit(edit):
+    """This receipt's own chain block changed by ``edit(block)`` (stage 4)."""
+    def make(case):
+        block = case["acceptance"]["predicate"][S.CHAIN]
+        edit(block)
+        return {}
+    return make
+
+
+def _drop_chain(case):
+    del case["acceptance"]["predicate"][S.CHAIN]
+    return {}
+
+
+def m_others(*others, linked: bool = True):
+    """This receipt at seq 1 (linked to its previous receipt when ``linked``), with other
+    receipts made by ``others`` (each a function of this case)."""
+    def make(case):
+        previous = S.chained(case, 1)
+        files = {f"other-{n}": make_other(case) for n, make_other in enumerate(others)}
+        args = {"--other-receipt": sorted(files)}
+        if linked:
+            files["previous"] = previous
+            args["--previous-receipt"] = "previous"
+        return {"files": files, "args": args}
+    return make
+
+
+def oc(seq: int | None, minutes: int, result: str, edit=None):
+    """Another receipt for this tree at chain ``seq`` (None: no chain block), accepted
+    ``minutes`` after this one with ``result``."""
+    def make(case):
+        other = copy.deepcopy(case)
+        when = S.parse_time(case["acceptance"]["predicate"]["timeVerified"]) \
+            + timedelta(minutes=minutes)
+        other["acceptance"]["predicate"]["timeVerified"] = when.strftime(STAMP)
+        if seq is None:
+            del other["acceptance"]["predicate"][S.CHAIN]
+        else:
+            S.set_chain(other, seq)
+        if result == "FAILED":
+            acceptance_failed(other, "RESULTS_CONTRADICT_STATUS")
+        if edit is not None:
+            edit(other)
+        return S.assemble(other)
+    return make
+
+
+def history(*entries):
+    """A key history file of ``entries``, each ``(old, new, seq)`` or a function of nothing
+    giving the line."""
+    return b"".join(e() if callable(e) else S.key_change(*e) for e in entries)
+
+
+def m_key_change(own_seq: int, file, *, signers=NEXT_SIGNS, revocations=_next_revocations,
+                 linked: bool = True):
+    """This receipt at ``own_seq``, signed per ``signers``, given the key history ``file``
+    (None: no history given) and its previous receipt signed by the pinned key."""
+    def make(case):
+        files, args = {}, {}
+        previous = S.chained(case, own_seq)
+        if linked:
+            files["previous"], args["--previous-receipt"] = previous, "previous"
+        if file is not None:
+            files["history"], args["--key-history"] = file() if callable(file) else file, \
+                "history"
+        if revocations is not None:
+            files["list"], args["--revocations"] = revocations(), "list"
+        return {"files": files, "args": args,
+                "receipt": lambda c: S.assemble(c, signers=signers)}
+    return make
+
+
+def _keys(n: int) -> list:
+    return [S.PLANE] + [hashlib.sha256(b"ztip test only: plane acceptance key %d" % i).digest()
+                        for i in range(1, n + 1)]
+
+
+def m_many(n: int, own_seq: int, file):
+    """This receipt at ``own_seq`` signed by the key the ``own_seq``-th change brings in (of
+    ``_keys(n)``), its previous receipt signed by the key before, the revocation list by the
+    key in force; ``file`` the key history."""
+    keys = _keys(n)
+    signer, before = keys[own_seq], keys[own_seq - 1]
+    def make(case):
+        previous = S.chained(case, own_seq, signers={"enrollment": (before,),
+                                                     "acceptance": (before,)})
+        return {"files": {"previous": previous, "history": file(),
+                          "list": S.revocation_list(signer=signer, subject_key=signer)},
+                "args": {"--previous-receipt": "previous", "--key-history": "history",
+                         "--revocations": "list"},
+                "receipt": lambda c: S.assemble(c, signers={"enrollment": (signer,),
+                                                            "acceptance": (signer,)})}
+    return make
+
+
+def full_history(n: int, *, first_seq: int = 1) -> bytes:
+    """``n`` valid changes in a row, at seqs ``first_seq`` onward."""
+    keys = _keys(n)
+    return b"".join(S.key_change(keys[i], keys[i + 1], first_seq + i) for i in range(n))
+
+
+def padded_history(size: int) -> bytes:
+    """One valid change (pinned to the second key at seq 1), its line padded with blanks
+    after the first brace so the file is ``size`` bytes."""
+    line = S.key_change(S.PLANE, S.PLANE_NEXT, 1)
+    return b"{" + b" " * (size - len(line)) + line[1:]
+
+
+def _kc_edit(path, value):
+    def edit(statement):
+        node = statement
+        for key in path[:-1]:
+            node = node[key]
+        node[path[-1]] = value
+    return edit
+
+
+def c_stale_binding(route: str):
+    """``route``'s passing receipt, its completion's binding digest set to a line not in the
+    receipt after the lines are linked, the completion signed again; the acceptance names
+    lines 1 and 2 by their real digests."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        def edit(line: bytes) -> bytes:
+            statement = json.loads(base64.b64decode(json.loads(line)["payload"]))
+            statement["predicate"]["repository"]["binding"]["digest"] = {
+                "sha256": S.sha256(b"ztip test only: a line that is not in this receipt")}
+            return S.compact(S.envelope(S.render(statement), S.GATE))
+        return {"case": case, "receipt": S.assemble(case, edit={"completion": edit})}
+    return build
+
+
+def _chain_settled() -> dict:
+    found = {}
+    one = {"formats": ("sha1",)}
+    def add(name, description, builder, verdict, codes, proves, options=one):
+        found[name] = (description, builder, verdict, codes, proves, options)
+
+    # R22 judges the acceptance by its inputAttestations alone (review 20, finding 1).
+    for route in ("level-1", "early-warning"):
+        add(f"binding-digest-other-acceptance-right-{route}",
+            f"{route}, the completion's binding digest names a line not in the receipt, and "
+            "the acceptance names lines 1 and 2 by their real digests: R7 refuses the binding "
+            "(REPOSITORY_MISMATCH); R22 does not read the completion's binding, so no "
+            "ACCEPTANCE_MISMATCH", c_stale_binding(route), "REFUSED", ["REPOSITORY_MISMATCH"],
+            ["R7", "R22"], {})
+
+    # R32 and AR-20: the link checked, and not checked.
+    add("chain-genesis-accepted",
+        "level-1 at seq 0, the genesis (previousDigest the hex digit 0 written 64 times), no "
+        "previous receipt: the link holds, accepted", ch(lambda c: {}), "ACCEPTED", [],
+        ["R32", "AR-20"], {})
+    add("chain-linked-accepted",
+        "level-1 at seq 1, its previous receipt (seq 0) given and named by the link: accepted",
+        ch(m_linked(1)), "ACCEPTED", [], ["R32", "AR-21", "AR-22", "AR-23"], {})
+    add("chain-linked-plane-witnessed",
+        "plane-witnessed at seq 1, its previous receipt given and named: accepted",
+        ch(m_linked(1), "plane-witnessed"), "ACCEPTED", [], ["R32", "AR-21", "AR-22", "AR-23"])
+    add("chain-link-not-checked",
+        "level-1 at seq 1 without the previous receipt: the link is not checked, the report "
+        "lists link not checked, and the verdict is partial without being asked for",
+        ch(m_unlinked(1)), "PARTIAL", [], ["R32", "AR-20"], {})
+    add("chain-link-not-checked-and-revocation",
+        "level-1 at seq 1 without the previous receipt and without the revocation list: both "
+        "not checked, partial without being asked for, never accepted",
+        ch(m_unlinked(1, revocations=False)), "PARTIAL", [], ["R32", "AR-20", "AR-8"])
+    add("chain-link-stale",
+        "level-1 at seq 2, the previous receipt at seq 1, but the link names another "
+        "acceptance's digest: a stale link, CHAIN_LINK_MISMATCH",
+        ch(m_previous(own_seq=2, stale=True)), "REFUSED", ["CHAIN_LINK_MISMATCH"],
+        ["R32", "AR-23"], {})
+    add("chain-gap",
+        "level-1 at seq 3, the previous receipt given is at seq 1: the acceptance between was "
+        "not given, CHAIN_GAP", ch(m_previous(own_seq=3, previous_seq=1)), "REFUSED",
+        ["CHAIN_GAP"], ["R32", "AR-23"], {})
+    add("chain-gap-one-short",
+        "level-1 at seq 2, the previous receipt at seq 1 and named: exactly one below, the "
+        "link holds, accepted (the other side of CHAIN_GAP)",
+        ch(m_previous(own_seq=2)), "ACCEPTED", [], ["R32", "AR-23"])
+    add("chain-reordered",
+        "level-1 at seq 1, the previous receipt given is at seq 2, after it: reordered, "
+        "CHAIN_LINK_MISMATCH", ch(m_previous(own_seq=1, previous_seq=2)), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R32", "AR-22"], {})
+    add("chain-fork-previous",
+        "level-1 at seq 1, the previous receipt given is another statement at seq 1: a fork, "
+        "CONFLICTING_RECEIPTS", ch(m_fork), "REFUSED", ["CONFLICTING_RECEIPTS"],
+        ["R32", "AR-22"], {})
+    add("chain-previous-is-itself",
+        "level-1 at seq 1, the receipt itself given as its previous receipt: not below its "
+        "own seq, CHAIN_LINK_MISMATCH", ch(m_itself), "REFUSED", ["CHAIN_LINK_MISMATCH"],
+        ["R32", "AR-22"])
+    add("chain-previous-another-repository",
+        "level-1 at seq 1, the previous receipt's chain is for repository 100002: "
+        "cross-repository, CHAIN_LINK_MISMATCH",
+        ch(m_previous(lambda p: S.set_chain(p, 0, repository_id="100002"))), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R32", "AR-22"], {})
+    add("chain-previous-no-chain",
+        "level-1 at seq 1, the previous receipt's acceptance has no chain block: "
+        "CHAIN_LINK_MISMATCH",
+        ch(m_previous(lambda p: p["acceptance"]["predicate"].pop(S.CHAIN))), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R32", "AR-22"])
+    add("chain-previous-unsigned",
+        "level-1 at seq 1, the previous receipt's acceptance signed by a stranger key: "
+        "SIGNATURE_INVALID", ch(m_previous(signers={"acceptance": (S.STRANGER,)})),
+        "REFUSED", ["SIGNATURE_INVALID"], ["R32", "AR-21"], {})
+    add("chain-previous-over-cap",
+        "level-1 at seq 1, a previous receipt of 17 lines, one more than a receipt may hold: "
+        "RECEIPT_TOO_LARGE", ch(m_previous_bytes(1, b"{}\n" * 17)), "REFUSED",
+        ["RECEIPT_TOO_LARGE"], ["R32", "AR-21"])
+    add("chain-previous-at-genesis",
+        "level-1 at seq 0, a previous receipt given anyway, another statement at seq 0: a "
+        "fork, CONFLICTING_RECEIPTS",
+        ch(m_previous_bytes(0, lambda c: other_acceptance(c, "2026-12-03T15:05:43Z",
+                                                          "PASSED", 0))),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R32", "AR-22"])
+
+    # The block itself (stage 4, C2): required, closed, exact.
+    add("chain-missing",
+        "level-1, the acceptance without its chain block: refused at stage 4, never taken as "
+        "the genesis", ch(_drop_chain), "REFUSED", ["STATEMENT_INVALID"], ["R0"], {})
+    add("chain-extra-member",
+        "level-1, the chain block with a member it does not name: closed, STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(note="x"))), "REFUSED", ["STATEMENT_INVALID"],
+        ["R0"])
+    add("chain-genesis-digest-above-zero",
+        "level-1 at seq 1 with the genesis value as previousDigest: only seq 0 has it, "
+        "STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(seq=1))), "REFUSED", ["STATEMENT_INVALID"], ["R0"])
+    add("chain-zero-without-genesis",
+        "level-1 at seq 0 with another previousDigest than the genesis value: "
+        "STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(previousDigest={"sha256": "1" * 64}))), "REFUSED",
+        ["STATEMENT_INVALID"], ["R0"])
+    add("chain-seq-negative",
+        "level-1, chain seq -1: STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(seq=-1))), "REFUSED", ["STATEMENT_INVALID"], ["R0"])
+    add("chain-seq-text",
+        "level-1, chain seq the text \"0\": exact types, STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(seq="0"))), "REFUSED", ["STATEMENT_INVALID"],
+        ["R0"])
+    add("chain-repository-id-not-digits",
+        "level-1, chain repositoryId \"x1\": not a numeric id, STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(repositoryId="x1"))), "REFUSED",
+        ["STATEMENT_INVALID"], ["R0"])
+    add("chain-digest-upper-case",
+        "level-1 at seq 1, previousDigest in upper-case hex: exact form, STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(seq=1, previousDigest={"sha256": "A" * 64}))),
+        "REFUSED", ["STATEMENT_INVALID"], ["R0"])
+
+    # R22: the chain's repository is the judged repository's id.
+    add("chain-repository-id-mismatch",
+        "level-1, the chain's repositoryId is 100002 and --repository-id is 100001: "
+        "ACCEPTANCE_MISMATCH",
+        ch(m_chain_edit(lambda b: b.update(repositoryId="100002"))), "REFUSED",
+        ["ACCEPTANCE_MISMATCH"], ["R22"], {})
+    add("chain-repository-id-not-given",
+        "level-1, the chain's repositoryId is 100002 and no --repository-id is given: R22 "
+        "compares it only with an id given, accepted",
+        ch(lambda c: (c["acceptance"]["predicate"][S.CHAIN].update(repositoryId="100002"),
+                      {"args": {"--repository-id": None}})[1]),
+        "ACCEPTED", [], ["R22"])
+
+    # R23: the chain orders the acceptances, never the time.
+    add("history-older-time-higher-seq-failed",
+        "level-1 at seq 1, another receipt for this tree at seq 2 that is FAILED and dated "
+        "a minute BEFORE this one: the chain decides, TREE_DECIDED_FAILED",
+        ch(m_others(oc(2, -1, "FAILED"))), "REFUSED", ["TREE_DECIDED_FAILED"],
+        ["R23", "AR-17"], {})
+    add("history-newer-time-lower-seq-failed",
+        "level-1 at seq 1, another receipt at seq 0 that is FAILED and dated a minute AFTER "
+        "this one: this receipt is newer by the chain, passed after 1 failure",
+        ch(m_others(oc(0, 1, "FAILED"))), "ACCEPTED", [], ["R23", "AR-17"], {})
+    add("history-fork-same-seq",
+        "level-1 at seq 1, another receipt at seq 1 that is another statement (PASSED a "
+        "minute later): a fork, CONFLICTING_RECEIPTS",
+        ch(m_others(oc(1, 1, "PASSED"))), "REFUSED", ["CONFLICTING_RECEIPTS"],
+        ["R23", "AR-17"])
+    add("history-other-another-repository-id",
+        "level-1 at seq 1, another receipt at seq 2 whose chain is for repository 100002: "
+        "CONFLICTING_RECEIPTS",
+        ch(m_others(oc(2, 1, "PASSED", lambda o: S.set_chain(o, 2, repository_id="100002")))),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AR-15"])
+    add("history-other-no-chain",
+        "level-1 at seq 1, another receipt whose acceptance has no chain block: it cannot be "
+        "ordered, CONFLICTING_RECEIPTS",
+        ch(m_others(oc(None, 1, "PASSED"))), "REFUSED", ["CONFLICTING_RECEIPTS"],
+        ["R23", "AR-15"])
+
+    # The key history (C5): R2 and R22.signature follow the chain across a key change.
+    across = lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1)
+    add("key-change-followed",
+        "level-1 at seq 1 signed by the plane's next key, the key history holding the change "
+        "at seq 1 signed by the pinned key, the previous receipt (seq 0) signed by the pinned "
+        "key: followed offline, accepted", ch(m_key_change(1, across)), "ACCEPTED", [],
+        ["R2", "R22.signature", "R32"], {})
+    add("key-change-not-given",
+        "the same receipt without the key history: the pinned key signs every seq, so "
+        "SIGNATURE_INVALID", ch(m_key_change(1, None, revocations=None)), "REFUSED",
+        ["SIGNATURE_INVALID"],
+        ["R2", "R22.signature"], {})
+    add("key-change-at-next-seq",
+        "level-1 at seq 1 signed by the pinned key, the change at seq 2: below it the key "
+        "before signs, accepted",
+        ch(m_key_change(1, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2), signers=None,
+                        revocations=None)), "ACCEPTED", [], ["R22.signature"])
+    add("key-change-old-key-after",
+        "level-1 at seq 1 signed by the pinned key, the change at seq 1: the old key no "
+        "longer signs it, SIGNATURE_INVALID",
+        ch(m_key_change(1, across, signers=None)), "REFUSED",
+        ["SIGNATURE_INVALID"], ["R2", "R22.signature"])
+    add("key-change-two",
+        "level-1 at seq 2 signed by a third key, the history holding two changes (seq 1, "
+        "seq 2): followed across both; the previous receipt not given, so partial",
+        ch(m_key_change(2, lambda: history((S.PLANE, S.PLANE_NEXT, 1),
+                                           (S.PLANE_NEXT, S.PLANE_THIRD, 2)),
+                        signers={"enrollment": (S.PLANE_THIRD,),
+                                 "acceptance": (S.PLANE_THIRD,)},
+                        revocations=lambda: S.revocation_list(signer=S.PLANE_THIRD,
+                                                              subject_key=S.PLANE_THIRD),
+                        linked=False)), "PARTIAL", [], ["R22.signature"])
+    bad = {
+        "unsigned": ("an entry signed by a stranger key",
+                     lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, signer=S.STRANGER)),
+        "another-plane": ("an entry for another plane",
+                          lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1,
+                                               plane_id="urn:uuid:00000000-0000-4000-8000-"
+                                                        "000000000000")),
+        "another-repository": ("an entry for repository 100002",
+                               lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1,
+                                                    repository_id="100002")),
+        "previous-key-id": ("an entry naming another key as previousKeyId",
+                            lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, edit=_kc_edit(
+                                ("predicate", "previousKeyId"), S.key_id(S.STRANGER)))),
+        "seq-not-above": ("two entries at seq 1",
+                          lambda: history((S.PLANE, S.PLANE_NEXT, 1),
+                                          (S.PLANE_NEXT, S.PLANE_THIRD, 1))),
+        "witness-key": ("an entry whose new key is the witness key",
+                        lambda: S.key_change(S.PLANE, S.WITNESS, 1)),
+        "same-key": ("an entry whose new key is the key in force",
+                     lambda: S.key_change(S.PLANE, S.PLANE, 1)),
+        "subject": ("an entry whose subject is not the new key's",
+                    lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, edit=_kc_edit(
+                        ("subject",), [{"digest": {"sha256": "1" * 64}}]))),
+        "extra-member": ("an entry with a predicate member the schema does not name",
+                         lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, edit=_kc_edit(
+                             ("predicate", "note"), "x"))),
+        "seq-zero": ("an entry at seq 0", lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 0)),
+        "no-final-lf": ("an entry without its LF",
+                        lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1)[:-1]),
+    }
+    for name, (what, make) in bad.items():
+        add(f"key-history-{name}",
+            f"level-1 at seq 1 signed by the next key, the key history holding {what}: the "
+            "history cannot be used (KEY_INVALID) and the pinned key alone is in force, so "
+            "the acceptance's signature is SIGNATURE_INVALID too",
+            ch(m_key_change(1, make, revocations=None)), "REFUSED",
+            ["KEY_INVALID", "SIGNATURE_INVALID"],
+            ["R22.signature"])
+    add("key-history-unusable-at-genesis",
+        "level-1 at seq 0 signed by the pinned key, a key history whose entry is for another "
+        "plane: refused KEY_INVALID, though the pinned key signs seq 0",
+        ch(lambda c: {"files": {"history": S.key_change(
+            S.PLANE, S.PLANE_NEXT, 1, plane_id="urn:uuid:00000000-0000-4000-8000-000000000000")},
+            "args": {"--key-history": "history"}}), "REFUSED", ["KEY_INVALID"],
+        ["R22.signature"])
+    add("key-change-revocations-old-key",
+        "level-1 at seq 1 under the next key, the history given, but the revocation list "
+        "signed by the key before: the list is the key in force's, so it cannot be used "
+        "(KEY_REVOKED)", ch(m_key_change(1, across, revocations=lambda: S.revocation_list())),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "R22.signature"])
+    n = LIMITS.MAX_KEY_CHANGES
+    add("limit-max-key-changes-at",
+        f"level-1 at seq {n}, a key history of exactly MAX_KEY_CHANGES ({n}) changes in a "
+        "row, the receipt signed by the last key: read, followed, accepted",
+        ch(m_many(n, n, lambda: full_history(n))), "ACCEPTED", [],
+        ["R22.signature", "VF-15"])
+    add("limit-max-key-changes-over",
+        f"the same with one change more ({n + 1}): over its cap, the history cannot be used, "
+        "so only the pinned key is in force (KEY_INVALID; the acceptance's signature and the "
+        "revocation list fail under it)",
+        ch(m_many(n + 1, n, lambda: full_history(n + 1))), "REFUSED",
+        ["KEY_INVALID", "KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature", "VF-15"])
+    b = LIMITS.MAX_KEY_HISTORY_BYTES
+    add("limit-max-key-history-bytes-at",
+        f"level-1 at seq 1 under the next key, its one change padded with blanks to exactly "
+        f"MAX_KEY_HISTORY_BYTES ({b}) bytes: read, accepted",
+        ch(m_key_change(1, lambda: padded_history(b))), "ACCEPTED", [],
+        ["R22.signature", "VF-15"])
+    add("limit-max-key-history-bytes-over",
+        "the same file one byte longer: over its cap, the history cannot be used (KEY_INVALID; "
+        "the acceptance's signature and the revocation list fail under the pinned key)",
+        ch(m_key_change(1, lambda: padded_history(b + 1))), "REFUSED",
+        ["KEY_INVALID", "KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature", "VF-15"])
+    add("cli-previous-receipt-twice",
+        "level-1 at seq 1, --previous-receipt given twice: a single-valued flag, bad input",
+        ch(lambda c: dict(m_linked(1)(c), args={"--previous-receipt": ["previous",
+                                                                       "previous"]})),
+        "BAD_INPUT", [], ["VF-15"])
+    add("cli-key-history-twice",
+        "level-1, --key-history given twice: a single-valued flag, bad input",
+        ch(lambda c: {"files": {"history": b""},
+                      "args": {"--key-history": ["history", "history"]}}),
+        "BAD_INPUT", [], ["VF-15"])
+    add("key-history-empty",
+        "level-1 at seq 0, an empty key history: no change, accepted",
+        ch(lambda c: {"files": {"history": b""}, "args": {"--key-history": "history"}}),
+        "ACCEPTED", [], ["R22.signature"])
+    return found
+
+
+SETTLED.update(_chain_settled())
+
+
+def _host(n: int) -> str:
+    """A host name of ``n`` characters: labels of 63 letters joined by dots."""
+    labels, left = [], n
+    while left > 0:
+        size = min(63, left)
+        labels.append("a" * size)
+        left -= size + 1
+    host = ".".join(labels)
+    return host if len(host) == n else host[:-1] + "a" * (n - len(host) + 1)
+
+
+def _uri_limits_settled() -> dict:
+    """The numbers inside the https URI form (review 20, finding 2): a host of at most
+    URI_HOST_MAX characters and a port of at most URI_PORT_MAX_DIGITS digits."""
+    found = {}
+    one = {"formats": ("sha1",)}
+    path = "/example-org/example-repo"
+    h = LIMITS.URI_HOST_MAX
+    found["limit-uri-host-max-at"] = (
+        f"level-1, --repository-uri with a host of exactly URI_HOST_MAX ({h}) characters: in "
+        "its form, so judged: not the contract's repository, refused",
+        c_args("level-1", {"--repository-uri": "https://" + _host(h) + path}), "REFUSED",
+        ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH"], ["R7", "R22", "VF-15"], one)
+    found["limit-uri-host-max-over"] = (
+        f"level-1, --repository-uri with a host of {h + 1} characters: not in its form, bad "
+        "input (exit 6)", c_args("level-1", {"--repository-uri": "https://" + _host(h + 1)
+                                             + path}), "BAD_INPUT", [], ["VF-15"], one)
+    p = LIMITS.URI_PORT_MAX_DIGITS
+    found["limit-uri-port-max-digits-at"] = (
+        f"level-1, --repository-uri with a port of exactly URI_PORT_MAX_DIGITS ({p}) digits: "
+        "in its form, so judged: not the contract's repository, refused",
+        c_args("level-1", {"--repository-uri": "https://github.com:" + "6" * p + path}),
+        "REFUSED", ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH"], ["R7", "R22", "VF-15"], one)
+    found["limit-uri-port-max-digits-over"] = (
+        f"level-1, --repository-uri with a port of {p + 1} digits: not in its form, bad input "
+        "(exit 6)", c_args("level-1", {"--repository-uri": "https://github.com:"
+                                       + "6" * (p + 1) + path}), "BAD_INPUT", [], ["VF-15"],
+        one)
+    s = LIMITS.PATH_SEGMENT_MAX
+    found["limit-path-segment-max-at"] = (
+        f"level-1, its contract allowing a path whose one segment is exactly PATH_SEGMENT_MAX "
+        f"({s}) characters: in its form, accepted",
+        c_contract_paths(s), "ACCEPTED", [], ["R0", "VF-15"], one)
+    found["limit-path-segment-max-over"] = (
+        f"level-1, the same path segment one character longer ({s + 1}): not a path pattern, "
+        "CONTRACT_INVALID", c_contract_paths(s + 1), "REFUSED", ["CONTRACT_INVALID"],
+        ["R0", "VF-15"], one)
+    return found
+
+
+def c_contract_paths(n: int):
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        doc = json.loads(case["contracts"][0])
+        doc["allowedPaths"] = doc["allowedPaths"] + ["x" * n]
+        S._set_contract(case, (json.dumps(doc, indent=2) + "\n").encode())
+        return {"case": case}
+    return build
+
+
+SETTLED.update(_uri_limits_settled())
+
+
 def _cli_reading_settled() -> dict:
     """VF-2, VF-15: help and version exit 6 with their text once every argument is read; an
     argument the command line cannot be read with is bad input beside them; exactly one
@@ -5755,8 +6351,22 @@ def _cli_reading_settled() -> dict:
         found[f"cli-print{flag.lstrip('-') and '-' + flag.lstrip('-')}-exit-6"] = (
             f"level-1, every flag and the receipt, then {flag}: it prints its text and exits 6 "
             "(no verdict: 0 means ACCEPTED only), plain text even under --json",
-            c_plain("level-1", lambda a, r, flag=flag: flat(a) + [r, flag]), "BAD_INPUT", [],
+            c_plain("level-1", lambda a, r, flag=flag: flat(a) + [r, flag],
+                    "version" if flag == "--version" else "help"), "BAD_INPUT", [],
             ["VF-2", "VF-15"], printed)
+    for name, tail, which, what in (
+            ("help-twice", ["--help", "--help"], "help", "--help given twice"),
+            ("h-and-help", ["-h", "--help"], "help", "-h and --help"),
+            ("version-twice", ["--version", "--version"], "version", "--version given twice"),
+            ("version-then-help", ["--version", "--help"], "help",
+             "--version, then --help: help wins"),
+            ("help-then-version", ["-h", "--version"], "help",
+             "-h, then --version: help wins")):
+        found[f"cli-print-repeat-{name}"] = (
+            f"level-1, every flag and the receipt, {what}: a printing flag may repeat, and "
+            "when help is asked for at all it is help that is printed, with exit 6",
+            c_plain("level-1", lambda a, r, tail=tail: flat(a) + [r] + tail, which),
+            "BAD_INPUT", [], ["VF-2", "VF-15"], printed)
     found["cli-print-help-beside-bad-value"] = (
         "level-1, --help beside a --plane-id that is not in its form: no value is held to its "
         "form beside help, so the help text and exit 6",
@@ -6103,7 +6713,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
             args[flag] = True
             continue
         if flag in ("--other-receipt", "--revocations", "--sigstore-root", "--plane-key",
-                    "--witness-key", "--check-output"):
+                    "--witness-key", "--check-output", "--previous-receipt",
+                    "--key-history"):
             value = [_input_path(vid, flag, item) for item in value] \
                 if isinstance(value, list) else _input_path(vid, flag, value)
         args[flag] = value
@@ -6119,8 +6730,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
         entry["argv"] = list(built["argv"](args, receipt_path))
     if built.get("display") is True:   # the runner also holds the text report to its contract
         entry["display"] = True
-    if built.get("plain_text") is True:   # help or version text: the exit code and no JSON
-        entry["plainText"] = True
+    if built.get("plain_text"):   # help or version text: the exit code, no JSON, which text
+        entry["plainText"] = built["plain_text"]
     if built.get("limits"):             # lines the report's limits list must hold
         entry["expect"]["limits"] = list(built["limits"])
     return entry

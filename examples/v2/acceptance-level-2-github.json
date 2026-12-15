@@ -45,6 +45,13 @@
         "sha256": "7c4c3729c9fd7c99a8850fee9983e32ebfa7f008d31aed732b1d3db9ca3d2778"
       }
     },
+    "https://zerotrustintelligence.io/ztip/chain": {
+      "seq": 0,
+      "previousDigest": {
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "repositoryId": "100001"
+    },
     "https://zerotrustintelligence.io/ztip/run": {
       "id": "300003",
       "attempt": 1,

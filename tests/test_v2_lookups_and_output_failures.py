@@ -751,10 +751,12 @@ CLOCK = datetime(2026, 12, 3, 19, 0, 0, tzinfo=timezone.utc)
 SKEW = timedelta(minutes=5)
 
 
-def _acceptance(when: datetime, result: str = "PASSED"):
+def _acceptance(when: datetime, result: str = "PASSED", seq: int = 0):
     a = copy.deepcopy(S.level1("sha1")["acceptance"])
     a["predicate"]["timeVerified"] = when.strftime("%Y-%m-%dT%H:%M:%SZ")
     a["predicate"]["verificationResult"] = result
+    if seq:   # R23 orders by chain seq, never by time
+        a["predicate"][S.ZTIP + "chain"].update(seq=seq, previousDigest={"sha256": "a" * 64})
     return a
 
 
@@ -776,13 +778,13 @@ def test_this_receipts_own_acceptance_dated_in_the_future_is_refused_by_r23_too(
 
 def test_an_acceptance_at_the_clock_plus_the_skew_counts():
     own = _acceptance(CLOCK - timedelta(hours=1))
-    newer = _acceptance(CLOCK + SKEW, "FAILED")
+    newer = _acceptance(CLOCK + SKEW, "FAILED", seq=1)
     got = rules.r23_receipt_history(own, others=[newer], now=CLOCK)
     assert got.codes == (C.TREE_DECIDED_FAILED,)
 
 
 def test_without_the_verifiers_clock_a_history_is_not_checked():
-    own = _acceptance(CLOCK - timedelta(hours=1))
+    own = _acceptance(CLOCK - timedelta(hours=1), seq=1)
     older = _acceptance(CLOCK - timedelta(hours=2), "FAILED")
     assert rules.r23_receipt_history(own, others=[older]).status == "not_checked"
     assert rules.r23_receipt_history(own, others=[older], now=CLOCK).status == "ok"

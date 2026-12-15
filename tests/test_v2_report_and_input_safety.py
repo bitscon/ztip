@@ -639,7 +639,7 @@ def test_the_internal_error_exit_code_is_documented():
 KNOWN_SINGLE = ["--plane-id", "--plane-key", "--plane-key-id", "--repository",
                 "--repository-uri", "--repository-id", "--tree", "--commit", "--witness-key",
                 "--witness-key-id", "--sigstore-root", "--revocations", "--revocation-max-age",
-                "--now"]
+                "--previous-receipt", "--key-history", "--now"]
 
 
 def _parser_flags():
@@ -767,7 +767,8 @@ def test_a_single_valued_flag_may_not_be_given_twice(accepted, flag):
         i = args.index(flag)
         changed = args + [flag, args[i + 1]]
     else:
-        value = {"--commit": "a" * 40, "--revocation-max-age": "7"}[flag]
+        value = {"--commit": "a" * 40, "--revocation-max-age": "7",
+                 "--previous-receipt": args[1], "--key-history": args[1]}[flag]
         changed = args + [flag, value, flag, value]
     code, out, _ = run(changed)
     assert code == 6, flag
@@ -1111,7 +1112,7 @@ def test_an_older_sigstore_library_is_named_with_the_version_needed(monkeypatch)
     assert "not installed" in check.detail and ">=4.6,<5" in check.detail
 
 
-def test_a_sigstore_library_that_breaks_on_import_is_named_not_a_crash(monkeypatch):
+def test_a_sigstore_library_that_breaks_on_import_gives_no_verdict(monkeypatch):
     import builtins
     # Import the real modules first, so that the broken import below cannot leave a
     # half-initialised module behind for other tests in the same worker.
@@ -1127,11 +1128,10 @@ def test_a_sigstore_library_that_breaks_on_import_is_named_not_a_crash(monkeypat
 
     monkeypatch.setattr(certificates, "_installed_sigstore", lambda: "4.6.0")
     monkeypatch.setattr(builtins, "__import__", broken)
-    verdict = judge(S.level2("public-good"))
-    r2 = {r.rule: r for r in verdict.results}["R2"]
-    assert verdict.outcome == "INCOMPLETE"
-    assert r2.needs == certificates.NEEDS_SIGSTORE_LIBRARY
-    assert "4.6.0" in r2.detail and "cannot be used" in r2.detail
+    # A supported version that does not load is the runtime's failure, not the receipt's: it
+    # reaches the command's one guard (exit 5), never a verdict (VF-16).
+    with pytest.raises(RuntimeError, match="a broken installation"):
+        judge(S.level2("public-good"))
 
 
 # -- base64 exactly as DSSE v1.0.2 says --------------------------------------------------------

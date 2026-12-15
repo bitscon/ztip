@@ -61,6 +61,10 @@ from .limits import (
     MAX_FRACTION_DIGITS,
     MAX_OUTPUT_BYTES,
     MAX_SHOWN,
+    NUMERIC_ID_MAX_DIGITS,
+    RUN_ATTEMPT_MAX,
+    SHA256_HEX_LENGTH,
+    GENESIS_SEQ,
 )
 from .model import (
     CertificateIdentity,
@@ -73,6 +77,8 @@ from .model import (
 from .receipt import Receipt, envelope_shape_problem
 from .statements import (
     ACCEPTANCE_PREDICATE,
+    CHAIN_EXTENSION,
+    GENESIS_DIGEST,
     BINDING_CERTIFICATE,
     BINDING_ENROLLMENT,
     BINDING_OF_ROUTE,
@@ -287,6 +293,9 @@ NEEDS_TIMESTAMP_HELPER = certificates.NEEDS_TIMESTAMP_HELPER
 NEEDS_SIGSTORE_LIBRARY = certificates.NEEDS_SIGSTORE_LIBRARY
 NEEDS_TRUST_ROOT = certificates.NEEDS_TRUST_ROOT
 NEEDS_REVOCATION_LIST = "revocation-list"
+#: A chain link above seq 0 without the previous receipt (R32): like a missing revocation
+#: list, it makes the verdict PARTIAL, never ACCEPTED.
+NEEDS_PREVIOUS_RECEIPT = "previous-receipt"
 
 #: Which key may sign which line, by the completion's binding. ``gate`` is the key
 #: the verified enrollment line names; ``witness`` and ``plane`` are trust anchors.
@@ -1337,8 +1346,8 @@ def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str |
         problems.append("does not name this completion")
     btype = _get(p, "repository", "binding", "type")
     if btype == BINDING_ENROLLMENT:
-        if (enrollment_digest is None or named.get(INPUT_ENROLLMENT) != enrollment_digest
-                or _get(p, "repository", "binding", "digest", "sha256") != enrollment_digest):
+        # Judged by inputAttestations alone: the completion's own binding digest is R7's.
+        if enrollment_digest is None or named.get(INPUT_ENROLLMENT) != enrollment_digest:
             problems.append("does not name this enrollment")
         extra = set(named) - {INPUT_COMPLETION, INPUT_ENROLLMENT}
     elif btype == BINDING_WITNESSED:
@@ -1358,6 +1367,10 @@ def r22_acceptance(completion: Any, acceptance: Any, *, completion_digest: str |
     if not isinstance(repository, JudgedRepository) or \
             _get(a, "resourceUri") != repository.uri:
         problems.append("resourceUri is not the judged repository's address")
+    if isinstance(repository, JudgedRepository) and repository.id is not None:
+        link = chain_of(acceptance)
+        if link is None or link[2] != repository.id:
+            problems.append("its chain is not for the judged repository's id")
     problems.extend(_verdict_problems(p, a))
     if _get(a, NONCE_EXTENSION) != _get(p, "nonce"):
         problems.append("another nonce")
@@ -1423,16 +1436,27 @@ def _verdict_problems(p: Any, a: Any) -> list[str]:
 
 def r22_acceptance_signature(*, acceptance_envelope: Any = None,
                              anchors: TrustAnchors | None = None,
-                             receipt: Receipt | None = None) -> RuleResult:
-    """R22, signature half. The acceptance line is signed by the plane acceptance key.
+                             receipt: Receipt | None = None,
+                             key_history_problem: str = "") -> RuleResult:
+    """R22, signature half. The acceptance line is signed by the plane acceptance key in
+    force at its seq.
 
-    Inputs: line 3's envelope and the trust anchors (the plane's public key,
-    obtained apart from the plane). A valid signature by any other role (the gate
-    key, the witness key) is refused.
+    Inputs: line 3's envelope and the trust anchors, whose plane key is the key in force
+    (the pinned key, or the new key of the key history's last change at or below the
+    acceptance's seq). A valid signature by any other role (the gate key, the witness key)
+    is refused. ``key_history_problem`` is why a key history given could not be used: it is
+    refused ``KEY_INVALID``, and the pinned key alone is then in force.
     """
     rule = "R22.signature"
     if not isinstance(anchors, TrustAnchors):
         return _refuse(rule, [C.SIGNATURE_INVALID], "no trusted plane acceptance key was given")
+    if key_history_problem:
+        codes = [C.KEY_INVALID]
+        if acceptance_envelope is not None and _signed_line(
+                acceptance_envelope, "plane",
+                role_keys(receipt, anchors) or {"plane": anchors.plane_key}, "acceptance"):
+            codes.append(C.SIGNATURE_INVALID)
+        return _refuse(rule, codes, key_history_problem)
     if acceptance_envelope is None:
         return _not_checked(rule, "no acceptance line to verify (R22 refuses its absence)")
     keys = role_keys(receipt, anchors) or {"plane": anchors.plane_key}
@@ -1451,7 +1475,9 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
 
     ``acceptance`` is this receipt's line 3; ``others`` are every other acceptance
     the plane holds for the same tree and repository (offline: the ones the holder
-    has). Two newest with different results conflict; a newer ``FAILED``
+    has). The newest is the one with the highest chain seq, never the latest
+    ``timeVerified``; the same statement given twice counts once, and two different
+    statements at one seq are a fork (``CONFLICTING_RECEIPTS``). A newer ``FAILED``
     acceptance than this receipt's is ``TREE_DECIDED_FAILED``. When this receipt's
     own acceptance is the newest and ``FAILED``, the rule holds with ``decided``
     ``FAILED``: the verdict, which demands a ``PASSED`` acceptance and a ``PASSED``
@@ -1484,40 +1510,49 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
         return _not_checked(rule, "no acceptance")
     tree = _single_tree(acceptance)
     resource = _get(acceptance, "predicate", "resourceUri")
-    entries = []
+    own_link = chain_of(acceptance)
     try:
         candidates = [acceptance] + list(others or ())
     except TypeError:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], "the other acceptances are not a list")
+    entries: list[tuple[int, datetime, str, str]] = []
     for acc in candidates:
         when = parse_time(_get(acc, "predicate", "timeVerified"))
         verdict = _get(acc, "predicate", "verificationResult")
-        if when is None or verdict not in ("PASSED", "FAILED"):
+        link = chain_of(acc)
+        if when is None or verdict not in ("PASSED", "FAILED") or link is None:
             return _refuse(rule, [C.CONFLICTING_RECEIPTS],
-                           "an acceptance has no readable time or result, so the receipts "
-                           "cannot be ordered")
+                           "an acceptance has no readable time, result or chain, so the "
+                           "receipts cannot be ordered")
         if tree is None or _single_tree(acc) != tree \
-                or _get(acc, "predicate", "resourceUri") != resource:
+                or _get(acc, "predicate", "resourceUri") != resource \
+                or own_link is None or link[2] != own_link[2]:
             return _refuse(rule, [C.CONFLICTING_RECEIPTS],
                            "an acceptance for another tree or repository was given")
-        entries.append((when, verdict))
+        entries.append((link[0], when, verdict, same_statement_key(acc)))
     clock = now if isinstance(now, datetime) and _aware(now) else None
     if clock is not None:
-        future = [i for i, (when, _) in enumerate(entries) if when - clock > _SKEW]
+        future = [i for i, entry in enumerate(entries) if entry[1] - clock > _SKEW]
         if future:
             which = ", ".join("this receipt's" if i == 0 else f"other {i}" for i in future[:4])
             return _refuse(rule, [C.TIME_INVALID],
                            f"an acceptance is dated after the verifier's clock plus five "
                            f"minutes ({which}); it can never decide which result is newest")
-    newest = max(when for when, _ in entries)
-    deciding = {verdict for when, verdict in entries if when == newest}
-    if len(deciding) > 1:
+    # The chain orders a repository's acceptances: the same statement given twice counts
+    # once, and two different statements at one seq are a fork.
+    # Ordered by chain seq: the same statement given twice counts once, and different
+    # statements at one seq are a fork.
+    forks = sorted({seq for seq, _, _, key in entries
+                    for other, _, _, other_key in entries if other == seq and other_key != key})
+    if forks:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS],
-                       "two newest acceptances with the same time disagree")
-    decided = deciding.pop()
-    failures = sum(1 for when, verdict in entries if when < newest and verdict == "FAILED")
-    facts = {"decided": decided, "failuresBefore": failures, "receipts": len(entries)}
-    if decided != "PASSED" and entries[0] == (newest, decided):
+                       f"two different acceptances carry the chain seq {forks[0]}: a fork")
+    seqs = {seq for seq, _, _, _ in entries}
+    newest = max(seqs)
+    decided = next(verdict for seq, _, verdict, _ in entries if seq == newest)
+    failures = len({seq for seq, _, verdict, _ in entries if seq < newest and verdict == "FAILED"})
+    facts = {"decided": decided, "failuresBefore": failures, "receipts": len(seqs)}
+    if decided != "PASSED" and entries[0][0] == newest:
         # This receipt's own acceptance is the newest and it says FAILED: the verdict
         # refuses with the plane's own reason codes (it demands a PASSED acceptance and
         # decided PASSED); TREE_DECIDED_FAILED is kept for a receipt that a newer
@@ -1528,11 +1563,88 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
         return RuleResult(rule, REFUSED, (C.TREE_DECIDED_FAILED,),
                           "a newer acceptance for this tree is FAILED", None, facts)
     detail = f"passed after {failures} failures" if failures else "passed"
-    if clock is None and len(entries) > 1:
+    if clock is None and len(seqs) > 1:
         return RuleResult(rule, NOT_CHECKED, (),
                           "the verifier's clock was not given, so an acceptance dated in the "
                           "future, which would be the newest, was not ruled out", None, facts)
     return _ok(rule, detail, facts)
+
+
+_SHA256_HEX = re.compile(r"[0-9a-f]{%d}" % SHA256_HEX_LENGTH)
+_NUMERIC_ID = re.compile(r"[0-9]{1,%d}" % NUMERIC_ID_MAX_DIGITS)
+
+
+def chain_of(acceptance: Any) -> tuple[int, str, str] | None:
+    """``(seq, previousDigest, repositoryId)`` of an acceptance's chain block when it reads
+    (closed, each member of its type and form, the genesis value exactly at seq 0 and only
+    there), else None."""
+    block = _get(acceptance, "predicate", CHAIN_EXTENSION)
+    if not isinstance(block, Mapping) or set(block) != {"seq", "previousDigest",
+                                                        "repositoryId"}:
+        return None
+    seq, previous, repository = block["seq"], block["previousDigest"], block["repositoryId"]
+    if not isinstance(seq, int) or isinstance(seq, bool) or seq < GENESIS_SEQ:
+        return None
+    if not isinstance(previous, Mapping) or set(previous) != {"sha256"}:
+        return None
+    digest = previous["sha256"]
+    if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest) \
+            or (digest == GENESIS_DIGEST) != (seq == GENESIS_SEQ):
+        return None
+    if not isinstance(repository, str) or not _NUMERIC_ID.fullmatch(repository):
+        return None
+    return seq, digest, repository
+
+
+def same_statement_key(statement: Any) -> str:
+    """One text for one statement: two acceptances are the same statement exactly when
+    these are equal (member order aside; numbers, strings and names compared exactly)."""
+    return json.dumps(statement, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def r32_chain_link(acceptance: Any, *, previous: Any = None,
+                   previous_digest: str | None = None,
+                   previous_refused: tuple[str, str] | None = None,
+                   given: bool = False) -> RuleResult:
+    """R32. The acceptance's chain link holds.
+
+    At seq 0 it is the genesis and holds with no previous receipt. Above 0 the previous
+    receipt's acceptance (``previous``, its line digest ``previous_digest``) must be the
+    one the link names: the steps AR-21 to AR-23. ``previous_refused`` is ``(code, why)``
+    when the previous receipt was given but cannot count (AR-21). Without it (``given``
+    false) a link above 0 is not checked (AR-20): the verdict is at best PARTIAL.
+    """
+    rule = "R32"
+    link = chain_of(acceptance)
+    if link is None:
+        return _not_checked(rule, "this acceptance has no chain block that reads (stage 4)")
+    seq, previous_digest_named, repository = link
+    if not given:
+        if seq == GENESIS_SEQ:
+            return _ok(rule, "the genesis: seq 0 has no previous acceptance")
+        return RuleResult(rule, NOT_CHECKED, (),
+                          f"link not checked: seq {seq} without the previous receipt",
+                          NEEDS_PREVIOUS_RECEIPT)
+    if previous_refused is not None:
+        return _refuse(rule, [previous_refused[0]], previous_refused[1])
+    before = chain_of(previous)
+    if before is None or before[2] != repository or before[0] >= seq:
+        if before is not None and before[2] == repository and before[0] == seq \
+                and same_statement_key(previous) != same_statement_key(acceptance):
+            return _refuse(rule, [C.CONFLICTING_RECEIPTS],
+                           f"the previous receipt's acceptance is another statement at this "
+                           f"seq {seq}: a fork")
+        return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
+                       "the previous receipt's acceptance has no chain that reads, is for "
+                       "another repository, or is not below this acceptance's seq")
+    if seq - before[0] > 1:
+        return _refuse(rule, [C.CHAIN_GAP],
+                       f"the previous receipt's acceptance is seq {before[0]}, more than one "
+                       f"below {seq}")
+    if previous_digest != previous_digest_named:
+        return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
+                       "the previous receipt's acceptance is not the one this link names")
+    return _ok(rule, f"linked to seq {before[0]}")
 
 
 def r24_legacy_receipt(*, is_legacy: bool, newly_shipped: bool,
@@ -1701,7 +1813,8 @@ def r28_trigger(completion: Any, *, certificate: CertificateIdentity | None = No
     return _ok(rule)
 
 
-_RUN_URI = re.compile(r"/actions/runs/([0-9]{1,20})/attempts/([0-9]{1,5})")
+_RUN_URI = re.compile(r"/actions/runs/([0-9]{1,%d})/attempts/([0-9]{1,%d})"
+                      % (NUMERIC_ID_MAX_DIGITS, len(str(RUN_ATTEMPT_MAX))))
 
 
 def _run_key(run: Any) -> tuple[str, int] | None:
@@ -1925,7 +2038,8 @@ RULES: tuple[Rule, ...] = (
     Rule("R21", (C.ENFORCEMENT_EVIDENCE_MISSING, C.ENFORCEMENT_NOT_CONTINUOUS),
          r21_enforcement),
     Rule("R22", (C.ACCEPTANCE_MISSING, C.ACCEPTANCE_MISMATCH), r22_acceptance),
-    Rule("R22.signature", (C.SIGNATURE_INVALID,), r22_acceptance_signature, True),
+    Rule("R22.signature", (C.SIGNATURE_INVALID, C.KEY_INVALID), r22_acceptance_signature,
+         True),
     Rule("R23", (C.CONFLICTING_RECEIPTS, C.TREE_DECIDED_FAILED, C.SIGNATURE_INVALID,
                  C.RECEIPT_TOO_LARGE, C.TIME_INVALID), r23_receipt_history),
     Rule("R24", (C.LEGACY_UNSIGNED,), r24_legacy_receipt),
@@ -1936,6 +2050,8 @@ RULES: tuple[Rule, ...] = (
     Rule("R29", (C.RUN_MISMATCH, C.SUBJECT_MISMATCH), r29_run),
     Rule("R30", (C.SIGNING_ROUTE_NOT_ALLOWED, C.ROUTE_NOT_ALLOWED), r30_signing_route),
     Rule("R31", (C.WITNESS_MISMATCH,), r31_witness),
+    Rule("R32", (C.CHAIN_LINK_MISMATCH, C.CHAIN_GAP, C.CONFLICTING_RECEIPTS,
+                 C.SIGNATURE_INVALID, C.RECEIPT_TOO_LARGE), r32_chain_link),
 )
 
 #: The rule ids a verdict needs, one result each. Fixed here, apart from
@@ -1943,7 +2059,7 @@ RULES: tuple[Rule, ...] = (
 RULE_IDS = frozenset({
     "R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12",
     "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22",
-    "R22.signature", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31",
+    "R22.signature", "R23", "R24", "R25", "R26", "R27", "R28", "R29", "R30", "R31", "R32",
 })
 
 
@@ -1964,7 +2080,7 @@ RULE_STAGE = {
     "R9": 7, "R10": 7, "R11": 7, "R12": 7, "R13": 7, "R14": 7, "R15": 7, "R16": 7,
     "R17": 4, "R18": 7, "R19": 7, "R20": 7, "R21": 7, "R22": 6, "R22.signature": 5,
     "R23": 7, "R24": 7, "R25": 7, "R26": 7, "R27": 7, "R28": 7, "R29": 7, "R30": 7,
-    "R31": 6,
+    "R31": 6, "R32": 7,
 }
 #: The stage of the codes the verdict itself adds (COMPLETION_FAILED, the acceptance's).
 VERDICT_STAGE = 7

@@ -36,6 +36,7 @@ SCHEMA_FILES = {
     "contract": "contract-terms-v1.schema.json",
     "witness": "witness-v1.schema.json",
     "revocations": "revocations-v1.schema.json",
+    "key-change": "key-change-v1.schema.json",
 }
 
 SUPPORTED_KEYWORDS = frozenset({

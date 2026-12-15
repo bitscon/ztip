@@ -410,3 +410,70 @@ def revocation_list(*, issued_on: str = REVOCATIONS_ISSUED_ON, revoked: tuple = 
         },
     }
     return compact(envelope(render(statement), signer)) + b"\n"
+
+
+# -- the chain and the key history -----------------------------------------------------------
+
+#: TEST ONLY: later plane acceptance keys, for the key-change vectors. Seeds derived from a
+#: fixed label, never enrolled or trusted anywhere.
+PLANE_NEXT = hashlib.sha256(b"ztip test only: plane acceptance key, second").digest()
+PLANE_THIRD = hashlib.sha256(b"ztip test only: plane acceptance key, third").digest()
+GENESIS = "0" * 64
+CHAIN = ZTIP + "chain"
+
+
+def set_chain(case: dict, seq: int, previous: str | None = None,
+              repository_id: str = REPO_ID) -> None:
+    """Give ``case``'s acceptance the chain link ``seq``, ``previous`` (the genesis at 0,
+    else a fixed stand-in digest unless given) and ``repository_id``."""
+    if previous is None:
+        previous = GENESIS if seq == 0 else sha256(b"ztip test only: a previous acceptance")
+    case["acceptance"]["predicate"][CHAIN] = {
+        "seq": seq, "previousDigest": {"sha256": previous}, "repositoryId": repository_id}
+
+
+def chain_seq(case: dict) -> int:
+    return case["acceptance"]["predicate"][CHAIN]["seq"]
+
+
+def acceptance_digest(receipt: bytes) -> str:
+    """The line digest of a receipt file's acceptance line (its last line)."""
+    return sha256(receipt.rstrip(b"\n").split(b"\n")[-1])
+
+
+def chained(case: dict, seq: int, *, signers: dict | None = None,
+            minutes_before: int = 1) -> bytes:
+    """Link ``case`` at ``seq`` to a previous receipt at ``seq - 1``: the same receipt
+    accepted ``minutes_before`` earlier. Returns the previous receipt's bytes."""
+    previous = copy.deepcopy(case)
+    when = parse_time(case["acceptance"]["predicate"]["timeVerified"]) \
+        - dt.timedelta(minutes=minutes_before)
+    previous["acceptance"]["predicate"]["timeVerified"] = when.strftime("%Y-%m-%dT%H:%M:%SZ")
+    set_chain(previous, seq - 1)
+    data = assemble(previous, signers=signers)
+    set_chain(case, seq, acceptance_digest(data))
+    return data
+
+
+def key_change(old: bytes, new: bytes, seq: int, *, plane_id: str = PLANE_ID,
+               repository_id: str = REPO_ID, signer: bytes | None = None,
+               edit=None) -> bytes:
+    """One key-change entry line (with its LF): ``old`` hands the chain over to ``new``
+    from ``seq``, signed by ``signer`` (default ``old``). ``edit`` may change the
+    statement before it is signed."""
+    raw = public(new)
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"digest": {"sha256": sha256(raw)}}],
+        "predicateType": ZTIP + "key-change/v1",
+        "predicate": {
+            "plane": {"id": plane_id},
+            "repositoryId": repository_id,
+            "seq": seq,
+            "previousKeyId": key_id(old),
+            "newKey": {"keyId": key_id(new), "publicKey": b64(raw)},
+        },
+    }
+    if edit is not None:
+        edit(statement)
+    return compact(envelope(render(statement), signer or old)) + b"\n"

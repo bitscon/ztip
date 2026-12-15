@@ -342,12 +342,10 @@ def test_public_good_without_the_sigstore_library_is_incomplete(monkeypatch):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", no_sigstore)
-    verdict = judge(S.level2("public-good"), partial=True)
-    assert verdict.outcome == INCOMPLETE
-    r2 = next(r for r in verdict.results if r.rule == "R2")
-    assert r2.needs == rules.NEEDS_SIGSTORE_LIBRARY
-    # Installed but not importable: the version found and the one needed are named.
-    assert "cannot be used" in r2.detail and ">=4.6,<5" in r2.detail
+    # A supported version installed that does not import is the runtime's own failure: no
+    # verdict, it reaches the command's one guard (VF-16), never "not installed".
+    with pytest.raises(ImportError):
+        judge(S.level2("public-good"), partial=True)
     monkeypatch.setattr(certificates, "_installed_sigstore", lambda: None)
     verdict = judge(S.level2("public-good"), partial=True)
     r2 = next(r for r in verdict.results if r.rule == "R2")

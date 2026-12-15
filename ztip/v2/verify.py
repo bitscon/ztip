@@ -116,20 +116,26 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
                    outputs: Mapping[str, bytes] | None = None,
                    other_receipts: Sequence[bytes] = (),
                    other_acceptances: Sequence[Any] = (), now: datetime,
+                   previous_receipt: bytes | None = None,
+                   key_history: bytes | None = None,
                    partial: bool = False) -> Report:
     """Judge ``receipt`` offline. ``contracts`` are contract files' exact bytes;
     which one is current comes from the plane's signed acceptance.
     ``other_receipts`` are other receipt files for the same tree (rule R23): each
     counts only if its acceptance line verifies under the plane's acceptance key,
-    and one that does not refuses the verdict. Never raises on the content of the
-    receipt, the contracts, the revocation list or the other receipts."""
+    and one that does not refuses the verdict. ``previous_receipt`` is the receipt
+    holding the repository's previous acceptance (rule R32); without it a chain link
+    above seq 0 is not checked. ``key_history`` is the plane's key history, followed
+    from the pinned key. Never raises on the content of the receipt, the contracts,
+    the revocation list, the other or previous receipts or the key history."""
     history = ContractHistory(tuple(ContractVersion.from_bytes(c) for c in contracts))
     verdict = evaluate(Inputs(receipt=receipt, repository=repository, plane_id=plane_id,
                               contracts=history, tree=tree, commit=commit,
                               outputs=outputs, other_acceptances=tuple(other_acceptances),
                               other_receipts=tuple(other_receipts), now=now,
                               revocations=revocations, revocation_max_age=revocation_max_age,
-                              anchors=anchors),
+                              anchors=anchors, previous_receipt=previous_receipt,
+                              key_history=key_history),
                        partial=partial)
     parsed = parse(receipt)
     completion = parsed.statement("completion")
@@ -163,6 +169,12 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
         limits.append("repository not checked by its numeric id: no --repository-id was "
                       "given, so the contract's repository id was not compared (optional "
                       "below level 2)")
+    r32 = by_id["R32"]
+    if r32.status == R.NOT_CHECKED and r32.needs == R.NEEDS_PREVIOUS_RECEIPT:
+        link = R.chain_of(acceptance)
+        limits.append(f"link not checked: no previous receipt was given, so the chain link of "
+                      f"seq {link[0] if link else '?'} to the repository's previous acceptance "
+                      "was not compared, and acceptances taken out of the chain would not show")
     time_verified = R._get(acceptance, "predicate", "timeVerified")
     issued = (by_id["R3"].facts or {}).get("revocationList")
     revocation = None

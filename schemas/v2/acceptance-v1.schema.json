@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "acceptance-v1.schema.json",
   "title": "ZTIP acceptance statement: profile v1 of the SLSA verification summary",
-  "description": "An in-toto Statement v1 with a SLSA verification summary v1 predicate, as ZTIP fills it: the plane's record that it checked a completion against the acceptance rules. Line 3 of a receipt, signed by the plane's acceptance key. Narrower than the SLSA schema where ZTIP fixes a value; shape only; unknown fields are allowed and ignored.",
+  "description": "An in-toto Statement v1 with a SLSA verification summary v1 predicate, as ZTIP fills it: the plane's record that it checked a completion against the acceptance rules. Line 3 of a receipt, signed by the plane's acceptance key. Narrower than the SLSA schema where ZTIP fixes a value; shape only; unknown fields are allowed and ignored, except in the closed chain block.",
   "type": "object",
   "required": ["_type", "subject", "predicateType", "predicate"],
   "properties": {
@@ -16,6 +16,8 @@
       "enum": [
         "ACCEPTANCE_MISMATCH",
         "ACCEPTANCE_MISSING",
+        "CHAIN_GAP",
+        "CHAIN_LINK_MISMATCH",
         "CHECK_DEFINITION_MISMATCH",
         "CHECK_NOT_IN_CONTRACT",
         "CHECK_SOURCE_UNTRUSTED",
@@ -73,6 +75,28 @@
         "uri": {"$ref": "common.schema.json#/$defs/httpsUri"}
       }
     },
+    "chain": {
+      "description": "The link to the previous acceptance of the same repository: its place in the repository's chain (0 for the genesis), the line digest of the acceptance before it (the genesis value, 64 zeros, at 0 and only there), and the repository's numeric id. Closed.",
+      "type": "object",
+      "required": ["seq", "previousDigest", "repositoryId"],
+      "additionalProperties": false,
+      "properties": {
+        "seq": {"type": "integer", "minimum": 0},
+        "previousDigest": {
+          "type": "object",
+          "required": ["sha256"],
+          "additionalProperties": false,
+          "properties": {"sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"}}
+        },
+        "repositoryId": {"$ref": "common.schema.json#/$defs/numericId"}
+      },
+      "anyOf": [
+        {"properties": {"seq": {"const": 0},
+                        "previousDigest": {"properties": {"sha256": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}}}},
+        {"properties": {"seq": {"minimum": 1},
+                        "previousDigest": {"properties": {"sha256": {"not": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}}}}}
+      ]
+    },
     "summary": {
       "type": "object",
       "required": [
@@ -81,7 +105,8 @@
         "https://zerotrustintelligence.io/ztip/reasonCodes",
         "https://zerotrustintelligence.io/ztip/nonce",
         "https://zerotrustintelligence.io/ztip/nonceIssuedOn",
-        "https://zerotrustintelligence.io/ztip/currentContract"
+        "https://zerotrustintelligence.io/ztip/currentContract",
+        "https://zerotrustintelligence.io/ztip/chain"
       ],
       "properties": {
         "verifier": {
@@ -158,7 +183,8 @@
             "id": {"$ref": "identifiers.schema.json#/$defs/namePart"},
             "startedOn": {"$ref": "common.schema.json#/$defs/timestamp"}
           }
-        }
+        },
+        "https://zerotrustintelligence.io/ztip/chain": {"$ref": "#/$defs/chain"}
       }
     }
   }

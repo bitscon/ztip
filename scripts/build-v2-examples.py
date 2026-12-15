@@ -416,6 +416,7 @@ def acceptance(case: dict, contract_digest: str, enrollment_digest: str,
             ZTIP + "nonce": case["nonce"],
             ZTIP + "nonceIssuedOn": case["nonceIssuedOn"],
             ZTIP + "currentContract": {"number": 7, "digest": {"sha256": contract_digest}},
+            ZTIP + "chain": GENESIS_LINK,
             ZTIP + "session": {"id": case["session"], "startedOn": case["sessionStart"]},
         },
     }
@@ -452,6 +453,8 @@ GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
 SIGNER = "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1"
 SIGNER_DIGEST = "3f2a9c0b5d7e1f4a6c8b0d2e4f6a8c0b1d3e5f7a"
 REPO_ID, OWNER_ID = "100001", "200002"
+#: Each example acceptance is the first its repository's chain holds: seq 0, the genesis.
+GENESIS_LINK = {"seq": 0, "previousDigest": {"sha256": "0" * 64}, "repositoryId": REPO_ID}
 TOKEN_FILE = "level-2-token-plane-witnessed.txt"
 LEVEL2_MATERIAL = {
     TOKEN_FILE: (b"TEST ONLY: stands in for the GitHub Actions sign-in token the plane checked "
@@ -609,6 +612,7 @@ def acceptance_level2(name: str, case: dict, contract_digest: str, completion_di
             ZTIP + "nonce": nonce_for("level-2 " + name),
             ZTIP + "nonceIssuedOn": _t(case, "0:00"),
             ZTIP + "currentContract": {"number": 1, "digest": {"sha256": contract_digest}},
+            ZTIP + "chain": GENESIS_LINK,
             ZTIP + "run": {"id": case["run"], "attempt": 1, "commit": case["commit"]},
         },
     }

@@ -61,7 +61,8 @@ from typing import Any
 from . import codes as C
 from . import jsonio
 from .guard import lookup, member
-from .limits import MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES, MAX_SIGNATURES
+from .limits import (MAX_LINE_BYTES, MAX_LINES, MAX_RECEIPT_BYTES, MAX_SIGNATURES,
+                     PEM_LINE_CHARACTERS, SHA256_HEX_LENGTH)
 from .statements import (
     ACCEPTANCE_PREDICATE,
     BINDING_CERTIFICATE,
@@ -524,10 +525,10 @@ BODY_PROFILE = {
     "signature": {"signature": BASE64, "verifier": PEM},
 }
 _WHOLE_NUMBER = re.compile(r"0|[1-9][0-9]*")
-_HEX_64 = re.compile(r"[0-9a-f]{64}")
+_HEX_64 = re.compile(r"[0-9a-f]{%d}" % SHA256_HEX_LENGTH)
 _PEM_BEGIN = b"-----BEGIN CERTIFICATE-----\n"
 _PEM_END = b"-----END CERTIFICATE-----\n"
-_PEM_LINE = re.compile(rb"[A-Za-z0-9+/=]{1,64}")
+_PEM_LINE = re.compile(rb"[A-Za-z0-9+/=]{1,%d}" % PEM_LINE_CHARACTERS)
 #: The em dash that opens a signed note's signature line (U+2014).
 NOTE_DASH = "\u2014 "
 #: A Rekor v1 checkpoint's origin: any printable ASCII, a space, -, a space, the tree id.

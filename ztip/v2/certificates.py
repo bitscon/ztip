@@ -149,8 +149,17 @@ _NO_IDENTITY_POLICY = _NoIdentityPolicy()
 
 
 #: The versions of the optional Sigstore library this verifier works with.
-SIGSTORE_REQUIREMENT = ">=4.6,<5"
-_SIGSTORE_RANGE = ((4, 6), (5, 0))
+SIGSTORE_REQUIREMENT = ID["SIGSTORE_REQUIREMENT"]
+
+
+def _range(requirement: str) -> tuple[tuple[int, int], tuple[int, int]]:
+    """``>=A.B,<C`` as ``((A, B), (C, 0))``: the table's one form of the requirement."""
+    low, high = requirement.split(",")
+    major, minor = low.removeprefix(">=").split(".")
+    return (int(major), int(minor)), (int(high.removeprefix("<")), 0)
+
+
+_SIGSTORE_RANGE = _range(SIGSTORE_REQUIREMENT)
 
 
 def _installed_sigstore() -> str | None:
@@ -241,15 +250,13 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
         return BundleCheck("not_checked", f"not checked: the Sigstore library {installed} is "
                                           f"installed; this verifier needs sigstore"
                                           f"{SIGSTORE_REQUIREMENT}", NEEDS_SIGSTORE_LIBRARY)
-    try:
-        from sigstore.models import Bundle, TrustedRoot
-        from sigstore.verify import Verifier
-        from sigstore_models.trustroot import v1 as trustroot_v1
-    except Exception as exc:   # installed but unusable: say what was found
-        return BundleCheck("not_checked", f"not checked: the Sigstore library {installed} is "
-                                          f"installed but cannot be used ({_short(exc)}); "
-                                          f"this verifier needs sigstore{SIGSTORE_REQUIREMENT}",
-                           NEEDS_SIGSTORE_LIBRARY)
+    # A supported version is installed: a failure to load it (a module that does not import,
+    # memory exhausted while a shared object is mapped) is the runtime's own failure, never
+    # "not installed". It reaches the command's one guard: no verdict, the internal-error
+    # exit (verifier.md, known limits; VF-16).
+    from sigstore.models import Bundle, TrustedRoot
+    from sigstore.verify import Verifier
+    from sigstore_models.trustroot import v1 as trustroot_v1
     problem = about_problem(bundle, payload)
     if problem is not None:
         return BundleCheck("refused", problem)
@@ -264,6 +271,8 @@ def verify_bundle(bundle: Any, *, route: Any, trusted_root: bytes | None,
         # claim, the issuer included, is judged by rules R7 and R26 to R30 on the same
         # certificate (VF-3, VF-14).
         verified_type, verified_payload = verifier.verify_dsse(parsed, _NO_IDENTITY_POLICY)
+    except (MemoryError, RecursionError):
+        raise   # the runtime failed, not the bundle: no verdict (VF-16)
     except Exception as exc:  # the library's errors are many; each is a refusal
         return BundleCheck("refused", "the Sigstore library refused the bundle: "
                            + _short(exc))

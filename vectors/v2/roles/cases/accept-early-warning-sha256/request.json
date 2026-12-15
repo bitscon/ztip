@@ -18,6 +18,13 @@
   "draft": {
     "_type": "https://in-toto.io/Statement/v1",
     "predicate": {
+      "https://zerotrustintelligence.io/ztip/chain": {
+        "previousDigest": {
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "repositoryId": "100001",
+        "seq": 0
+      },
       "https://zerotrustintelligence.io/ztip/currentContract": null,
       "https://zerotrustintelligence.io/ztip/nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I",
       "https://zerotrustintelligence.io/ztip/nonceIssuedOn": "2026-12-03T15:01:00Z",

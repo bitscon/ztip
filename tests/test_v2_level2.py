@@ -152,7 +152,7 @@ def test_the_level_2_reason_codes_exist():
 
 def test_the_certificate_rules_are_in_the_rule_table():
     ids = [rule.id for rule in rules.RULES]
-    assert ids[-6:] == list(CERTIFICATE_RULES)
+    assert ids[ids.index("R26"):ids.index("R31") + 1] == list(CERTIFICATE_RULES)
     assert set(CERTIFICATE_RULES) <= rules.RULE_IDS
 
 

@@ -129,8 +129,8 @@ R23_EDITS = {
         "A verifier MUST first report every other receipt it was given that cannot count",
         "A verifier MAY count every other receipt it was given that cannot count"),
     "another tree's acceptance is left out": lambda t: t.replace(
-        "MUST be refused `CONFLICTING_RECEIPTS` and never left out. [AR-15]",
-        "is left out. [AR-15]"),
+        "`CONFLICTING_RECEIPTS` and never left out. [AR-15]",
+        "`CONFLICTING_RECEIPTS` or left out. [AR-15]"),
     "the over-cap code changed": lambda t: t.replace(
         "or its lines) is\n`RECEIPT_TOO_LARGE`", "or its lines) is\n`SIGNATURE_INVALID`"),
 }

@@ -1,6 +1,13 @@
 {
   "_type": "https://in-toto.io/Statement/v1",
   "predicate": {
+    "https://zerotrustintelligence.io/ztip/chain": {
+      "previousDigest": {
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "repositoryId": "100001",
+      "seq": 0
+    },
     "https://zerotrustintelligence.io/ztip/currentContract": {
       "digest": {
         "sha256": "b4e011626ae68fc51a7055e0800ec9da309fdc6f4f21e5efa3547d25ba555918"

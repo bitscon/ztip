@@ -533,6 +533,13 @@ def set_size(place: Place, case: dict, args: dict, holder: dict, n: int, side: s
             minutes=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if place.keyword in ("minimum", "maximum"):
         node, last = _parent(doc, steps)
+        if _chain_branch(place):
+            # the chain's second branch: a seq above 0 with a previousDigest that is not the
+            # genesis value; at 0 (one under) no branch holds
+            node[last] = n
+            node["previousDigest"] = {"sha256": S.sha256(b"ztip test only: a previous "
+                                                         b"acceptance")}
+            return
         if key == ("completion", "predicate/source/run/attempt") or \
                 key == ("acceptance", f"predicate/{ZTIP}run/attempt"):
             if side == "at":
@@ -822,10 +829,19 @@ PAST_CODES = {"enrollment": ["STATEMENT_INVALID"], "completion": ["STATEMENT_INV
               "contract": ["CONTRACT_INVALID"], "revocations": ["KEY_REVOKED"]}
 
 
+def _chain_branch(place: Place) -> bool:
+    """The seq of the acceptance chain's branch above the genesis."""
+    return place.kind == "acceptance" and "anyOf1" in place.path and \
+        place.path[-1:] == ("seq",) and ZTIP + "chain" in place.path
+
+
 def expected(place: Place, side: str, size: int) -> tuple[str, list]:
     """The verdict and codes a vector at ``side`` of ``place`` must give."""
     if side != "at":
         return "REFUSED", PAST_CODES[place.kind]
+    if _chain_branch(place):
+        # a seq above 0 without the previous receipt: the link is not checked (AR-20)
+        return "PARTIAL", []
     if (place.kind, place.path[1:2]) == ("completion", ("reasonCodes",)):
         # a completion that lists reason codes failed: refused, and R21 takes the gate at its
         # word when it reports its enforcement was not continuous
@@ -971,6 +987,21 @@ CODE_LIMITS: dict[str, dict] = {
     "SIGNATURE_BYTES": {"sites": ["signatures.py:verify"],
                         "pairs": [("pass-level-1", "settled-limit-signature-bytes-under"),
                                   ("pass-level-1", "settled-limit-signature-bytes-over")]},
+    # Numbers that were written inside patterns and code (review 20, finding 2).
+    "GEN_TIME_FRACTION_MAX_DIGITS": {"sites": [], "pairs": [
+        ("settled-limit-gen-time-fraction-max-digits-at",
+         "settled-certificate-timestamp-fraction-ten-digits")]},
+    "URI_HOST_MAX": {"sites": [], "pairs": _pairs("uri-host-max")},
+    "URI_PORT_MAX_DIGITS": {"sites": [], "pairs": _pairs("uri-port-max-digits")},
+    "PATH_SEGMENT_MAX": {"sites": [], "pairs": _pairs("path-segment-max")},
+    # The key history (C5).
+    "MAX_KEY_HISTORY_BYTES": {"sites": ["command.py:gather", "keyhistory.py:_read"],
+                              "pairs": _pairs("max-key-history-bytes")},
+    "MAX_KEY_CHANGES": {"sites": ["keyhistory.py:_read"], "pairs": _pairs("max-key-changes")},
+    # The chain (C1): seq 0 is the genesis, and holds without a previous receipt.
+    "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:r32_chain_link"], "pairs": [
+        ("settled-chain-genesis-accepted", "settled-chain-link-not-checked"),
+        ("settled-chain-genesis-accepted", "settled-chain-seq-negative")]},
 }
 
 #: Limits the schemas hold: each names the schema places it bounds, by a part of their names
@@ -987,7 +1018,7 @@ SCHEMA_LIMITS: dict[str, tuple[str, ...]] = {
     "HTTPS_URI_MAX": ("uri",), "PATH_PATTERN_MAX": ("paths",), "GIT_REF_MAX": ("ref",),
     "MAX_NONCE_LIFETIME_MINUTES": ("nonce-lifetime",), "MIN_LENGTH": (),
     "NUMERIC_ID_MAX_DIGITS": ("id",), "FIRST_ISSUER_PROFILE": ("profile",),
-    "TIME_MAX_CHARACTERS": (),
+    "TIME_MAX_CHARACTERS": (), "RUN_ATTEMPT_MAX": ("attempt",),
 }
 
 #: The numbers of constants.json that are no limit a verifier holds, and why.

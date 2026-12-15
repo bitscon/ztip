@@ -31,7 +31,14 @@ import ctypes
 import os
 import platform
 import struct
+import json
 import sys
+from pathlib import Path
+
+#: The table's identifiers, read from the file beside this one: this module runs as a file
+#: and imports nothing of the package.
+_ID = {entry["name"]: entry["value"] for entry in json.loads(
+    Path(__file__).with_name("constants.json").read_text("utf-8"))["identifiers"]}
 
 #: Exit status when the command is not run because it cannot be contained.
 CANNOT_CONTAIN = 125
@@ -46,6 +53,9 @@ _FS_MAKE = (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (
 _FS_REFER, _FS_TRUNCATE = 1 << 13, 1 << 14
 _NET_BIND_TCP, _NET_CONNECT_TCP = 1, 2
 _SCOPE_ABSTRACT_UNIX_SOCKET, _SCOPE_SIGNAL = 1, 2
+#: The first Landlock ABIs with network rules and with scopes (conformance.md, bounds).
+_NETWORK_ABI = int(_ID["LANDLOCK_NETWORK_ABI"])
+_SCOPE_ABI = int(_ID["LANDLOCK_SCOPE_ABI"])
 
 # seccomp (include/uapi/linux/seccomp.h, filter.h, audit.h, sched.h).
 _PR_SET_NO_NEW_PRIVS = 38
@@ -188,9 +198,10 @@ def landlock(libc, folder):
         fs |= _FS_REFER
     if abi >= 3:
         fs |= _FS_TRUNCATE
-    net = (_NET_BIND_TCP | _NET_CONNECT_TCP) if abi >= 4 else 0
-    scoped = (_SCOPE_ABSTRACT_UNIX_SOCKET | _SCOPE_SIGNAL) if abi >= 6 else 0
-    attr = struct.pack("=QQQ", fs, net, scoped)[:8 if abi < 4 else 16 if abi < 6 else 24]
+    net = (_NET_BIND_TCP | _NET_CONNECT_TCP) if abi >= _NETWORK_ABI else 0
+    scoped = (_SCOPE_ABSTRACT_UNIX_SOCKET | _SCOPE_SIGNAL) if abi >= _SCOPE_ABI else 0
+    attr = struct.pack("=QQQ", fs, net, scoped)[:8 if abi < _NETWORK_ABI
+                                                else 16 if abi < _SCOPE_ABI else 24]
     buffer = ctypes.create_string_buffer(attr, len(attr))
     ruleset = _call(libc, _CREATE_RULESET, buffer, ctypes.c_size_t(len(attr)),
                     ctypes.c_uint32(0), what="the Landlock rule set cannot be made")

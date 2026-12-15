@@ -259,6 +259,9 @@ def _weakened(tmp_path, name):
     assert source.count(anchor) == 1
     path = tmp_path / f"contain-{name}.py"
     path.write_text(source.replace(anchor, anchor + f'        "{name}": {number},\n'))
+    # contain.py reads its identifiers from the table beside it.
+    (tmp_path / "constants.json").write_bytes(
+        Path(contain.__file__).with_name("constants.json").read_bytes())
     return path
 
 

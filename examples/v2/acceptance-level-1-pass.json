@@ -52,6 +52,13 @@
         "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
       }
     },
+    "https://zerotrustintelligence.io/ztip/chain": {
+      "seq": 0,
+      "previousDigest": {
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "repositoryId": "100001"
+    },
     "https://zerotrustintelligence.io/ztip/session": {
       "id": "sess-0193",
       "startedOn": "2026-12-03T14:31:02Z"

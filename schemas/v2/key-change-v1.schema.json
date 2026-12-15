@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "key-change-v1.schema.json",
+  "title": "ZTIP key-change entry, predicate v1",
+  "description": "An in-toto Statement v1, signed by the plane acceptance key it replaces, naming the new acceptance key and the first seq of one repository chain the new key signs. One line of the plane key history. Closed at every depth.",
+  "type": "object",
+  "required": ["_type", "subject", "predicateType", "predicate"],
+  "additionalProperties": false,
+  "properties": {
+    "_type": {"const": "https://in-toto.io/Statement/v1"},
+    "subject": {
+      "description": "Exactly one subject: the SHA-256 of the new key raw 32 bytes.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["digest"],
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "type": "object",
+            "required": ["sha256"],
+            "additionalProperties": false,
+            "properties": {"sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"}}
+          }
+        }
+      }
+    },
+    "predicateType": {"const": "https://zerotrustintelligence.io/ztip/key-change/v1"},
+    "predicate": {"$ref": "#/$defs/keyChange"}
+  },
+  "$defs": {
+    "keyId": {
+      "type": "string",
+      "minLength": 71,
+      "maxLength": 71,
+      "pattern": "^SHA256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "keyChange": {
+      "type": "object",
+      "required": ["plane", "repositoryId", "seq", "previousKeyId", "newKey"],
+      "additionalProperties": false,
+      "properties": {
+        "plane": {
+          "type": "object",
+          "required": ["id"],
+          "additionalProperties": false,
+          "properties": {"id": {"$ref": "common.schema.json#/$defs/planeId"}}
+        },
+        "repositoryId": {"$ref": "common.schema.json#/$defs/numericId"},
+        "seq": {"type": "integer", "minimum": 1},
+        "previousKeyId": {"$ref": "#/$defs/keyId"},
+        "newKey": {
+          "type": "object",
+          "required": ["keyId", "publicKey"],
+          "additionalProperties": false,
+          "properties": {
+            "keyId": {"$ref": "#/$defs/keyId"},
+            "publicKey": {
+              "description": "The raw 32-byte public key, standard base64 with padding.",
+              "type": "string",
+              "minLength": 44,
+              "maxLength": 44,
+              "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![\\s\\S])"
+            }
+          }
+        }
+      }
+    }
+  }
+}

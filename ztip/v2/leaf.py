@@ -18,8 +18,9 @@ import re
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from .limits import (ECDSA_INTEGER_MAX_BYTES, IDENTIFIERS as ID, LEAF_ISSUER_MAX_NAMES,
-                     LEAF_KEY_ID_MAX_BYTES, LEAF_NAME_MAX_CHARACTERS, LEAF_SERIAL_MAX_BYTES)
+from .limits import (ECDSA_INTEGER_MAX_BYTES, GEN_TIME_FRACTION_MAX_DIGITS, IDENTIFIERS as ID,
+                     LEAF_ISSUER_MAX_NAMES, LEAF_KEY_ID_MAX_BYTES, LEAF_NAME_MAX_CHARACTERS,
+                     LEAF_SERIAL_MAX_BYTES)
 from .receipt import decode_base64
 
 
@@ -248,7 +249,7 @@ def read_leaf(der: bytes, *, log_form: bool) -> Leaf:
         raise DerError("the certificate's signature is not a bit string of no unused bits")
     ecdsa_value(signature.value[1:])
     parts = items(tbs, 0x30)
-    if [p.tag for p in parts] != [0xA0, 0x02, 0x30, 0x30, 0x30, 0x30, 0x30, 0xA3]:
+    if [p.tag for p in parts] != [0xA0, 0x02, 0x30, 0x30, 0x30, 0x30, 0x30, _EXTENSIONS_TAG]:
         raise DerError("the to-be-signed part is not version, serial, algorithm, issuer, "
                        "validity, subject, key and extensions")
     version, serial, inner, issuer, validity, subject, key, extensions = parts
@@ -335,7 +336,7 @@ def _extensions(block: Element, *, log_form: bool) -> tuple[str, bytes | None, d
             or not 1 <= len(inner[0].value) <= LEAF_KEY_ID_MAX_BYTES:
         raise DerError("an authority key identifier other than one key identifier")
     names = items(one(found[SUBJECT_ALT_NAME][1], 0x30))
-    if len(names) != 1 or names[0].tag != 0x86:
+    if len(names) != 1 or names[0].tag != _URI_NAME_TAG:
         raise DerError("the subject alternative name is not exactly one URI (VF-8)")
     try:
         identity = names[0].value.decode("ascii")
@@ -386,8 +387,12 @@ DIGESTS = {oid(ID["SHA256_ALGORITHM"]): hashlib.sha256,
            oid(ID["SHA512_ALGORITHM"]): hashlib.sha512}
 _CMS_VERSION = bytes([int(ID["CMS_VERSION"])])
 _TST_INFO_VERSION = bytes([0x02, 0x01, int(ID["TST_INFO_VERSION"])])
+#: The leaf's extensions, ``[3]`` (constructed, context-specific), and a URI general name,
+#: ``[6]`` (primitive, context-specific): their tag numbers are in the table (VF-10).
+_EXTENSIONS_TAG = 0xA0 | int(ID["LEAF_EXTENSIONS_TAG"])
+_URI_NAME_TAG = 0x80 | int(ID["URI_NAME_TAG"])
 _GEN_TIME = re.compile(rb"([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})"
-                       rb"(?:\.[0-9]{0,8}[1-9])?Z")
+                       rb"(?:\.[0-9]{0,%d}[1-9])?Z" % (GEN_TIME_FRACTION_MAX_DIGITS - 1))
 
 
 def _digest_algorithm(element: Element):

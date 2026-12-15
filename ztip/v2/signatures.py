@@ -40,10 +40,10 @@ from .keys import (
     is_unsafe_key,
 )
 from .limits import (IDENTIFIERS, MAX_KEY_FILE_BYTES, MAX_SIGNATURES, PUBLIC_KEY_BYTES,
-                     SIGNATURE_BYTES)
+                     SHA256_HEX_LENGTH, SIGNATURE_BYTES)
 from .receipt import decode_base64
 
-_FINGERPRINT = re.compile(r"SHA256:[0-9a-f]{64}")
+_FINGERPRINT = re.compile(r"SHA256:[0-9a-f]{%d}" % SHA256_HEX_LENGTH)
 
 
 class KeyFormatError(ValueError):

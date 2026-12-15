@@ -102,6 +102,16 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
                 root_path.write_bytes(root)
                 argv[argv.index("--sigstore-root") + 1] = str(root_path)
             planned.append((case["id"], argv))
+        # link faults not linked again, and every kind of chain link (review 20, C6)
+        for number, case in enumerate(list(W.link_cases(route)) + list(W.chain_cases(route))):
+            path = work / f"{route}-link-{number}.intoto.jsonl"
+            path.write_bytes(case["receipt"])
+            argv = [str(path)] + text_args(vector, VECTORS)[1:] + ["--json"] + case["args"]
+            for flag, data in case.get("files", {}).items():
+                extra = work / f"{route}-link-{number}{flag}"
+                extra.write_bytes(data)
+                argv += [flag, str(extra)]
+            planned.append((case["id"], argv))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         theirs = list(pool.map(lambda item: other(checker, item[1]), planned))
     differences = []

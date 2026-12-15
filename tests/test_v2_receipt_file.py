@@ -186,6 +186,7 @@ def test_no_sha256_value_in_the_examples_is_unaccounted_for():
     enrollment = _load("gate-key-level-1.json")
     known.add(enrollment["subject"][0]["digest"]["sha256"])
     b = _builder()
+    known.add(b.GENESIS_LINK["previousDigest"]["sha256"])   # the chain's genesis value
     known.update(sha256(b.public_key(secret)) for secret in (
         b.GATE_SECRET, b.PLANE_SECRET, b.WITNESS_SECRET, b.EPHEMERAL_SECRET))
     for path in list(EXAMPLES.glob("*.json")) + list((EXAMPLES / "contracts").glob("*.json")):

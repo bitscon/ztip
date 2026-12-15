@@ -1346,11 +1346,20 @@ def test_r22_a_failed_completion_needs_completion_failed_in_the_summary(
 
 # -- R23 several receipts for one tree -------------------------------------------------
 
-def _summary(acceptance, when, result):
+def _at_seq(acceptance, seq):
+    """``acceptance`` placed at chain ``seq`` (R23 orders by it, never by time)."""
+    acceptance["predicate"][ZTIP + "chain"]["seq"] = seq
+    acceptance["predicate"][ZTIP + "chain"]["previousDigest"] = {
+        "sha256": "0" * 64 if seq == 0
+        else hashlib.sha256(b"ztip test only: the acceptance at seq %d" % (seq - 1)).hexdigest()}
+    return acceptance
+
+
+def _summary(acceptance, when, result, seq=None):
     a = copy.deepcopy(acceptance)
     a["predicate"]["timeVerified"] = when
     a["predicate"]["verificationResult"] = result
-    return a
+    return a if seq is None else _at_seq(a, seq)
 
 
 _R23_NOW = datetime(2026, 12, 3, 17, 0, 0, tzinfo=timezone.utc)
@@ -1358,8 +1367,9 @@ _R23_NOW = datetime(2026, 12, 3, 17, 0, 0, tzinfo=timezone.utc)
 
 @pytest.mark.requirement("R23")
 def test_r23_the_newest_acceptance_decides_and_failures_are_counted(acceptance):
-    others = [_summary(acceptance, "2026-12-03T14:00:00Z", "FAILED"),
-              _summary(acceptance, "2026-12-03T14:30:00Z", "FAILED")]
+    others = [_summary(acceptance, "2026-12-03T14:00:00Z", "FAILED", 0),
+              _summary(acceptance, "2026-12-03T14:30:00Z", "FAILED", 1)]
+    _at_seq(acceptance, 2)
     result = ok(rules.r23_receipt_history(acceptance, others=others, now=_R23_NOW))
     assert result.facts == {"decided": "PASSED", "failuresBefore": 2, "receipts": 3}
     assert "passed after 2 failures" in result.detail
@@ -1367,7 +1377,7 @@ def test_r23_the_newest_acceptance_decides_and_failures_are_counted(acceptance):
 
 @pytest.mark.requirement("R23")
 def test_r23_a_newer_failure_overrides_an_older_pass(acceptance):
-    others = [_summary(acceptance, "2026-12-03T16:00:00Z", "FAILED")]
+    others = [_summary(acceptance, "2026-12-03T16:00:00Z", "FAILED", 1)]
     result = refused_with(rules.r23_receipt_history(acceptance, others=others),
                           "TREE_DECIDED_FAILED")
     assert result.facts["decided"] == "FAILED"
@@ -1383,7 +1393,7 @@ def test_r23_a_receipt_whose_own_acceptance_failed_is_decided_failed(refusal_acc
 
 @pytest.mark.requirement("R23")
 def test_r23_a_newer_failed_acceptance_decides_the_tree_failed(acceptance):
-    others = [_summary(acceptance, "2026-12-03T15:30:00Z", "FAILED")]
+    others = [_summary(acceptance, "2026-12-03T15:30:00Z", "FAILED", 1)]
     refused_with(rules.r23_receipt_history(acceptance, others=others), "TREE_DECIDED_FAILED")
 
 
@@ -1415,7 +1425,8 @@ def test_r23_without_an_acceptance_nothing_is_decided(acceptance):
 
 @pytest.mark.requirement("AR-18")
 def test_r23_without_a_clock_a_history_that_would_hold_is_not_checked(acceptance):
-    others = [_summary(acceptance, "2026-12-03T14:00:00Z", "PASSED")]
+    others = [_summary(acceptance, "2026-12-03T14:00:00Z", "PASSED", 0)]
+    _at_seq(acceptance, 1)
     assert rules.r23_receipt_history(acceptance, others=others).status == NOT_CHECKED
     ok(rules.r23_receipt_history(acceptance, others=others, now=_R23_NOW))
     assert rules.r23_receipt_history(acceptance).status != NOT_CHECKED
@@ -1528,7 +1539,7 @@ DESIGN_ACCEPTANCE_CODES = {"KEY_INVALID", "ROUTE_NOT_ALLOWED",
     "IDENTIFIER_INVALID", "NONCE_UNKNOWN", "NONCE_REUSED", "NONCE_EXPIRED", "TIME_INVALID",
     "ISSUER_PROFILE_TOO_OLD", "ENFORCEMENT_EVIDENCE_MISSING", "ENFORCEMENT_NOT_CONTINUOUS",
     "ACCEPTANCE_MISSING", "ACCEPTANCE_MISMATCH", "CONFLICTING_RECEIPTS", "LEGACY_UNSIGNED",
-    "EVIDENCE_DIGEST_MISMATCH",
+    "EVIDENCE_DIGEST_MISMATCH", "CHAIN_LINK_MISMATCH", "CHAIN_GAP",
     "STATEMENT_INVALID", "CHECK_NOT_IN_CONTRACT", "COMPLETION_FAILED", "TREE_DECIDED_FAILED",
     "RECEIPT_TOO_LARGE",
     "SIGNER_NOT_ALLOWED", "RUNNER_NOT_HOSTED", "TRIGGER_NOT_ALLOWED", "RUN_MISMATCH",
@@ -1593,7 +1604,7 @@ def test_the_schemas_list_exactly_the_codes_in_code():
 def test_there_is_one_rule_per_number_and_the_signature_half_of_r22():
     ids = [rule.id for rule in RULES]
     assert ids == [f"R{n}" for n in range(0, 23)] + ["R22.signature"] + \
-        [f"R{n}" for n in range(23, 32)]
+        [f"R{n}" for n in range(23, 33)]
     assert set(ids) == rules.RULE_IDS
 
 

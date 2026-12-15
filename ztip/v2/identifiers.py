@@ -59,7 +59,10 @@ from .limits import (  # noqa: E402
     LABEL_MAX,
     NAME_PART_MAX,
     PATH_PATTERN_MAX,
+    PATH_SEGMENT_MAX,
     REPOSITORY_MAX,
+    URI_HOST_MAX,
+    URI_PORT_MAX_DIGITS,
 )
 
 #: The end-of-input anchor used in patterns. JSON Schema validators written in
@@ -82,12 +85,13 @@ REPOSITORY = r"%s(?:/%s)*" % (_REPO_SEGMENT, _REPO_SEGMENT)
 EVENT_KIND = r"[a-z0-9_]{1,%d}" % EVENT_KIND_MAX
 LABEL = r"[A-Za-z0-9][A-Za-z0-9._+~-]{0,%d}" % (LABEL_MAX - 1)
 _PCHAR = r"(?:[A-Za-z0-9._~!*+,=:@-]|%[0-9A-Fa-f]{2})"
-HTTPS_URI = (r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?"
-             r"(?::[0-9]{1,5})?"
+HTTPS_URI = ((r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]{0,%d}[A-Za-z0-9])?" % (URI_HOST_MAX - 2))
+             + (r"(?::[0-9]{1,%d})?" % URI_PORT_MAX_DIGITS) +
              r"(?:/" + _PCHAR + r"*)*"
              r"(?:[?](?:" + _PCHAR + r"|[/?])*)?"
              r"(?:#(?:" + _PCHAR + r"|[/?])*)?")
-_PATH_SEGMENT = (r"(?![.]+(?:/|%s))[A-Za-z0-9._*?][A-Za-z0-9._*?-]{0,254}" % SCHEMA_END)
+_PATH_SEGMENT = (r"(?![.]+(?:/|%s))[A-Za-z0-9._*?][A-Za-z0-9._*?-]{0,%d}"
+                 % (SCHEMA_END, PATH_SEGMENT_MAX - 1))
 PATH_PATTERN = r"%s(?:/%s)*" % (_PATH_SEGMENT, _PATH_SEGMENT)
 #: A git ref as a level-2 certificate names it (``refs/pull/7/merge``,
 #: ``refs/heads/main``). Refs with other characters cannot reach level 2.

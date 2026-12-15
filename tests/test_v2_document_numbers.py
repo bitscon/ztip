@@ -219,7 +219,7 @@ def test_digests_and_versions_are_still_not_numbers(copy, text):
     assert [str(p) for p in _problems(copy)] == []
 
 
-@pytest.mark.parametrize("name", ["RF-65", "R32", "AR-99", "VF-40", "CF-9"])
+@pytest.mark.parametrize("name", ["RF-65", "R33", "AR-99", "VF-40", "CF-9"])
 def test_a_reference_to_an_identifier_no_document_defines_fails(copy, name):
     path = copy / "docs" / "v2" / "witness-v1.md"
     path.write_text(path.read_text("utf-8") + "\nSee " + name + ".\n", "utf-8")

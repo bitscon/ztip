@@ -24,7 +24,7 @@ The normative statements are:
   completion, `AC` acceptance, `AR` acceptance rules, `CT` contract terms, `GK` gate key,
   `WI` witness, `RV` revocations, `ID` identifiers, `VF` verifier, `CF` this document) and a
   number that is never reused;
-- every numbered rule, `R0` to `R31` and `R22.signature`: one row of the rule table in
+- every numbered rule, `R0` to `R32` and `R22.signature`: one row of the rule table in
   [acceptance rules](acceptance-rules.md#the-rules). Its identifier is the rule id.
 
 Everything else describes, explains or restates; a field table that says what a rule
@@ -150,9 +150,11 @@ feed; the report ends with a line feed; its last line is the verdict word alone;
 line begins with a verdict word; and the exit code is the one the verdict maps to.
 
 For a vector the manifest marks `plainText` (its command line asks for help or the version,
-which give no verdict) the runner holds the exit code alone, 6, and that standard output is
+which give no verdict) the runner holds the exit code, 6, and that standard output is
 text, not empty and not one JSON object; the vector's `expect` names `BAD_INPUT` for that
-exit.
+exit. `plainText` names which text: for `help` the first line begins `usage:`; for `version`
+the text is one line that does not begin `usage:` ([verifier](verifier.md#inputs)). So a
+verifier that prints its version for help, or its help for the version, fails the vector.
 
 ### Bounds
 
