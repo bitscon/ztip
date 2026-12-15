@@ -1,0 +1,87 @@
+{
+  "command": "accept",
+  "context": {
+    "now": "2026-12-03T19:00:00Z",
+    "planeId": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+    "repository": "example-org/example-repo",
+    "repositoryId": "100001",
+    "repositoryUri": "https://github.com/example-org/example-repo",
+    "tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c"
+  },
+  "contracts": [
+    {
+      "current": true,
+      "file": "contract-7.json",
+      "number": 7
+    }
+  ],
+  "draft": {
+    "_type": "https://in-toto.io/Statement/v1",
+    "predicate": {
+      "https://zerotrustintelligence.io/ztip/chain": {
+        "previousDigest": {
+          "sha256": "b21b94d928f482b49e4f15f7f58db5a436797da592b3c592d11c3fde65f7dc2c"
+        },
+        "repositoryId": "100001",
+        "seq": 2
+      },
+      "https://zerotrustintelligence.io/ztip/currentContract": null,
+      "https://zerotrustintelligence.io/ztip/nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I",
+      "https://zerotrustintelligence.io/ztip/nonceIssuedOn": "2026-12-03T15:01:00Z",
+      "https://zerotrustintelligence.io/ztip/reasonCodes": null,
+      "https://zerotrustintelligence.io/ztip/session": {
+        "id": "sess-0193",
+        "startedOn": "2026-12-03T14:31:02Z"
+      },
+      "inputAttestations": [
+        {
+          "digest": null,
+          "name": "enrollment",
+          "uri": "https://plane.example/receipts/0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c/enrollment"
+        },
+        {
+          "digest": null,
+          "name": "completion",
+          "uri": "https://plane.example/receipts/0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c/completion"
+        }
+      ],
+      "policy": {
+        "digest": {
+          "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+        },
+        "uri": "https://plane.example/contracts/example-org/example-repo/v7"
+      },
+      "resourceUri": "https://github.com/example-org/example-repo",
+      "timeVerified": "2026-12-03T15:04:43Z",
+      "verificationResult": null,
+      "verifiedLevels": null,
+      "verifier": {
+        "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "version": {
+          "example-plane": "3.1.0"
+        }
+      }
+    },
+    "predicateType": "https://slsa.dev/verification_summary/v1",
+    "subject": [
+      {
+        "digest": {
+          "gitTree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c"
+        }
+      }
+    ]
+  },
+  "keyId": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+  "nonces": {
+    "issued": [
+      {
+        "issuedOn": "2026-12-03T15:01:00Z",
+        "nonce": "QSFdLRM0jDF_Q9JD0XWRUiwV9uOXk-ap3FRpvp_SE7I"
+      }
+    ],
+    "used": []
+  },
+  "receipt": "receipt.intoto.jsonl",
+  "revocations": "revocations.intoto.jsonl",
+  "signingKey": "plane.TEST-ONLY.key"
+}

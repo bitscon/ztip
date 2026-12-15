@@ -68,6 +68,8 @@ FORMATS = ("sha1", "sha256")
 
 
 def public(secret: bytes) -> bytes:
+    if secret == SMALL_ORDER_SIGNER:
+        return _IDENTITY
     return Ed25519PrivateKey.from_private_bytes(secret).public_key().public_bytes(
         serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
@@ -436,6 +438,13 @@ def chain_seq(case: dict) -> int:
     return case["acceptance"]["predicate"][CHAIN]["seq"]
 
 
+def chain_link(receipt: bytes) -> str:
+    """The previousDigest of a receipt file's acceptance line (its last line)."""
+    line = json.loads(receipt.rstrip(b"\n").split(b"\n")[-1])
+    statement = json.loads(base64.b64decode(line["payload"]))
+    return statement["predicate"][CHAIN]["previousDigest"]["sha256"]
+
+
 def acceptance_digest(receipt: bytes) -> str:
     """The line digest of a receipt file's acceptance line (its last line)."""
     return sha256(receipt.rstrip(b"\n").split(b"\n")[-1])
@@ -455,11 +464,26 @@ def chained(case: dict, seq: int, *, signers: dict | None = None,
     return data
 
 
+#: TEST ONLY: the fork marker each key change names, by the change's seq: the line digest of
+#: the last acceptance the old key signed. The vector builder sets the ones a vector holds the
+#: acceptance for; any other seq gets a fixed stand-in digest.
+LAST_DIGESTS: dict = {}
+
+
+def last_digest(seq: int) -> str:
+    """The fork marker for a change at ``seq``: the known one, else a fixed stand-in."""
+    return LAST_DIGESTS.get(seq) or sha256(b"ztip test only: the last acceptance before seq %d"
+                                           % seq)
+
+
 def key_change(old: bytes, new: bytes, seq: int, *, plane_id: str = PLANE_ID,
                repository_id: str = REPO_ID, signer: bytes | None = None,
+               signers: tuple | None = None, last: str | None = None,
                edit=None) -> bytes:
     """One key-change entry line (with its LF): ``old`` hands the chain over to ``new``
-    from ``seq``, signed by ``signer`` (default ``old``). ``edit`` may change the
+    from ``seq``, naming ``last`` (default :func:`last_digest`) as the line digest of the
+    last acceptance ``old`` signed. Signed by both ``old`` and ``new`` unless ``signers``
+    names the keys (or ``signer`` the one key) that sign it. ``edit`` may change the
     statement before it is signed."""
     raw = public(new)
     statement = {
@@ -470,10 +494,13 @@ def key_change(old: bytes, new: bytes, seq: int, *, plane_id: str = PLANE_ID,
             "plane": {"id": plane_id},
             "repositoryId": repository_id,
             "seq": seq,
-            "previousKeyId": key_id(old),
+            "lastAcceptanceDigest": {"sha256": last or last_digest(seq)},
+            "previousKey": {"keyId": key_id(old), "publicKey": b64(public(old))},
             "newKey": {"keyId": key_id(new), "publicKey": b64(raw)},
         },
     }
     if edit is not None:
         edit(statement)
-    return compact(envelope(render(statement), signer or old)) + b"\n"
+    if signers is None:
+        signers = (signer,) if signer is not None else (old, new)
+    return compact(envelope(render(statement), *signers)) + b"\n"

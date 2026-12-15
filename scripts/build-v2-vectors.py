@@ -2260,7 +2260,7 @@ SETTLED.update({
 })
 
 
-# -- owner decision 29: the licensee chooses the signing routes a contract accepts ------------
+# -- the licensee chooses the signing routes a contract accepts ------------
 
 def route_contract(kind: str, routes) -> bytes:
     """The level-2 example contract of ``kind`` whose ``level2.allowedSigningRoutes`` is
@@ -5919,21 +5919,120 @@ def history(*entries):
 
 
 def m_key_change(own_seq: int, file, *, signers=NEXT_SIGNS, revocations=_next_revocations,
-                 linked: bool = True):
+                 linked: bool = True, previous_signers=None, pinned=None, limits=(),
+                 others=()):
     """This receipt at ``own_seq``, signed per ``signers``, given the key history ``file``
-    (None: no history given) and its previous receipt signed by the pinned key."""
+    (None: no history given) and its previous receipt signed per ``previous_signers`` (the
+    pinned key by default). The fork markers the history names by default are the line
+    digests of the acceptances the vector holds: the previous receipt's for a change at
+    ``own_seq``, this receipt's for a change at ``own_seq + 1``. ``pinned``: the key the
+    verifier pins instead of the plane's first key. ``others``: other receipts, each a
+    function of this case."""
     def make(case):
         files, args = {}, {}
-        previous = S.chained(case, own_seq)
+        previous = S.chained(case, own_seq, signers=previous_signers)
+        own = S.assemble(case, signers=signers)
         if linked:
             files["previous"], args["--previous-receipt"] = previous, "previous"
-        if file is not None:
-            files["history"], args["--key-history"] = file() if callable(file) else file, \
-                "history"
+        for n, make_other in enumerate(others):
+            files[f"other-{n}"] = make_other(case)
+        if others:
+            args["--other-receipt"] = sorted(f"other-{n}" for n in range(len(others)))
+        S.LAST_DIGESTS.clear()
+        S.LAST_DIGESTS.update({own_seq - 1: S.chain_link(previous),
+                               own_seq: S.acceptance_digest(previous),
+                               own_seq + 1: S.acceptance_digest(own)})
+        try:
+            if file is not None:
+                files["history"], args["--key-history"] = \
+                    file() if callable(file) else file, "history"
+        finally:
+            S.LAST_DIGESTS.clear()
         if revocations is not None:
             files["list"], args["--revocations"] = revocations(), "list"
-        return {"files": files, "args": args,
-                "receipt": lambda c: S.assemble(c, signers=signers)}
+        if pinned is not None:
+            files["pin"], args["--plane-key"] = S.public_pem(pinned), "pin"
+            args["--plane-key-id"] = S.key_id(pinned)
+        out = {"files": files, "args": args, "receipt": lambda c: own}
+        if limits:
+            out["limits"] = list(limits)
+        return out
+    return make
+
+
+def _rebytes_acceptance(data: bytes, edit) -> bytes:
+    """A receipt file whose acceptance line (its last) has its envelope changed by
+    ``edit(envelope)`` after signing: the same statement, other bytes."""
+    lines = data.rstrip(b"\n").split(b"\n")
+    envelope = json.loads(lines[-1])
+    edit(envelope)
+    lines[-1] = S.compact(envelope)
+    return b"\n".join(lines) + b"\n"
+
+
+def m_previous_rebytes(edit):
+    """This receipt at seq 1, its previous receipt the real one with its acceptance line's
+    envelope changed by ``edit`` after the link was taken."""
+    def make(case):
+        previous = S.chained(case, 1)
+        return {"files": {"previous": _rebytes_acceptance(previous, edit)},
+                "args": {"--previous-receipt": "previous"}}
+    return make
+
+
+def m_previous_and_other(own_seq: int, *, same: bool = False):
+    """This receipt at ``own_seq`` linked to its previous receipt, and another receipt for
+    this tree at the previous seq: the previous receipt's own bytes when ``same``, else
+    another acceptance there (accepted a minute earlier still)."""
+    def make(case):
+        previous = S.chained(case, own_seq)
+        if same:
+            other = previous
+        else:
+            twin = copy.deepcopy(case)
+            when = S.parse_time(case["acceptance"]["predicate"]["timeVerified"]) \
+                - timedelta(minutes=2)
+            twin["acceptance"]["predicate"]["timeVerified"] = when.strftime(STAMP)
+            S.set_chain(twin, own_seq - 1)
+            other = S.assemble(twin)
+        return {"files": {"previous": previous, "other": other},
+                "args": {"--previous-receipt": "previous", "--other-receipt": ["other"]}}
+    return make
+
+
+def m_failed_previous_also_other(case):
+    """This receipt at seq 1, linked to a genesis that is FAILED and dated a minute AFTER
+    this one; that genesis given as the previous receipt and as another receipt."""
+    previous = copy.deepcopy(case)
+    when = S.parse_time(case["acceptance"]["predicate"]["timeVerified"]) + timedelta(minutes=1)
+    previous["acceptance"]["predicate"]["timeVerified"] = when.strftime(STAMP)
+    S.set_chain(previous, 0)
+    acceptance_failed(previous, "RESULTS_CONTRADICT_STATUS")
+    data = S.assemble(previous)
+    S.set_chain(case, 1, S.acceptance_digest(data))
+    return {"files": {"previous": data, "other": data},
+            "args": {"--previous-receipt": "previous", "--other-receipt": ["other"]}}
+
+
+def m_key_marker_other():
+    """This receipt at seq 2 under the next key, no previous receipt, the change at seq 2
+    naming the link's digest as its marker, and another receipt for this tree at seq 1 signed by the
+    first key (whose line digest is not that marker)."""
+    def make(case):
+        previous = S.chained(case, 2)
+        own = S.assemble(case, signers=NEXT_SIGNS)
+        other = copy.deepcopy(case)
+        when = S.parse_time(case["acceptance"]["predicate"]["timeVerified"]) \
+            - timedelta(minutes=2)
+        other["acceptance"]["predicate"]["timeVerified"] = when.strftime(STAMP)
+        S.set_chain(other, 1)
+        return {"files": {"other": S.assemble(other),
+                          "history": S.key_change(S.PLANE, S.PLANE_NEXT, 2,
+                                                  last=S.acceptance_digest(previous)),
+                          "list": _next_revocations()},
+                "args": {"--other-receipt": ["other"], "--key-history": "history",
+                         "--revocations": "list"},
+                "receipt": lambda c: own}
     return make
 
 
@@ -5951,7 +6050,14 @@ def m_many(n: int, own_seq: int, file):
     def make(case):
         previous = S.chained(case, own_seq, signers={"enrollment": (before,),
                                                      "acceptance": (before,)})
-        return {"files": {"previous": previous, "history": file(),
+        S.LAST_DIGESTS.clear()
+        S.LAST_DIGESTS.update({own_seq - 1: S.chain_link(previous),
+                               own_seq: S.acceptance_digest(previous)})
+        try:
+            history_file = file()
+        finally:
+            S.LAST_DIGESTS.clear()
+        return {"files": {"previous": previous, "history": history_file,
                           "list": S.revocation_list(signer=signer, subject_key=signer)},
                 "args": {"--previous-receipt": "previous", "--key-history": "history",
                          "--revocations": "list"},
@@ -5971,6 +6077,19 @@ def padded_history(size: int) -> bytes:
     after the first brace so the file is ``size`` bytes."""
     line = S.key_change(S.PLANE, S.PLANE_NEXT, 1)
     return b"{" + b" " * (size - len(line)) + line[1:]
+
+
+def _kc_envelope(edit, *, payload_type: str | None = None) -> bytes:
+    """The one change (pinned to the next key at seq 1), its envelope changed by
+    ``edit(envelope)`` after it was signed, or signed again by both keys over
+    ``payload_type``."""
+    envelope = json.loads(S.key_change(S.PLANE, S.PLANE_NEXT, 1))
+    if payload_type is not None:
+        envelope = S.envelope(base64.b64decode(envelope["payload"]), S.PLANE, S.PLANE_NEXT,
+                              payload_type=payload_type)
+    if edit is not None:
+        edit(envelope)
+    return S.compact(envelope) + b"\n"
 
 
 def _kc_edit(path, value):
@@ -6003,7 +6122,7 @@ def _chain_settled() -> dict:
     def add(name, description, builder, verdict, codes, proves, options=one):
         found[name] = (description, builder, verdict, codes, proves, options)
 
-    # R22 judges the acceptance by its inputAttestations alone (review 20, finding 1).
+    # R22 judges the acceptance by its inputAttestations alone.
     for route in ("level-1", "early-warning"):
         add(f"binding-digest-other-acceptance-right-{route}",
             f"{route}, the completion's binding digest names a line not in the receipt, and "
@@ -6019,7 +6138,7 @@ def _chain_settled() -> dict:
         ["R32", "AR-20"], {})
     add("chain-linked-accepted",
         "level-1 at seq 1, its previous receipt (seq 0) given and named by the link: accepted",
-        ch(m_linked(1)), "ACCEPTED", [], ["R32", "AR-21", "AR-22", "AR-23"], {})
+        ch(m_linked(1)), "ACCEPTED", [], ["R32", "AR-21", "AR-22", "AR-23", "AC-1"], {})
     add("chain-linked-plane-witnessed",
         "plane-witnessed at seq 1, its previous receipt given and named: accepted",
         ch(m_linked(1), "plane-witnessed"), "ACCEPTED", [], ["R32", "AR-21", "AR-22", "AR-23"])
@@ -6035,7 +6154,7 @@ def _chain_settled() -> dict:
         "level-1 at seq 2, the previous receipt at seq 1, but the link names another "
         "acceptance's digest: a stale link, CHAIN_LINK_MISMATCH",
         ch(m_previous(own_seq=2, stale=True)), "REFUSED", ["CHAIN_LINK_MISMATCH"],
-        ["R32", "AR-23"], {})
+        ["R32", "AR-23", "AC-1"], {})
     add("chain-gap",
         "level-1 at seq 3, the previous receipt given is at seq 1: the acceptance between was "
         "not given, CHAIN_GAP", ch(m_previous(own_seq=3, previous_seq=1)), "REFUSED",
@@ -6134,9 +6253,10 @@ def _chain_settled() -> dict:
         ch(m_others(oc(2, -1, "FAILED"))), "REFUSED", ["TREE_DECIDED_FAILED"],
         ["R23", "AR-17"], {})
     add("history-newer-time-lower-seq-failed",
-        "level-1 at seq 1, another receipt at seq 0 that is FAILED and dated a minute AFTER "
-        "this one: this receipt is newer by the chain, passed after 1 failure",
-        ch(m_others(oc(0, 1, "FAILED"))), "ACCEPTED", [], ["R23", "AR-17"], {})
+        "level-1 at seq 1, its previous receipt (seq 0) FAILED and dated a minute AFTER this "
+        "one, also given as another receipt: this receipt is newer by the chain, passed "
+        "after 1 failure",
+        ch(m_failed_previous_also_other), "ACCEPTED", [], ["R23", "AR-17"], {})
     add("history-fork-same-seq",
         "level-1 at seq 1, another receipt at seq 1 that is another statement (PASSED a "
         "minute later): a fork, CONFLICTING_RECEIPTS",
@@ -6159,7 +6279,7 @@ def _chain_settled() -> dict:
         "level-1 at seq 1 signed by the plane's next key, the key history holding the change "
         "at seq 1 signed by the pinned key, the previous receipt (seq 0) signed by the pinned "
         "key: followed offline, accepted", ch(m_key_change(1, across)), "ACCEPTED", [],
-        ["R2", "R22.signature", "R32"], {})
+        ["R2", "R22.signature", "R32", "AC-3", "AC-4"], {})
     add("key-change-not-given",
         "the same receipt without the key history: the pinned key signs every seq, so "
         "SIGNATURE_INVALID", ch(m_key_change(1, None, revocations=None)), "REFUSED",
@@ -6195,9 +6315,43 @@ def _chain_settled() -> dict:
         "another-repository": ("an entry for repository 100002",
                                lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1,
                                                     repository_id="100002")),
-        "previous-key-id": ("an entry naming another key as previousKeyId",
+        "previous-key-id": ("an entry naming another key id as its old key's",
                             lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, edit=_kc_edit(
-                                ("predicate", "previousKeyId"), S.key_id(S.STRANGER)))),
+                                ("predicate", "previousKey", "keyId"),
+                                S.key_id(S.STRANGER)))),
+        "previous-key-other": ("an entry whose old key is not the pinned key (a stranger's, "
+                               "signed by it and the new key)",
+                               lambda: S.key_change(S.STRANGER, S.PLANE_NEXT, 1)),
+        "old-key-only": ("an entry signed by the old key alone, not by the new key",
+                         lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, signers=(S.PLANE,))),
+        "new-key-only": ("an entry signed by the new key alone, not by the old key",
+                         lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1,
+                                              signers=(S.PLANE_NEXT,))),
+        "marker-genesis": ("an entry whose fork marker is the genesis value",
+                           lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, last=S.GENESIS)),
+        "marker-missing": ("an entry without its fork marker",
+                           lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, edit=lambda st:
+                                                st["predicate"].pop("lastAcceptanceDigest"))),
+        "envelope-extra-member": ("an entry whose envelope carries the unsigned member "
+                                  "\"extra\":1",
+                                  lambda: _kc_envelope(lambda e: e.update(extra=1))),
+        "envelope-extra-null": ("an entry whose envelope carries the unsigned member "
+                                "\"x\":null", lambda: _kc_envelope(lambda e: e.update(x=None))),
+        "signature-extra-member": ("an entry whose first signature entry carries the member "
+                                   "\"extra\":1",
+                                   lambda: _kc_envelope(
+                                       lambda e: e["signatures"][0].update(extra=1))),
+        "payload-type": ("an entry whose payloadType is not the in-toto type (signed over it)",
+                         lambda: _kc_envelope(None, payload_type="application/json")),
+        "carriage-return": ("an entry line ending in CR LF",
+                            lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1)[:-1] + b"\r\n"),
+        "empty-line": ("an empty line before its one entry",
+                       lambda: b"\n" + S.key_change(S.PLANE, S.PLANE_NEXT, 1)),
+        "new-key-small-order": ("an entry whose new key is the small-order identity point",
+                                lambda: S.key_change(S.PLANE, S.SMALL_ORDER_SIGNER, 1)),
+        "line-broken": ("a second entry whose old key is not the first entry's new key",
+                        lambda: history((S.PLANE, S.PLANE_NEXT, 1),
+                                        (S.PLANE, S.PLANE_THIRD, 2))),
         "seq-not-above": ("two entries at seq 1",
                           lambda: history((S.PLANE, S.PLANE_NEXT, 1),
                                           (S.PLANE_NEXT, S.PLANE_THIRD, 1))),
@@ -6215,6 +6369,9 @@ def _chain_settled() -> dict:
         "no-final-lf": ("an entry without its LF",
                         lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1)[:-1]),
     }
+    more = {"old-key-only": ["AC-3"], "new-key-only": ["AC-3"], "marker-genesis": ["AC-3"],
+            "marker-missing": ["AC-3"], "unsigned": ["AC-3"], "previous-key-other": ["AC-5"],
+            "line-broken": ["AC-5"]}
     for name, (what, make) in bad.items():
         add(f"key-history-{name}",
             f"level-1 at seq 1 signed by the next key, the key history holding {what}: the "
@@ -6222,7 +6379,7 @@ def _chain_settled() -> dict:
             "the acceptance's signature is SIGNATURE_INVALID too",
             ch(m_key_change(1, make, revocations=None)), "REFUSED",
             ["KEY_INVALID", "SIGNATURE_INVALID"],
-            ["R22.signature"])
+            ["R22.signature"] + more.get(name, []))
     add("key-history-unusable-at-genesis",
         "level-1 at seq 0 signed by the pinned key, a key history whose entry is for another "
         "plane: refused KEY_INVALID, though the pinned key signs seq 0",
@@ -6272,6 +6429,181 @@ def _chain_settled() -> dict:
         "level-1 at seq 0, an empty key history: no change, accepted",
         ch(lambda c: {"files": {"history": b""}, "args": {"--key-history": "history"}}),
         "ACCEPTED", [], ["R22.signature"])
+
+    # Key changes: each change signed by both keys and naming its fork marker; the
+    # history walked from any key in it; the retired key refused at and above its seq; a
+    # second handover or a marker that disagrees is a fork (AC-3 to AC-6, AR-24).
+    at_two = lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2)
+    add("key-rotation-followed-at-two",
+        "level-1 at seq 2 signed by the next key, the history holding the change at seq 2 "
+        "signed by both keys and naming the previous receipt (seq 1, the pinned key's) as "
+        "the last acceptance the old key signed: accepted",
+        ch(m_key_change(2, at_two)), "ACCEPTED", [],
+        ["R22.signature", "AC-3", "AC-4", "AC-6", "AR-24"], {})
+    add("key-rotation-pinned-newest",
+        "the same, the verifier pinning the next key (the newest): the history walked "
+        "backwards to the key before, accepted",
+        ch(m_key_change(2, at_two, pinned=S.PLANE_NEXT)), "ACCEPTED", [],
+        ["R22.signature", "AC-5"], {})
+    add("key-rotation-pinned-newest-below-change",
+        "level-1 at seq 1 signed by the first key, the change at seq 2 naming this receipt as "
+        "the old key's last acceptance, the verifier pinning the next key: walked backwards, "
+        "the first key is in force at seq 1, accepted",
+        ch(m_key_change(1, at_two, signers=None, revocations=lambda: S.revocation_list(),
+                        pinned=S.PLANE_NEXT)), "ACCEPTED", [],
+        ["R22.signature", "AC-4", "AC-5"], {})
+    add("key-rotation-retired-key-no-history",
+        "level-1 at seq 2 signed by the first key, which a change at seq 2 retired, no key "
+        "history given, the verifier pinning the first key: it cannot see the retirement, "
+        "accepted with key changes not followed in its limits (a stated limit)",
+        ch(m_key_change(2, None, signers=None, revocations=lambda: S.revocation_list(),
+                        limits=("key changes not followed",))), "ACCEPTED", [],
+        ["R22.signature", "AC-4"], {})
+    add("key-rotation-retired-key-pinned-newest",
+        "the same receipt, the verifier pinning the next key and given no history: the "
+        "retired key does not sign for it, SIGNATURE_INVALID",
+        ch(m_key_change(2, None, signers=None, revocations=None, pinned=S.PLANE_NEXT)),
+        "REFUSED", ["KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature", "AC-4", "AC-5"], {})
+    add("key-rotation-retired-key-with-history",
+        "level-1 at seq 2 signed by the first key, the history holding its retirement at seq "
+        "2: the retired key at its retirement seq, SIGNATURE_INVALID (and the revocation "
+        "list, signed by the retired key, KEY_REVOKED)",
+        ch(m_key_change(2, at_two, signers=None, revocations=None)), "REFUSED",
+        ["KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature", "AC-4"], {})
+    leak = lambda: S.key_change(S.PLANE, S.PLANE_THIRD, 2)
+    third = {"enrollment": (S.PLANE_THIRD,), "acceptance": (S.PLANE_THIRD,)}
+    third_list = lambda: S.revocation_list(signer=S.PLANE_THIRD, subject_key=S.PLANE_THIRD)
+    add("key-rotation-leak-old-key-only",
+        "level-1 at seq 2 signed by an attacker's key, the history handing the chain from the "
+        "first key to it at seq 2 signed by the first key alone: not signed by the new key, "
+        "the history cannot be used (KEY_INVALID), SIGNATURE_INVALID",
+        ch(m_key_change(2, lambda: S.key_change(S.PLANE, S.PLANE_THIRD, 2,
+                                                signers=(S.PLANE,)),
+                        signers=third, revocations=None)), "REFUSED",
+        ["KEY_INVALID", "SIGNATURE_INVALID"], ["R22.signature", "AC-3"], {})
+    add("key-rotation-leak-pinned-old",
+        "the attacker's history signed by the leaked first key and the attacker's key, the "
+        "verifier pinning the first key and holding nothing else: accepted (a stated limit: "
+        "pin the newest key)",
+        ch(m_key_change(2, leak, signers=third, revocations=third_list)), "ACCEPTED", [],
+        ["R22.signature", "AC-5"], {})
+    add("key-rotation-leak-pinned-newest",
+        "the same history, the verifier pinning the plane's real next key: its line of keys "
+        "does not hold the pinned key, KEY_INVALID, SIGNATURE_INVALID",
+        ch(m_key_change(2, leak, signers=third, revocations=None, pinned=S.PLANE_NEXT)),
+        "REFUSED", ["KEY_INVALID", "KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature",
+                                                                       "AC-5"], {})
+    add("key-rotation-second-handover",
+        "level-1 at seq 2 signed by the next key, the history holding the real change at seq "
+        "2 and then a second handover from the first key at seq 2 to an attacker's key: a "
+        "fork, CONFLICTING_RECEIPTS",
+        ch(m_key_change(2, lambda: history(at_two, leak))), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AR-24", "AR-17"], {})
+    add("key-rotation-second-handover-no-previous",
+        "the same without the previous receipt: the fork is reported all the same, "
+        "CONFLICTING_RECEIPTS",
+        ch(m_key_change(2, lambda: history(at_two, leak), linked=False)), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AR-24"])
+    add("key-rotation-second-handover-other-over-cap",
+        "the second handover, and another receipt over a receipt's caps: R23 refuses that "
+        "receipt first (RECEIPT_TOO_LARGE, AR-13), and R32 reports the fork the history shows "
+        "(CONFLICTING_RECEIPTS, AR-24)",
+        ch(m_key_change(2, lambda: history(at_two, leak), others=(lambda c: b"{}\n" * 17,))),
+        "REFUSED", ["CONFLICTING_RECEIPTS", "RECEIPT_TOO_LARGE"], ["R23", "R32", "AR-24", "AC-6"])
+    add("key-rotation-same-entry-twice",
+        "the real change at seq 2 given twice in the same bytes: it counts once, accepted",
+        ch(m_key_change(2, lambda: history(at_two, at_two))), "ACCEPTED", [],
+        ["R22.signature", "AC-6"])
+    add("key-rotation-marker-disagrees-previous",
+        "level-1 at seq 2 signed by the next key, the change at seq 2 naming another last "
+        "acceptance than the previous receipt it was given (seq 1): a fork, "
+        "CONFLICTING_RECEIPTS",
+        ch(m_key_change(2, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2,
+                                                last=S.sha256(b"ztip test only: another")))),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AR-24"], {})
+    add("key-rotation-marker-disagrees-link",
+        "the same without the previous receipt: this acceptance at the change's seq links to "
+        "another digest than the marker, a fork, CONFLICTING_RECEIPTS",
+        ch(m_key_change(2, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2,
+                                                last=S.sha256(b"ztip test only: another")),
+                        linked=False)),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AR-24"])
+    add("key-rotation-old-key-signs-again",
+        "level-1 at seq 1 newly signed by the first key, which a change at seq 2 retires "
+        "naming another acceptance as its last: the old key signed twice at its last seq, a "
+        "fork, CONFLICTING_RECEIPTS",
+        ch(m_key_change(1, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2,
+                                                last=S.sha256(b"ztip test only: the real "
+                                                              b"seq 1")),
+                        signers=None, revocations=lambda: S.revocation_list())),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AR-24"], {})
+    add("key-rotation-marker-disagrees-other",
+        "level-1 at seq 2 signed by the next key, without the previous receipt, another "
+        "receipt for this tree at seq 1 (signed by the first key) whose line digest is not "
+        "the change's marker: R23 sees the fork, CONFLICTING_RECEIPTS",
+        ch(m_key_marker_other()), "REFUSED", ["CONFLICTING_RECEIPTS"],
+        ["R23", "AC-6", "AR-17"])
+
+    # A fork is seen whatever inputs its halves arrive through.
+    add("history-fork-previous-and-other",
+        "level-1 at seq 2 linked to its previous receipt (seq 1), and another receipt for this "
+        "tree that is another acceptance at seq 1: R23 weighs the previous receipt too, a "
+        "fork, CONFLICTING_RECEIPTS",
+        ch(m_previous_and_other(2)), "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AR-17"], {})
+    add("history-fork-genesis-previous-and-other",
+        "level-1 at seq 1 linked to a genesis (seq 0), and another receipt that is another "
+        "genesis: a fork, CONFLICTING_RECEIPTS",
+        ch(m_previous_and_other(1)), "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AR-17"], {})
+    add("history-previous-also-other",
+        "level-1 at seq 2 linked to its previous receipt, the same receipt bytes also given as "
+        "another receipt: the same acceptance counts once, accepted",
+        ch(m_previous_and_other(2, same=True)), "ACCEPTED", [], ["R23", "AR-17", "AC-2"])
+
+    # The same acceptance is its exact bytes.
+    add("chain-previous-other-bytes",
+        "level-1 at seq 1, the previous receipt's acceptance with the unsigned keyid of its "
+        "signature changed: the same statement in other bytes, not the line the link names, "
+        "CHAIN_LINK_MISMATCH",
+        ch(m_previous_rebytes(lambda e: e["signatures"][0].update(keyid="SHA256:" + "1" * 64))),
+        "REFUSED", ["CHAIN_LINK_MISMATCH"], ["R32", "AR-23", "AC-2"], {})
+    add("chain-previous-signature-added",
+        "level-1 at seq 1, the previous receipt's acceptance with a stranger's signature "
+        "added: other bytes, CHAIN_LINK_MISMATCH",
+        ch(m_previous_rebytes(lambda e: e["signatures"].append(
+            S.envelope(base64.b64decode(e["payload"]), S.STRANGER)["signatures"][0]))),
+        "REFUSED", ["CHAIN_LINK_MISMATCH"], ["R32", "AR-23", "AC-2"])
+    add("history-same-statement-other-bytes",
+        "level-1 at seq 1, another receipt holding this receipt's acceptance with the "
+        "unsigned keyid changed: another acceptance at this seq, CONFLICTING_RECEIPTS",
+        ch(m_others(lambda c: _rebytes_acceptance(
+            S.assemble(c), lambda e: e["signatures"][0].update(keyid="SHA256:" + "1" * 64)))),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AR-17", "AC-2"], {})
+    add("history-same-bytes-twice",
+        "level-1 at seq 1, this receipt's own bytes also given as another receipt: the same "
+        "acceptance counts once, accepted",
+        ch(m_others(lambda c: S.assemble(c))), "ACCEPTED", [], ["R23", "AR-17", "AC-2"])
+
+    # chain_of's genesis pairing for the previous and other receipts.
+    add("chain-previous-zero-not-genesis",
+        "level-1 at seq 1, the previous receipt at seq 0 whose previousDigest is not the "
+        "genesis value: its chain does not read, CHAIN_LINK_MISMATCH",
+        ch(m_previous(lambda p: S.set_chain(p, 0, "1" * 64))), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R32", "AR-22", "AC-1"])
+    add("chain-previous-one-genesis",
+        "level-1 at seq 2, the previous receipt at seq 1 whose previousDigest is the genesis "
+        "value: its chain does not read, CHAIN_LINK_MISMATCH",
+        ch(m_previous(lambda p: S.set_chain(p, 1, S.GENESIS), own_seq=2)), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R32", "AR-22", "AC-1"])
+    add("history-other-zero-not-genesis",
+        "level-1 at seq 1, another receipt at seq 0 whose previousDigest is not the genesis "
+        "value: its chain does not read, CONFLICTING_RECEIPTS",
+        ch(m_others(oc(0, -1, "FAILED", lambda o: S.set_chain(o, 0, "1" * 64)))), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R23", "AR-15", "AC-1"])
+    add("history-other-one-genesis",
+        "level-1 at seq 1, another receipt at seq 2 whose previousDigest is the genesis "
+        "value: its chain does not read, CONFLICTING_RECEIPTS",
+        ch(m_others(oc(2, 1, "PASSED", lambda o: S.set_chain(o, 2, S.GENESIS)))), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R23", "AR-15", "AC-1"])
     return found
 
 
@@ -6290,7 +6622,7 @@ def _host(n: int) -> str:
 
 
 def _uri_limits_settled() -> dict:
-    """The numbers inside the https URI form (review 20, finding 2): a host of at most
+    """The numbers inside the https URI form: a host of at most
     URI_HOST_MAX characters and a port of at most URI_PORT_MAX_DIGITS digits."""
     found = {}
     one = {"formats": ("sha1",)}

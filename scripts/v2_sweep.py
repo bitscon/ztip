@@ -601,8 +601,8 @@ def _resign(route: str, kind: str, changes: list) -> Callable[[bytes], bytes]:
 
 def link_cases(route: str, fmt: str = "sha1", partial: bool = True) -> Iterator[dict]:
     """Each link of ``route``'s passing receipt set to a line not in the receipt and NOT
-    linked again, alone and two at a time (review 20, finding 1: the builder re-links every
-    digest, so a stale link was never built). With ``partial`` each case is judged also with
+    linked again, alone and two at a time (the builder re-links every digest, so a stale
+    link is never built there). With ``partial`` each case is judged also with
     ``--partial``. Each case: ``{"id", "receipt", "args"}``."""
     base = S.passing(route, fmt)
     links = _links(route, base)
@@ -658,8 +658,85 @@ def chain_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
            "files": {"--previous-receipt": itself}}
 
 
+def key_history_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
+    """``route``'s passing receipt at seq 1, signed by the plane's next key, with its
+    previous receipt (seq 0, the pinned key) and a key history of one entry (the pinned key
+    hands over to the next key at seq 1), that entry changed once: each value of its
+    statement (signed again by both keys), each member of its envelope and signature
+    entries, its base64, its signatures, and the file's line endings. Each case:
+    ``{"id", "receipt", "args", "files"}``."""
+    case = S.passing(route, fmt)
+    previous = S.chained(case, 1)
+    data = S.assemble(case, signers={"acceptance": (S.PLANE_NEXT,)})
+    last = S.acceptance_digest(previous)
+
+    def entry(edit=None) -> bytes:
+        return S.key_change(S.PLANE, S.PLANE_NEXT, 1, last=last, edit=edit)
+
+    def made(name: str, history: bytes) -> dict:
+        return {"id": f"{route}/key-history/{name}", "receipt": data, "args": [],
+                "files": {"--previous-receipt": previous, "--key-history": history}}
+
+    yield made("as-written", entry())
+    statement = json.loads(base64.b64decode(json.loads(entry())["payload"]))
+
+    def value(path: tuple, new: Any):
+        return lambda doc: _set(doc, path, copy.deepcopy(new) if new is not _GONE else new)
+
+    for where, path in _places(statement):
+        old = _get(statement, path)
+        faults = STRING_FAULTS if where == "string" else MEMBER_FAULTS
+        for name, how in faults.items():
+            new = how(old) if where == "string" else how
+            if new is not _GONE and type(new) is type(old) and new == old:
+                continue
+            yield made(f"statement/{_label(path)}/{name}", entry(value(path, new)))
+        if where == "string":
+            for other in known_values(old):
+                yield made(f"statement/{_label(path)}/known-{other}",
+                           entry(value(path, other)))
+
+    def enveloped(name: str, edit) -> dict:
+        doc = json.loads(entry())
+        edit(doc)
+        return made(f"envelope/{name}", S.compact(doc) + b"\n")
+
+    def put(where, key, new):
+        def edit(doc):
+            target = doc if where is None else doc["signatures"][where]
+            target[key] = new
+        return edit
+
+    yield enveloped("extra-member", put(None, "extra", 1))
+    yield enveloped("extra-null-member", put(None, "x", None))
+    yield enveloped("signature-extra-member", put(0, "extra", 1))
+    yield enveloped("payload-type-other", put(None, "payloadType", "application/json"))
+    yield enveloped("old-signature-dropped",
+                    lambda doc: doc.__setitem__("signatures", doc["signatures"][1:]))
+    yield enveloped("new-signature-dropped",
+                    lambda doc: doc.__setitem__("signatures", doc["signatures"][:1]))
+    yield enveloped("signatures-swapped",
+                    lambda doc: doc.__setitem__("signatures", doc["signatures"][::-1]))
+    yield enveloped("stranger-signature-added", lambda doc: doc["signatures"].append(
+        S.envelope(base64.b64decode(doc["payload"]), S.STRANGER)["signatures"][0]))
+    for name, keyid in KEYID_FAULTS.items():
+        yield enveloped(f"keyid/{name}", put(0, "keyid", keyid))
+    for name, how in BASE64_FAULTS.items():
+        for where, key in ((None, "payload"), (0, "sig")):
+            doc = json.loads(entry())
+            target = doc if where is None else doc["signatures"][where]
+            if how(target[key]) == target[key]:
+                continue
+            yield enveloped(f"{key}/{name}", put(where, key, how(target[key])))
+    one = entry()
+    for name, history in (("crlf", one[:-1] + b"\r\n"), ("no-lf", one[:-1]),
+                          ("empty-line", b"\n" + one), ("twice", one + one),
+                          ("empty-file", b"")):
+        yield made(f"file/{name}", history)
+
+
 __all__ = ["ROUTES", "KINDS", "STRING_FAULTS", "MEMBER_FAULTS", "BASE64_FAULTS",
            "INTEGER_FAULTS",
            "KEYID_FAULTS", "LINE_FAULTS", "cases", "bundle_cases", "row_cases", "root_cases",
-           "pairs", "receipt", "link_cases", "chain_cases",
+           "pairs", "receipt", "link_cases", "chain_cases", "key_history_cases",
            "standard_base64"]

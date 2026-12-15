@@ -30,7 +30,7 @@ FAULTS = ("sign-everything-passed", "nonce-reusable", "enroll-any-key", "no-proo
           "enroll-longer-validity", "enroll-posture-forged", "enroll-issued-on-moved",
           "enroll-extra-envelope-member", "enroll-second-bad-signature",
           "enroll-lookalike-member", "enroll-crlf", "accept-crlf", "enroll-no-lf",
-          "accept-no-lf")
+          "accept-no-lf", "accept-genesis-always")
 LEVELS = {"early-warning": "ZTIP_COMPLETION_EARLY_WARNING",
           "level-1": "ZTIP_COMPLETION_LEVEL_1"}
 
@@ -97,6 +97,10 @@ def accept(request: dict, base: Path, fault: str | None) -> int:
     if fault == "sign-everything-passed":
         codes = set()
     _decide(p, codes)
+    if fault == "accept-genesis-always":
+        # It ignores its draft's chain link and signs the genesis link every time.
+        p[C.ZTIP + "chain"]["seq"] = 0
+        p[C.ZTIP + "chain"]["previousDigest"] = {"sha256": "0" * 64}
     # accept-crlf: the line ends with CR LF, so its bytes are not the line a receipt holds;
     # accept-no-lf: the line has no LF at its end.
     print(C.signed_line(acceptance, key),

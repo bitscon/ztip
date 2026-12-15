@@ -1,10 +1,10 @@
 {
   "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, the vectors it holds and breaks in (holds, breaks), and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 98,
+    "statements": 105,
     "rules": 34,
-    "keywords": 64,
-    "vectors": 2585,
+    "keywords": 71,
+    "vectors": 2642,
     "tests": 216
   },
   "statements": [
@@ -7968,8 +7968,8 @@
         "KEY_INVALID",
         "SIGNATURE_INVALID"
       ],
-      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq: the key the verifier pinned, or, given a key history, the new key of the last entry whose seq is at or below it; a receipt with no acceptance whose seq reads is judged under the pinned key; a valid signature by another role is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by the key in force before it, or names another key as `previousKeyId`, another plane or another repository than this acceptance's chain, a seq not above the entry before it, or a new key that is small-order, non-canonical, the key in force or the witness key, or whose id or subject is not the new key's | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |",
-      "sha256": "9b75fe89d7f3dcce4eeaba0182648c073a97ebc607cf8a2d6beab2c5c469a96b",
+      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq: without a key history the key the verifier pinned; given one, the new key of the last change whose seq is at or below it, and below the first change the history's oldest key; a receipt with no acceptance whose seq reads is judged under the pinned key; a valid signature by another role, or by a key the history retired at or below that seq, is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it, another plane or another repository than this acceptance's chain, a seq not above the change before it, a fork marker that is the genesis value, a new key that is small-order, non-canonical, the old key or the witness key, a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |",
+      "sha256": "25eb364f83a16d0ade796a75ef520f34e6d48815825b3189479fba9784547520",
       "vectors": [
         "settled-key-change-at-next-seq-sha1",
         "settled-key-change-followed-sha1",
@@ -7981,17 +7981,49 @@
         "settled-key-change-two-sha1",
         "settled-key-history-another-plane-sha1",
         "settled-key-history-another-repository-sha1",
+        "settled-key-history-carriage-return-sha1",
+        "settled-key-history-empty-line-sha1",
         "settled-key-history-empty-sha1",
+        "settled-key-history-envelope-extra-member-sha1",
+        "settled-key-history-envelope-extra-null-sha1",
         "settled-key-history-extra-member-sha1",
+        "settled-key-history-line-broken-sha1",
+        "settled-key-history-marker-genesis-sha1",
+        "settled-key-history-marker-missing-sha1",
+        "settled-key-history-new-key-only-sha1",
+        "settled-key-history-new-key-small-order-sha1",
         "settled-key-history-no-final-lf-sha1",
+        "settled-key-history-old-key-only-sha1",
+        "settled-key-history-payload-type-sha1",
         "settled-key-history-previous-key-id-sha1",
+        "settled-key-history-previous-key-other-sha1",
         "settled-key-history-same-key-sha1",
         "settled-key-history-seq-not-above-sha1",
         "settled-key-history-seq-zero-sha1",
+        "settled-key-history-signature-extra-member-sha1",
         "settled-key-history-subject-sha1",
         "settled-key-history-unsigned-sha1",
         "settled-key-history-unusable-at-genesis-sha1",
         "settled-key-history-witness-key-sha1",
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-leak-old-key-only-sha1",
+        "settled-key-rotation-leak-old-key-only-sha256",
+        "settled-key-rotation-leak-pinned-newest-sha1",
+        "settled-key-rotation-leak-pinned-newest-sha256",
+        "settled-key-rotation-leak-pinned-old-sha1",
+        "settled-key-rotation-leak-pinned-old-sha256",
+        "settled-key-rotation-pinned-newest-below-change-sha1",
+        "settled-key-rotation-pinned-newest-below-change-sha256",
+        "settled-key-rotation-pinned-newest-sha1",
+        "settled-key-rotation-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-no-history-sha1",
+        "settled-key-rotation-retired-key-no-history-sha256",
+        "settled-key-rotation-retired-key-pinned-newest-sha1",
+        "settled-key-rotation-retired-key-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-with-history-sha1",
+        "settled-key-rotation-retired-key-with-history-sha256",
+        "settled-key-rotation-same-entry-twice-sha1",
         "settled-limit-max-key-changes-at-sha1",
         "settled-limit-max-key-changes-over-sha1",
         "settled-limit-max-key-history-bytes-at-sha1",
@@ -8003,10 +8035,19 @@
       ],
       "mutants": [
         "key-change-in-force-late",
+        "key-change-marker-genesis-allowed",
+        "key-change-new-signature-optional",
+        "key-change-old-signature-optional",
         "key-history-another-plane-counts",
         "key-history-another-repository-counts",
+        "key-history-carriage-return-allowed",
+        "key-history-empty-lines-skipped",
+        "key-history-envelope-members-open",
         "key-history-equal-seq",
+        "key-history-line-unlinked",
+        "key-history-payload-type-unchecked",
         "key-history-previous-key-unchecked",
+        "key-history-signature-members-open",
         "key-history-unsigned-entry-counts",
         "key-history-witness-key-allowed",
         "limit-max-key-changes-minus-one",
@@ -8022,6 +8063,17 @@
         "settled-key-change-followed-sha1",
         "settled-key-change-followed-sha256",
         "settled-key-history-empty-sha1",
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-leak-pinned-old-sha1",
+        "settled-key-rotation-leak-pinned-old-sha256",
+        "settled-key-rotation-pinned-newest-below-change-sha1",
+        "settled-key-rotation-pinned-newest-below-change-sha256",
+        "settled-key-rotation-pinned-newest-sha1",
+        "settled-key-rotation-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-no-history-sha1",
+        "settled-key-rotation-retired-key-no-history-sha256",
+        "settled-key-rotation-same-entry-twice-sha1",
         "settled-limit-max-key-changes-at-sha1",
         "settled-limit-max-key-history-bytes-at-sha1"
       ],
@@ -8033,16 +8085,37 @@
         "settled-key-change-two-sha1",
         "settled-key-history-another-plane-sha1",
         "settled-key-history-another-repository-sha1",
+        "settled-key-history-carriage-return-sha1",
+        "settled-key-history-empty-line-sha1",
+        "settled-key-history-envelope-extra-member-sha1",
+        "settled-key-history-envelope-extra-null-sha1",
         "settled-key-history-extra-member-sha1",
+        "settled-key-history-line-broken-sha1",
+        "settled-key-history-marker-genesis-sha1",
+        "settled-key-history-marker-missing-sha1",
+        "settled-key-history-new-key-only-sha1",
+        "settled-key-history-new-key-small-order-sha1",
         "settled-key-history-no-final-lf-sha1",
+        "settled-key-history-old-key-only-sha1",
+        "settled-key-history-payload-type-sha1",
         "settled-key-history-previous-key-id-sha1",
+        "settled-key-history-previous-key-other-sha1",
         "settled-key-history-same-key-sha1",
         "settled-key-history-seq-not-above-sha1",
         "settled-key-history-seq-zero-sha1",
+        "settled-key-history-signature-extra-member-sha1",
         "settled-key-history-subject-sha1",
         "settled-key-history-unsigned-sha1",
         "settled-key-history-unusable-at-genesis-sha1",
         "settled-key-history-witness-key-sha1",
+        "settled-key-rotation-leak-old-key-only-sha1",
+        "settled-key-rotation-leak-old-key-only-sha256",
+        "settled-key-rotation-leak-pinned-newest-sha1",
+        "settled-key-rotation-leak-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-pinned-newest-sha1",
+        "settled-key-rotation-retired-key-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-with-history-sha1",
+        "settled-key-rotation-retired-key-with-history-sha256",
         "settled-limit-max-key-changes-over-sha1",
         "settled-limit-max-key-history-bytes-over-sha1"
       ]
@@ -8111,6 +8184,10 @@
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha256",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
+        "settled-history-fork-genesis-previous-and-other-sha1",
+        "settled-history-fork-genesis-previous-and-other-sha256",
+        "settled-history-fork-previous-and-other-sha1",
+        "settled-history-fork-previous-and-other-sha256",
         "settled-history-fork-same-seq-sha1",
         "settled-history-newer-time-lower-seq-failed-sha1",
         "settled-history-newer-time-lower-seq-failed-sha256",
@@ -8118,6 +8195,22 @@
         "settled-history-older-time-higher-seq-failed-sha256",
         "settled-history-other-another-repository-id-sha1",
         "settled-history-other-no-chain-sha1",
+        "settled-history-other-one-genesis-sha1",
+        "settled-history-other-zero-not-genesis-sha1",
+        "settled-history-previous-also-other-sha1",
+        "settled-history-same-bytes-twice-sha1",
+        "settled-history-same-statement-other-bytes-sha1",
+        "settled-history-same-statement-other-bytes-sha256",
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-other-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256",
         "settled-other-receipt-future-sha1",
         "settled-other-receipt-future-sha256",
         "settled-other-receipt-unsigned-sha1",
@@ -8138,6 +8231,7 @@
         "another-tree-left-out",
         "future-acceptance-decides",
         "history-fork-not-seen",
+        "history-fork-previous-not-weighed",
         "history-never-decided",
         "history-time-decides",
         "limit-allowed-liveness-gaps-minus-one",
@@ -8153,7 +8247,9 @@
         "other-receipt-line-cap-free",
         "other-receipt-owner-folded",
         "other-receipt-read-whole",
+        "r23-history-fork-ignored",
         "rule-R23-off",
+        "same-acceptance-by-statement",
         "schema-acceptance-v1-summary-input-attestations-minitems-plus-one"
       ],
       "harness": [],
@@ -8177,7 +8273,9 @@
         "settled-cli-value-dash-after-equals-sha1",
         "settled-cli-value-dash-after-equals-sha256",
         "settled-history-newer-time-lower-seq-failed-sha1",
-        "settled-history-newer-time-lower-seq-failed-sha256"
+        "settled-history-newer-time-lower-seq-failed-sha256",
+        "settled-history-previous-also-other-sha1",
+        "settled-history-same-bytes-twice-sha1"
       ],
       "breaks": [
         "refuse-conflicting-receipts-sha1",
@@ -8210,11 +8308,29 @@
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha256",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
+        "settled-history-fork-genesis-previous-and-other-sha1",
+        "settled-history-fork-genesis-previous-and-other-sha256",
+        "settled-history-fork-previous-and-other-sha1",
+        "settled-history-fork-previous-and-other-sha256",
         "settled-history-fork-same-seq-sha1",
         "settled-history-older-time-higher-seq-failed-sha1",
         "settled-history-older-time-higher-seq-failed-sha256",
         "settled-history-other-another-repository-id-sha1",
         "settled-history-other-no-chain-sha1",
+        "settled-history-other-one-genesis-sha1",
+        "settled-history-other-zero-not-genesis-sha1",
+        "settled-history-same-statement-other-bytes-sha1",
+        "settled-history-same-statement-other-bytes-sha256",
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-other-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256",
         "settled-other-receipt-future-sha1",
         "settled-other-receipt-future-sha256",
         "settled-other-receipt-unsigned-sha1",
@@ -8673,8 +8789,8 @@
         "RECEIPT_TOO_LARGE",
         "SIGNATURE_INVALID"
       ],
-      "text": "| R32 | The acceptance's chain link holds ([the chain](acceptance-v1.md#the-chain)): at seq 0 it is the genesis and holds with no previous receipt; above 0 the previous receipt's acceptance is the one the link names, judged in the order of [its steps](#r32-step-by-step) (AR-21 to AR-23) | `CHAIN_LINK_MISMATCH`, `CHAIN_GAP`, `CONFLICTING_RECEIPTS`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE` | this receipt's acceptance; the receipt holding the repository's previous acceptance; the trust anchors and the key history | same; without the previous receipt the link is not checked (AR-20) |",
-      "sha256": "7a2c22cb52d1896bdb5a967b81a1eefabbc995d8ab952363c6846534444b9377",
+      "text": "| R32 | The acceptance's chain link holds ([the chain](acceptance-v1.md#the-chain)): at seq 0 it is the genesis and holds with no previous receipt; above 0 the previous receipt's acceptance is the one the link names, judged in the order of [its steps](#r32-step-by-step) (AR-24, AR-21 to AR-23) | `CHAIN_LINK_MISMATCH`, `CHAIN_GAP`, `CONFLICTING_RECEIPTS`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE` | this receipt's acceptance; the receipt holding the repository's previous acceptance; the trust anchors and the key history | same; without the previous receipt the link is not checked (AR-20) |",
+      "sha256": "0297fc1f06fc44a83be773ad38917f7adeec99e6a47ae9f5eed4b8a748c37e54",
       "vectors": [
         "refuse-chain-gap-sha1",
         "refuse-chain-gap-sha256",
@@ -8700,13 +8816,27 @@
         "settled-chain-previous-at-genesis-sha1",
         "settled-chain-previous-is-itself-sha1",
         "settled-chain-previous-no-chain-sha1",
+        "settled-chain-previous-one-genesis-sha1",
+        "settled-chain-previous-other-bytes-sha1",
+        "settled-chain-previous-other-bytes-sha256",
         "settled-chain-previous-over-cap-sha1",
+        "settled-chain-previous-signature-added-sha1",
         "settled-chain-previous-unsigned-sha1",
         "settled-chain-previous-unsigned-sha256",
+        "settled-chain-previous-zero-not-genesis-sha1",
         "settled-chain-reordered-sha1",
         "settled-chain-reordered-sha256",
         "settled-key-change-followed-sha1",
-        "settled-key-change-followed-sha256"
+        "settled-key-change-followed-sha256",
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
       ],
       "tests": [],
       "mutants": [
@@ -8719,9 +8849,13 @@
         "limit-genesis-seq-minus-one",
         "limit-genesis-seq-plus-one",
         "link-not-checked-not-partial",
+        "r32-history-fork-ignored",
         "rule-R32-off"
       ],
-      "harness": [],
+      "harness": [
+        "plane:accept-chain-linked-sha1",
+        "plane:accept-chain-stale-link-sha256"
+      ],
       "reason": "",
       "shownBy": "vectors",
       "holds": [
@@ -8753,11 +8887,25 @@
         "settled-chain-previous-at-genesis-sha1",
         "settled-chain-previous-is-itself-sha1",
         "settled-chain-previous-no-chain-sha1",
+        "settled-chain-previous-one-genesis-sha1",
+        "settled-chain-previous-other-bytes-sha1",
+        "settled-chain-previous-other-bytes-sha256",
         "settled-chain-previous-over-cap-sha1",
+        "settled-chain-previous-signature-added-sha1",
         "settled-chain-previous-unsigned-sha1",
         "settled-chain-previous-unsigned-sha256",
+        "settled-chain-previous-zero-not-genesis-sha1",
         "settled-chain-reordered-sha1",
-        "settled-chain-reordered-sha256"
+        "settled-chain-reordered-sha256",
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
       ]
     },
     {
@@ -8880,7 +9028,9 @@
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
         "settled-history-other-another-repository-id-sha1",
-        "settled-history-other-no-chain-sha1"
+        "settled-history-other-no-chain-sha1",
+        "settled-history-other-one-genesis-sha1",
+        "settled-history-other-zero-not-genesis-sha1"
       ],
       "tests": [
         "tests/test_v2_records.py::test_a_reworded_statement_fails_even_when_the_index_is_written_again"
@@ -8914,7 +9064,9 @@
         "settled-exact-other-receipt-owner-upper-case-public-good-sha1",
         "settled-exact-other-receipt-owner-upper-case-public-good-sha256",
         "settled-history-other-another-repository-id-sha1",
-        "settled-history-other-no-chain-sha1"
+        "settled-history-other-no-chain-sha1",
+        "settled-history-other-one-genesis-sha1",
+        "settled-history-other-zero-not-genesis-sha1"
       ]
     },
     {
@@ -8962,8 +9114,8 @@
         "CONFLICTING_RECEIPTS",
         "TREE_DECIDED_FAILED"
       ],
-      "text": "The newest acceptance MUST decide, and the newest is the one with the highest chain seq, never the latest `timeVerified`: acceptances at one seq that are different statements are `CONFLICTING_RECEIPTS` (a fork), and the same statement given twice counts once; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`.",
-      "sha256": "482fad9d9a908073c0c81fe38eabc239ac1fe4bcbbc918a03e7988297445b35d",
+      "text": "Every acceptance the verifier holds for the repository MUST be weighed for a fork, whatever its tree (this receipt's, the previous receipt's when its chain reads and names this repository, and every other receipt's), and two that are different acceptances at one seq by the one test of [the same acceptance](acceptance-v1.md#the-chain), or a fork the key history shows ([key changes](acceptance-v1.md#key-changes)), are `CONFLICTING_RECEIPTS`; then the newest of this receipt's and the other receipts' acceptances MUST decide, and the newest is the one with the highest chain seq, never the latest `timeVerified`; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`.",
+      "sha256": "c5d8d8bfcde0cb0117fa6c28a6eccbdeecc420ee461e88556d5f0aaf10fa05a1",
       "vectors": [
         "refuse-conflicting-receipts-sha1",
         "refuse-conflicting-receipts-sha256",
@@ -8973,18 +9125,32 @@
         "settled-cli-other-receipt-newest-passed-level-1-sha256",
         "settled-cli-other-receipt-same-twice-level-1-sha1",
         "settled-cli-other-receipt-same-twice-level-1-sha256",
+        "settled-history-fork-genesis-previous-and-other-sha1",
+        "settled-history-fork-genesis-previous-and-other-sha256",
+        "settled-history-fork-previous-and-other-sha1",
+        "settled-history-fork-previous-and-other-sha256",
         "settled-history-fork-same-seq-sha1",
         "settled-history-newer-time-lower-seq-failed-sha1",
         "settled-history-newer-time-lower-seq-failed-sha256",
         "settled-history-older-time-higher-seq-failed-sha1",
-        "settled-history-older-time-higher-seq-failed-sha256"
+        "settled-history-older-time-higher-seq-failed-sha256",
+        "settled-history-previous-also-other-sha1",
+        "settled-history-same-bytes-twice-sha1",
+        "settled-history-same-statement-other-bytes-sha1",
+        "settled-history-same-statement-other-bytes-sha256",
+        "settled-key-rotation-marker-disagrees-other-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
       ],
       "tests": [],
       "mutants": [
         "history-fork-not-seen",
+        "history-fork-previous-not-weighed",
         "history-never-decided",
         "history-time-decides",
-        "oldest-decides"
+        "oldest-decides",
+        "r23-history-fork-ignored",
+        "same-acceptance-by-statement"
       ],
       "harness": [],
       "reason": "",
@@ -8995,16 +9161,27 @@
         "settled-cli-other-receipt-same-twice-level-1-sha1",
         "settled-cli-other-receipt-same-twice-level-1-sha256",
         "settled-history-newer-time-lower-seq-failed-sha1",
-        "settled-history-newer-time-lower-seq-failed-sha256"
+        "settled-history-newer-time-lower-seq-failed-sha256",
+        "settled-history-previous-also-other-sha1",
+        "settled-history-same-bytes-twice-sha1"
       ],
       "breaks": [
         "refuse-conflicting-receipts-sha1",
         "refuse-conflicting-receipts-sha256",
         "refuse-tree-decided-failed-sha1",
         "refuse-tree-decided-failed-sha256",
+        "settled-history-fork-genesis-previous-and-other-sha1",
+        "settled-history-fork-genesis-previous-and-other-sha256",
+        "settled-history-fork-previous-and-other-sha1",
+        "settled-history-fork-previous-and-other-sha256",
         "settled-history-fork-same-seq-sha1",
         "settled-history-older-time-higher-seq-failed-sha1",
-        "settled-history-older-time-higher-seq-failed-sha256"
+        "settled-history-older-time-higher-seq-failed-sha256",
+        "settled-history-same-statement-other-bytes-sha1",
+        "settled-history-same-statement-other-bytes-sha256",
+        "settled-key-rotation-marker-disagrees-other-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
       ]
     },
     {
@@ -9063,6 +9240,53 @@
       ]
     },
     {
+      "id": "AR-24",
+      "document": "docs/v2/acceptance-rules.md",
+      "location": "docs/v2/acceptance-rules.md#r32-step-by-step",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [
+        "CONFLICTING_RECEIPTS"
+      ],
+      "text": "Whether or not the previous receipt was given, a fork the key history shows MUST first be refused `CONFLICTING_RECEIPTS`: a second handover at one seq, or a fork marker that disagrees with this receipt's acceptance or the previous receipt's ([key changes](acceptance-v1.md#key-changes)).",
+      "sha256": "42183cccf8f21708b112cc8f1a286800d3a172c12a6ca894c5ee908b2f2f28e8",
+      "vectors": [
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "r32-history-fork-ignored"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256"
+      ],
+      "breaks": [
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
+      ]
+    },
+    {
       "id": "AR-21",
       "document": "docs/v2/acceptance-rules.md",
       "location": "docs/v2/acceptance-rules.md#r32-step-by-step",
@@ -9110,8 +9334,8 @@
         "CHAIN_LINK_MISMATCH",
         "CONFLICTING_RECEIPTS"
       ],
-      "text": "A previous acceptance whose chain block does not read, that is for another repository (its chain's `repositoryId`), or whose seq is not below this acceptance's MUST be refused `CHAIN_LINK_MISMATCH`, except that one at this acceptance's own seq that is another statement is a fork, `CONFLICTING_RECEIPTS`.",
-      "sha256": "ec2d8cbbdeae8af648ada81b6565dd057cfa0a9e97d7f5809b966d25c13d67c3",
+      "text": "A previous acceptance whose chain block does not read, that is for another repository (its chain's `repositoryId`), or whose seq is not below this acceptance's MUST be refused `CHAIN_LINK_MISMATCH`, except that one at this acceptance's own seq that is another acceptance ([the same acceptance](acceptance-v1.md#the-chain)) is a fork, `CONFLICTING_RECEIPTS`.",
+      "sha256": "baa82fa01791e70db5de84b4482604df8660827052721e7f4fa403e4fe38e47b",
       "vectors": [
         "settled-chain-fork-previous-sha1",
         "settled-chain-fork-previous-sha256",
@@ -9123,6 +9347,8 @@
         "settled-chain-previous-at-genesis-sha1",
         "settled-chain-previous-is-itself-sha1",
         "settled-chain-previous-no-chain-sha1",
+        "settled-chain-previous-one-genesis-sha1",
+        "settled-chain-previous-zero-not-genesis-sha1",
         "settled-chain-reordered-sha1",
         "settled-chain-reordered-sha256"
       ],
@@ -9147,6 +9373,8 @@
         "settled-chain-previous-at-genesis-sha1",
         "settled-chain-previous-is-itself-sha1",
         "settled-chain-previous-no-chain-sha1",
+        "settled-chain-previous-one-genesis-sha1",
+        "settled-chain-previous-zero-not-genesis-sha1",
         "settled-chain-reordered-sha1",
         "settled-chain-reordered-sha256"
       ]
@@ -9161,8 +9389,8 @@
         "CHAIN_GAP",
         "CHAIN_LINK_MISMATCH"
       ],
-      "text": "A previous acceptance whose seq is more than one below this acceptance's MUST be refused `CHAIN_GAP` (the acceptances between were not given, or the plane skipped a number), and one exactly one below whose line digest is not the link's `previousDigest` MUST be refused `CHAIN_LINK_MISMATCH` (the link is stale or names another acceptance at that seq); times are not compared along the chain.",
-      "sha256": "e5f865eab12c9d43f922d5184845e96ab32298a92bbdc96d79a07bd4e329abde",
+      "text": "A previous acceptance whose seq is more than one below this acceptance's MUST be refused `CHAIN_GAP` (the acceptances between were not given, or the plane skipped a number), and one exactly one below whose line digest is not the link's `previousDigest` MUST be refused `CHAIN_LINK_MISMATCH` (the link is stale, names another acceptance at that seq, or the previous receipt is not the plane's exact bytes, since an unsigned envelope member changed or a signature added changes the line digest, and the report says so); times are not compared along the chain.",
+      "sha256": "32c2d13c3bec9f789ad13e8f340cc43521f4fe7e22d79105ec70a82dfe961005",
       "vectors": [
         "settled-chain-gap-one-short-sha1",
         "settled-chain-gap-sha1",
@@ -9171,14 +9399,20 @@
         "settled-chain-link-stale-sha256",
         "settled-chain-linked-accepted-sha1",
         "settled-chain-linked-accepted-sha256",
-        "settled-chain-linked-plane-witnessed-sha1"
+        "settled-chain-linked-plane-witnessed-sha1",
+        "settled-chain-previous-other-bytes-sha1",
+        "settled-chain-previous-other-bytes-sha256",
+        "settled-chain-previous-signature-added-sha1"
       ],
       "tests": [],
       "mutants": [
         "chain-digest-not-compared",
         "chain-gap-of-two-allowed"
       ],
-      "harness": [],
+      "harness": [
+        "plane:accept-chain-linked-sha1",
+        "plane:accept-chain-stale-link-sha256"
+      ],
       "reason": "",
       "shownBy": "vectors",
       "holds": [
@@ -9191,7 +9425,10 @@
         "settled-chain-gap-sha1",
         "settled-chain-gap-sha256",
         "settled-chain-link-stale-sha1",
-        "settled-chain-link-stale-sha256"
+        "settled-chain-link-stale-sha256",
+        "settled-chain-previous-other-bytes-sha1",
+        "settled-chain-previous-other-bytes-sha256",
+        "settled-chain-previous-signature-added-sha1"
       ]
     },
     {
@@ -9231,6 +9468,300 @@
         "refuse-contract-tightened-sha256",
         "settled-contract-tightened-current-listed-first-sha1",
         "settled-contract-tightened-current-listed-first-sha256"
+      ]
+    },
+    {
+      "id": "AC-1",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#the-chain",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [],
+      "text": "A plane MUST number a repository's acceptances from seq 0 up, one more for each in the order it signs them, no number skipped or used twice, MUST write into each the line digest of the one before (the SHA-256 of its exact envelope bytes without the LF, signatures included), and MUST write the genesis value, 64 hex digits that are all `0`, at the genesis seq and at no other seq.",
+      "sha256": "d4bb319ff7fd634b47b8e68a7e98989a1ae42bbbd71704e8a4bf2d404618677a",
+      "vectors": [
+        "settled-chain-link-stale-sha1",
+        "settled-chain-link-stale-sha256",
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256",
+        "settled-chain-previous-one-genesis-sha1",
+        "settled-chain-previous-zero-not-genesis-sha1",
+        "settled-history-other-one-genesis-sha1",
+        "settled-history-other-zero-not-genesis-sha1"
+      ],
+      "tests": [],
+      "mutants": [
+        "chain-of-genesis-pairing-off"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-chain-linked-accepted-sha1",
+        "settled-chain-linked-accepted-sha256"
+      ],
+      "breaks": [
+        "settled-chain-link-stale-sha1",
+        "settled-chain-link-stale-sha256",
+        "settled-chain-previous-one-genesis-sha1",
+        "settled-chain-previous-zero-not-genesis-sha1",
+        "settled-history-other-one-genesis-sha1",
+        "settled-history-other-zero-not-genesis-sha1"
+      ]
+    },
+    {
+      "id": "AC-2",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#the-chain",
+      "kind": "MUST",
+      "rules": [
+        "R23",
+        "R32"
+      ],
+      "codes": [],
+      "text": "A verifier MUST use this one test wherever the rules compare acceptances (R23, R32), so that one given twice in the same bytes counts once and the same statement in other bytes (a signature's unsigned `keyid` changed, a signature added) is another acceptance, never the one a link names.",
+      "sha256": "da6a335d3e1fdb7f6255ea4fb2373900827dc0b3f71e08def1269a9d55c03079",
+      "vectors": [
+        "settled-chain-previous-other-bytes-sha1",
+        "settled-chain-previous-other-bytes-sha256",
+        "settled-chain-previous-signature-added-sha1",
+        "settled-history-previous-also-other-sha1",
+        "settled-history-same-bytes-twice-sha1",
+        "settled-history-same-statement-other-bytes-sha1",
+        "settled-history-same-statement-other-bytes-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "same-acceptance-by-statement"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-history-previous-also-other-sha1",
+        "settled-history-same-bytes-twice-sha1"
+      ],
+      "breaks": [
+        "settled-chain-previous-other-bytes-sha1",
+        "settled-chain-previous-other-bytes-sha256",
+        "settled-chain-previous-signature-added-sha1",
+        "settled-history-same-statement-other-bytes-sha1",
+        "settled-history-same-statement-other-bytes-sha256"
+      ]
+    },
+    {
+      "id": "AC-3",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#key-changes",
+      "kind": "MUST NOT",
+      "rules": [],
+      "codes": [
+        "KEY_INVALID"
+      ],
+      "text": "A plane MUST sign each key-change entry with both the old key and the new key, and MUST name in it the seq from which the new key signs and, as `lastAcceptanceDigest`, the line digest of the last acceptance the old key signed (the acceptance at the seq before the entry's), which is never the genesis value; a verifier MUST NOT use an entry that a signature by either key does not verify, and a history holding one cannot be used (`KEY_INVALID`).",
+      "sha256": "581045badbca275105471c832571237ec71824515ce36a351cc402ea56dc3c85",
+      "vectors": [
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
+        "settled-key-history-marker-genesis-sha1",
+        "settled-key-history-marker-missing-sha1",
+        "settled-key-history-new-key-only-sha1",
+        "settled-key-history-old-key-only-sha1",
+        "settled-key-history-unsigned-sha1",
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-leak-old-key-only-sha1",
+        "settled-key-rotation-leak-old-key-only-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "key-change-marker-genesis-allowed",
+        "key-change-new-signature-optional",
+        "key-change-old-signature-optional",
+        "key-history-unsigned-entry-counts"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256"
+      ],
+      "breaks": [
+        "settled-key-history-marker-genesis-sha1",
+        "settled-key-history-marker-missing-sha1",
+        "settled-key-history-new-key-only-sha1",
+        "settled-key-history-old-key-only-sha1",
+        "settled-key-history-unsigned-sha1",
+        "settled-key-rotation-leak-old-key-only-sha1",
+        "settled-key-rotation-leak-old-key-only-sha256"
+      ]
+    },
+    {
+      "id": "AC-4",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#key-changes",
+      "kind": "MUST",
+      "rules": [
+        "R2",
+        "R22.signature"
+      ],
+      "codes": [
+        "SIGNATURE_INVALID"
+      ],
+      "text": "A verifier MUST judge an acceptance, enrollment or revocation list at that seq or above under the new key, and one below it under the old key: the retired key signing at or above its retirement seq is `SIGNATURE_INVALID` (R2, R22.signature).",
+      "sha256": "ab2f5557a7c4de3d6dcba2debde978177e100332343431dcfc87a0142dfe2354",
+      "vectors": [
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-pinned-newest-below-change-sha1",
+        "settled-key-rotation-pinned-newest-below-change-sha256",
+        "settled-key-rotation-retired-key-no-history-sha1",
+        "settled-key-rotation-retired-key-no-history-sha256",
+        "settled-key-rotation-retired-key-pinned-newest-sha1",
+        "settled-key-rotation-retired-key-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-with-history-sha1",
+        "settled-key-rotation-retired-key-with-history-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "key-change-in-force-late",
+        "key-changes-not-followed-unsaid",
+        "key-history-pinned-is-oldest"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-key-change-followed-sha1",
+        "settled-key-change-followed-sha256",
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-pinned-newest-below-change-sha1",
+        "settled-key-rotation-pinned-newest-below-change-sha256",
+        "settled-key-rotation-retired-key-no-history-sha1",
+        "settled-key-rotation-retired-key-no-history-sha256"
+      ],
+      "breaks": [
+        "settled-key-rotation-retired-key-pinned-newest-sha1",
+        "settled-key-rotation-retired-key-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-with-history-sha1",
+        "settled-key-rotation-retired-key-with-history-sha256"
+      ]
+    },
+    {
+      "id": "AC-5",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#key-changes",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [
+        "KEY_INVALID"
+      ],
+      "text": "A verifier MAY pin any key of the history, the newest included, and MUST then walk the history from it (backwards to older keys through each entry's signature by its new key, forwards through each entry's signature by its old key), where each entry's old key MUST be the new key of the entry before it, at a seq above it, and a history that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used (`KEY_INVALID`).",
+      "sha256": "0549dd178bf77d3ee8fa5acdaac87c27f6e558134e88a36eda49509d4f7ebdea",
+      "vectors": [
+        "settled-key-history-line-broken-sha1",
+        "settled-key-history-previous-key-other-sha1",
+        "settled-key-rotation-leak-pinned-newest-sha1",
+        "settled-key-rotation-leak-pinned-newest-sha256",
+        "settled-key-rotation-leak-pinned-old-sha1",
+        "settled-key-rotation-leak-pinned-old-sha256",
+        "settled-key-rotation-pinned-newest-below-change-sha1",
+        "settled-key-rotation-pinned-newest-below-change-sha256",
+        "settled-key-rotation-pinned-newest-sha1",
+        "settled-key-rotation-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-pinned-newest-sha1",
+        "settled-key-rotation-retired-key-pinned-newest-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "key-history-line-unlinked",
+        "key-history-pinned-anywhere",
+        "key-history-pinned-is-oldest",
+        "key-history-pinned-oldest-only"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-key-rotation-leak-pinned-old-sha1",
+        "settled-key-rotation-leak-pinned-old-sha256",
+        "settled-key-rotation-pinned-newest-below-change-sha1",
+        "settled-key-rotation-pinned-newest-below-change-sha256",
+        "settled-key-rotation-pinned-newest-sha1",
+        "settled-key-rotation-pinned-newest-sha256"
+      ],
+      "breaks": [
+        "settled-key-history-line-broken-sha1",
+        "settled-key-history-previous-key-other-sha1",
+        "settled-key-rotation-leak-pinned-newest-sha1",
+        "settled-key-rotation-leak-pinned-newest-sha256",
+        "settled-key-rotation-retired-key-pinned-newest-sha1",
+        "settled-key-rotation-retired-key-pinned-newest-sha256"
+      ]
+    },
+    {
+      "id": "AC-6",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#key-changes",
+      "kind": "MUST",
+      "rules": [
+        "R23",
+        "R32"
+      ],
+      "codes": [
+        "CONFLICTING_RECEIPTS"
+      ],
+      "text": "A verifier MUST check a second handover as any entry and MUST report every such fork in R23 and R32, `CONFLICTING_RECEIPTS`.",
+      "sha256": "b3c39333e84d90ff63c308e3b2ad4d7b05c5c7107553309ecf4272c9579fc8d8",
+      "vectors": [
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-other-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-same-entry-twice-sha1",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "key-change-marker-at-unchecked",
+        "key-change-marker-before-unchecked",
+        "key-history-same-bytes-a-fork",
+        "key-history-second-handover-ignored",
+        "key-history-second-handover-in-line",
+        "r23-history-fork-ignored"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-key-rotation-followed-at-two-sha1",
+        "settled-key-rotation-followed-at-two-sha256",
+        "settled-key-rotation-same-entry-twice-sha1"
+      ],
+      "breaks": [
+        "settled-key-rotation-marker-disagrees-link-sha1",
+        "settled-key-rotation-marker-disagrees-other-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha1",
+        "settled-key-rotation-marker-disagrees-previous-sha256",
+        "settled-key-rotation-old-key-signs-again-sha1",
+        "settled-key-rotation-old-key-signs-again-sha256",
+        "settled-key-rotation-second-handover-no-previous-sha1",
+        "settled-key-rotation-second-handover-other-over-cap-sha1",
+        "settled-key-rotation-second-handover-sha1",
+        "settled-key-rotation-second-handover-sha256"
       ]
     },
     {
@@ -9745,6 +10276,8 @@
       ],
       "mutants": [],
       "harness": [
+        "plane:accept-chain-linked-sha1",
+        "plane:accept-chain-stale-link-sha256",
         "plane:accept-early-warning-sha256",
         "plane:accept-level-1-sha1",
         "plane:current-contract-sha1",
@@ -16312,7 +16845,7 @@
       {
         "id": "R22.signature",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by the key in force before it, or names another key as `previousKeyId`, another plane or another repository than this acceptance's chain, a seq not above the entry before it, or a new key that is small-order, non-canonical, the key in force or the witness key, or whose id or subject is not the new key's | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |"
+        "text": "A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it, another plane or another repository than this acceptance's chain, a seq not above the change before it, a fork marker that is the genesis value, a new key that is small-order, non-canonical, the old key or the witness key, a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |"
       },
       {
         "id": "R24",
@@ -16347,12 +16880,27 @@
       {
         "id": "AR-17",
         "location": "docs/v2/acceptance-rules.md#r23-step-by-step",
-        "text": "The newest acceptance MUST decide, and the newest is the one with the highest chain seq, never the latest `timeVerified`: acceptances at one seq that are different statements are `CONFLICTING_RECEIPTS` (a fork), and the same statement given twice counts once; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`."
+        "text": "Every acceptance the verifier holds for the repository MUST be weighed for a fork, whatever its tree (this receipt's, the previous receipt's when its chain reads and names this repository, and every other receipt's), and two that are different acceptances at one seq by the one test of [the same acceptance](acceptance-v1.md#the-chain), or a fork the key history shows ([key changes](acceptance-v1.md#key-changes)), are `CONFLICTING_RECEIPTS`; then the newest of this receipt's and the other receipts' acceptances MUST decide, and the newest is the one with the highest chain seq, never the latest `timeVerified`; when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`."
       },
       {
         "id": "AR-19",
         "location": "docs/v2/acceptance-rules.md#r23-step-by-step",
         "text": "Of another receipt, a verifier MUST read only the acceptance line signed by the plane's acceptance key, and MUST NOT judge its other lines: a line that does not read beside that acceptance leaves the receipt counting."
+      },
+      {
+        "id": "AC-2",
+        "location": "docs/v2/acceptance-v1.md#the-chain",
+        "text": "A verifier MUST use this one test wherever the rules compare acceptances (R23, R32), so that one given twice in the same bytes counts once and the same statement in other bytes (a signature's unsigned `keyid` changed, a signature added) is another acceptance, never the one a link names."
+      },
+      {
+        "id": "AC-3",
+        "location": "docs/v2/acceptance-v1.md#key-changes",
+        "text": "A plane MUST sign each key-change entry with both the old key and the new key, and MUST name in it the seq from which the new key signs and, as `lastAcceptanceDigest`, the line digest of the last acceptance the old key signed (the acceptance at the seq before the entry's), which is never the genesis value; a verifier MUST NOT use an entry that a signature by either key does not verify, and a history holding one cannot be used (`KEY_INVALID`)."
+      },
+      {
+        "id": "AC-5",
+        "location": "docs/v2/acceptance-v1.md#key-changes",
+        "text": "A verifier MAY pin any key of the history, the newest included, and MUST then walk the history from it (backwards to older keys through each entry's signature by its new key, forwards through each entry's signature by its old key), where each entry's old key MUST be the new key of the entry before it, at a seq above it, and a history that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used (`KEY_INVALID`)."
       },
       {
         "id": "GK-3",
@@ -16608,6 +17156,16 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "A verifier that pinned an older key and is not given the history cannot see that the key was retired: whoever holds the retired key can still sign for that verifier at any seq, and the report then says `key changes not followed` in its limits.",
+        "sha256": "f2fd4b824ccfc808e5ac26e1908d4f6a8c64dc461c2336dc7a4f5606718e753a"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "A second handover, or an acceptance the old key signed again at its last seq, shows only to a verifier that holds both halves (a head kept outside the plane).",
+        "sha256": "a4df0975a252445eb4276024a9b0a65e404b08bcb553785819c67bac91446815"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
         "text": "**Level 2 trusts GitHub and the signing instance.** The rules show that a certificate's claims match the contract; they cannot show that GitHub issued an honest token, and a trust root snapshot does not show revocations since it was taken.",
         "sha256": "2aba0ef84ef60d1abf3c084d921cc0a15e8d4f293e5a286339a26c5687bbec19"
       },
@@ -16628,13 +17186,8 @@
       },
       {
         "location": "docs/v2/acceptance-v1.md#acceptance-ztip-profile-v1-of-the-slsa-verification-summary",
-        "text": "Informative only: this document carries no identifiers of its own.",
-        "sha256": "35c06b3847639a9470c432669c1b991e8c7e2c1ba5115625e93fc881db79e51b"
-      },
-      {
-        "location": "docs/v2/acceptance-v1.md#acceptance-ztip-profile-v1-of-the-slsa-verification-summary",
-        "text": "What it requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
-        "sha256": "4b40ec4d4db1748e927daa61caf0583c671c8a8cd932be3b5bf0c1510bd0cf20"
+        "text": "The rest of what this document requires is held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the statements of [the receipt file](receipt-file.md), which name what it defines.",
+        "sha256": "f7b362cbfd6af357afe97cf3a721eae6a32a1fb4907d55bf545cb1b98680b9e4"
       },
       {
         "location": "docs/v2/acceptance-v1.md#purpose",
@@ -16683,6 +17236,11 @@
       },
       {
         "location": "docs/v2/acceptance-v1.md#the-chain",
+        "text": "Acceptance lines are the same acceptance exactly when their exact envelope bytes are the same, so only the plane's exact bytes hold a link.",
+        "sha256": "34f72cfea93d3bf31ad6fe9bbb166fcc77eccca350fddb2f96dbe41651d64a9b"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#the-chain",
         "text": "The block is required at every level.",
         "sha256": "27fd2f9cd98cb76bf9d3c96b2cd7af7e5d4ea1919c9cc7d38104301949a18ebe"
       },
@@ -16708,8 +17266,23 @@
       },
       {
         "location": "docs/v2/acceptance-v1.md#key-changes",
+        "text": "This is the rotation pattern of TUF's root role: each change is signed by the key it retires and by the key it brings in, so the history can be walked from any key in it, and a leaked old key alone cannot hand the chain to a key of its own choosing for a verifier that pinned a newer key.",
+        "sha256": "3b7e6d57f68fe28f303e53287bd7f09325c3d2725678407f7b48e75f326eb609"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#key-changes",
+        "text": "An entry at the seq of the entry before it that hands over from the same old key, in other bytes, is a second handover, a fork whose new key is never in force (the same bytes twice count once).",
+        "sha256": "2d106d8c41fab444638464382f2180f5cb0d389ead2fe8a226bda846fc005b11"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#key-changes",
         "text": "| Field | Required | ZTIP value |",
         "sha256": "f1b1a19d852b04ed0e4709b0048e8416f080c19370ed9ddeffe7dfc093829fd7"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#key-changes",
+        "text": "Never the genesis value. |",
+        "sha256": "bb0bbe5b6dc7612815274a2b2f47e5b063ee3226685a1cb0a1997011b40cb659"
       },
       {
         "location": "docs/v2/completion-v1.md#predicate-ztip-completion-v1",
@@ -17413,8 +17986,8 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
-        "text": "A history that cannot be used is refused (`KEY_INVALID`, R22.signature, stage 5). |",
-        "sha256": "c2973928fda0ba88c5f19f44dca33c06d99292179d92a1d26537da30c7e19d21"
+        "text": "A history that cannot be used, or whose line of keys does not hold `--plane-key`, is refused (`KEY_INVALID`, R22.signature, stage 5).",
+        "sha256": "7a1cd551ef9cf1458a24742f43a6688883308c62cdc7baf8f106b2e86d3a4a53"
       },
       {
         "location": "docs/v2/verifier.md#inputs",

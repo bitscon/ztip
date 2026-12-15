@@ -1469,21 +1469,29 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
 
 def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
                         refused_others: Iterable[tuple[str, str]] = (),
-                        now: datetime | None = None) -> RuleResult:
+                        now: datetime | None = None, own_digest: str | None = None,
+                        other_digests: Iterable[str | None] | None = None,
+                        previous: Any = None, previous_digest: str | None = None,
+                        history: Any = None) -> RuleResult:
     """R23. Several receipts for one tree and repository: all are kept, the newest
     acceptance decides, and the receipt counts only when that decision is PASSED.
 
-    ``acceptance`` is this receipt's line 3; ``others`` are every other acceptance
-    the plane holds for the same tree and repository (offline: the ones the holder
-    has). The newest is the one with the highest chain seq, never the latest
-    ``timeVerified``; the same statement given twice counts once, and two different
-    statements at one seq are a fork (``CONFLICTING_RECEIPTS``). A newer ``FAILED``
-    acceptance than this receipt's is ``TREE_DECIDED_FAILED``. When this receipt's
-    own acceptance is the newest and ``FAILED``, the rule holds with ``decided``
+    ``acceptance`` is this receipt's line 3 and ``own_digest`` its line digest; ``others``
+    are every other acceptance the plane holds for the same tree and repository (offline:
+    the ones the holder has), ``other_digests`` their line digests (None for a statement
+    given without its bytes). ``previous`` and ``previous_digest`` are the previous
+    receipt's acceptance, when it counts, and ``history`` the key history.
+
+    Every acceptance held for the repository, the previous receipt's included and whatever
+    its tree, is weighed for a fork (AR-17): two different acceptances at one seq, by the one
+    test of the same acceptance (its exact bytes, AC-2), or a fork the key history shows
+    (AC-6), are ``CONFLICTING_RECEIPTS``. Then the newest of this receipt's and the other
+    receipts' acceptances, by chain seq and never by ``timeVerified``, decides. A newer
+    ``FAILED`` acceptance than this receipt's is ``TREE_DECIDED_FAILED``. When this
+    receipt's own acceptance is the newest and ``FAILED``, the rule holds with ``decided``
     ``FAILED``: the verdict, which demands a ``PASSED`` acceptance and a ``PASSED``
-    decision, refuses with the plane's own reason codes. ``facts`` carries
-    ``decided``, ``failuresBefore`` (failed acceptances older than the deciding
-    one) and ``receipts``.
+    decision, refuses with the plane's own reason codes. ``facts`` carries ``decided``,
+    ``failuresBefore`` (failed acceptances older than the deciding one) and ``receipts``.
 
     ``refused_others`` are other receipts the verifier was handed that cannot
     count, each as ``(code, why)``: one over the receipt size cap
@@ -1513,10 +1521,13 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
     own_link = chain_of(acceptance)
     try:
         candidates = [acceptance] + list(others or ())
+        digests = [own_digest] + list(other_digests or ())
     except TypeError:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], "the other acceptances are not a list")
-    entries: list[tuple[int, datetime, str, str]] = []
-    for acc in candidates:
+    digests += [None] * (len(candidates) - len(digests))
+    entries: list[tuple[int, datetime, str]] = []
+    held: list[Held] = []
+    for acc, digest in zip(candidates, digests):
         when = parse_time(_get(acc, "predicate", "timeVerified"))
         verdict = _get(acc, "predicate", "verificationResult")
         link = chain_of(acc)
@@ -1529,7 +1540,8 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
                 or own_link is None or link[2] != own_link[2]:
             return _refuse(rule, [C.CONFLICTING_RECEIPTS],
                            "an acceptance for another tree or repository was given")
-        entries.append((link[0], when, verdict, same_statement_key(acc)))
+        entries.append((link[0], when, verdict))
+        held.append(Held(link[0], link[1], digest, acc))
     clock = now if isinstance(now, datetime) and _aware(now) else None
     if clock is not None:
         future = [i for i, entry in enumerate(entries) if entry[1] - clock > _SKEW]
@@ -1538,19 +1550,19 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
             return _refuse(rule, [C.TIME_INVALID],
                            f"an acceptance is dated after the verifier's clock plus five "
                            f"minutes ({which}); it can never decide which result is newest")
-    # The chain orders a repository's acceptances: the same statement given twice counts
-    # once, and two different statements at one seq are a fork.
-    # Ordered by chain seq: the same statement given twice counts once, and different
-    # statements at one seq are a fork.
-    forks = sorted({seq for seq, _, _, key in entries
-                    for other, _, _, other_key in entries if other == seq and other_key != key})
-    if forks:
-        return _refuse(rule, [C.CONFLICTING_RECEIPTS],
-                       f"two different acceptances carry the chain seq {forks[0]}: a fork")
-    seqs = {seq for seq, _, _, _ in entries}
+    # Every acceptance held for the repository is weighed for a fork, the previous
+    # receipt's too, whatever its tree (AR-17).
+    before = chain_of(previous) if previous is not None else None
+    weighed = list(held)
+    if before is not None and before[2] == own_link[2]:
+        weighed.append(Held(before[0], before[1], previous_digest, previous))
+    fork = seq_fork(weighed) or history_fork(weighed, history)
+    if fork:
+        return _refuse(rule, [C.CONFLICTING_RECEIPTS], fork)
+    seqs = {seq for seq, _, _ in entries}
     newest = max(seqs)
-    decided = next(verdict for seq, _, verdict, _ in entries if seq == newest)
-    failures = len({seq for seq, _, verdict, _ in entries if seq < newest and verdict == "FAILED"})
+    decided = next(verdict for seq, _, verdict in entries if seq == newest)
+    failures = len({seq for seq, _, verdict in entries if seq < newest and verdict == "FAILED"})
     facts = {"decided": decided, "failuresBefore": failures, "receipts": len(seqs)}
     if decided != "PASSED" and entries[0][0] == newest:
         # This receipt's own acceptance is the newest and it says FAILED: the verdict
@@ -1568,6 +1580,59 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
                           "the verifier's clock was not given, so an acceptance dated in the "
                           "future, which would be the newest, was not ruled out", None, facts)
     return _ok(rule, detail, facts)
+
+
+@dataclass(frozen=True)
+class Held:
+    """An acceptance the verifier holds for the repository: its chain seq and link, its line
+    digest (None for a statement given without its bytes) and the statement."""
+
+    seq: int
+    link: str
+    digest: str | None
+    statement: Any
+
+    def identity(self) -> str:
+        """The one test of the same acceptance (AC-2): its exact bytes, by line digest. A
+        statement given without its bytes (a library caller's) is known by its text."""
+        return self.digest if self.digest is not None else \
+            "statement:" + same_statement_key(self.statement)
+
+
+def seq_fork(held: Iterable[Held]) -> str:
+    """Why two of ``held`` are different acceptances at one seq (a fork), or ``""``."""
+    first: dict[int, Held] = {}
+    for one in held:
+        other = first.setdefault(one.seq, one)
+        if other.identity() == one.identity():
+            continue
+        if same_statement_key(other.statement) == same_statement_key(one.statement):
+            return (f"the same statement at the chain seq {one.seq} in other bytes: not the "
+                    "plane's exact bytes, so another acceptance there, a fork")
+        return f"two different acceptances carry the chain seq {one.seq}: a fork"
+    return ""
+
+
+def history_fork(held: Iterable[Held], history: Any) -> str:
+    """Why the key history shows a fork (AC-6), or ``""``: a second handover at one seq, or
+    a change whose fork marker disagrees with an acceptance held, one at the seq before the
+    change's whose line digest is another, or one at the change's seq whose link is."""
+    if history is None:
+        return ""
+    seconds = getattr(history, "seconds", ())
+    if seconds:
+        return (f"the key history holds a second handover from one key at seq "
+                f"{seconds[0].seq}: a fork")
+    for change in history.markers():
+        for one in held:
+            if one.seq == change.seq - 1 and one.digest is not None \
+                    and one.digest != change.last:
+                return (f"the key change at seq {change.seq} names another last acceptance "
+                        f"of the old key than the one held at seq {one.seq}: a fork")
+            if one.seq == change.seq and one.link != change.last:
+                return (f"the acceptance held at seq {one.seq} links to another acceptance "
+                        "than the key change there names as the old key's last: a fork")
+    return ""
 
 
 _SHA256_HEX = re.compile(r"[0-9a-f]{%d}" % SHA256_HEX_LENGTH)
@@ -1605,20 +1670,32 @@ def same_statement_key(statement: Any) -> str:
 def r32_chain_link(acceptance: Any, *, previous: Any = None,
                    previous_digest: str | None = None,
                    previous_refused: tuple[str, str] | None = None,
-                   given: bool = False) -> RuleResult:
+                   given: bool = False, own_digest: str | None = None,
+                   history: Any = None) -> RuleResult:
     """R32. The acceptance's chain link holds.
 
-    At seq 0 it is the genesis and holds with no previous receipt. Above 0 the previous
-    receipt's acceptance (``previous``, its line digest ``previous_digest``) must be the
-    one the link names: the steps AR-21 to AR-23. ``previous_refused`` is ``(code, why)``
-    when the previous receipt was given but cannot count (AR-21). Without it (``given``
-    false) a link above 0 is not checked (AR-20): the verdict is at best PARTIAL.
+    First, whether or not the previous receipt was given, a fork the key history shows
+    (AR-24): a second handover, or a fork marker that disagrees with this receipt's
+    acceptance (``own_digest``) or the previous receipt's. At seq 0 the link is the genesis
+    and holds with no previous receipt. Above 0 the previous receipt's acceptance
+    (``previous``, its line digest ``previous_digest``) must be the one the link names: the
+    steps AR-21 to AR-23, "the same acceptance" being its exact bytes (AC-2).
+    ``previous_refused`` is ``(code, why)`` when the previous receipt was given but cannot
+    count (AR-21). Without it (``given`` false) a link above 0 is not checked (AR-20): the
+    verdict is at best PARTIAL.
     """
     rule = "R32"
     link = chain_of(acceptance)
     if link is None:
         return _not_checked(rule, "this acceptance has no chain block that reads (stage 4)")
     seq, previous_digest_named, repository = link
+    held = [Held(seq, previous_digest_named, own_digest, acceptance)]
+    before = chain_of(previous) if given and previous_refused is None else None
+    if before is not None and before[2] == repository:
+        held.append(Held(before[0], before[1], previous_digest, previous))
+    fork = history_fork(held, history)
+    if fork:
+        return _refuse(rule, [C.CONFLICTING_RECEIPTS], fork)
     if not given:
         if seq == GENESIS_SEQ:
             return _ok(rule, "the genesis: seq 0 has no previous acceptance")
@@ -1627,13 +1704,13 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
                           NEEDS_PREVIOUS_RECEIPT)
     if previous_refused is not None:
         return _refuse(rule, [previous_refused[0]], previous_refused[1])
-    before = chain_of(previous)
     if before is None or before[2] != repository or before[0] >= seq:
-        if before is not None and before[2] == repository and before[0] == seq \
-                and same_statement_key(previous) != same_statement_key(acceptance):
-            return _refuse(rule, [C.CONFLICTING_RECEIPTS],
-                           f"the previous receipt's acceptance is another statement at this "
-                           f"seq {seq}: a fork")
+        if before is not None and before[2] == repository and before[0] == seq:
+            fork = seq_fork(held)
+            if fork:
+                return _refuse(rule, [C.CONFLICTING_RECEIPTS],
+                               f"the previous receipt's acceptance is another acceptance at "
+                               f"this seq {seq}: {fork}")
         return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
                        "the previous receipt's acceptance has no chain that reads, is for "
                        "another repository, or is not below this acceptance's seq")
@@ -1643,7 +1720,10 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
                        f"below {seq}")
     if previous_digest != previous_digest_named:
         return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
-                       "the previous receipt's acceptance is not the one this link names")
+                       "the previous receipt's acceptance line is not the one this link names: "
+                       "the link is stale or names another acceptance at that seq, or the "
+                       "previous receipt is not the plane's exact bytes (an unsigned member "
+                       "changed or a signature added changes the line digest)")
     return _ok(rule, f"linked to seq {before[0]}")
 
 

@@ -987,7 +987,7 @@ CODE_LIMITS: dict[str, dict] = {
     "SIGNATURE_BYTES": {"sites": ["signatures.py:verify"],
                         "pairs": [("pass-level-1", "settled-limit-signature-bytes-under"),
                                   ("pass-level-1", "settled-limit-signature-bytes-over")]},
-    # Numbers that were written inside patterns and code (review 20, finding 2).
+    # Numbers that were written inside patterns and code.
     "GEN_TIME_FRACTION_MAX_DIGITS": {"sites": [], "pairs": [
         ("settled-limit-gen-time-fraction-max-digits-at",
          "settled-certificate-timestamp-fraction-ten-digits")]},
@@ -999,7 +999,8 @@ CODE_LIMITS: dict[str, dict] = {
                               "pairs": _pairs("max-key-history-bytes")},
     "MAX_KEY_CHANGES": {"sites": ["keyhistory.py:_read"], "pairs": _pairs("max-key-changes")},
     # The chain (C1): seq 0 is the genesis, and holds without a previous receipt.
-    "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:r32_chain_link"], "pairs": [
+    "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:r32_chain_link",
+                             "verify.py:verify_receipt"], "pairs": [
         ("settled-chain-genesis-accepted", "settled-chain-link-not-checked"),
         ("settled-chain-genesis-accepted", "settled-chain-seq-negative")]},
 }
@@ -1023,6 +1024,8 @@ SCHEMA_LIMITS: dict[str, tuple[str, ...]] = {
 
 #: The numbers of constants.json that are no limit a verifier holds, and why.
 NOT_LIMITS: dict[str, str] = {
+    "GENESIS_HEX_DIGIT": "the one hex digit of the genesis value: AC-1's sentence states it and "
+                         "every chain vector's genesis link holds it",
     **{name: "an exit status: the exit table's tests and every vector's exitCode hold it"
        for name in ("EXIT_ACCEPTED", "EXIT_REFUSED", "EXIT_BAD_INPUT", "EXIT_INCOMPLETE",
                     "EXIT_PARTIAL", "EXIT_INTERNAL_ERROR", "EXIT_NEVER_GIVEN",

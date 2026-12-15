@@ -8,7 +8,9 @@ Each case of ``scripts/v2_sweep.py`` (one change to one statement of a passing
 receipt, re-linked and re-signed, one line left out, or on the public-good route one
 change to the completion's Sigstore bundle) is judged by this package's verifier and
 by the verifier at ``PATH`` (run as a separate process, like the conformance runner
-runs one), both with the arguments of the pass vector the case was built from. With
+runs one), both with the arguments of the pass vector the case was built from. Each
+route also gives its stale links, its chain links and its key-history cases (one entry of
+a key history changed once, ``v2_sweep.key_history_cases``). With
 ``--pairs N`` each route also gives N cases of two faults at once, which is where the
 order of the stages shows. Any difference in verdict, reason codes or exit code is a
 difference (the runner's contract judges all three). With ``--command-line`` it also
@@ -102,8 +104,9 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
                 root_path.write_bytes(root)
                 argv[argv.index("--sigstore-root") + 1] = str(root_path)
             planned.append((case["id"], argv))
-        # link faults not linked again, and every kind of chain link (review 20, C6)
-        for number, case in enumerate(list(W.link_cases(route)) + list(W.chain_cases(route))):
+        # link faults not linked again, every kind of chain link, and key-history faults
+        for number, case in enumerate(list(W.link_cases(route)) + list(W.chain_cases(route))
+                                      + list(W.key_history_cases(route))):
             path = work / f"{route}-link-{number}.intoto.jsonl"
             path.write_bytes(case["receipt"])
             argv = [str(path)] + text_args(vector, VECTORS)[1:] + ["--json"] + case["args"]

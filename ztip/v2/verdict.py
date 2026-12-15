@@ -241,6 +241,8 @@ class _Context:
     bundle_check: Any = None
     other_acceptances: tuple[Any, ...] = ()
     refused_others: tuple[tuple[str, str], ...] = ()
+    other_digests: tuple[str | None, ...] = ()
+    history: Any = None
     #: The trust anchors with the acceptance key in force at this acceptance's seq.
     anchors: Any = None
     key_history_problem: str = ""
@@ -293,7 +295,7 @@ def _context(inputs: Inputs) -> _Context:
             if anchors is not None and isinstance(route, str) else None,
             test_instance=anchors is not None and anchors.sigstore_test_instance is True)
     history, history_problem, anchors_in_force = _key_history(inputs, acceptance)
-    others, refused_others = _other_receipts(inputs, history)
+    others, other_digests, refused_others = _other_receipts(inputs, history)
     previous, previous_digest, previous_refused = _previous_receipt(inputs, history)
     return _Context(
         inputs=inputs,
@@ -315,6 +317,8 @@ def _context(inputs: Inputs) -> _Context:
         bundle_check=bundle_check,
         other_acceptances=others,
         refused_others=refused_others,
+        other_digests=other_digests,
+        history=history,
         anchors=anchors_in_force,
         key_history_problem=history_problem,
         previous=previous,
@@ -353,7 +357,13 @@ def _acceptance_of(data: Any, what: str, history: keyhistory.KeyHistory | None
     if whole:
         # Over a receipt's caps, as this receipt would be (RF-14): refused, never read.
         return None, None, (C.RECEIPT_TOO_LARGE, f"{what}: {whole}")
-    line = parse(bytes(data)).line("acceptance")
+    parsed = parse(bytes(data))
+    many = parsed.count("acceptance")
+    if many > 1:
+        # A receipt holds one acceptance line; of several, none is taken as its acceptance.
+        return None, None, (C.SIGNATURE_INVALID, f"{what} holds {many} acceptance lines, and "
+                                                 "a receipt holds one: none of them is taken")
+    line = parsed.line("acceptance")
     link = R.chain_of(line.statement) if line is not None else None
     key = history.key_at(link[0] if link else None) if history is not None else None
     if line is None or key is None or "plane" not in signatures.signed_by(
@@ -372,21 +382,24 @@ def _previous_receipt(inputs: Inputs, history: keyhistory.KeyHistory | None
 
 
 def _other_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None = None
-                    ) -> tuple[tuple[Any, ...], tuple[tuple[str, str], ...]]:
-    """The acceptances of the other receipts that count, and why the others refuse."""
+                    ) -> tuple[tuple[Any, ...], tuple[str | None, ...],
+                               tuple[tuple[str, str], ...]]:
+    """The acceptances of the other receipts that count, their line digests (None for a
+    statement given without its bytes), and why the others refuse."""
     try:
         given = tuple(inputs.other_acceptances or ())
         files = tuple(inputs.other_receipts or ())
     except TypeError:
-        return (), ((C.CONFLICTING_RECEIPTS, "the other receipts are not a list"),)
-    found, refused = list(given), []
+        return (), (), ((C.CONFLICTING_RECEIPTS, "the other receipts are not a list"),)
+    found, digests, refused = list(given), [None] * len(given), []
     for number, data in enumerate(files, start=1):
-        statement, _, why = _acceptance_of(data, f"other receipt {number}", history)
+        statement, digest, why = _acceptance_of(data, f"other receipt {number}", history)
         if why is not None:
             refused.append(why)
             continue
         found.append(statement)
-    return tuple(found), tuple(refused)
+        digests.append(digest)
+    return tuple(found), tuple(digests), tuple(refused)
 
 
 def _valid(statement: Any, kind: str) -> Any:
@@ -460,7 +473,12 @@ _APPLY = {
         anchors=c.anchors, receipt=c.receipt, key_history_problem=c.key_history_problem),
     "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.other_acceptances,
                                            refused_others=c.refused_others,
-                                           now=c.inputs.now),
+                                           now=c.inputs.now,
+                                           own_digest=c.receipt.digest("acceptance"),
+                                           other_digests=c.other_digests,
+                                           previous=c.previous,
+                                           previous_digest=c.previous_digest,
+                                           history=c.history),
     "R24": lambda c: R.r24_legacy_receipt(is_legacy=False, newly_shipped=False, now=None),
     "R25": lambda c: R.r25_check_outputs(c.completion, outputs=c.inputs.outputs),
     "R26": lambda c: R.r26_signer(c.completion, certificate=c.certificate,
@@ -480,7 +498,9 @@ _APPLY = {
     "R32": lambda c: R.r32_chain_link(c.acceptance, previous=c.previous,
                                       previous_digest=c.previous_digest,
                                       previous_refused=c.previous_refused,
-                                      given=c.inputs.previous_receipt is not None),
+                                      given=c.inputs.previous_receipt is not None,
+                                      own_digest=c.receipt.digest("acceptance"),
+                                      history=c.history),
 }
 
 

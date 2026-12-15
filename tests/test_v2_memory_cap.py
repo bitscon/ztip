@@ -4,8 +4,8 @@ Under an address-space cap the Sigstore library may fail to load, or fail inside
 verification. That is the runtime's own failure: the reference must then exit with the
 internal-error status (5), or the launcher's status for an interpreter that failed (2). It
 must never turn the failure into a verdict: not INCOMPLETE ("the library cannot be used")
-for a receipt that is accepted, and nothing but its refusal for one that is refused
-(review 20, finding 3). Each run is bounded by its cap and a timeout."""
+for a receipt that is accepted, and nothing but its refusal for one that is refused.
+Each run is bounded by its cap and a timeout."""
 from __future__ import annotations
 
 import importlib.util

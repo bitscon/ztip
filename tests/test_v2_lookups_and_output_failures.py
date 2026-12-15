@@ -184,6 +184,16 @@ OWN = "the key is a value of the package's own making, never read from an input"
 CONSTANT = "the key is a constant string of the package"
 PROC = "a process id the watcher parsed with int() from /proc, never read from an input"
 REVIEWED = {
+    ('keyhistory.py', '_read', 'line[-1]'):
+        'the last change of a list the reader built, by the int literal -1',
+    ('keyhistory.py', '_read', 'pinned not in keys'):
+        "the caller's pinned key bytes, among key bytes the reader decoded itself",
+    ('keyhistory.py', '_read', 'raw in seen'):
+        'bytes of a line the reader split from the file, in a set of such bytes',
+    ('keyhistory.py', '_read', 'seen.add(raw)'):
+        'bytes of a line the reader split from the file, in a set of such bytes',
+    ('rules.py', 'seq_fork', 'first.setdefault(one.seq, one)'):
+        'a chain seq chain_of read and checked as an int before it is held',
     ('leaf.py', '_extensions', 'FULCIO[name] in FULCIO_OLDER'):
         "an int from the package's own table, tested against a range of ints",
     ('conformance.py', '_listing', 'found[os.path.relpath(path, folder)]'):

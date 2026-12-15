@@ -34,6 +34,7 @@ from .limits import (
     EXIT_INTERNAL_ERROR,
     EXIT_PARTIAL,
     EXIT_REFUSED,
+    GENESIS_SEQ,
 )
 from .model import ContractHistory, ContractVersion, JudgedRepository, TrustAnchors
 from .receipt import parse
@@ -175,6 +176,11 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
         limits.append(f"link not checked: no previous receipt was given, so the chain link of "
                       f"seq {link[0] if link else '?'} to the repository's previous acceptance "
                       "was not compared, and acceptances taken out of the chain would not show")
+    link = R.chain_of(acceptance)
+    if key_history is None and link is not None and link[0] > GENESIS_SEQ:
+        limits.append(f"key changes not followed: no key history was given, so the pinned key "
+                      f"was taken as in force at seq {link[0]}; a key the plane retired at or "
+                      "below that seq would not show (pin the newest key, or give the history)")
     time_verified = R._get(acceptance, "predicate", "timeVerified")
     issued = (by_id["R3"].facts or {}).get("revocationList")
     revocation = None

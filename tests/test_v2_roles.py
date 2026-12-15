@@ -47,7 +47,8 @@ PLANE_CASES = {"accept-level-1-sha1", "accept-early-warning-sha256", "nonce-twic
                "nonce-expired-sha1", "key-revoked-sha1", "enroll-valid",
                "enroll-small-order", "enroll-non-canonical", "enroll-mixed-order",
                "enroll-no-proof", "enroll-bad-proof", "current-contract-sha1",
-               "refuse-level-overclaimed-sha1", "refuse-completion-failed-sha1"}
+               "refuse-level-overclaimed-sha1", "refuse-completion-failed-sha1",
+               "accept-chain-linked-sha1", "accept-chain-stale-link-sha256"}
 ISSUER_CASES = {"sign-level-1-sha1", "sign-early-warning-sha256", "sign-failed-check-sha1",
                 "refuse-over-ceiling-sha1", "refuse-not-clean-copy-sha1",
                 "refuse-definition-from-tree-sha1"}
@@ -79,6 +80,7 @@ FAULTS = [
     ("plane", "accept-crlf", {"accept-level-1-sha1", "accept-early-warning-sha256"}),
     ("plane", "enroll-no-lf", {"enroll-valid"}),
     ("plane", "accept-no-lf", {"accept-level-1-sha1", "accept-early-warning-sha256"}),
+    ("plane", "accept-genesis-always", {"accept-chain-linked-sha1"}),
     ("issuer", "ignore-ceiling", {"refuse-over-ceiling-sha1"}),
     ("issuer", "ignore-clean-copy", {"refuse-not-clean-copy-sha1"}),
     ("issuer", "trust-tree-definitions", {"refuse-definition-from-tree-sha1"}),

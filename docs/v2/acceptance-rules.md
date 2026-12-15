@@ -188,7 +188,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R20 | `issuer.profile` is at least the current contract's minimum | `ISSUER_PROFILE_TOO_OLD` | the completion; the current contract text | as R9 |
 | R21 | An enforcement block comes only from a gate: a completion that carries one is refused unless its binding is `plane-enrollment`. If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap, and the completion's own `reasonCodes` do not list `ENFORCEMENT_NOT_CONTINUOUS` (a gate's report that it was not live for the whole window is taken at its word); the session starts at or before `startedOn`, so a session that starts after the check run began (an empty or negative window) is refused; the plane's session record is the expected plane's and for the judged repository | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record; the repository being judged; the expected plane | the session id and start from the acceptance; refused if the plane named none |
 | R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line), judged by the acceptance's `inputAttestations` alone: the completion's own `repository.binding.digest` is R7's and R22 does not read it; at level 2 its `.../ztip/run` is the completion's run; its chain's `repositoryId` is the judged repository's id when that id is given; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |
-| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq: the key the verifier pinned, or, given a key history, the new key of the last entry whose seq is at or below it; a receipt with no acceptance whose seq reads is judged under the pinned key; a valid signature by another role is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by the key in force before it, or names another key as `previousKeyId`, another plane or another repository than this acceptance's chain, a seq not above the entry before it, or a new key that is small-order, non-canonical, the key in force or the witness key, or whose id or subject is not the new key's | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |
+| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq: without a key history the key the verifier pinned; given one, the new key of the last change whose seq is at or below it, and below the first change the history's oldest key; a receipt with no acceptance whose seq reads is judged under the pinned key; a valid signature by another role, or by a key the history retired at or below that seq, is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it, another plane or another repository than this acceptance's chain, a seq not above the change before it, a fork marker that is the genesis value, a new key that is small-order, non-canonical, the old key or the witness key, a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key | `SIGNATURE_INVALID`, `KEY_INVALID` | line 3's envelope; the plane's public key; the key history | same |
 | R23 | All receipts for one tree and repository are kept, and judged in the order of [its steps](#r23-step-by-step) (AR-13 to AR-18). Otherwise R23 holds, and the answer says "passed after N failures" | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`, `TIME_INVALID` | this receipt's acceptance; every other acceptance for the tree, or the other receipt files; the verifier's clock | the receipts the holder has |
 | R24 | An unsigned receipt in the old format counts only during the changeover grace; a newly shipped one never counts | `LEGACY_UNSIGNED` | whether the receipt is legacy and newly shipped; the end of the grace; the current time | a ZTIP 2.0 receipt file is never legacy |
 | R25 | Every kept check output (a check with `outputDigest`) that is supplied matches; a supplied output over its cap, or for a check that kept none, is refused; a kept output not supplied leaves the rule not checked; when no check kept an output the rule holds and says nothing could be compared | `EVIDENCE_DIGEST_MISMATCH` | the completion; the supplied outputs | same |
@@ -198,7 +198,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R29 | Level 2: the completion's `source.run` is the run in the Run Invocation URI (.1.21), a run of the certificate's own repository, and the run the plane bound the nonce to; `source.ref` is the Source Repository Ref (.1.14); `source.commit` is the Source Repository Digest (.1.13), and so is the commit the acceptance records with the run (`.../ztip/run` `commit`); a commit the verifier resolved the tree in hand from, when given, is that commit too | `RUN_MISMATCH`, `SUBJECT_MISMATCH` | the completion; the certificate's claims; the acceptance; the plane's nonce record; optionally the commit the tree was resolved from | the acceptance's `.../ztip/run` stands for the nonce record and records the commit, so the auditor's own commit is not needed |
 | R30 | Level 2: the completion names a known signing route, and the route agrees with the binding (`github` and `public-good` with `oidc-certificate`, `plane-witnessed` with `plane-witnessed`) and with the trust root that verified the identity (`SIGNING_ROUTE_NOT_ALLOWED`); and the named contract accepts the route: it is one of the contract's `level2.allowedSigningRoutes`, which when absent (or when the `level2` block is) is all three routes (`ROUTE_NOT_ALLOWED`). Both codes are reported when both hold. A completion that is a Sigstore bundle is verified at stage 5 under the route it names, never under its binding: a bundle naming `plane-witnessed`, or in the form another route takes (RF-13), is refused `SIGNATURE_INVALID` there (R2), so R30 is not reached for it | `SIGNING_ROUTE_NOT_ALLOWED`, `ROUTE_NOT_ALLOWED` | the completion; the certificate's claims and the route that verified them; the named contract text | same |
 | R31 | Level 2, `plane-witnessed` route: the witness line's subject and the token's audience are the SHA-256 of the completion's exact payload; the token issuer is GitHub Actions'; the witness is the expected plane; it witnessed while the token was valid, after the completion was issued and no later than the acceptance (with skew) | `WITNESS_MISMATCH` | the completion and its payload digest; the witness line; the expected plane; the acceptance | same |
-| R32 | The acceptance's chain link holds ([the chain](acceptance-v1.md#the-chain)): at seq 0 it is the genesis and holds with no previous receipt; above 0 the previous receipt's acceptance is the one the link names, judged in the order of [its steps](#r32-step-by-step) (AR-21 to AR-23) | `CHAIN_LINK_MISMATCH`, `CHAIN_GAP`, `CONFLICTING_RECEIPTS`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE` | this receipt's acceptance; the receipt holding the repository's previous acceptance; the trust anchors and the key history | same; without the previous receipt the link is not checked (AR-20) |
+| R32 | The acceptance's chain link holds ([the chain](acceptance-v1.md#the-chain)): at seq 0 it is the genesis and holds with no previous receipt; above 0 the previous receipt's acceptance is the one the link names, judged in the order of [its steps](#r32-step-by-step) (AR-24, AR-21 to AR-23) | `CHAIN_LINK_MISMATCH`, `CHAIN_GAP`, `CONFLICTING_RECEIPTS`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE` | this receipt's acceptance; the receipt holding the repository's previous acceptance; the trust anchors and the key history | same; without the previous receipt the link is not checked (AR-20) |
 
 `COMPLETION_FAILED` is not a rule's code: the verdict adds it whenever the completion
 says `FAILED`, and the plane writes it into the acceptance it signs for such a completion.
@@ -225,12 +225,15 @@ An acceptance, this receipt's or any other, whose `timeVerified` is later than t
 clock plus the five minutes of skew MUST be refused `TIME_INVALID`, and it never decides
 which result is newest. [AR-16]
 
-The newest acceptance MUST decide, and the newest is the one with the highest chain seq,
-never the latest `timeVerified`: acceptances at one seq that are different statements
-are `CONFLICTING_RECEIPTS` (a fork), and the same statement given twice counts once; when
-this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that
-acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is
-`TREE_DECIDED_FAILED`. [AR-17]
+Every acceptance the verifier holds for the repository MUST be weighed for a fork, whatever
+its tree (this receipt's, the previous receipt's when its chain reads and names this
+repository, and every other receipt's), and two that are different acceptances at one seq by
+the one test of [the same acceptance](acceptance-v1.md#the-chain), or a fork the key history
+shows ([key changes](acceptance-v1.md#key-changes)), are `CONFLICTING_RECEIPTS`; then the
+newest of this receipt's and the other receipts' acceptances MUST decide, and the newest is
+the one with the highest chain seq, never the latest `timeVerified`; when this receipt's own
+acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and
+R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`. [AR-17]
 
 Without the verifier's clock, a verifier MUST report a history of more than one acceptance
 that would hold as not checked. [AR-18]
@@ -243,8 +246,14 @@ acceptance leaves the receipt counting. [AR-19]
 
 R32 runs its steps in this order, and the first step that refuses ends it. Without the
 previous receipt there is nothing to compare: at seq 0 R32 holds (the genesis has no
-previous acceptance), and above 0 it is not checked (AR-20). Of the previous receipt only
-the acceptance line is read, as of another receipt (AR-19).
+previous acceptance), and above 0 it is not checked (AR-20), once the key history has been
+weighed (AR-24). Of the previous receipt only the acceptance line is read, as of another
+receipt (AR-19).
+
+Whether or not the previous receipt was given, a fork the key history shows MUST first be
+refused `CONFLICTING_RECEIPTS`: a second handover at one seq, or a fork marker that
+disagrees with this receipt's acceptance or the previous receipt's
+([key changes](acceptance-v1.md#key-changes)). [AR-24]
 
 A verifier MUST refuse a previous receipt over a receipt's caps (its bytes or its lines)
 `RECEIPT_TOO_LARGE`, and one without an acceptance line signed by the plane's acceptance key
@@ -253,13 +262,16 @@ in force at that acceptance's seq `SIGNATURE_INVALID`. [AR-21]
 A previous acceptance whose chain block does not read, that is for another repository (its
 chain's `repositoryId`), or whose seq is not below this acceptance's MUST be refused
 `CHAIN_LINK_MISMATCH`, except that one at this acceptance's own seq that is another
-statement is a fork, `CONFLICTING_RECEIPTS`. [AR-22]
+acceptance ([the same acceptance](acceptance-v1.md#the-chain)) is a fork,
+`CONFLICTING_RECEIPTS`. [AR-22]
 
 A previous acceptance whose seq is more than one below this acceptance's MUST be refused
 `CHAIN_GAP` (the acceptances between were not given, or the plane skipped a number), and one
 exactly one below whose line digest is not the link's `previousDigest` MUST be refused
-`CHAIN_LINK_MISMATCH` (the link is stale or names another acceptance at that seq); times are
-not compared along the chain. [AR-23]
+`CHAIN_LINK_MISMATCH` (the link is stale, names another acceptance at that seq, or the
+previous receipt is not the plane's exact bytes, since an unsigned envelope member changed or
+a signature added changes the line digest, and the report says so); times are not compared
+along the chain. [AR-23]
 
 ## Which contract version a rule reads
 
@@ -360,6 +372,14 @@ that against the code in hand.
   at a time; an acceptance newer than the newest a reader holds cannot be seen without a
   head kept outside the plane ([why a hash chain](acceptance-v1.md#why-a-hash-chain)); a failure that was
   never submitted, or that the holder does not have, cannot be seen.
+- **A retired key.** A key change retires the old key at the change's seq, and a key history
+  signed by both keys can be walked from any key in it. A verifier that pinned an older key
+  and is not given the history cannot see that the key was retired: whoever holds the retired
+  key can still sign for that verifier at any seq, and the report then says `key changes not
+  followed` in its limits. A verifier that pins the newest key refuses the retired key above
+  its retirement seq, and a history the leaked key wrote alone does not hold the newest key.
+  A second handover, or an acceptance the old key signed again at its last seq, shows only to
+  a verifier that holds both halves (a head kept outside the plane).
 - **The plane.** At early warning and level 1 the plane is a trust root by construction:
   the rules show that its statements agree, not that it is honest. At level 2 on the
   `plane-witnessed` route the plane also vouches for the build's identity.

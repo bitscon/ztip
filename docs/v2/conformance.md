@@ -302,7 +302,9 @@ digests of the lines it accepts filled in from the receipt lines, the contract v
 (one marked current), its nonce records and the revocation list the request gives. The
 harness requires the acceptance to verify under the plane's key, its decision to be the
 case's, and the receipt the case's lines and that acceptance make to get the case's
-verdict. For `enroll` it prints its signed enrollment line, or refuses: exit 1 and one JSON
+verdict. The draft's chain link is signed as the draft gives it: one case is above the
+genesis seq, its judge given the previous receipt the link names, and one names a stale
+link, so the receipt it makes is refused. For `enroll` it prints its signed enrollment line, or refuses: exit 1 and one JSON
 object with `refused`. The harness requires a signed enrollment line to be one a verifier reads with no problem
 (the exact envelope, its members and its signature entries: RF-9, RF-10, R1), to verify
 under the plane's key, to match the enrollment schema, and to sign the request's draft

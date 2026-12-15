@@ -4,9 +4,10 @@ Predicate type: `https://slsa.dev/verification_summary/v1` (SLSA v1.2), filled a
 profile says. No new predicate type.
 Schema: [`schemas/v2/acceptance-v1.schema.json`](../../schemas/v2/acceptance-v1.schema.json).
 Status: ZTIP 2.0 development draft.
-Informative only: this document carries no identifiers of its own. What it requires is
-held by the numbered rules of [acceptance rules](acceptance-rules.md#the-rules) and the
-statements of [the receipt file](receipt-file.md), which name what it defines.
+The chain and the key changes carry identifiers of their own (AC-1 to AC-6). The rest of
+what this document requires is held by the numbered rules of
+[acceptance rules](acceptance-rules.md#the-rules) and the statements of
+[the receipt file](receipt-file.md), which name what it defines.
 
 ## Purpose
 
@@ -70,9 +71,16 @@ Each acceptance carries the link to the previous acceptance the plane signed for
 repository (`https://zerotrustintelligence.io/ztip/chain`), so the order of a repository's
 acceptances, and that none was taken out, can be checked offline from the receipts alone.
 
-- The plane numbers a repository's acceptances from seq 0 up, one more for each in the order
-  it signs them, no number skipped or used twice, and writes into each the line digest of
-  the one before (at seq 0 the genesis value). One plane signs a repository's chain.
+- One plane signs a repository's chain. A plane MUST number a repository's acceptances
+  from seq 0 up, one more for each in the order it signs them, no number skipped or used
+  twice, MUST write into each the line digest of the one before (the SHA-256 of its exact
+  envelope bytes without the LF, signatures included), and MUST write the genesis value, 64
+  hex digits that are all `0`, at the genesis seq and at no other seq. [AC-1]
+- Acceptance lines are the same acceptance exactly when their exact envelope bytes are the
+  same, so only the plane's exact bytes hold a link. A verifier MUST use this one test
+  wherever the rules compare acceptances (R23, R32), so that one given twice in the same
+  bytes counts once and the same statement in other bytes (a signature's unsigned `keyid`
+  changed, a signature added) is another acceptance, never the one a link names. [AC-2]
 - The block is required at every level. An acceptance without it, or with a member it does
   not name, is refused at stage 4 (`STATEMENT_INVALID`, R0). Absence never means the
   genesis: an acceptance without the block is refused, never taken as the first.
@@ -81,7 +89,8 @@ acceptances, and that none was taken out, can be checked offline from the receip
   previous receipt when the verifier is given it, and R22 compares `repositoryId` with the
   judged repository's id.
 - After a key change the plane signs from the seq the change names with its new key. A key
-  history lets a verifier follow the chain across the change offline ([key changes](#key-changes)).
+  history lets a verifier follow the chain across the change offline, from any key it pinned
+  ([key changes](#key-changes)).
 
 ### Why a hash chain
 
@@ -96,19 +105,49 @@ acceptances, and that none was taken out, can be checked offline from the receip
 - **No consensus.** One plane signs a repository's chain: there is one writer, so there is
   nothing to agree on. The chain makes that writer's history checkable; it does not replace
   trusting the plane, which stays a trust root ([acceptance rules](acceptance-rules.md#stated-limits)).
-  This is the shape of a transparency log's signed head and of a key rotation that each old
-  key signs, kept to what one writer needs.
+  This is the shape of a transparency log's signed head and of a key rotation that the old
+  and the new key both sign, kept to what one writer needs.
 
 ### Key changes
 
 The plane's acceptance key may change. A key change is its own statement, a key-change
-entry, signed by the old key: it names the new key and the seq from which the new key signs
-the repository's acceptances. The plane serves the entries of a repository, oldest first, as
-its key history; a verifier given the history (`--key-history`) and the key it pinned follows
-the chain across every change offline (R2, R22.signature).
+entry: it names the old key, the new key, the seq from which the new key signs the
+repository's acceptances, and the line digest of the last acceptance the old key signed (the
+fork marker). The plane serves the entries of a repository, oldest first, as its key history;
+a verifier given the history (`--key-history`) and the key it pinned follows the chain across
+every change offline (R2, R22.signature). This is the rotation pattern of TUF's root role:
+each change is signed by the key it retires and by the key it brings in, so the history can
+be walked from any key in it, and a leaked old key alone cannot hand the chain to a key of
+its own choosing for a verifier that pinned a newer key.
+
+- A plane MUST sign each key-change entry with both the old key and the new key, and MUST
+  name in it the seq from which the new key signs and, as `lastAcceptanceDigest`, the line
+  digest of the last acceptance the old key signed (the acceptance at the seq before the
+  entry's), which is never the genesis value; a verifier MUST NOT use an entry that a
+  signature by either key does not verify, and a history holding one cannot be used
+  (`KEY_INVALID`). [AC-3]
+- The old key is retired at the entry's seq. A verifier MUST judge an acceptance, enrollment
+  or revocation list at that seq or above under the new key, and one below it under the old
+  key: the retired key signing at or above its retirement seq is `SIGNATURE_INVALID` (R2,
+  R22.signature). [AC-4]
+- The first entry's old key is the oldest key of the line. A verifier MAY pin any key of the
+  history, the newest included, and MUST then walk the history from it (backwards to older
+  keys through each entry's signature by its new key, forwards through each entry's signature
+  by its old key), where each entry's old key MUST be the new key of the entry before it, at a
+  seq above it, and a history that does not hold this way, or whose line of keys does not hold
+  the pinned key, cannot be used (`KEY_INVALID`). [AC-5]
+- An entry at the seq of the entry before it that hands over from the same old key, in other
+  bytes, is a second handover, a fork whose new key is never in force (the same bytes twice
+  count once). An entry whose `lastAcceptanceDigest` disagrees with an acceptance the verifier
+  holds is a fork as well: an acceptance at the seq before the entry's whose line digest is
+  another, or one at the entry's seq whose `previousDigest` is another. A verifier MUST check
+  a second handover as any entry and MUST report every such fork in R23 and R32,
+  `CONFLICTING_RECEIPTS`. [AC-6]
 
 A key history file is lines, each ending in LF, each one key-change entry in the exact DSSE
-envelope of a receipt line ([receipt file](receipt-file.md#lines)): payload type
+envelope of a receipt line ([receipt file](receipt-file.md#lines)): the envelope's members and
+each signature entry's are closed as a receipt line's are (RF-9, RF-10), the base64 forms are
+RF-2's, other signatures beside the two are ignored as on a receipt line, payload type
 `application/vnd.in-toto+json`, and a statement whose predicate type is
 `https://zerotrustintelligence.io/ztip/key-change/v1`. Schema:
 [`schemas/v2/key-change-v1.schema.json`](../../schemas/v2/key-change-v1.schema.json), closed at
@@ -119,8 +158,10 @@ every depth.
 | `subject` | yes | Exactly one subject, `{"digest": {"sha256": ...}}`: the SHA-256 of the new key's raw 32 bytes. |
 | `predicate.plane.id` | yes | The plane id, `urn:uuid:...`: the plane the verifier trusts. |
 | `predicate.repositoryId` | yes | The repository whose chain changes key: its numeric id, as in the chain block. |
-| `predicate.seq` | yes | The first seq of that chain the new key signs, above the genesis seq. Below it the key before signs. |
-| `predicate.previousKeyId` | yes | The id of the key that signs this entry, `SHA256:` and the hex SHA-256 of its raw 32 bytes. |
+| `predicate.seq` | yes | The first seq of that chain the new key signs, above the genesis seq: the old key's retirement seq. Below it the old key signs. |
+| `predicate.lastAcceptanceDigest` | yes | `{"sha256": ...}`, closed: the fork marker, the line digest of the last acceptance the old key signed, the one at the seq before this entry's. Never the genesis value. |
+| `predicate.previousKey.keyId` | yes | The old key's id, `SHA256:` and the hex SHA-256 of its raw 32 bytes. |
+| `predicate.previousKey.publicKey` | yes | The old key's raw 32 bytes, standard base64 with padding. |
 | `predicate.newKey.keyId` | yes | The new key's id, in the same form. |
 | `predicate.newKey.publicKey` | yes | The new key's raw 32 bytes, standard base64 with padding. |
 

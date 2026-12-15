@@ -69,7 +69,7 @@ def _context(case: dict) -> dict:
 
 
 def _accept_case(name, case, *, verdict, codes, requirements, used=(), revocations=None,
-                 contracts=None):
+                 contracts=None, previous=None):
     enrollment, completion, acceptance_line = _lines(case)
     folder = f"roles/cases/{name}"
     files = {f"{folder}/receipt.intoto.jsonl": enrollment + b"\n" + completion + b"\n",
@@ -93,6 +93,10 @@ def _accept_case(name, case, *, verdict, codes, requirements, used=(), revocatio
             "--revocations": "revocations/current.intoto.jsonl", "--now": case["now"]}
     files[f"{folder}/revocations.intoto.jsonl"] = revocations or S.revocation_list()
     args["--revocations"] = f"{folder}/revocations.intoto.jsonl"
+    if previous is not None:
+        # The draft carries the plane's chain link; the judge is given the receipt it names.
+        files[f"{folder}/previous.intoto.jsonl"] = previous
+        args["--previous-receipt"] = f"{folder}/previous.intoto.jsonl"
     files[f"{folder}/request.json"] = _json(request)
     entry = {"mode": "plane", "name": name, "command": "accept", "requirements": requirements,
              "request": f"{folder}/request.json", "args": args,
@@ -167,6 +171,19 @@ def build(level_overclaimed, completion_failed, nonce_expired, current_first):
                      requirements=["AR-2", "CF-4"]))
     add(_accept_case("accept-early-warning-sha256", S.level1("sha256", "early-warning"),
                      verdict="ACCEPTED", codes=[], requirements=["AR-2", "CF-4"]))
+    # The chain: a draft above the genesis seq, linked to the previous receipt the judge is
+    # given, and a draft whose link is stale. A plane that signs another link than its
+    # draft's (the genesis, say) fails one of the two.
+    case = S.level1("sha1")
+    previous = S.chained(case, 1)
+    add(_accept_case("accept-chain-linked-sha1", case, verdict="ACCEPTED", codes=[],
+                     previous=previous, requirements=["R32", "AR-23", "CF-4"]))
+    case = S.level1("sha256")
+    previous = S.chained(case, 2)
+    S.set_chain(case, 2, S.sha256(b"ztip test only: an acceptance the plane signed before"))
+    add(_accept_case("accept-chain-stale-link-sha256", case, verdict="REFUSED",
+                     codes=["CHAIN_LINK_MISMATCH"], previous=previous,
+                     requirements=["R32", "AR-23", "CF-4"]))
     case = level_overclaimed("sha1")["case"]
     _failed(case, "LEVEL_OVERCLAIMED")
     add(_accept_case("refuse-level-overclaimed-sha1", case, verdict="REFUSED",

@@ -87,6 +87,96 @@
     },
     {
       "mode": "plane",
+      "name": "accept-chain-linked-sha1",
+      "command": "accept",
+      "requirements": [
+        "R32",
+        "AR-23",
+        "CF-4"
+      ],
+      "request": "roles/cases/accept-chain-linked-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/accept-chain-linked-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/accept-chain-linked-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "roles/cases/accept-chain-linked-sha1/previous.intoto.jsonl"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "PASSED",
+          "verifiedLevels": [
+            "ZTIP_COMPLETION_LEVEL_1"
+          ],
+          "reasonCodes": [],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "accept-chain-stale-link-sha256",
+      "command": "accept",
+      "requirements": [
+        "R32",
+        "AR-23",
+        "CF-4"
+      ],
+      "request": "roles/cases/accept-chain-stale-link-sha256/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/accept-chain-stale-link-sha256/contract-7.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--revocations": "roles/cases/accept-chain-stale-link-sha256/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "roles/cases/accept-chain-stale-link-sha256/previous.intoto.jsonl"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "PASSED",
+          "verifiedLevels": [
+            "ZTIP_COMPLETION_LEVEL_1"
+          ],
+          "reasonCodes": [],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      }
+    },
+    {
+      "mode": "plane",
       "name": "refuse-level-overclaimed-sha1",
       "command": "accept",
       "requirements": [

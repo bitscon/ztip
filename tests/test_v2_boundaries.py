@@ -123,7 +123,7 @@ def test_each_generated_vector_sits_where_it_says(spec):
     assert measured == spec.size, (spec.id, measured, spec.size)
 
 
-# -- numbers inside patterns (review 20, finding 2) ----------------------------------------------
+# -- numbers inside patterns ---------------------------------------------------------------------
 
 import ast  # noqa: E402
 import re  # noqa: E402
