@@ -11,8 +11,9 @@ sends SIGTERM (a timeout, a cap), the watcher kills every descendant it has,
 again and again until none is left, and writes one JSON object to STATUS_FD:
 ``{"code": N}`` with the command's exit status (``-N`` for a signal),
 ``"escaped": [...]`` the process ids that were still running outside the run's
-process group, and ``"error"`` when the command could not be started. Then it
-exits.
+process group, ``"pids": [...]`` every process of the run it saw (the command's own
+first; it looks every few milliseconds while the command runs, and again as it kills),
+and ``"error"`` when the command could not be started. Then it exits.
 
 It imports nothing but the standard library and reads ``/proc``; it never runs a
 shell. Where ``/proc`` or the subreaper call is missing, it still kills its own
@@ -27,6 +28,10 @@ import time
 
 PR_SET_CHILD_SUBREAPER = 36
 ME = os.getpid()
+#: Every process of the run seen so far, in the order first seen.
+SEEN: list = []
+#: How often the run's processes are listed while the command runs, in seconds.
+LOOK_EVERY = 0.005
 
 
 class Stop(Exception):
@@ -80,6 +85,37 @@ def _descendants() -> dict:
     return found
 
 
+def _children(pid: int) -> list:
+    """The children of ``pid``, from each of its threads' list (cheap: no full table)."""
+    found = []
+    try:
+        tasks = os.listdir(f"/proc/{pid}/task")
+    except OSError:
+        return found
+    for task in tasks:
+        try:
+            with open(f"/proc/{pid}/task/{task}/children", "rb") as f:
+                found += [int(x) for x in f.read().split()]
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def _note(pids) -> None:
+    for pid in pids:
+        if pid not in SEEN:
+            SEEN.append(pid)
+
+
+def look(child: int) -> None:
+    """Note every process below this watcher, walking down from ``child``."""
+    frontier = [child]
+    while frontier:
+        pid = frontier.pop()
+        _note([pid])
+        frontier += [c for c in _children(pid) if c not in SEEN]
+
+
 def _reap() -> None:
     while True:
         try:
@@ -102,6 +138,7 @@ def kill_all(have_proc: bool) -> list:
         return escaped
     for _ in range(200):
         alive = {pid: info for pid, info in _descendants().items() if info[1] != b"Z"}
+        _note(sorted(alive))
         if not alive:
             break
         for pid, (parent, state, group, session) in alive.items():
@@ -153,12 +190,20 @@ def main(argv: list) -> int:
             os.waitpid(child, 0)
             result["error"] = failed.decode("utf-8", "replace")
         else:
-            _, raw = os.waitpid(child, 0)
+            _note([child])
+            while True:
+                done, raw = os.waitpid(child, os.WNOHANG)
+                if done:
+                    break
+                if have_proc:
+                    look(child)
+                time.sleep(LOOK_EVERY)
             result["code"] = os.waitstatus_to_exitcode(raw)
     except Stop:
         result["stopped"] = True
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     result["escaped"] = kill_all(have_proc)
+    result["pids"] = list(SEEN)
     try:
         os.write(status, json.dumps(result).encode("ascii"))
     except OSError:

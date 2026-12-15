@@ -24,14 +24,14 @@ Install it from the public package index pinned by hash, never from the party be
 | Flag | Required | What |
 |---|---|---|
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
-| `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 2), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
-| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 2). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 2). [VF-7] The raw key's one line is base64 in the one form of RF-2: the unused bits of its last character are zero, as in the PEM block. The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to an Ed25519 SubjectPublicKeyInfo: the bytes `302a300506032b6570032100` (hexadecimal), then the bytes of the raw 32 public key. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 2), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
+| `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 6), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
+| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 6). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 6). [VF-7] The raw key's one line is base64 in the one form of RF-2: the unused bits of its last character are zero, as in the PEM block. The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to an Ed25519 SubjectPublicKeyInfo: the bytes `302a300506032b6570032100` (hexadecimal), then the bytes of the raw 32 public key. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 6), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). An id that is given is compared at every level. Vectors `settled-level-1-no-repository-id-*` (whose `limits` line the conformance runner checks), `settled-level-1-wrong-repository-id-*` and `settled-level-2-no-repository-id-*`. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. Every contract text given is judged, not only the one the receipt names: one for another repository is refused (R7), one not in its form is refused (R0). |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
 | `--commit HEX` | no | Level 2: a commit you hold whose tree is the tree being judged. Optional: the acceptance records the certificate's commit ([acceptance rules](acceptance-rules.md#the-commit-at-level-2-and-pull-requests)). |
-| `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. The acceptance key given as the witness key is bad input (exit 2), and so is one of the two without the other. Both left out on the `plane-witnessed` route: the witness line is not checked and the verdict is at best `INCOMPLETE` (`PARTIAL` with `--partial`), never a refusal. |
-| `--sigstore-root FILE` | on the `public-good` route | Sigstore's public-good trusted root (`trusted_root.json`), fetched on an online machine and carried in. It is held to the [trusted root profile](#the-sigstore-trusted-root) (VF-5): a file in any other form is bad input (exit 2). Its entries are only compared with the [pinned trusted root](#the-pinned-trusted-root) (VF-9), never trusted on their own: a file naming any other authority or log key, or widening a window, verifies nothing (`ENVELOPE_INVALID`, stage 2). |
+| `--witness-key`, `--witness-key-id` | on the `plane-witnessed` route | The plane's level-2 witness public key and its id, as for the acceptance key. The acceptance key given as the witness key is bad input (exit 6), and so is one of the two without the other. Both left out on the `plane-witnessed` route: the witness line is not checked and the verdict is at best `INCOMPLETE` (`PARTIAL` with `--partial`), never a refusal. |
+| `--sigstore-root FILE` | on the `public-good` route | Sigstore's public-good trusted root (`trusted_root.json`), fetched on an online machine and carried in. It is held to the [trusted root profile](#the-sigstore-trusted-root) (VF-5): a file in any other form is bad input (exit 6). Its entries are only compared with the [pinned trusted root](#the-pinned-trusted-root) (VF-9), never trusted on their own: a file naming any other authority or log key, or widening a window, verifies nothing (`ENVELOPE_INVALID`, stage 2). |
 | `--sigstore-test-instance` | for the vectors only | Also pin the test-only stand-in instance the vectors are signed by (VF-9). Never for a real receipt: the stand-in's private keys are published with the vectors. |
 | `--revocations FILE` | no | The plane's signed revocation list ([revocations](revocations-v1.md)). Without it, revocation is not checked and the verdict is at best `PARTIAL`. |
 | `--revocation-max-age DAYS` | no | The oldest revocation list that counts, in whole days at the verifier's clock (0 to 36500; default 7). An older list gives "revocation not checked: list is N days old" and `PARTIAL`. |
@@ -39,9 +39,9 @@ Install it from the public package index pinned by hash, never from the party be
 | `--other-receipt FILE` | no, repeatable | Other receipts for the same tree and repository (R23). Each one counts only when its acceptance line is signed by the plane's acceptance key; one that is not, or that is over a receipt's caps (its bytes or its lines), refuses the verdict (`SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`), and one for another tree or another repository conflicts (`CONFLICTING_RECEIPTS`): it is never left out. |
 | `--now TIME` | no | The verifier's clock, RFC 3339 UTC, in the years 1970 to 9999; any other value is bad input. Default: this machine's clock. Every age and difference from it is computed without overflow. |
 | `--partial` | no | Ask for an offline partial verdict. It changes only how an otherwise incomplete verdict is reported: what was not given is listed and a verdict that would be `INCOMPLETE` is `PARTIAL` instead. A receipt with nothing refused and nothing unchecked is still `ACCEPTED` (exit 0); a certificate that could not be verified stays `INCOMPLETE` (AR-9, AR-11; vector `settled-partial-full-pass-*`). |
-| `--json` | no | Print the report as JSON. Every exit prints one JSON object then: the report, or `{"verdict": "BAD_INPUT", ...}` (exit 2) or `{"verdict": "INTERNAL_ERROR", ...}` (exit 5). |
+| `--json` | no | Print the report as JSON. Every exit prints one JSON object then: the report, or `{"verdict": "BAD_INPUT", ...}` (exit 6) or `{"verdict": "INTERNAL_ERROR", ...}` (exit 5). |
 | `--debug` | no | On an internal error, print the traceback to standard error. |
-| `-h`, `--help`, `--version` | no | Print the help or the version and exit 2: there is no verdict, and 0 means `ACCEPTED` only. |
+| `-h`, `--help`, `--version` | no | Print the help or the version and exit 6: there is no verdict, and 0 means `ACCEPTED` only. |
 
 Every flag is spelled out: no abbreviation is accepted (`--part` is not `--partial`), a
 single-valued flag given twice is bad input (even with the same value: a second
@@ -54,7 +54,7 @@ directory, a device, a dangling or looping link is bad input, and nothing waits 
 
 ### Bad input or REFUSED
 
-Bad input (exit 2) is anything wrong with what the auditor supplies about themselves: the
+Bad input (exit 6) is anything wrong with what the auditor supplies about themselves: the
 flags and their values (a `--plane-id`, a key id, a repository id or a tree that is not in
 its form), the paths, and the anchor files (the plane's and the witness's key files, the
 Sigstore trusted root), including an anchor file over its cap, holding a small-order key, or
@@ -81,9 +81,15 @@ These hold for every input:
 
 - A flag's value is the next argument or follows `=` in the same argument
   (`--tree=<hex>`). An empty value, or a next argument that begins with `-`, is bad input
-  (exit 2): a value that is meant to begin with `-` is written with `=`.
+  (exit 6): a value that is meant to begin with `-` is written with `=`.
 - A single-valued flag given twice is bad input, even with the same value; only
-  `--contract`, `--check-output` and `--other-receipt` repeat.
+  `--contract`, `--check-output` and `--other-receipt` repeat. Flags are written in full:
+  an abbreviation (`--tre`) is an unknown flag, bad input.
+- `--` ends the options: every argument after it is the receipt, whatever it begins with,
+  so exactly one argument may follow it (a second is a second receipt, bad input). Before
+  `--`, an argument that begins with `-` is a flag: one that is no flag of the table (`-`,
+  `-1`, `-x`) is bad input, never a receipt. A receipt whose name begins with `-`
+  is given after `--`, or as `./-1`.
 - Every value given is held to its form whatever the route: a key, a trusted root or a
   revocation list given where the route does not need it is still read and still bad
   input when it is not in its form.
@@ -94,7 +100,7 @@ These hold for every input:
 |---|---|---|---|---|---|
 | `RECEIPT` | a path to a regular file | bad input | bad input (a second receipt) | not a regular file: bad input; over the receipt's caps: `RECEIPT_TOO_LARGE` (R1, stage 1); not a receipt: `ENVELOPE_INVALID` or `STATEMENT_INVALID` (stages 1 to 4) | refused, never accepted: another tree is `SUBJECT_MISMATCH` (R6, stage 7) against `--tree`, and its contract is not one given (`CONTRACT_UNKNOWN`, stage 7) or another repository's (`REPOSITORY_MISMATCH`, R7, stage 6); another repository is `ACCEPTANCE_MISMATCH` (R22, stage 6) |
 | `--plane-id` | `urn:uuid:` and a lower-case UUID | bad input | bad input | bad input | another plane: refused at stage 5 (with the vectors' list, `KEY_REVOKED`, R3) |
-| `--plane-key`, `--plane-key-id` | one key file and its id, in the forms the inputs above give, the id the key's own | bad input | bad input | bad input, and so is a key that is not the one its id names | a key pair of another plane: no line verifies (`SIGNATURE_INVALID`, R2, stage 5) |
+| `--plane-key`, `--plane-key-id` | one key file and its id, in the forms the inputs above give, the id the key's own | bad input | bad input | bad input, and so is a key that is not the one its id names | a key pair of another plane: no line verifies (`SIGNATURE_INVALID`, R2, stage 5), nor does the revocation list (`KEY_REVOKED`, R3, stage 5) |
 | `--repository` | a `repositoryName` ([identifiers](identifiers.md)) | bad input | bad input | bad input | `REPOSITORY_MISMATCH` (R7, stage 6) |
 | `--repository-uri` | an `httpsUri` ([identifiers](identifiers.md)) | bad input | bad input | bad input | `REPOSITORY_MISMATCH` (R7, stage 6) and `ACCEPTANCE_MISMATCH` (R22, stage 6) |
 | `--repository-id` | decimal digits, as the platform's numeric id | below level 2: the contract's id is not compared (`limits`); at level 2: `REPOSITORY_MISMATCH` (R7, stage 6) | bad input | bad input | `REPOSITORY_MISMATCH` (R7, stage 6) |
@@ -110,6 +116,17 @@ These hold for every input:
 | `--other-receipt` | a path to a regular file; repeats | no history beyond this receipt | each copy counts once; it never hides another | over a receipt's caps (bytes or lines): `RECEIPT_TOO_LARGE`; without an acceptance line signed by the plane's acceptance key: `SIGNATURE_INVALID` (both R23, stage 7) | another tree or another repository: `CONFLICTING_RECEIPTS` (R23, stage 7), never left out |
 | `--now` | RFC 3339 UTC, in the years the inputs above give | this machine's clock | bad input | bad input | not applicable |
 | `--partial`, `--json`, `--debug` | the switch alone | not asked | bad input | with a value: bad input | not applicable |
+
+The rules above are recorded, word for word, in `ztip/v2/constants.json`
+(`commandLineRules`), and every cell of the table in the same file (`commandLine`): its
+outcomes, each with its verdict, codes and stage, and the vectors that show it; every row
+also names the vectors in which its input is given in its form and the receipt passes.
+`scripts/build-conformance-index.py --check` fails when a cell differs from its record, when
+a vector a cell names does not give the cell's verdict and codes, and when a row has no
+vector that gives its input and passes or none that a cell of the row refuses. The vectors
+that need a command line a flag list cannot carry (a flag twice, an abbreviation, `--`, a
+receipt whose name begins with `-`) give their own (`argv` in the manifest,
+[conformance](conformance.md#the-runner-testing-another-implementation)).
 
 The two checkers prove the table together: `scripts/v2-differential.py --command-line` gives
 every input of the table missing, twice, in each malformed form, empty, followed by a value
@@ -175,16 +192,23 @@ exit code 0 means `ACCEPTED` and nothing else, ever.
 |---|---|---|
 | 0 | `ACCEPTED` | every rule held and nothing was left unchecked |
 | 1 | `REFUSED` | a rule refused, or the issuer or the plane said `FAILED` |
-| 2 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 2 |
 | 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |
 | 4 | `PARTIAL` | only the revocation list was left out or too old, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |
 | 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. An implementation MAY treat a standard output that is the null device opened for reading and writing as a closed stream, and so give the internal-error exit there: some runtimes put exactly that on a closed descriptor, and the choice errs towards an internal error, never towards success. A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
+| 6 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), an argument before `--` that begins with `-` and is no flag, a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 6 |
+
+Exit 2 is never a verdict, and no verifier gives it: it is the status the Go runtime
+gives on a fatal error (a removed `GODEBUG` setting, memory exhausted, a stack overflow, an
+unrecovered panic) and the one many argument parsers give on a usage error, so bad input
+has its own status, 6. A verifier MUST NOT exit 2, and a reader of its status MUST take an
+exit that is not in the table above, or an exit that did not print its one line or JSON
+object, as an internal error, never as a verdict and never as bad input. [VF-16]
 
 No behaviour of the command depends on a docstring or an `assert`: it gives the same
 verdicts, codes and exit codes under `python -OO`, and the test suite runs the command's
 tests and every vector that way. A failure to write standard error never changes the exit
 code. `-h`, `--help` and `--version` print plain text to standard output even under `--json`
-(and exit 2); every other exit under `--json` prints one JSON object.
+(and exit 6); every other exit under `--json` prints one JSON object.
 
 ## Signatures and roles
 
@@ -411,7 +435,7 @@ Every base64 value is in RF-2's one form; every string is printable ASCII (`0x20
 a time is RFC 3339 in UTC: `YYYY-MM-DDTHH:MM:SS`, an optional fraction of 1 to 9 digits, `Z`,
 in the years 1970 to 9999.
 Two logs of one list with the same `keyId` are refused. A verifier MUST treat a file in any other form as bad input
-(exit 2), never as a refusal: it is what the auditor supplied. [VF-5] Vectors `settled-trust-root-*`.
+(exit 6), never as a refusal: it is what the auditor supplied. [VF-5] Vectors `settled-trust-root-*`.
 
 A trusted root's `validFor` is how Sigstore retires a certificate authority or a log key. A
 verifier MUST use a certificate authority, a certificate transparency log or a transparency

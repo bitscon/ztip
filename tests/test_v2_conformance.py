@@ -208,7 +208,9 @@ def test_a_changed_normative_sentence_fails_until_the_index_is_written_again(tmp
     _edit(docs, "gate-key-v1.md", "MUST NOT enroll a small-order",
           "MUST NOT enroll a tiny-order")
     after, problems = CI.build(docs, tests, manifest)
-    assert [str(p) for p in problems] == []
+    # The statement's digest is a record of its own (constants.json): it fails until the
+    # record is changed too, however often the index is written.
+    assert [p.where for p in problems] == ["GK-1"] and "statementDigests" in problems[0].what
     assert CI.changed_sentences(before, after) == ["GK-1"]
     assert CI.render(before) != CI.render(after)
 
@@ -352,9 +354,9 @@ def test_the_args_placeholder_places_the_vector_arguments(tmp_path):
     ["--implementation", "x", "--unknown"],
     ["--impl", "x"],
 ])
-def test_bad_input_to_the_runner_exits_2(args):
+def test_bad_input_to_the_runner_exits_6(args):
     done = _run_runner(*args)
-    assert done.returncode == 2, done.stdout + done.stderr
+    assert done.returncode == 6, done.stdout + done.stderr
 
 
 def test_every_github_vector_is_normative_and_none_waits_on_live_claims():

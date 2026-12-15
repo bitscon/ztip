@@ -27,7 +27,7 @@ started is still found and killed when the implementation kills or stops its
 process watcher. The whole runner run has a deadline.
 
 Exit codes: 0 every case that ran passed, and at least one ran; 1 a case
-differed; 2 bad input; 5 internal error.
+differed; 6 bad input; 5 internal error.
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ STOP_GRACE = 10.0
 
 
 class BadInput(Exception):
-    """Something the caller gave cannot be used: exit 2."""
+    """Something the caller gave cannot be used: exit 6."""
 
 
 # -- containment -------------------------------------------------------------------------
@@ -134,6 +134,7 @@ PROBES = {
         "sched_setscheduler": 144, "sched_setparam": 142, "sched_setattr": 314,
         "ioprio_set": 251, "migrate_pages": 256, "move_pages": 279, "unshare": 272,
         "setns": 308, "mount": 165, "perf_event_open": 298, "userfaultfd": 323, "kcmp": 312,
+        "flock": 73,
     },
     "aarch64": {
         "socket": 198, "socketpair": 199, "ptrace": 117, "process_vm_readv": 270,
@@ -150,6 +151,7 @@ PROBES = {
         "sched_setscheduler": 119, "sched_setparam": 118, "sched_setattr": 274,
         "ioprio_set": 30, "migrate_pages": 238, "move_pages": 239, "unshare": 97,
         "setns": 268, "mount": 40, "perf_event_open": 241, "userfaultfd": 282, "kcmp": 272,
+        "flock": 32,
     },
 }
 #: The calls the filter allows only in part, each tried with what it must refuse: ioctl
@@ -165,9 +167,18 @@ PARTIAL_PROBES = (
     ("prlimit64 on a process id over 32 bits", "prlimit64", (1 << 32,), 1),
     ("clone into a new user namespace", "clone", (0x10000200,), 1),
     ("clone3", "clone3", (0, 0), 38),
+    ("fcntl F_SETLK", "fcntl", (-1, 6), 1),
+    ("fcntl F_SETLKW", "fcntl", (-1, 7), 1),
+    ("fcntl F_OFD_SETLK", "fcntl", (-1, 37), 1),
+    ("fcntl F_SETLEASE", "fcntl", (-1, 1024), 1),
+    ("fcntl F_SETOWN", "fcntl", (-1, 8), 1),
+    ("fcntl F_SETSIG", "fcntl", (-1, 10), 1),
+    ("fcntl F_GETFD on no descriptor", "fcntl", (-1, 1), 9),
 )
-PARTIAL_CALLS = {"x86_64": {"ioctl": 16, "prlimit64": 302, "clone": 56, "clone3": 435},
-                 "aarch64": {"ioctl": 29, "prlimit64": 261, "clone": 220, "clone3": 435}}
+PARTIAL_CALLS = {"x86_64": {"ioctl": 16, "prlimit64": 302, "clone": 56, "clone3": 435,
+                            "fcntl": 72},
+                 "aarch64": {"ioctl": 29, "prlimit64": 261, "clone": 220, "clone3": 435,
+                             "fcntl": 25}}
 
 
 def probes(arch: str) -> list:
@@ -214,7 +225,7 @@ for change in (lambda: os.chmod(probe, 0o600), lambda: os.utime(probe, ns=(0, 0)
         sys.exit("a file's metadata could be changed")
     except PermissionError:
         pass
-print("held")
+print("held " + os.environ.get("CONTAIN_IPC", "shared"))
 '''
 _CONTAINMENT: dict = {}
 
@@ -240,8 +251,10 @@ def containment() -> str:
                                                      inside, outside, tried]),
                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
             said = (done.stderr or done.stdout).decode("ascii", "replace").strip()
-            held = done.returncode == 0 and done.stdout.strip() == b"held" \
+            said_held = done.stdout.split()
+            held = done.returncode == 0 and said_held[:1] == [b"held"] \
                 and not os.path.exists(outside)
+            _CONTAINMENT["ipc"] = "own" if said_held[1:] == [b"own"] else "shared"
             _CONTAINMENT["refusal"] = "" if held else (
                 "not run: the runner cannot contain the implementation here: "
                 + show(said or f"the check ended with status {done.returncode}", 160))
@@ -251,6 +264,13 @@ def containment() -> str:
         finally:
             shutil.rmtree(base, ignore_errors=True)
     return _CONTAINMENT["refusal"]
+
+
+def ipc_namespace() -> str:
+    """"own" when each run has an inter-process communication namespace of its own (the
+    user's System V objects and message queues are out of its reach), else "shared"."""
+    containment()
+    return _CONTAINMENT.get("ipc", "shared")
 
 
 # -- what a run leaves as it found -------------------------------------------------------
@@ -389,6 +409,48 @@ def _objects(proc: str = "/proc", mqueue: str = "/dev/mqueue") -> dict:
     return found
 
 
+#: The columns of the kernel's System V tables that name a process: a segment's creator and
+#: last user, a queue's last sender and receiver. A semaphore set's row names none.
+PID_COLUMNS = {"shm": ("cpid", "lpid"), "msg": ("lspid", "lrpid"), "sem": ()}
+
+
+def _object_pids(proc: str = "/proc") -> dict:
+    """The processes each of the user's System V objects names, by the key
+    :func:`_objects` gives it (only objects that name one)."""
+    uid = str(os.getuid())
+    found: dict = {}
+    for kind, columns in PID_COLUMNS.items():
+        try:
+            lines = Path(proc, "sysvipc", kind).read_text().splitlines()
+        except OSError:
+            continue
+        head = lines[0].split() if lines else []
+        for line in lines[1:]:
+            row = dict(zip(head, line.split()))
+            if lookup(row, "cuid") != uid or len(head) < 2:
+                continue
+            pids = set()
+            for column in columns:
+                value = lookup(row, column)
+                if isinstance(value, str) and value.isdigit() and value != "0":
+                    pids.add(int(value))
+            if pids:
+                found[f"{kind} {lookup(row, head[1])}"] = frozenset(pids)
+    return found
+
+
+def _counted(key: str, pids, before_pids: dict, now_pids: dict, own: bool) -> bool:
+    """Whether a change to the object ``key`` is the run's: only a System V object whose row
+    names a process of the run, and only when the run shares the user's namespace. A
+    message queue or a key names no process, and the filter refuses every call that
+    would make, use or remove one."""
+    kind = key.split(" ", 1)[0]
+    if own or not member(kind, tuple(PID_COLUMNS)):
+        return False
+    named = set(lookup(before_pids, key) or ()) | set(lookup(now_pids, key) or ())
+    return bool(named & set(pids))
+
+
 def _compared(before: dict, after: dict) -> tuple[list, list, list]:
     """(new, changed, missing): the keys of ``after`` not in ``before``, those in both
     whose values differ, and those of ``before`` not in ``after``."""
@@ -408,8 +470,16 @@ class Guard:
         self.objects = _objects()
         self.lock = threading.Lock()
 
-    def check(self, paths) -> str:
-        """Why the run fails ("" when it left everything as it found it)."""
+    @staticmethod
+    def snapshot() -> tuple:
+        """The user's objects and the processes each names, taken just before a run."""
+        return _objects(), _object_pids()
+
+    def check(self, paths, run: tuple | None = None) -> str:
+        """Why the run fails ("" when it left everything as it found it). ``run`` is the
+        run's processes and the :meth:`snapshot` taken before it: the user's objects are
+        then compared for that run alone, and only those a process of the run names
+        (conformance.md); without it, every object is compared with the last listing."""
         changed, unrestored = [], []
         for path in sorted(set(paths)):
             was = lookup(self.files, path)
@@ -432,7 +502,15 @@ class Guard:
             added, altered, missing = _compared(self.listing, listing)
             self.listing = listing
             now = _objects()
-            new, used, gone = _compared(self.objects, now)
+            if run is None:
+                new, used, gone = _compared(self.objects, now)
+            else:
+                pids, (before, before_pids) = run
+                now_pids = _object_pids()
+                own = ipc_namespace() == "own"
+                new, used, gone = (
+                    [k for k in found if _counted(k, pids, before_pids, now_pids, own)]
+                    for found in _compared(before, now))
             self.objects = now
         restored = {os.path.relpath(p, self.folder) for p in changed
                     if self.folder and not member(p, unrestored)}
@@ -496,6 +574,8 @@ class Outcome:
     stdout: bytes
     stderr: bytes
     problem: str
+    #: The processes of the run the watcher saw, the implementation's own first.
+    pids: tuple = ()
 
 
 class Deadline:
@@ -792,17 +872,26 @@ def _run_contained(command: list[str], folder: str, *, cwd: Path, timeout: float
                        "and were still running: killed")
         elif not isinstance(code, int) or isinstance(code, bool):
             problem = "the run's process watcher gave no exit status"
+    pids = tuple(p for p in status.get("pids", ()) if isinstance(p, int)
+                 and not isinstance(p, bool))
     return Outcome(None if problem else code, bytes(got[proc.stdout]),
-                   bytes(got[proc.stderr]), problem)
+                   bytes(got[proc.stderr]), problem, pids)
 
 
 def vector_args(vector: dict, folder: Path) -> list[str]:
-    """The receipt and the flags of one vector, every path absolute, then ``--json``."""
+    """The receipt and the flags of one vector, every path absolute, then ``--json``; a
+    vector with its own command line (``argv``) is ``--json`` then that line as it is."""
+    if "argv" in vector:
+        return ["--json"] + list(vector["argv"])
     return text_args(vector, folder) + ["--json"]
 
 
 def text_args(vector: dict, folder: Path) -> list[str]:
-    """The receipt and the flags of one vector, every path absolute."""
+    """The receipt and the flags of one vector, every path absolute. A vector with its own
+    command line (``argv``) gives it as it is: its paths are relative to the vectors folder,
+    the implementation's working folder."""
+    if "argv" in vector:
+        return list(vector["argv"])
     args = [str(folder / vector["receipt"])]
     for flag, value in vector["args"].items():
         if value is True:
@@ -840,6 +929,9 @@ def load_manifest(folder: Path) -> list[dict]:
             if not member(expect["verdict"], EXIT_OF) or not isinstance(expect["codes"], list) \
                     or expect["codes"] != sorted(set(expect["codes"])):
                 raise ValueError(f"vector {vector['id']}: the expected codes are not a sorted set")
+            argv = vector.get("argv", [])
+            if not isinstance(argv, list) or not all(isinstance(x, str) for x in argv):
+                raise ValueError(f"vector {vector['id']}: argv is not a list of arguments")
             limits = expect.get("limits", [])
             if not isinstance(limits, list) or not all(isinstance(x, str) and x
                                                        for x in limits):
@@ -919,8 +1011,9 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
     if guard is None:
         guard = Guard(paths, folder)
     command = command_for(template, vector_args(vector, folder))
+    before = guard.snapshot()
     done = run_bounded(command, cwd=folder, timeout=timeout, deadline=deadline)
-    left = guard.check(paths)
+    left = guard.check(paths, (done.pids, before))
     if left:
         return Result(vector["id"], route, expected, None, left)
     if done.problem:
@@ -941,9 +1034,10 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
     if problems:
         return Result(vector["id"], route, expected, got, "differs: " + ", ".join(problems))
     if vector.get("display") is True:
+        before = guard.snapshot()
         text = run_bounded(command_for(template, text_args(vector, folder)), cwd=folder,
                            timeout=timeout, deadline=deadline)
-        left = guard.check(paths)
+        left = guard.check(paths, (text.pids, before))
         if left:
             return Result(vector["id"], route, expected, got, "text report: " + left)
         if text.problem:

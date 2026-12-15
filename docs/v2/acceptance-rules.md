@@ -185,7 +185,7 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 | R21 | An enforcement block comes only from a gate: a completion that carries one is refused unless its binding is `plane-enrollment`. If the named contract version requires runtime enforcement, the enforcement block names the work session the plane minted, starts at or before the plane-recorded session start and at or before `startedOn`, ends at or after `finishedOn`, and reports no gap; the session starts at or before `startedOn`, so a session that starts after the check run began (an empty or negative window) is refused; the plane's session record is the expected plane's and for the judged repository | `ENFORCEMENT_EVIDENCE_MISSING`, `ENFORCEMENT_NOT_CONTINUOUS` | the completion; the named contract text; the plane's session record; the repository being judged; the expected plane | the session id and start from the acceptance; refused if the plane named none |
 | R22 | The acceptance agrees: same subject; names lines 1 and 2 by digest and no other (on the `plane-witnessed` route the completion and the witness line); at level 2 its `.../ztip/run` is the completion's run; its policy digest is the completion's contract digest; its verifier is the expected plane; its `resourceUri` is the judged repository's address; its result, level and reason codes agree with the completion (only acceptance codes; `COMPLETION_FAILED` exactly when the completion failed); its nonce, nonce issue time, current contract and session agree with the completion and with the plane's records when given | `ACCEPTANCE_MISSING`, `ACCEPTANCE_MISMATCH` | the completion; the acceptance; the line digests; the repository being judged; the expected plane; the plane's records | same, without the plane's records |
 | R22.signature | The acceptance line is signed by the plane acceptance key; a valid signature by another role is refused | `SIGNATURE_INVALID` | line 3's envelope; the plane's public key | same |
-| R23 | All receipts for one tree and repository are kept, and judged in this order. (a) Every other receipt the verifier was given has to be able to count: one over a receipt's caps (its bytes or its lines) is `RECEIPT_TOO_LARGE`, one without an acceptance line signed by the plane's acceptance key is `SIGNATURE_INVALID`; every such receipt is reported and nothing more is judged. (b) Without this receipt's own acceptance there is nothing to order: not checked. (c) An acceptance whose time or result does not read, or that is for another tree or another repository, conflicts (`CONFLICTING_RECEIPTS`): it is never left out. (d) An acceptance, this receipt's or any other, whose `timeVerified` is later than the verifier's clock plus the five minutes of skew is refused `TIME_INVALID` and can never decide which result is newest. (e) The newest acceptance decides: two newest with the same time and different results conflict (`CONFLICTING_RECEIPTS`); when this receipt's own acceptance is the newest and `FAILED`, the verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is `FAILED` is `TREE_DECIDED_FAILED`. (f) Without the verifier's clock, a history of more than one acceptance is not checked. Otherwise R23 holds, and the answer says "passed after N failures" | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`, `TIME_INVALID` | this receipt's acceptance; every other acceptance for the tree, or the other receipt files; the verifier's clock | the receipts the holder has |
+| R23 | All receipts for one tree and repository are kept, and judged in the order of [its steps](#r23-step-by-step) (AR-13 to AR-18). Otherwise R23 holds, and the answer says "passed after N failures" | `CONFLICTING_RECEIPTS`, `TREE_DECIDED_FAILED`, `SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`, `TIME_INVALID` | this receipt's acceptance; every other acceptance for the tree, or the other receipt files; the verifier's clock | the receipts the holder has |
 | R24 | An unsigned receipt in the old format counts only during the changeover grace; a newly shipped one never counts | `LEGACY_UNSIGNED` | whether the receipt is legacy and newly shipped; the end of the grace; the current time | a ZTIP 2.0 receipt file is never legacy |
 | R25 | Every kept check output (a check with `outputDigest`) that is supplied matches; a supplied output over its cap, or for a check that kept none, is refused; a kept output not supplied leaves the rule not checked; when no check kept an output the rule holds and says nothing could be compared | `EVIDENCE_DIGEST_MISMATCH` | the completion; the supplied outputs | same |
 | R26 | Level 2: the token issuer (.1.8) is GitHub Actions'; the certificate's identity is its Build Signer URI (.1.9); that URI with its Build Signer Digest (.1.10) is a pair the named contract's `level2.signers` lists; the completion's `issuer.id` is that identity; no `level2` block allows no signer | `SIGNER_NOT_ALLOWED` | the completion; the certificate's claims; the named contract text | same; refused without the claims, not checked without the contract text |
@@ -197,6 +197,39 @@ plane wrote into its signed acceptance, or reports the rule not checked.
 
 `COMPLETION_FAILED` is not a rule's code: the verdict adds it whenever the completion
 says `FAILED`, and the plane writes it into the acceptance it signs for such a completion.
+
+### R23 step by step
+
+R23 runs its steps in this order, and the first step that refuses ends it. Each step is a
+statement of its own, so a change to one is a change to the record
+(`ztip/v2/constants.json`, `statementDigests`).
+
+A verifier MUST first report every other receipt it was given that cannot count, and then
+judge nothing more of R23: one over a receipt's caps (its bytes or its lines) is
+`RECEIPT_TOO_LARGE`, and one without an acceptance line signed by the plane's acceptance
+key is `SIGNATURE_INVALID`. [AR-13]
+
+Without this receipt's own acceptance there is nothing to order, and a verifier MUST report
+R23 as not checked. [AR-14]
+
+An acceptance whose time or result does not read, or that is for another tree or another
+repository, MUST be refused `CONFLICTING_RECEIPTS` and never left out. [AR-15]
+
+An acceptance, this receipt's or any other, whose `timeVerified` is later than the verifier's
+clock plus the five minutes of skew MUST be refused `TIME_INVALID`, and it never decides
+which result is newest. [AR-16]
+
+The newest acceptance MUST decide: two newest with the same time and different results are
+`CONFLICTING_RECEIPTS`; when this receipt's own acceptance is the newest and `FAILED`, the
+verdict refuses with that acceptance's codes and R23 adds none; a newer acceptance that is
+`FAILED` is `TREE_DECIDED_FAILED`. [AR-17]
+
+Without the verifier's clock, a verifier MUST report a history of more than one acceptance
+that would hold as not checked. [AR-18]
+
+Of another receipt, a verifier MUST read only the acceptance line signed by the plane's
+acceptance key, and MUST NOT judge its other lines: a line that does not read beside that
+acceptance leaves the receipt counting. [AR-19]
 
 ## Which contract version a rule reads
 

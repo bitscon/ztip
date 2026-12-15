@@ -149,7 +149,7 @@ def test_refused_exits_1(tmp_path):
     ("missing contract", {"--contract": "/nonexistent/contract.json"}),
     ("missing trust root", {"--sigstore-root": "/nonexistent/root.json"}),
 ])
-def test_bad_input_exits_2(level1, label, change):
+def test_bad_input_exits_6(level1, label, change):
     change = dict(change)
     argv = level1.args(**{k: v for k, v in change.items()
                           if k not in ("receipt", "--contract")})
@@ -162,16 +162,16 @@ def test_bad_input_exits_2(level1, label, change):
     if change.get("--witness-key") == "PLANE":
         argv[argv.index("--witness-key") + 1] = level1.plane_key
     code, out, err = run(argv)
-    assert code == 2, (label, out, err)
+    assert code == 6, (label, out, err)
     assert out == "" and err.startswith("ERROR"), label
 
 
-def test_a_missing_required_flag_exits_2(level1):
+def test_a_missing_required_flag_exits_6(level1):
     argv = level1.args()
     i = argv.index("--plane-id")
     del argv[i:i + 2]
     code, out, err = run(argv)
-    assert code == 2 and out == "" and "--plane-id" in err
+    assert code == 6 and out == "" and "--plane-id" in err
 
 
 def test_an_other_receipt_not_signed_by_the_plane_is_refused(tmp_path, level1):
@@ -209,7 +209,8 @@ def test_the_exit_codes_are_documented():
     text = (DOCS / "verifier.md").read_text("utf-8")
     for verdict, code in verify.EXIT_CODES.items():
         assert re.search(rf"\| {code} \| `?{verdict}`? \|", text), verdict
-    assert re.search(r"\| 2 \| bad input \|", text)
+    assert re.search(r"\| 6 \| bad input \|", text)
+    assert not re.search(r"\| 2 \|", text)
     assert re.search(r"\| 5 \| internal error \|", text)
     # Read from the source, not __doc__: the command's tests also run under python -OO.
     doc = ast.get_docstring(ast.parse(Path(command.__file__).read_text("utf-8")))
@@ -419,7 +420,7 @@ def test_hostile_side_files_never_raise(tmp_path, flag, data):
     if flag == "--contract":
         argv.extend(["--contract", path])
     code, _, err = run(argv)
-    assert code in (1, 2, 3, 4), err
+    assert code in (1, 3, 4, 6), err
 
 
 def test_an_oversized_receipt_is_refused_unread(tmp_path, level1, monkeypatch):

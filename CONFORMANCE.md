@@ -228,7 +228,7 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `R4` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | not testable | every statement whose type value R4 would refuse fails its schema too, and R4 judges only statements that match their schema (AR-12): R0 refuses first, at the same stage, with its own code, so no receipt shows R4 alone |
 | `R5` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R5-off` |
 | `R6` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R6-off` |
-| `R7` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `contract-level-2-ids-free`, `judged-id-ignored-below-level-2`, `limits-line-dropped`, `repository-address-folded`, `rule-R7-off` |
+| `R7` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `completion-issuer-folded`, `contract-copy-folded`, `contract-level-2-ids-free`, `gate-id-folded`, `judged-id-ignored-below-level-2`, `limits-line-dropped`, `repository-address-folded`, `rule-R7-off`, `witness-owner-id-number`, `witness-repository-id-number` |
 | `R8` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R8-off` |
 | `R9` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R9-off` |
 | `R10` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R10-off` |
@@ -243,19 +243,26 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `R19` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R19-off` |
 | `R20` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R20-off` |
 | `R21` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R21-off` |
-| `R22` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R22-off` |
+| `R22` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `nonce-folded`, `resource-uri-folded`, `rule-R22-off` |
 | `R22.signature` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | not testable | R2 checks the acceptance line's signatures under the plane acceptance key first and refuses the same receipts with the same code |
-| `R23` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `other-receipt-another-tree-left-out`, `other-receipt-line-cap-free`, `rule-R23-off` |
+| `R23` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `another-tree-left-out`, `future-acceptance-decides`, `history-never-decided`, `oldest-decides`, `other-receipt-another-tree-left-out`, `other-receipt-cannot-count-ignored`, `other-receipt-cap-off-by-one`, `other-receipt-first-fault-only`, `other-receipt-line-cap-free`, `other-receipt-owner-folded`, `other-receipt-read-whole`, `rule-R23-off` |
 | `R24` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | not testable | whether a receipt in the old format was newly shipped is not in the receipt; the verifier is told it, so no vector can carry it |
-| `R25` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R25-off` |
+| `R25` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `kept-output-match-refused`, `rule-R25-off` |
 | `R26` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `claim-issuer-folded`, `rule-R26-off`, `signer-digest-folded` |
 | `R27` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R27-off` |
 | `R28` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `no-level2-triggers-none`, `rule-R28-off`, `trigger-folded` |
 | `R29` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R29-off`, `run-prefix-folded` |
 | `R30` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `default-routes-plane-witnessed-only`, `default-routes-without-github`, `route-codes-one`, `route-not-allowed-unchecked`, `rule-R30-off` |
 | `R31` | [acceptance-rules.md](docs/v2/acceptance-rules.md#the-rules) | vectors | mutants `rule-R31-off` |
+| `AR-13` | [acceptance-rules.md](docs/v2/acceptance-rules.md#r23-step-by-step) | vectors | mutants `other-receipt-cannot-count-ignored`, `other-receipt-cap-off-by-one`, `other-receipt-first-fault-only` |
+| `AR-14` | [acceptance-rules.md](docs/v2/acceptance-rules.md#r23-step-by-step) | not testable | R22 refuses a receipt without its acceptance (ACCEPTANCE_MISSING) at an earlier stage, so R23 is never run without one and no vector tells a verifier that judges the history then from one that does not; the vector settled-cli-other-receipt-no-own-acceptance-* holds every checker to the verdict, and a unit test runs the rule without one |
+| `AR-15` | [acceptance-rules.md](docs/v2/acceptance-rules.md#r23-step-by-step) | vectors | mutants `another-tree-left-out`, `other-receipt-owner-folded` |
+| `AR-16` | [acceptance-rules.md](docs/v2/acceptance-rules.md#r23-step-by-step) | vectors | mutants `future-acceptance-decides` |
+| `AR-17` | [acceptance-rules.md](docs/v2/acceptance-rules.md#r23-step-by-step) | vectors | mutants `history-never-decided`, `oldest-decides` |
+| `AR-18` | [acceptance-rules.md](docs/v2/acceptance-rules.md#r23-step-by-step) | not testable | the command line always has a clock: without --now it reads the machine's, so no vector runs a verifier without one; a unit test runs the rule without one |
+| `AR-19` | [acceptance-rules.md](docs/v2/acceptance-rules.md#r23-step-by-step) | vectors | mutants `other-receipt-read-whole` |
 | `AR-10` | [acceptance-rules.md](docs/v2/acceptance-rules.md#which-contract-version-a-rule-reads) | vectors | mutants `current-contract-last-listed` |
-| `CF-1` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `contract-flag-once` |
+| `CF-1` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `contract-flag-once`, `flag-repeat-last-wins`, `switch-twice-free` |
 | `CF-2` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `json-codes-renamed`, `plane-id-trimmed`, `plane-id-unchecked` |
 | `CF-3` | [conformance.md](docs/v2/conformance.md#the-runner-testing-another-implementation) | vectors | mutants `accepted-exits-3`, `plane-id-trimmed`, `plane-id-unchecked` |
 | `CF-4` | [conformance.md](docs/v2/conformance.md#roles-other-than-the-verifier) | harness | cases `plane:accept-early-warning-sha256`, `plane:accept-level-1-sha1`, `plane:current-contract-sha1`, `plane:enroll-bad-proof`, `plane:enroll-mixed-order`, `plane:enroll-no-proof`, `plane:enroll-non-canonical`, `plane:enroll-small-order`, `plane:enroll-valid`, `plane:key-revoked-sha1`, `plane:nonce-expired-sha1`, `plane:nonce-twice-sha1`, `plane:refuse-completion-failed-sha1`, `plane:refuse-level-overclaimed-sha1` |
@@ -281,9 +288,10 @@ vectors has no mutant, and when a mutant's proofs do not name what it shows.
 | `RF-7` | [receipt-file.md](docs/v2/receipt-file.md#signatures) | vectors | mutants `first-signature-only`, `last-signature-only` |
 | `RF-8` | [receipt-file.md](docs/v2/receipt-file.md#known-limits-with-common-tools) | vectors | mutants `rule-R5-off` |
 | `VF-7` | [verifier.md](docs/v2/verifier.md#inputs) | vectors | mutants `key-file-ascii-space-any`, `key-file-cr-alone-read`, `key-file-extra-read`, `key-file-pem-lines-free`, `key-file-unicode-space`, `key-pem-canonical-free`, `key-raw-canonical-free` |
-| `VF-15` | [verifier.md](docs/v2/verifier.md#the-command-line) | vectors | mutants `contract-level-2-ids-free`, `empty-value-free`, `now-plus-skew`, `now-years-free`, `other-receipt-another-tree-left-out`, `other-receipt-line-cap-free`, `repository-form-free`, `witness-key-missing-refused` |
+| `VF-15` | [verifier.md](docs/v2/verifier.md#the-command-line) | vectors | mutants `contract-level-2-ids-free`, `dash-receipt-before-end-accepted`, `empty-value-free`, `end-of-options-ignored`, `flag-repeat-last-wins`, `hex-upper-case-read`, `max-age-range-free`, `now-offset-read`, `now-plus-skew`, `now-years-free`, `other-receipt-another-tree-left-out`, `other-receipt-line-cap-free`, `plane-key-id-unchecked`, `repository-form-free`, `repository-id-length-free`, `switch-twice-free`, `witness-key-id-unchecked`, `witness-key-missing-refused` |
 | `VF-1` | [verifier.md](docs/v2/verifier.md#output) | vectors | mutants `unescaped-display` |
 | `VF-2` | [verifier.md](docs/v2/verifier.md#exit-codes) | vectors | mutants `exit-zero-on-refused` |
+| `VF-16` | [verifier.md](docs/v2/verifier.md#exit-codes) | vectors | mutants `bad-input-exits-2` |
 | `VF-3` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | not testable | every payload has one base64 form (RF-2), checked before the Sigstore library reads the bundle, so the payload the library verifies is always the one the rules read: no receipt tells a verifier that compares them from one that does not |
 | `VF-8` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | vectors | mutants `identity-colon-refused`, `identity-equals-refused`, `identity-free`, `identity-host-any`, `identity-host-dots-free`, `identity-path-any`, `identity-path-empty`, `identity-plus-refused`, `identity-tilde-refused` |
 | `VF-4` | [verifier.md](docs/v2/verifier.md#the-certificates-claims) | not testable | the Sigstore library the reference uses refuses every bundle that is not about its envelope with the same code (SIGNATURE_INVALID) after the verifier's own check, so no receipt tells the reference without the check from the reference with it; the vectors settled-bundle-about-* hold every checker to it, and the check makes a checker on a library that compares only the payload hash give the same verdict (the differential sweep shows it) |

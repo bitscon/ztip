@@ -194,6 +194,10 @@ REVIEWED = {
         'an f-string the runner made, a str',
     ('conformance.py', '_objects', "found[f'{kind} {lookup(row, head[1])}']"):
         'an f-string the runner made, a str',
+    ('conformance.py', '_object_pids', "found[f'{kind} {lookup(row, head[1])}']"):
+        'an f-string the runner made, a str',
+    ('conformance.py', '_object_pids', 'pids.add(int(value))'):
+        'an int the runner parsed from a column of decimal digits it tested first',
     ('contain.py', 'filter_program', 'ALLOWED[arch]'):
         'platform.machine(), a str',
     ('contain.py', 'filter_program', "labels[item[0].rstrip(':')]"):
@@ -271,6 +275,8 @@ REVIEWED = {
     ("roles.py", "_sign", "secret_file.read_text('ascii').split()[-1]"): OWN,
     ("watcher.py", "_table", "data.rsplit(b')', 1)[-1]"): OWN,
     ("watcher.py", "_table", "table[int(name)]"): PROC,
+    ("watcher.py", "_note", "pid not in SEEN"): PROC,
+    ("watcher.py", "look", "c not in SEEN"): PROC,
     ("watcher.py", "_descendants", "children.setdefault(parent, [])"): PROC,
     ("watcher.py", "_descendants", "children.get(frontier.pop(), ())"): PROC,
     ("watcher.py", "_descendants", "pid not in found"): PROC,
@@ -476,9 +482,10 @@ def _oo(args, **kwargs):
 
 
 _DRIVER = r"""
-import io, json, sys
+import io, json, os, sys
 from contextlib import redirect_stderr, redirect_stdout
 sys.path.insert(0, sys.argv[1])
+os.chdir(sys.argv[2])
 from ztip import cli
 results = {}
 for vid, argv in json.loads(sys.stdin.read()).items():
@@ -496,7 +503,7 @@ def test_every_vector_gives_the_same_result_under_python_OO():
     wanted = {v["id"]: v for v in tv.ALL if v["normative"]
               and (HAVE_SIGSTORE or "public-good" not in v["id"])}
     argvs = {vid: tv.argv_of(v) for vid, v in wanted.items()}
-    done = _oo(["-c", _DRIVER, str(REPO_ROOT)], input=json.dumps(argvs))
+    done = _oo(["-c", _DRIVER, str(REPO_ROOT), str(tv.VECTORS)], input=json.dumps(argvs))
     assert done.returncode == 0, done.stderr[-2000:]
     results = json.loads(done.stdout)
     for vid, vector in wanted.items():
@@ -506,9 +513,9 @@ def test_every_vector_gives_the_same_result_under_python_OO():
 
 
 @pytest.mark.parametrize("flag", ["--help", "--version"])
-def test_help_and_version_under_python_OO_exit_2(flag):
+def test_help_and_version_under_python_OO_exit_6(flag):
     done = _oo(["-m", "ztip.cli", "verify-receipt", flag])
-    assert done.returncode == 2, done.stderr
+    assert done.returncode == 6, done.stderr
     assert done.stdout.strip()
 
 
@@ -684,7 +691,7 @@ def test_an_internal_error_that_cannot_be_written_exits_5(tmp_path, monkeypatch)
 def test_a_failing_standard_error_never_changes_the_exit_code(tmp_path):
     from ztip import cli
     files = Files(tmp_path, S.level1())
-    for argv, want in ((files.args(), 0), (files.args() + ["--no-such-flag"], 2)):
+    for argv, want in ((files.args(), 0), (files.args() + ["--no-such-flag"], 6)):
         with redirect_stdout(io.StringIO()), \
                 redirect_stderr(_Broken(FAILURES["full device"], "write")):
             assert cli.main(argv) == want
@@ -797,7 +804,9 @@ def test_r23_lists_time_invalid_in_the_rule_table_and_the_document():
     assert C.TIME_INVALID in next(r for r in rules.RULES if r.id == "R23").codes
     row = next(line for line in (DOCS / "acceptance-rules.md").read_text("utf-8").splitlines()
                if line.startswith("| R23 |"))
-    assert "`TIME_INVALID`" in row and "can never decide" in row
+    assert "`TIME_INVALID`" in row
+    text = " ".join((DOCS / "acceptance-rules.md").read_text("utf-8").split())
+    assert "MUST be refused `TIME_INVALID`, and it never decides which result is newest" in text
 
 
 # -- mixed-order keys, a stated limit and the issuer's duty ----------------------------
@@ -817,6 +826,6 @@ def test_the_documents_state_the_mixed_order_limit_and_the_issuers_duty():
 @pytest.mark.parametrize("flag", ["--help", "--version"])
 def test_help_and_version_print_plain_text_even_under_json(flag):
     code, out, _ = run(["verify-receipt", "--json", flag])
-    assert code == 2
+    assert code == 6
     with pytest.raises(ValueError):
         json.loads(out)

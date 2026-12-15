@@ -39,6 +39,10 @@ def _builder():
 
 
 def argv_of(vector):
+    """The command line of ``vector``, run in the vectors folder: its own (``argv``) when it
+    needs one a flag list cannot carry, else built from its receipt and flags."""
+    if "argv" in vector:
+        return ["verify-receipt", "--json", *vector["argv"]]
     argv = ["verify-receipt", str(VECTORS / vector["receipt"]), "--json"]
     for flag, value in vector["args"].items():
         if value is True:   # a switch
@@ -85,10 +89,11 @@ def test_the_tree_sizes_are_what_they_say():
 
 
 @pytest.mark.parametrize("vector", ALL, ids=[v["id"] for v in ALL])
-def test_each_vector_gives_exactly_its_verdict_and_codes(vector):
+def test_each_vector_gives_exactly_its_verdict_and_codes(vector, monkeypatch):
     if vector["args"].get("--sigstore-root") and "public-good" in vector["id"] \
             and not HAVE_SIGSTORE:
         pytest.skip("the optional Sigstore library is not installed")
+    monkeypatch.chdir(VECTORS)
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv_of(vector))
@@ -137,3 +142,24 @@ def test_the_library_is_handed_no_identity_policy_and_says_nothing_of_it(caplog)
         assert cli.main(argv_of(vector)) == 0
     said = " ".join(r.getMessage() for r in caplog.records) + err.getvalue()
     assert "no verification performed" not in said and "unsafe" not in said
+
+
+PASSING = [v for v in ALL if v["how"] == "all rules"]
+
+
+@pytest.mark.parametrize("vector", PASSING, ids=[v["id"] for v in PASSING])
+def test_a_passing_vector_holds_every_rule_it_names(vector):
+    """A passing vector names the rules it holds in (conformance.md: every statement has a
+    vector in each direction): the reference reports each one "ok" with something judged,
+    never a rule the route does not judge."""
+    if "public-good" in vector["id"] and not HAVE_SIGSTORE:
+        pytest.skip("the optional Sigstore library is not installed")
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        cli.main(argv_of(vector))
+    results = {r["id"]: r for r in json.loads(out.getvalue())["rules"]}
+    named = [i for i in vector["requirements"] if i in results]
+    assert named or vector["id"].startswith("incomplete-github")
+    for rule in named:
+        assert results[rule]["result"] == "ok", (rule, results[rule])
+        assert not results[rule]["detail"].startswith(("not a ", "no check kept")), rule

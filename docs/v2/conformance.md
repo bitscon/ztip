@@ -61,6 +61,13 @@ workflow, fails when:
 - an identifier has no label: no vector, no plane or issuer case, and no reason it is not
   testable; an identifier shown by vectors has no mutant in `scripts/v2-mutants.py` that
   names it, or a mutant's proof vectors do not name what it says it shows;
+- an identifier shown by vectors lacks a normative vector in either direction: one it holds
+  in (`holds`: an accepted vector, or for a statement of the `github` route alone one that
+  is `INCOMPLETE` with no code) and one it breaks (`breaks`: any other); a rule that only
+  the implementations agree on, with no vector to hold them to it, is not held;
+- a statement's text is not the one `ztip/v2/constants.json` records (`statementDigests`):
+  writing the index again does not change the record, so a reworded statement fails until
+  the record is changed by hand with the vectors and tests that prove it;
 - a document in `docs/v2` carries no identifier and does not say in its first lines that
   it is informative only;
 - the identifier list or the mutant table of [CONFORMANCE.md](../../CONFORMANCE.md) is not
@@ -101,7 +108,7 @@ begin an entry of the report's `limits` list:
         [--total-timeout SECONDS] [--json]
 
 It prints one line per vector (expected, got, `pass` or `DIFF`) and a summary, and exits 0
-only when every vector it ran passed and it ran at least one; 1 when any differs; 2 for bad
+only when every vector it ran passed and it ran at least one; 1 when any differs; 6 for bad
 input (no implementation, no manifest, an unknown route); 5 for an internal error. Values
 the implementation printed are shown escaped and cut, as in the verifier's own report.
 
@@ -109,7 +116,11 @@ The implementation is given as a command template, split like a shell command li
 never run by a shell. Where the template holds the word `{args}`, the vector's arguments go
 there; otherwise they are added at the end. The arguments are the receipt file and the
 flags of `ztip verify-receipt` that the vector's manifest entry gives
-([verifier](verifier.md#inputs)), every path absolute, followed by `--json`.
+([verifier](verifier.md#inputs)), every path absolute, followed by `--json`. A vector
+that gives its own command line (`argv` in the manifest: a flag twice, an abbreviation, `--`,
+a receipt whose name begins with `-`) is given `--json` and then that line as it is; its
+paths are relative to the vectors folder, which is the implementation's working folder for
+every vector.
 
 To be testable, an implementation MUST accept the receipt file and those flags, each
 single-valued flag once and `--contract`, `--check-output` and `--other-receipt` repeated,
@@ -119,7 +130,7 @@ standard output holding `verdict`, one of `ACCEPTED`, `REFUSED`, `INCOMPLETE` an
 `PARTIAL`, and `codes`, an array of the verdict's reason codes, or, for input it does not
 judge ([bad input](verifier.md#bad-input-or-refused)), `verdict` `BAD_INPUT`, whose codes
 are not read. [CF-2] An implementation MUST exit with the code its verdict maps to: 0 for
-`ACCEPTED`, 1 for `REFUSED`, 2 for `BAD_INPUT`, 3 for `INCOMPLETE` and 4 for `PARTIAL`.
+`ACCEPTED`, 1 for `REFUSED`, 6 for `BAD_INPUT`, 3 for `INCOMPLETE` and 4 for `PARTIAL`.
 [CF-3]
 
 Other members of the JSON object are not compared. The order of `codes` is compared: the
@@ -190,9 +201,13 @@ it leaves the process group or the session. The runner bounds every run:
   the user's own included; and no other process's priority, limits, CPUs, scheduling, I/O
   class or memory placement is touched (`setpriority`, `sched_setaffinity`,
   `sched_setscheduler`, `sched_setparam`, `sched_setattr`, `ioprio_set`, `migrate_pages`,
-  `move_pages`). Three calls are allowed only in part: `ioctl` for the terminal and
-  descriptor requests a runtime makes (never one that sets inode flags), `prlimit64` on
-  the process itself, and `clone` without a namespace flag; `clone3`, whose flags a filter
+  `move_pages`); no file is locked or leased (`flock` is refused, and so are `fcntl`'s
+  locks, leases and signal requests), so the implementation can never make another program
+  wait on a file it holds. Four calls are allowed only in part: `ioctl` for the terminal and
+  descriptor requests a runtime makes (never one that sets inode flags), `fcntl` for the
+  requests on its own descriptors (`F_DUPFD`, `F_DUPFD_CLOEXEC`, `F_GETFD`, `F_SETFD`,
+  `F_GETFL`, `F_SETFL`), `prlimit64` on the process itself, and `clone` without a namespace
+  flag; `clone3`, whose flags a filter
   cannot read, answers "not implemented", so the C library falls back to `clone`. A call
   of another architecture's numbering ends the process.
   So the implementation can neither have the user's service manager, a job scheduler or a
@@ -209,24 +224,36 @@ it leaves the process group or the session. The runner bounds every run:
   the runner refuses to start any vector and says why in each vector's result ("not run:
   the runner cannot contain the implementation here: ..."). There is no flag that runs an
   implementation uncontained.
+  Where the kernel lets an unprivileged program make one, the implementation also runs in a
+  user namespace and an inter-process communication namespace of its own, made before the
+  Landlock rules and the filter: it cannot see or reach any System V object or POSIX
+  message queue of the user's, and whatever it makes there ends with its run. The runner
+  checks before the first vector, in a contained child, whether the run gets its own
+  namespace ("ipc namespace: own" or "ipc namespace: shared" in the self-check).
   Around every run the runner also proves that nothing outside the run changed, with a
   listing taken before the first vector and again after every run and compared both ways,
   so an entry that disappeared shows as well as one that is new or changed: every file and
   folder under the suite's folder and each file it hands the implementation (the receipt,
   every input file of the vector and the implementation's program), with its type, size,
-  mode, owner, group, modification time, inode flags and extended attributes; and the
-  System V objects, POSIX message queues and keys the user holds (keyrings whose name
-  begins with `_`, made for each login, aside), each with its state (a queue's message
-  count, a segment's attach count and times, a semaphore set's times). A handed file whose
-  metadata changed is restored to what was recorded and fails the vector ("changed the
-  metadata of ...: restored"); an entry of the suite's folder added, changed or removed
-  fails the vector ("removed ... in the suite's folder: ..."); a new object, one whose
-  state changed or one that disappeared fails the vector ("left ... behind", "changed ...
-  object(s) it did not make", "removed ... object(s) it did not make"). The runner never
-  removes, restores or recreates an object, since it cannot tell the implementation's from
-  another program's of the same user, and so another program of the same user that changes
-  its own objects while a vector runs fails that vector: a false failure, never a false
-  pass.
+  mode, owner, group, modification time, inode flags and extended attributes. The user's
+  System V objects are compared only for the processes the run started, from a listing
+  taken just before the run and one taken after it: with the run's own namespace they are
+  out of its reach and not compared at all; without it, an object counts only when the
+  kernel's row names a process of the run (a segment's creator or last user, a queue's
+  last sender or receiver), each with its state (a queue's message count, a segment's
+  attach count and times). The watcher records every process of the run it sees, the
+  implementation's own first. Another program of the same user that makes, changes or
+  removes its own objects while a vector runs is therefore never counted, so a shared host
+  neither fails a conformant implementation nor stops the mutant suite. What names no
+  process of the run (a semaphore set, a queue never used, a POSIX message queue, a kernel
+  key) is not compared; the filter refuses every call that would make, use or remove one,
+  and the self-check before the first vector proves it. A
+  handed file whose metadata changed is restored to what was recorded and fails the vector
+  ("changed the metadata of ...: restored"); an entry of the suite's folder added, changed
+  or removed fails the vector ("removed ... in the suite's folder: ..."); a new object, one
+  whose state changed or one that disappeared, of those compared, fails the vector ("left
+  ... behind", "changed ... object(s) it did not make", "removed ... object(s) it did not
+  make"). The runner never removes, restores or recreates an object.
   Shown in `tests/test_v2_runner_service_manager.py`.
 
 What this does not reach: a program the implementation can reach without a socket and

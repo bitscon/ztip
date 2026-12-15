@@ -895,7 +895,7 @@ def value_table_rows(text: str) -> list[dict]:
         cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
         if len(cells) != 5:
             raise ValueError(f"a value-table row of other than five cells: {line[:80]}")
-        rows.append({"value": cells[0], "where": cells[1],
+        rows.append({"value": cells[0], "where": cells[1], "rule": cells[2],
                      "accepted": re.findall(r"`([a-z0-9-]+)`", cells[3]),
                      "refused": re.findall(r"`([a-z0-9-]+)`", cells[4])})
     return rows
@@ -903,9 +903,9 @@ def value_table_rows(text: str) -> list[dict]:
 
 def value_table_problems(docs: Path = DOCS, table: Path | None = None) -> list[Problem]:
     """verifier.md's value table is constants.json's ``valueTable``, row for row: the same
-    rows in the same order, each naming the same value, place and vectors. A row deleted,
-    added or reworded, or a vector moved to another row, is a problem until the table of
-    record is changed with it."""
+    rows in the same order, each naming the same value, place, rule and vectors. A row
+    deleted, added or reworded (its rule too), or a vector moved to another row, is a problem
+    until the table of record is changed with it."""
     table = table or CONSTANTS
     want = json.loads(table.read_text("utf-8")).get("valueTable", [])
     try:
@@ -917,11 +917,134 @@ def value_table_problems(docs: Path = DOCS, table: Path | None = None) -> list[P
         problems.append(Problem("verifier.md", f"the value table has {len(rows)} rows, "
                                 f"constants.json's valueTable {len(want)}"))
     for i, (row, held) in enumerate(zip(rows, want), 1):
-        for key in ("value", "where", "accepted", "refused"):
+        for key in ("value", "where", "rule", "accepted", "refused"):
             if row[key] != held.get(key):
                 problems.append(Problem(f"verifier.md value table row {i}",
                                         f"{key} is {row[key]!r}, constants.json holds "
                                         f"{held.get(key)!r}"))
+    return problems
+
+
+COMMAND_LINE = "| Input | Its one accepted form |"
+#: The command-line table's columns after the input (VF-15).
+COMMAND_LINE_COLUMNS = ("form", "missing", "twice", "malformed", "another")
+
+
+def command_line_rows(text: str) -> list[dict]:
+    """The rows of verifier.md's command-line table (VF-15): the input and its five cells."""
+    part = text[text.index(COMMAND_LINE):]
+    part = part[:part.index("\n\n")]
+    rows = []
+    for line in part.splitlines()[2:]:
+        cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
+        if len(cells) != 1 + len(COMMAND_LINE_COLUMNS):
+            raise ValueError(f"a command-line row of other than six cells: {line[:80]}")
+        rows.append({"input": cells[0], "cells": dict(zip(COMMAND_LINE_COLUMNS, cells[1:]))})
+    return rows
+
+
+COMMAND_LINE_RULES = "These hold for every input:"
+
+
+def command_line_rules(text: str) -> list[str]:
+    """The rules verifier.md lists for every command-line input, each on one line."""
+    part = text[text.index(COMMAND_LINE_RULES) + len(COMMAND_LINE_RULES):text.index(COMMAND_LINE)]
+    return [" ".join(item.split()) for item in part.strip().split("\n- ")
+            if item.strip("- \n")]
+
+
+def _vector_outcomes(manifest: Path) -> dict:
+    return {v["id"]: (v["expect"]["verdict"], v["expect"]["codes"])
+            for v in json.loads(manifest.read_text("utf-8"))["vectors"] if v.get("normative")}
+
+
+def _both_sizes(outcomes: dict, name: str) -> list:
+    """The outcomes of both tree sizes of vector ``name``, or of ``name`` itself."""
+    found = [outcomes[n] for n in (f"{name}-sha1", f"{name}-sha256") if n in outcomes]
+    return found or ([outcomes[name]] if name in outcomes else [])
+
+
+def command_line_problems(docs: Path = DOCS, table: Path | None = None,
+                          manifest: Path = MANIFEST) -> list[Problem]:
+    """verifier.md's command-line table is constants.json's ``commandLine``, cell for cell:
+    a row added, removed or moved, or a cell reworded, is a problem until the record is
+    changed with it. Each outcome of a cell names normative vectors that give its verdict
+    and codes, or the reason none can; each row names a vector in which its input is given in
+    its form and the receipt is accepted, and has a vector a cell refuses or does not
+    accept."""
+    table = table or CONSTANTS
+    record = json.loads(table.read_text("utf-8"))
+    want = record.get("commandLine", [])
+    text = (docs / "verifier.md").read_text("utf-8")
+    try:
+        rows = command_line_rows(text)
+        rules = command_line_rules(text)
+    except ValueError as exc:
+        return [Problem("verifier.md", str(exc))]
+    outcomes = _vector_outcomes(manifest)
+    problems: list[Problem] = []
+    if rules != record.get("commandLineRules"):
+        problems.append(Problem("verifier.md", "the rules for every command-line input are "
+                                "not the ones constants.json's commandLineRules holds"))
+    if len(rows) != len(want):
+        problems.append(Problem("verifier.md", f"the command-line table has {len(rows)} "
+                                f"rows, constants.json's commandLine {len(want)}"))
+    for i, (row, held) in enumerate(zip(rows, want), 1):
+        where = f"verifier.md command-line row {i}"
+        if row["input"] != held.get("input"):
+            problems.append(Problem(where, f"input is {row['input']!r}, constants.json holds "
+                                    f"{held.get('input')!r}"))
+        for column in COMMAND_LINE_COLUMNS:
+            if row["cells"][column] != held.get("cells", {}).get(column):
+                problems.append(Problem(where, f"the {column} cell is not the one "
+                                        "constants.json holds"))
+        refused = False
+        for name in held.get("holds", []):
+            got = _both_sizes(outcomes, name)
+            if not got or any(g != ("ACCEPTED", []) for g in got):
+                problems.append(Problem(where, f"{name} is not a normative vector that is "
+                                        "accepted"))
+        if not held.get("holds"):
+            problems.append(Problem(where, "no vector gives the input in its form and passes"))
+        for column in COMMAND_LINE_COLUMNS[1:]:
+            cell = held.get("outcomes", {}).get(column, [])
+            if not cell:
+                problems.append(Problem(where, f"the {column} cell has no outcome"))
+            for outcome in cell:
+                if outcome.get("reason"):
+                    continue
+                if not outcome.get("vectors"):
+                    problems.append(Problem(where, f"an outcome of the {column} cell names no "
+                                            "vector and no reason"))
+                expected = (outcome.get("verdict"), outcome.get("codes"))
+                for name in outcome.get("vectors", []):
+                    got = _both_sizes(outcomes, name)
+                    if not got or any(g != expected for g in got):
+                        problems.append(Problem(where, f"{name} does not give the {column} "
+                                                f"cell's {expected[0]} {expected[1]}"))
+                refused = refused or expected[0] != "ACCEPTED"
+        if not refused:
+            problems.append(Problem(where, "no vector that a cell of the row refuses or does "
+                                    "not accept"))
+    return problems
+
+
+def statement_digest_problems(statements: list, table: Path | None = None) -> list[Problem]:
+    """Every statement's text is constants.json's ``statementDigests`` record: a statement
+    added, removed or reworded is a problem until the record is changed with it."""
+    table = table or CONSTANTS
+    want = json.loads(table.read_text("utf-8")).get("statementDigests", {})
+    have = {s.id: s.sha256 for s in statements}
+    problems = []
+    for ident in sorted(set(want) | set(have)):
+        if ident not in have:
+            problems.append(Problem(ident, "is in statementDigests but no document holds it"))
+        elif ident not in want:
+            problems.append(Problem(ident, "is not in statementDigests"))
+        elif want[ident] != have[ident]:
+            problems.append(Problem(ident, "its text is not the one statementDigests "
+                                    "records: review the vectors and tests that prove it, then "
+                                    "change the record"))
     return problems
 
 
@@ -1028,6 +1151,14 @@ NOT_TESTABLE = {
     "R17": ("every identifier R17 would refuse fails its statement's or contract text's "
             "schema too, and R17 judges only texts that match their schema (AR-12): R0 "
             "refuses first, at the same stage, so no receipt shows R17 alone"),
+    "AR-14": ("R22 refuses a receipt without its acceptance (ACCEPTANCE_MISSING) at an "
+              "earlier stage, so R23 is never run without one and no vector tells a verifier "
+              "that judges the history then from one that does not; the vector "
+              "settled-cli-other-receipt-no-own-acceptance-* holds every checker to the "
+              "verdict, and a unit test runs the rule without one"),
+    "AR-18": ("the command line always has a clock: without --now it reads the machine's, "
+              "so no vector runs a verifier without one; a unit test runs the rule without "
+              "one"),
     "GK-5": ("a mixed-order key cannot be told from an honest one by any table, and the "
              "statement binds only a verifier whose library tests subgroup membership"),
 }
@@ -1101,6 +1232,42 @@ def drift_problems(statements: list[dict], mutants) -> list[Problem]:
         if s.get("shownBy") == "vectors" and not names.get(s["id"]):
             problems.append(Problem(s["id"], "is marked shown by vectors, but no mutant the "
                                              "runner kills names it"))
+    return problems
+
+
+#: Statements shown by vectors that no vector can show in one direction, with the reason.
+#: A direction is "holds" (a vector the statement leaves accepted) or "breaks" (a vector the
+#: statement makes refused, bad input, or not accepted).
+ONE_DIRECTION: dict[tuple[str, str], str] = {}
+#: Statements whose only route is the github route, whose best verdict is INCOMPLETE without
+#: codes (AR-9): such a vector holds them.
+INCOMPLETE_HOLDS = {
+    "VF-12": ("only the github route carries a signed timestamp, and its best verdict is "
+              "INCOMPLETE without codes until its signature is checked (AR-9)"),
+}
+
+
+def direction_problems(entries: list[dict], manifest: Path = MANIFEST) -> list[Problem]:
+    """Every statement shown by vectors has a normative vector in each direction: one it
+    holds in (accepted) and one it breaks (not accepted). A rule held only by implementations
+    that agree is not held: a vector must hold it. Records each direction in place."""
+    expect = {v["id"]: v["expect"] for v in json.loads(manifest.read_text("utf-8"))["vectors"]}
+    problems = []
+    for e in entries:
+        def holding(vid: str) -> bool:
+            want = expect[vid]
+            return want["verdict"] == "ACCEPTED" or (
+                e["id"] in INCOMPLETE_HOLDS and want["verdict"] == "INCOMPLETE"
+                and not want["codes"] and "-github-" in vid)
+        e["holds"] = [v for v in e["vectors"] if holding(v)]
+        e["breaks"] = [v for v in e["vectors"] if not holding(v)]
+        if e.get("shownBy") != "vectors":
+            continue
+        for direction in ("holds", "breaks"):
+            if not e[direction] and (e["id"], direction) not in ONE_DIRECTION:
+                problems.append(Problem(e["id"], f"no normative vector it {direction[:-1]}s "
+                                        "in: every statement shown by vectors needs one "
+                                        "accepted and one not"))
     return problems
 
 
@@ -1244,6 +1411,8 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     problems += algorithm_problems(docs, CONSTANTS, CONFORMANCE_MD)
     problems += identifier_problems(docs, CONSTANTS)
     problems += value_table_problems(docs, CONSTANTS)
+    problems += command_line_problems(docs, CONSTANTS, manifest)
+    problems += statement_digest_problems(statements, CONSTANTS)
     problems += reference_problems(statements, docs, CONFORMANCE_MD)
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)
@@ -1286,6 +1455,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     module = load_mutants()
     problems += label(entries, module.MUTANTS, role_requirements())
     problems += drift_problems(entries, module.MUTANTS)
+    problems += direction_problems(entries, manifest)
     problems += document_problems(docs)
     index = {
         "note": ("ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py "
@@ -1293,8 +1463,9 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
                  "vectors/v2/manifest.json; never edit it by hand. Each entry is one "
                  "normative statement: its identifier, where it is, the rules and reason "
                  "codes it names, the SHA-256 of its text, the vectors and tests that "
-                 "prove it, and what a runner pass shows of it (shownBy, mutants, harness, "
-                 "reason). requirementLanguage lists every sentence with requirement words, "
+                 "prove it, the vectors it holds and breaks in (holds, breaks), and what a "
+                 "runner pass shows of it (shownBy, mutants, harness, reason). "
+                 "requirementLanguage lists every sentence with requirement words, "
                  "identified or left out."),
         "counts": {
             "statements": len(entries),

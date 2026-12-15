@@ -38,12 +38,16 @@ import v2_test_signing as S  # noqa: E402
 import v2_role_cases as ROLES  # noqa: E402
 import v2_sweep as SWEEP  # noqa: E402
 from v2_mock_sigstore import MockInstance  # noqa: E402
-from ztip.v2.limits import MAX_LINE_BYTES  # noqa: E402
+from ztip.v2.limits import (EXIT_ACCEPTED, EXIT_BAD_INPUT, EXIT_INCOMPLETE,  # noqa: E402
+                             EXIT_PARTIAL, EXIT_REFUSED, MAX_LINE_BYTES)
 from ztip.v2.receipt import pem_certificate  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT = REPO_ROOT / "vectors" / "v2"
 ZTIP = S.ZTIP
+#: The exit status each verdict gives (docs/v2/verifier.md, exit codes).
+EXIT_OF = {"ACCEPTED": EXIT_ACCEPTED, "REFUSED": EXIT_REFUSED, "BAD_INPUT": EXIT_BAD_INPUT,
+           "INCOMPLETE": EXIT_INCOMPLETE, "PARTIAL": EXIT_PARTIAL}
 OTHER_TREE_LABEL = "a tree that is not the subject"
 
 # -- the files every vector shares ------------------------------------------------------------
@@ -2227,7 +2231,7 @@ SETTLED.update({
                           lambda p: p.replace(b'"gaps": 0,', b'"gaps": -0,', 1))),
                       "REFUSED", ["STATEMENT_INVALID"], ["RF-5", "AR-12"]),
     "plane-id-upper-case": ("the plane id given in upper case: not the form the plane "
-                            "writes, so bad input (exit 2), never compared",
+                            "writes, so bad input (exit 6), never compared",
                             h_stage(args={"--plane-id": S.PLANE_ID.upper()}),
                             "BAD_INPUT", [], ["CF-2", "CF-3"]),
 })
@@ -2608,7 +2612,7 @@ def h_key_file(change):
 def _anchor_settled() -> dict:
     found = {}
     for name, (what, change, verdict, codes, proves) in ROOT_CASES.items():
-        why = "bad input (exit 2): the trusted root is not in its form" \
+        why = "bad input (exit 6): the trusted root is not in its form" \
             if verdict == "BAD_INPUT" else "a retired authority or key is never trusted"
         found[f"trust-root-{name}"] = (f"public-good, the trusted root changed: {what}: {why}",
                                        h_root(change), verdict, codes, proves)
@@ -2618,7 +2622,7 @@ def _anchor_settled() -> dict:
             ("text-after", "the plane's key file with text after its END line",
              lambda pem: pem + b"and some text\n")):
         found[f"key-file-{name}"] = (f"{what}: a key file holds exactly one key, so bad input "
-                                     "(exit 2)", h_key_file(change), "BAD_INPUT", [], ["VF-7"])
+                                     "(exit 6)", h_key_file(change), "BAD_INPUT", [], ["VF-7"])
     found["key-file-leading-space-read"] = (
         "the plane's key file with white space before its PEM block: read",
         h_key_file(lambda pem: b"  \n" + pem), "ACCEPTED", [], ["VF-7"])
@@ -2923,7 +2927,7 @@ def _pinned_settled() -> dict:
     }
     for name, (what, change) in bad.items():
         found[f"trust-root-{name}"] = (
-            f"public-good, the trusted root changed: {what}: bad input (exit 2), the trusted "
+            f"public-good, the trusted root changed: {what}: bad input (exit 6), the trusted "
             "root is not in its form", h_root(change), "BAD_INPUT", [], ["VF-5"])
     found.update(_window_settled())
     return found
@@ -3143,10 +3147,10 @@ def _key_file_settled() -> dict:
     for name, (what, change) in bad.items():
         found[f"key-file-{name}"] = (
             f"the plane's key file with {what}: white space is space, tab, CR and LF only, "
-            "and lines end in LF or CR LF, so bad input (exit 2)", h_key_file(change),
+            "and lines end in LF or CR LF, so bad input (exit 6)", h_key_file(change),
             "BAD_INPUT", [], ["VF-7"])
     found["witness-key-file-no-break-space-after"] = (
-        "the witness key file with a no-break space after its PEM block: bad input (exit 2)",
+        "the witness key file with a no-break space after its PEM block: bad input (exit 6)",
         h_witness_key_file(lambda pem: pem + NBSP), "BAD_INPUT", [], ["VF-7"])
     for name, what, change in (
             ("crlf", "CR LF line ends", lambda pem: pem.replace(b"\n", b"\r\n")),
@@ -3928,9 +3932,9 @@ def _key_block_settled() -> dict:
     for name, (what, change) in bad.items():
         found[f"key-file-{name}"] = (
             f"the plane's key file with {what}: not the one form of a PEM block, bad input "
-            "(exit 2)", h_key_file(change), "BAD_INPUT", [], ["VF-7"])
+            "(exit 6)", h_key_file(change), "BAD_INPUT", [], ["VF-7"])
     found["witness-key-file-pem-empty-line-before-end"] = (
-        "the witness key file with an empty line before its END line: bad input (exit 2)",
+        "the witness key file with an empty line before its END line: bad input (exit 6)",
         h_witness_key_file(lambda pem: pem.replace(b"\n-----END", b"\n\n-----END")),
         "BAD_INPUT", [], ["VF-7"])
     found["key-file-pem-no-line-end-read"] = (
@@ -4353,11 +4357,11 @@ def _key_canonical_settled() -> dict:
         "key-file-raw-pad-bits": (
             "the plane's key file: one line of base64 of the raw key with the unused bits of "
             "its last character set (it decodes to the same key): not RF-2's one form, bad "
-            "input (exit 2)", h_key_file(lambda pem: _pad_bits(_raw_line(S.PLANE)(pem)) + b"\n"),
+            "input (exit 6)", h_key_file(lambda pem: _pad_bits(_raw_line(S.PLANE)(pem)) + b"\n"),
             "BAD_INPUT", [], ["VF-7", "VF-14"]),
         "key-file-pem-pad-bits": (
             "the plane's key file: the PEM block's base64 with the unused bits of its last "
-            "character set: not RF-2's one form, bad input (exit 2)",
+            "character set: not RF-2's one form, bad input (exit 6)",
             h_key_file(lambda pem: pem.replace(pem.split(b"\n")[1], _pad_bits(
                 pem.split(b"\n")[1]))), "BAD_INPUT", [], ["VF-7", "VF-14"]),
     }
@@ -4425,7 +4429,7 @@ SETTLED.update({
                                 lambda p: p.replace(b"{", b'{"_x": -0.0, ', 1))),
                             "REFUSED", ["STATEMENT_INVALID"], ["RF-5", "AR-12"]),
     "plane-id-trailing-space": ("the plane id given with a space after it: not the form the "
-                                "plane writes, so bad input (exit 2), never trimmed",
+                                "plane writes, so bad input (exit 6), never trimmed",
                                 h_stage(args={"--plane-id": S.PLANE_ID + " "}),
                                 "BAD_INPUT", [], ["CF-2", "CF-3"]),
 })
@@ -4649,7 +4653,7 @@ def _cli_settled() -> dict:
             c_args(route, {"--now": "9999-12-31T23:59:59Z"}), "PARTIAL", [], ["R3", "VF-15"])
     found["cli-now-before-1970"] = (
         "the verifier's clock is 1969-12-31T23:59:59Z, before the years VF-15 allows: bad "
-        "input (exit 2)", c_args("level-1", {"--now": "1969-12-31T23:59:59Z"}), "BAD_INPUT",
+        "input (exit 6)", c_args("level-1", {"--now": "1969-12-31T23:59:59Z"}), "BAD_INPUT",
         [], ["VF-15", "CF-2"])
     bad_values = {
         "repository-empty": ("--repository", "", "the repository's name is empty"),
@@ -4665,11 +4669,11 @@ def _cli_settled() -> dict:
     }
     for name, (flag, value, what) in bad_values.items():
         found[f"cli-{name}"] = (
-            f"{what}: not the input's one form (VF-15), so bad input (exit 2), never compared "
+            f"{what}: not the input's one form (VF-15), so bad input (exit 6), never compared "
             "and never read as not given", c_args("level-1", {flag: value}), "BAD_INPUT", [],
             ["VF-15", "CF-2"])
     found["cli-check-output-twice"] = (
-        "one check id given two kept outputs: bad input (exit 2)",
+        "one check id given two kept outputs: bad input (exit 6)",
         c_args("level-1", {"--check-output": ["unit-tests=out", "unit-tests=out"]},
                {"out": b"output\n"}), "BAD_INPUT", [], ["VF-15", "CF-2"])
     found["cli-witness-key-missing"] = (
@@ -4685,6 +4689,536 @@ def _cli_settled() -> dict:
 
 
 SETTLED.update(_cli_settled())
+
+
+# -- the pinned key ids, exact values and every command-line row ---------------------------------
+# A checker that skips one of these comparisons, or reads one of these rows otherwise, passes
+# no other vector: each case below fails for that one reason.
+
+def c_key(route: str, flag: str, secret: bytes):
+    """``route``'s passing receipt with the key file of ``flag`` holding the public key of
+    ``secret``, the id given beside it still the real one."""
+    def build(fmt):
+        return {"case": S.passing(route, fmt), "args": {flag: "key"},
+                "files": {"key": S.public_pem(secret)}}
+    return build
+
+
+def c_forged(fmt):
+    """Level 1 made end to end by a stranger: enrollment, acceptance and revocation list signed
+    by the stranger's key, the stranger's public key given as the plane's key, and the real
+    plane's id beside it."""
+    case = S.passing("level-1", fmt)
+    receipt = S.assemble(case, signers={"enrollment": (S.STRANGER,),
+                                        "acceptance": (S.STRANGER,)})
+    return {"case": case, "receipt": receipt, "args": {"--plane-key": "key",
+                                                       "--revocations": "list"},
+            "files": {"key": S.public_pem(S.STRANGER),
+                      "list": S.revocation_list(signer=S.STRANGER, subject_key=S.STRANGER)}}
+
+
+def c_edit(route: str, edit):
+    """``route``'s passing receipt with ``edit`` applied to its case, signed again."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        edit(case)
+        return {"case": case}
+    return build
+
+
+def _set_path(*path_and_value):
+    *path, value = path_and_value
+
+    def edit(case):
+        doc = case
+        for key in path[:-1]:
+            doc = doc[key]
+        doc[path[-1]] = value(doc[path[-1]]) if callable(value) else value
+    return edit
+
+
+ACCEPTANCE_HOST_UPPER = "https://GitHub.com/example-org/example-repo"
+UPPER_OWNER_URI = "https://github.com/Example-Org/example-repo"
+
+
+def c_contract_copy(route: str, change):
+    """``route``'s passing receipt with its named contract given, and beside it a copy of
+    that contract whose repository ``change`` rewrites (never named by the receipt)."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        doc = json.loads(case["contracts"][0])
+        change(doc["repository"])
+        case["contracts"] = case["contracts"] + [(json.dumps(doc, indent=2) + "\n").encode()]
+        return {"case": case}
+    return build
+
+
+def o_repository_upper(fmt, case):
+    """This receipt again, its acceptance naming the repository with its owner upper case."""
+    other = copy.deepcopy(case)
+    other["acceptance"]["predicate"]["resourceUri"] = UPPER_OWNER_URI
+    return S.assemble(other)
+
+
+def o_witness_signed(fmt, case):
+    """This receipt again, its acceptance line signed by the witness key, not the plane's."""
+    return S.assemble(copy.deepcopy(case), signers={"acceptance": (S.WITNESS,)})
+
+
+def o_cap_plus_one(fmt, case):
+    """A file of exactly one byte more than a receipt may hold, its lines within the line cap."""
+    from ztip.v2.limits import MAX_RECEIPT_BYTES
+    line = b" " * (MAX_LINE_BYTES - 1) + b"\n"
+    whole, left = [], MAX_RECEIPT_BYTES + 1
+    while left > len(line):
+        whole.append(line)
+        left -= len(line)
+    whole.append(b" " * left)
+    return b"".join(whole)
+
+
+def flat(args: dict) -> list[str]:
+    """The flags of ``args`` as one command line, in their order (a list repeats the flag)."""
+    out: list[str] = []
+    for flag, value in args.items():
+        if value is True:
+            out.append(flag)
+            continue
+        for item in value if isinstance(value, list) else [value]:
+            out += [flag, item]
+    return out
+
+
+def c_argv(route: str, make, *, receipt_name=None):
+    """``route``'s passing receipt given on a command line of its own: ``make(args, receipt)``
+    returns the arguments, every path relative to the vectors folder (the runner's working
+    folder). ``receipt_name(fmt)`` puts the receipt at that name in the folder's top."""
+    def build(fmt):
+        built = {"case": S.passing(route, fmt), "argv": make}
+        if receipt_name:
+            built["receipt_name"] = receipt_name(fmt)
+        return built
+    return build
+
+
+def _without(args: dict, *flags: str) -> dict:
+    return {k: v for k, v in args.items() if k not in flags}
+
+
+def c_args_tree(route: str, args: dict):
+    """:func:`c_args`, where ``--tree`` given as ``UPPER`` is the route's own tree in upper
+    case."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        given = dict(args)
+        if given.get("--tree") == "UPPER":
+            given["--tree"] = case["tree"].upper()
+        return {"case": case, "args": given}
+    return build
+
+
+def _dash_name(fmt: str) -> str:
+    return "-1" if fmt == "sha1" else "-2"
+
+
+def _cli_rows_settled() -> dict:
+    found = {}
+    found["cli-plane-key-other-id"] = (
+        "the plane key file holds another key (a stranger's) while --plane-key-id is the real "
+        "plane's id: the file is not the key its id names, so bad input, and nothing the "
+        "stranger signed is read", c_key("level-1", "--plane-key", S.STRANGER), "BAD_INPUT",
+        [], ["VF-15", "CF-2"])
+    found["cli-plane-key-other-id-forged"] = (
+        "level 1 made end to end by a stranger (enrollment, acceptance and revocation list "
+        "signed by the stranger, the stranger's key given as the plane's key) beside the real "
+        "plane's id: bad input; a checker that does not compare the key with its id accepts it",
+        c_forged, "BAD_INPUT", [], ["VF-15", "CF-2"])
+    found["cli-witness-key-other-id"] = (
+        "plane-witnessed: the witness key file holds another key (a stranger's) while "
+        "--witness-key-id is the real witness key's id: bad input",
+        c_key("plane-witnessed", "--witness-key", S.STRANGER), "BAD_INPUT", [],
+        ["VF-15", "CF-2"])
+    for route in ("level-1", "early-warning"):
+        found[f"exact-enrollment-gate-id-upper-case-{route}"] = (
+            f"{route}: the enrollment's gate id is upper case, the completion's issuer names it "
+            "in lower case: compared byte for byte (R7), so another gate",
+            c_edit(route, _set_path("enrollment", "predicate", "gate", "id",
+                                    lambda v: v.upper())),
+            "REFUSED", ["REPOSITORY_MISMATCH"], ["R7"])
+    for route in ("level-1", "plane-witnessed"):
+        found[f"exact-acceptance-resource-uri-host-upper-case-{route}"] = (
+            f"{route}: the acceptance's resourceUri names the host in another letter case: "
+            "compared byte for byte (R22)",
+            c_edit(route, _set_path("acceptance", "predicate", "resourceUri",
+                                    ACCEPTANCE_HOST_UPPER)),
+            "REFUSED", ["ACCEPTANCE_MISMATCH"], ["R22"])
+    for claim, name in (("sourceRepositoryIdentifier", "repository-id"),
+                        ("sourceRepositoryOwnerIdentifier", "owner-id")):
+        found[f"exact-witness-{name}-leading-zero"] = (
+            f"plane-witnessed: the witness claims' {claim} has a leading zero: the same number, "
+            "but ids are compared as text, byte for byte (R7)",
+            c_edit("plane-witnessed", _set_path("witness", "predicate", "claims", claim,
+                                                lambda v: "0" + v)),
+            "REFUSED", ["REPOSITORY_MISMATCH"], ["R7"])
+    copies = {
+        "address-upper-case": ("address", lambda r: r.update(uri=UPPER_OWNER_URI)),
+        "address-trailing-slash": ("address", lambda r: r.update(uri=r["uri"] + "/")),
+        "name-upper-case": ("name", lambda r: r.update(name="Example-Org/example-repo")),
+    }
+    for route in ("level-1", "plane-witnessed", "public-good"):
+        for what, (part, change) in copies.items():
+            found[f"exact-contract-copy-{what}-{route}"] = (
+                f"{route}: beside the named contract, a copy whose repository {part} is "
+                "written another way: another repository's contract, judged and refused (R7)",
+                c_contract_copy(route, change), "REFUSED", ["REPOSITORY_MISMATCH"],
+                ["R7", "VF-15"])
+        found[f"exact-other-receipt-owner-upper-case-{route}"] = (
+            f"{route}: another receipt for this tree whose acceptance names the repository's "
+            "owner in upper case: another repository, compared byte for byte (R23)",
+            c_other(route, o_repository_upper), "REFUSED", ["CONFLICTING_RECEIPTS"],
+            ["R23", "VF-15"])
+    found["exact-completion-nonce-upper-case"] = (
+        "level-1: the completion's nonce in upper case: not the acceptance's nonce (R22), "
+        "compared byte for byte", c_edit("level-1", _set_path(
+            "completion", "predicate", "nonce", lambda v: v.upper())),
+        "REFUSED", ["ACCEPTANCE_MISMATCH"], ["R22"])
+    found["exact-acceptance-nonce-upper-case"] = (
+        "level-1: the acceptance's nonce in upper case: not the completion's nonce (R22), "
+        "compared byte for byte", c_edit("level-1", _set_path(
+            "acceptance", "predicate", ZTIP + "nonce", lambda v: v.upper())),
+        "REFUSED", ["ACCEPTANCE_MISMATCH"], ["R22"])
+    found["exact-completion-issuer-host-upper-case"] = (
+        "plane-witnessed: the completion's issuer id names the host in upper case: compared "
+        "byte for byte with the signing workflow (R7)",
+        c_edit("plane-witnessed", _set_path(
+            "completion", "predicate", "issuer", "id",
+            lambda v: v.replace("https://github.com/", "https://GitHub.com/", 1))),
+        "REFUSED", ["REPOSITORY_MISMATCH"], ["R7"])
+    found["cli-other-receipt-two-cannot-count-level-1"] = (
+        "level-1: two other receipts that cannot count, one over the line cap and one whose "
+        "acceptance the witness key signed: every such receipt is reported (R23, first step)",
+        c_other("level-1", o_lines, o_witness_signed), "REFUSED",
+        ["RECEIPT_TOO_LARGE", "SIGNATURE_INVALID"], ["R23", "VF-15"])
+    found["cli-other-receipt-cap-plus-one-level-1"] = (
+        "level-1: another receipt of exactly one byte over a receipt's byte cap, every line "
+        "within the line cap: RECEIPT_TOO_LARGE (R23, first step)",
+        c_other("level-1", o_cap_plus_one), "REFUSED", ["RECEIPT_TOO_LARGE"],
+        ["R23", "VF-15"])
+
+    def zeros(args):
+        return "0" * len(args["--tree"])
+    argv_cases = {
+        "tree-twice": ("--tree is given twice, another tree first and the right one last: a "
+                       "single-valued flag twice is bad input, never the last one read",
+                       lambda a, r: [r] + flat(_without(a, "--tree"))
+                       + ["--tree", zeros(a), "--tree", a["--tree"]], None),
+        "tree-abbreviated": ("--tre is given for --tree: flags are written in full",
+                             lambda a, r: [r] + flat(_without(a, "--tree"))
+                             + ["--tre", a["--tree"]], None),
+        "partial-twice": ("--partial is given twice: a switch twice is bad input",
+                          lambda a, r: [r] + flat(a) + ["--partial", "--partial"], None),
+        "receipt-dash-number": ("the receipt is a file whose name begins with - and reads as "
+                                "a number, given without --: bad input (a name that begins "
+                                "with - is a receipt only after --)",
+                                lambda a, r: flat(a) + [r], _dash_name),
+        "flag-after-end-of-options": ("--partial after --: after the end of the options every "
+                                      "argument is a receipt, so a second receipt, bad input",
+                                      lambda a, r: flat(a) + ["--", r, "--partial"], None),
+    }
+    for name, (what, make, named) in argv_cases.items():
+        found[f"cli-{name}"] = (what, c_argv("level-1", make, receipt_name=named),
+                                "BAD_INPUT", [], ["VF-15", "CF-2"])
+    found["cli-receipt-dash-number-after-end"] = (
+        "the receipt is a file whose name begins with - and reads as a number, given after "
+        "--, the end of the options: it is the receipt, and level 1 passes",
+        c_argv("level-1", lambda a, r: flat(a) + ["--", r], receipt_name=_dash_name),
+        "ACCEPTED", [], ["VF-15", "CF-2"])
+    for route in ("early-warning", "level-1", "plane-witnessed", "public-good", "github"):
+        verdict = "INCOMPLETE" if route == "github" else "ACCEPTED"
+        found[f"cli-end-of-options-{route}"] = (
+            f"{route}: every flag, then --, then the receipt: -- ends the options, and the "
+            "verdict is the route's own", c_argv(route, lambda a, r: flat(a) + ["--", r]),
+            verdict, [], ["VF-15", "CF-2"])
+    bad_values = {
+        "now-offset": ({"--now": "2026-12-03T19:00:00+00:00"}, "level-1",
+                       "--now ends in +00:00, not Z"),
+        "revocation-max-age-over": ({"--revocation-max-age": "36501"}, "level-1",
+                                    "--revocation-max-age is one day over its range"),
+        "tree-upper-case": ({"--tree": "UPPER"}, "level-1", "--tree is upper-case hex"),
+        "repository-id-21-digits": ({"--repository-id": "1" * 21}, "level-1",
+                                    "--repository-id has 21 digits, one more than its form"),
+        "witness-key-without-id": ({"--witness-key-id": None}, "plane-witnessed",
+                                   "plane-witnessed: --witness-key is given without its id"),
+        "witness-key-id-without-key": ({"--witness-key": None}, "plane-witnessed",
+                                       "plane-witnessed: --witness-key-id is given without the "
+                                       "key"),
+        "witness-key-without-id-level-1": ({"--witness-key-id": None}, "level-1",
+                                           "level-1: --witness-key is given without its id"),
+    }
+    for name, (args, route, what) in bad_values.items():
+        found[f"cli-{name}"] = (
+            f"{what}: not the input's one form (VF-15), so bad input, never compared and never "
+            "read as not given", c_args_tree(route, args), "BAD_INPUT", [], ["VF-15", "CF-2"])
+    return found
+
+
+SETTLED.update(_cli_rows_settled())
+
+
+# -- every cell of the command-line table (VF-15): one vector each ------------------------------
+
+def _again(flag: str):
+    """The command line with ``flag`` given a second time, with the same value."""
+    def make(a, r):
+        value = a[flag]
+        return [r] + flat(a) + ([flag] if value is True else [flag, value])
+    return make
+
+
+OTHER_TREE_SHA1 = "0" * 40
+OTHER_PLANE_ID = "urn:uuid:00000000-0000-4000-8000-000000000000"
+
+
+def c_tree_other(route: str):
+    def build(fmt):
+        case = S.passing(route, fmt)
+        return {"case": case, "args": {"--tree": "0" * len(case["tree"])}}
+    return build
+
+
+def c_commit(route: str, how: str):
+    """``route``'s passing receipt given ``--commit``: another commit, or its own commit in
+    upper case."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        commit = case.get("commit") or "1" * len(case["tree"])
+        value = {"upper": commit.upper(), "same": commit}.get(how, "f" * len(commit))
+        return {"case": case, "args": {"--commit": value}}
+    return build
+
+
+def c_pair(route: str, flag: str, secret: bytes):
+    """``route``'s passing receipt with the key pair of ``flag`` another one: a stranger's key
+    and that key's own id."""
+    def build(fmt):
+        return {"case": S.passing(route, fmt),
+                "args": {flag: "key", flag + "-id": S.key_id(secret)},
+                "files": {"key": S.public_pem(secret)}}
+    return build
+
+
+def _cell_settled() -> dict:
+    found = {}
+    proves = ["VF-15", "CF-2"]
+    bad = "BAD_INPUT"
+    found["cli-receipt-missing"] = (
+        "no receipt is given, only the flags: bad input",
+        c_argv("level-1", lambda a, r: flat(a)), bad, [], proves)
+    found["cli-receipt-twice"] = (
+        "the receipt is given twice: a second receipt, bad input",
+        c_argv("level-1", lambda a, r: [r] + flat(a) + [r]), bad, [], proves)
+    found["cli-receipt-folder"] = (
+        "the receipt names a folder: not a regular file, bad input",
+        c_argv("level-1", lambda a, r: ["receipts"] + flat(a)), bad, [], proves)
+    for flag, route in (("--plane-id", "level-1"), ("--plane-key", "level-1"),
+                        ("--plane-key-id", "level-1"), ("--repository", "level-1"),
+                        ("--repository-uri", "level-1")):
+        name = flag.lstrip("-")
+        found[f"cli-{name}-missing"] = (
+            f"{flag} is not given: a required input, so bad input",
+            c_args(route, {flag: None}), bad, [], proves)
+    twice = (("--plane-id", "level-1"), ("--plane-key", "level-1"), ("--plane-key-id", "level-1"),
+             ("--repository", "level-1"), ("--repository-uri", "level-1"),
+             ("--repository-id", "level-1"), ("--commit", "plane-witnessed"),
+             ("--witness-key", "plane-witnessed"), ("--sigstore-root", "public-good"),
+             ("--sigstore-test-instance", "public-good"), ("--revocations", "level-1"),
+             ("--revocation-max-age", "level-1"), ("--now", "level-1"), ("--debug", "level-1"))
+    for flag, route in twice:
+        name = flag.lstrip("-")
+        extra = {"--commit": None, "--revocation-max-age": "7", "--debug": True}
+        if flag in extra:
+            def build_for(route=route, flag=flag, value=extra[flag]):
+                def build(fmt):
+                    built = c_argv(route, _again(flag))(fmt)
+                    if flag == "--commit":
+                        case = built["case"]
+                        built["args"] = {"--commit": case.get("commit")}
+                    else:
+                        built["args"] = {flag: value}
+                    return built
+                return build
+            maker = build_for()
+        else:
+            maker = c_argv(route, _again(flag))
+        found[f"cli-{name}-twice"] = (
+            f"{flag} is given twice with the same value: a single-valued flag, or a switch, "
+            "given twice is bad input", maker, bad, [], proves)
+    found["cli-plane-id-other"] = (
+        "--plane-id names another plane: no key of the vectors' revocation list is that "
+        "plane's, so the list does not count for it and the acceptance is refused at stage 5",
+        c_args("level-1", {"--plane-id": OTHER_PLANE_ID}), "REFUSED", ["KEY_REVOKED"],
+        ["VF-15", "R3"])
+    found["cli-plane-key-other-pair"] = (
+        "the plane key and its id are another key pair (a stranger's): no line the plane "
+        "signed verifies, nor does its revocation list",
+        c_pair("level-1", "--plane-key", S.STRANGER), "REFUSED",
+        ["KEY_REVOKED", "SIGNATURE_INVALID"], ["VF-15", "R2", "R3"])
+    found["cli-witness-key-other-pair"] = (
+        "plane-witnessed: the witness key and its id are another key pair (a stranger's): the "
+        "witness line does not verify", c_pair("plane-witnessed", "--witness-key", S.STRANGER),
+        "REFUSED", ["SIGNATURE_INVALID"], ["VF-15", "R2"])
+    found["cli-repository-other"] = (
+        "--repository names another repository: REPOSITORY_MISMATCH (R7, stage 6)",
+        c_args("level-1", {"--repository": "example-org/other-repo"}), "REFUSED",
+        ["REPOSITORY_MISMATCH"], ["VF-15", "R7"])
+    found["cli-repository-uri-other"] = (
+        "--repository-uri names another repository: R7 and R22 refuse (stage 6)",
+        c_args("level-1", {"--repository-uri": OTHER_REPOSITORY_URI}), "REFUSED",
+        ["ACCEPTANCE_MISMATCH", "REPOSITORY_MISMATCH"], ["VF-15", "R7", "R22"])
+    found["cli-repository-id-other"] = (
+        "plane-witnessed: --repository-id names another repository's id: REPOSITORY_MISMATCH",
+        c_args("plane-witnessed", {"--repository-id": "100002"}), "REFUSED",
+        ["REPOSITORY_MISMATCH"], ["VF-15", "R7"])
+    found["cli-repository-id-missing-plane-witnessed"] = (
+        "plane-witnessed: --repository-id is not given: at level 2 the id is needed, so "
+        "REPOSITORY_MISMATCH", c_args("plane-witnessed", {"--repository-id": None}), "REFUSED",
+        ["REPOSITORY_MISMATCH"], ["VF-15", "R7"])
+    found["cli-contract-missing"] = (
+        "no contract is given: the named version is not in hand (R10)",
+        c_args("level-1", {"--contract": None}), "REFUSED", ["POLICY_NOT_PUBLISHED"],
+        ["VF-15", "R10"])
+    found["cli-contract-twice"] = (
+        "the same contract text is given twice: one text, and level 1 passes",
+        c_argv("level-1", lambda a, r: [r] + flat(a) + ["--contract", a["--contract"][0]]),
+        "ACCEPTED", [], ["VF-15", "CF-1"])
+    found["cli-tree-missing"] = (
+        "--tree is not given: R6 is not checked, so at best INCOMPLETE",
+        c_args("level-1", {"--tree": None}), "INCOMPLETE", [], ["VF-15", "R6"])
+    found["cli-tree-other"] = (
+        "--tree names another tree: SUBJECT_MISMATCH (R6, stage 7)",
+        c_tree_other("level-1"), "REFUSED", ["SUBJECT_MISMATCH"], ["VF-15", "R6"])
+    found["cli-commit-upper-case"] = (
+        "plane-witnessed: --commit is upper-case hex: not its form, bad input",
+        c_commit("plane-witnessed", "upper"), bad, [], proves)
+    found["cli-commit-other-plane-witnessed"] = (
+        "plane-witnessed: --commit names another commit: SUBJECT_MISMATCH (stage 7)",
+        c_commit("plane-witnessed", "other"), "REFUSED", ["SUBJECT_MISMATCH"], ["VF-15"])
+    found["cli-commit-other-level-1"] = (
+        "level-1: --commit names any commit: below level 2 no commit is named and it is not "
+        "read, so level 1 passes", c_commit("level-1", "other"), "ACCEPTED", [], ["VF-15"])
+    found["cli-sigstore-root-missing-public-good"] = (
+        "public-good: --sigstore-root is not given: the certificate is not verified, so at best "
+        "INCOMPLETE", c_args("public-good", {"--sigstore-root": None}), "INCOMPLETE", [],
+        ["VF-15"])
+    found["cli-sigstore-test-instance-missing-public-good"] = (
+        "public-good: --sigstore-test-instance is not given: the stand-in instance is not "
+        "pinned and its certificate is refused at stage 2 (VF-9)",
+        c_args("public-good", {"--sigstore-test-instance": None}), "REFUSED",
+        ["ENVELOPE_INVALID"], ["VF-15", "VF-9"])
+    found["cli-sigstore-test-instance-value"] = (
+        "--sigstore-test-instance=yes: a switch with a value, bad input",
+        c_argv("public-good", lambda a, r: [r] + flat(_without(a, "--sigstore-test-instance"))
+               + ["--sigstore-test-instance=yes"]), bad, [], proves)
+    found["cli-partial-value"] = (
+        "--partial=yes: a switch with a value, bad input",
+        c_argv("level-1", lambda a, r: [r] + flat(a) + ["--partial=yes"]), bad, [], proves)
+    found["cli-check-output-no-equals"] = (
+        "--check-output without ID=: not its form, bad input",
+        c_args("level-1", {"--check-output": ["out"]}, {"out": b"output\n"}), bad, [], proves)
+    found["cli-other-receipt-same-twice-level-1"] = (
+        "level-1: the same other receipt (a PASSED acceptance one minute later) given twice: "
+        "each copy counts once, and level 1 passes",
+        c_other("level-1", o_at(1, "PASSED"), o_at(1, "PASSED")), "ACCEPTED", [],
+        ["R23", "VF-15"])
+    found["cli-debug-pass"] = (
+        "--debug given: it changes only what an internal error prints, and level 1 passes",
+        c_args("level-1", {"--debug": True}), "ACCEPTED", [], ["VF-15", "CF-1"])
+    return found
+
+
+SETTLED.update(_cell_settled())
+
+
+def o_junk(minutes: int, result: str):
+    """``o_at``'s receipt with a line before it that is no envelope and no bundle."""
+    return lambda fmt, case: b"not a receipt line\n" + o_at(minutes, result)(fmt, case)
+
+
+def s_check_output_matches(fmt):
+    case = S.level1(fmt)
+    kept = b"lint: 0 problems\n"
+    case["completion"]["predicate"]["checks"][1]["outputDigest"] = {
+        "sha256": hashlib.sha256(kept).hexdigest()}
+    return {"case": case, "files": {"lint-output": kept},
+            "args": {"--check-output": "lint=lint-output"}}
+
+
+def s_check_output_not_supplied(fmt):
+    built = s_check_output_matches(fmt)
+    return {"case": built["case"]}
+
+
+def s_tightened_current_first(fmt):
+    built = v_contract_tightened(fmt)
+    built["case"]["contracts"].reverse()
+    return built
+
+
+def s_no_own_acceptance(fmt):
+    built = c_other("level-1", o_route("public-good"))(fmt)
+    data = S.assemble(built["case"])
+    built["receipt"] = b"".join(line + b"\n" for line in data.split(b"\n")[:2])
+    return built
+
+
+def _direction_settled() -> dict:
+    """Vectors that give a statement the direction its other vectors lack: every statement
+    has a vector that is accepted and one that is not (conformance.md)."""
+    return {
+        "check-output-matches": (
+            "the lint check kept its output and the output supplied is that output: R25 "
+            "compares it and it holds, accepted", s_check_output_matches, "ACCEPTED", [],
+            ["R25"]),
+        "cli-check-output-missing": (
+            "the lint check kept its output and no output is supplied: that output is not "
+            "compared, R25 is not checked, so at best INCOMPLETE",
+            s_check_output_not_supplied, "INCOMPLETE", [], ["R25", "VF-15"]),
+        "cli-revocations-other-plane": (
+            "--revocations is a list another key signed, for another plane's key: not the "
+            "plane's list, so revocation is refused, never left out",
+            c_args("level-1", {"--revocations": "list"},
+                   {"list": S.revocation_list(signer=S.STRANGER, subject_key=S.STRANGER)}),
+            "REFUSED", ["KEY_REVOKED"], ["R3", "VF-15"]),
+        "cli-commit-given-plane-witnessed": (
+            "plane-witnessed with --commit, the commit the acceptance records: accepted",
+            c_commit("plane-witnessed", "same"), "ACCEPTED", [], ["VF-15"]),
+        "cli-revocation-max-age-given": (
+            "--revocation-max-age 30, the list a few hours old: counted, accepted",
+            c_args("level-1", {"--revocation-max-age": "30"}), "ACCEPTED", [], ["R3", "VF-15"]),
+        "contract-tightened-current-listed-first": (
+            "two contract versions are given, the current one first, and the current one "
+            "tightens the version the completion names: which is current comes from the "
+            "plane's signed acceptance, never from the order, so refused",
+            s_tightened_current_first, "REFUSED", ["CONTRACT_TIGHTENED"], ["AR-10", "R11"]),
+        "cli-other-receipt-no-own-acceptance-level-1": (
+            "level-1 without its acceptance line, and another receipt for another tree: "
+            "nothing to order, so R23 is not checked and adds no code",
+            s_no_own_acceptance, "REFUSED", ["ACCEPTANCE_MISSING"], ["AR-14", "R22", "R23"]),
+        "cli-other-receipt-junk-line-passed-level-1": (
+            "level-1: another receipt whose first line is no envelope and no bundle, then a "
+            "PASSED acceptance a minute after this receipt's: only the acceptance line is "
+            "read, so it counts, and the newest is PASSED",
+            c_other("level-1", o_junk(1, "PASSED")), "ACCEPTED", [], ["AR-19", "R23"]),
+        "cli-other-receipt-junk-line-failed-level-1": (
+            "level-1: another receipt whose first line is no envelope and no bundle, then a "
+            "FAILED acceptance a minute after this receipt's: only the acceptance line is "
+            "read, so it counts, and the tree's newest decision is FAILED",
+            c_other("level-1", o_junk(1, "FAILED")), "REFUSED", ["TREE_DECIDED_FAILED"],
+            ["AR-19", "R23"]),
+    }
+
+
+SETTLED.update(_direction_settled())
 
 
 # -- pinned cases of the differential sweep ----------------------------------------------------
@@ -4830,8 +5364,51 @@ def _rules_in(how: str) -> list[str]:
     return re.findall(r"\bR[0-9]+(?:\.signature)?\b", how)
 
 
-#: Every passing vector: accepted only when everything held, and the runner's contract.
-PASS_PROVES = ["AR-2", "CF-1", "CF-2", "CF-3", "VF-2"]
+#: Every passing vector: accepted only when everything held, every statement on what makes a
+#: receipt refused or not accepted held, and the runner's contract.
+PASS_PROVES = ["AR-1", "AR-2", "AR-3", "AR-4", "AR-5", "AR-6", "AR-7", "AR-8", "AR-9", "AR-12",
+               "CF-1", "CF-2", "CF-3", "GK-2", "RF-2", "RF-3", "RF-4", "RF-5", "RF-8", "RF-10",
+               "RF-11", "RF-12", "RF-13", "RF-14", "VF-1", "VF-2", "VF-5", "VF-16"]
+_ENROLLED_RULES = ["R0", "R1", "R2", "R3", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R13",
+                   "R15", "R16", "R18", "R19", "R20", "R21", "R22", "R23"]
+_LEVEL_2_RULES = ["R0", "R1", "R2", "R5", "R6", "R7", "R9", "R10", "R11", "R13", "R15", "R16",
+                  "R18", "R19", "R20", "R22", "R23", "R26", "R27", "R28", "R29", "R30"]
+#: The rules each passing route's receipt holds: those the reference reports "ok" on it with
+#: something judged (a rule a route does not judge, such as R31 off the plane-witnessed
+#: route, is not named); tests/test_v2_vectors.py checks the reports.
+PASS_RULES = {
+    "early-warning": _ENROLLED_RULES,
+    "level-1": _ENROLLED_RULES,
+    "plane-witnessed": _LEVEL_2_RULES + ["R3", "R31"],
+    "public-good": _LEVEL_2_RULES + ["VF-8"],
+    "github": ["VF-8", "VF-12"],
+}
+#: More that a vector proves, by its name without the tree size.
+ALSO_PROVES = {
+    "refuse-contract-tightened": ["AR-10"],
+    "refuse-signature-invalid": ["RF-7"],
+    "settled-partial-asked": ["AR-11"],
+    "settled-other-receipt-unsigned": ["AR-13"],
+    "settled-cli-other-receipt-line-cap-level-1": ["AR-13"],
+    "settled-cli-other-receipt-cap-plus-one-level-1": ["AR-13"],
+    "settled-cli-other-receipt-two-cannot-count-level-1": ["AR-13"],
+    "settled-cli-other-receipt-newest-passed-level-1": ["AR-13", "AR-14", "AR-15", "AR-16",
+                                                        "AR-17", "AR-19"],
+    "settled-cli-other-receipt-same-twice-level-1": ["AR-13", "AR-17"],
+    "settled-cli-other-receipt-another-tree-level-1": ["AR-15"],
+    "settled-cli-other-receipt-another-tree-plane-witnessed": ["AR-15"],
+    "settled-cli-other-receipt-another-tree-public-good": ["AR-15"],
+    "settled-cli-other-receipt-another-tree-twice-level-1": ["AR-15"],
+    "settled-cli-other-receipt-another-repository-level-1": ["AR-15"],
+    "settled-exact-other-receipt-owner-upper-case-level-1": ["AR-15"],
+    "settled-exact-other-receipt-owner-upper-case-plane-witnessed": ["AR-15"],
+    "settled-exact-other-receipt-owner-upper-case-public-good": ["AR-15"],
+    "settled-other-receipt-future": ["AR-16"],
+    "refuse-tree-decided-failed": ["AR-17"],
+    "refuse-conflicting-receipts": ["AR-17"],
+}
+#: A flag given twice: CF-1 says which flags may repeat.
+TWICE = re.compile(r"^settled-cli-[a-z0-9-]+-twice(?:-|$)")
 #: How a refusal vector reaches its code, beyond its rules.
 HOW_PROVES = {"plane": ["AR-4"], "verdict": ["AR-3"]}
 #: What a refusal vector of one code proves beyond its rules.
@@ -4885,7 +5462,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
            files: dict, normative: bool = True, requirements: list | None = None) -> dict:
     case = built["case"]
     receipt = built.get("receipt", S.assemble(case))
-    files[f"receipts/{vid}.intoto.jsonl"] = receipt
+    receipt_path = built.get("receipt_name") or f"receipts/{vid}.intoto.jsonl"
+    files[receipt_path] = receipt
     args = base_args(case, files)
     for name, data in built.get("files", {}).items():
         files[f"inputs/{vid}-{name}"] = data
@@ -4906,11 +5484,11 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
             "normative": normative,
             "route": "gate-key" if route == "gate key" else route,
             "requirements": sorted(set(requirements or ()) | set(_rules_in(how))),
-            "receipt": f"receipts/{vid}.intoto.jsonl",
-            "expect": {"verdict": verdict, "codes": codes,
-                       "exitCode": {"ACCEPTED": 0, "REFUSED": 1, "BAD_INPUT": 2,
-                                    "INCOMPLETE": 3, "PARTIAL": 4}[verdict]},
+            "receipt": receipt_path,
+            "expect": {"verdict": verdict, "codes": codes, "exitCode": EXIT_OF[verdict]},
             "args": args}
+    if "argv" in built:     # the command line in its own order, relative to the folder
+        entry["argv"] = list(built["argv"](args, receipt_path))
     if built.get("display") is True:   # the runner also holds the text report to its contract
         entry["display"] = True
     if built.get("limits"):             # lines the report's limits list must hold
@@ -4925,11 +5503,13 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
         for fmt in S.FORMATS:
             verdict = "INCOMPLETE" if name == "github" else "ACCEPTED"
             vid = f"{'incomplete' if name == 'github' else 'pass'}-{name}-{fmt}"
-            vectors.append(vector(vid, {"case": S.passing(name, fmt)}, code=None,
+            vectors.append(vector(vid, {"case": S.passing(name, fmt), "display": True},
+                                  code=None,
                                   verdict=verdict, codes=[], how="all rules",
                                   description=description, fmt=fmt, files=files,
                                   normative=True,
-                                  requirements=PASS_PROVES if name != "github" else []))
+                                  requirements=PASS_RULES[name]
+                                  + (PASS_PROVES if name != "github" else [])))
     for code, (how, description, builder) in sorted(REFUSALS.items()):
         for fmt in S.FORMATS:
             vid = f"refuse-{code.lower().replace('_', '-')}-{fmt}"
@@ -4952,6 +5532,14 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
                                   code=None, verdict="REFUSED", codes=codes, how="settled",
                                   description=pinned_description(name, stage, route, which),
                                   fmt=fmt, files=files, requirements=["AR-12"]))
+    for entry in vectors:
+        name = entry["id"].rsplit("-", 1)[0]
+        more = list(ALSO_PROVES.get(name, []))
+        if TWICE.match(name):
+            more.append("CF-1")
+        if entry["expect"]["verdict"] == "BAD_INPUT":
+            more.append("VF-16")
+        entry["requirements"] = sorted(set(entry["requirements"]) | set(more))
     files.update(ROLES.build(v_level_overclaimed, v_completion_failed, v_nonce_expired,
                              h_current_listed_first)[1])
     files["manifest.json"] = (json.dumps({

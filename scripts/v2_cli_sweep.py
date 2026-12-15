@@ -307,3 +307,13 @@ def cases(manifest: list[dict], folder: Path, work: Path):
                       ["--plane"], ["-"]):
             yield case(f"extra-{'-'.join(t.strip('-') or 'dash' for t in extra[:1])}",
                        _argv(receipt, pairs) + extra)
+        # "--" ends the options; before it a name that begins with "-" is no receipt.
+        yield case("receipt-after-end-of-options", _argv(None, pairs) + ["--", receipt])
+        yield case("two-receipts-after-end-of-options",
+                   _argv(None, pairs) + ["--", receipt, receipt])
+        for name in ("-1", "-x", "--x", "-", "--json"):
+            label = name.strip("-") or "dash"
+            yield case(f"dash-name-{label}-{len(name) - len(name.lstrip('-'))}-before-end",
+                       _argv(None, pairs) + [name])
+            yield case(f"dash-name-{label}-{len(name) - len(name.lstrip('-'))}-after-end",
+                       _argv(None, pairs) + ["--", name])

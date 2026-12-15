@@ -1406,9 +1406,19 @@ def test_r23_an_acceptance_for_another_tree_is_not_history(acceptance):
     refused_with(rules.r23_receipt_history(acceptance, others=[other]), "CONFLICTING_RECEIPTS")
 
 
-@pytest.mark.requirement("R23")
-def test_r23_without_an_acceptance_nothing_is_decided():
+@pytest.mark.requirement("R23", "AR-14")
+def test_r23_without_an_acceptance_nothing_is_decided(acceptance):
     assert rules.r23_receipt_history(None).status == NOT_CHECKED
+    other = _summary(acceptance, "2026-12-03T16:00:00Z", "FAILED")
+    assert rules.r23_receipt_history(None, others=[other], now=_R23_NOW).status == NOT_CHECKED
+
+
+@pytest.mark.requirement("AR-18")
+def test_r23_without_a_clock_a_history_that_would_hold_is_not_checked(acceptance):
+    others = [_summary(acceptance, "2026-12-03T14:00:00Z", "PASSED")]
+    assert rules.r23_receipt_history(acceptance, others=others).status == NOT_CHECKED
+    ok(rules.r23_receipt_history(acceptance, others=others, now=_R23_NOW))
+    assert rules.r23_receipt_history(acceptance).status != NOT_CHECKED
 
 
 # -- R24 legacy unsigned receipts --------------------------------------------------------

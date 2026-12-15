@@ -252,7 +252,7 @@ def test_the_whole_run_has_a_deadline(tmp_path, capsys):
 def test_a_bound_outside_its_range_is_bad_input(tmp_path, capsys, flag, value):
     folder, template, _ = _case(tmp_path, _answering(REPORT))
     code, _ = _run(capsys, folder, template, flag, value)
-    assert code == 2
+    assert code == 6
 
 
 # --- M3: the order of the codes ------------------------------------------------------

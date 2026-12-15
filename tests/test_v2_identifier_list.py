@@ -72,8 +72,10 @@ def test_an_identifier_marked_vectors_without_a_mutant_is_drift():
 def test_a_mutant_whose_proofs_do_not_name_its_identifier_is_drift():
     module = _mutants()
     mutant = module.MUTANTS[0]
+    named = {v for s in INDEX["statements"] if s["id"] in mutant.shows for v in s["vectors"]}
+    proof = next(v for s in INDEX["statements"] for v in s["vectors"] if v not in named)
     wrong = module.Mutant(mutant.name, mutant.what, mutant.file, mutant.old, mutant.new,
-                          ("pass-level-1-sha1",), mutant.shows)
+                          (proof,), mutant.shows)
     problems = [str(p) for p in CI.drift_problems(INDEX["statements"],
                                                   (wrong,) + tuple(module.MUTANTS[1:]))]
     assert any(mutant.name in p for p in problems)

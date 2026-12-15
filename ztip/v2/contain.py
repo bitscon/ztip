@@ -11,11 +11,17 @@ memory, threads, signals, clocks and limits, write inside the run and start prog
 ``ALLOWED`` below, by name. Every other call fails with "operation not permitted", so no
 socket is made, no file's mode, owner, times, extended attributes or inode flags change,
 no System V object, POSIX message queue or kernel key is made, used or removed, and no
-other process's priority, limits, CPUs, scheduling, I/O class or memory is touched. Three
-calls are allowed only in part: ``ioctl`` for the terminal and descriptor requests of
-``IOCTL_REQUESTS`` (never the ones that set inode flags), ``prlimit64`` on the process
-itself (process id 0), and ``clone`` without a namespace flag; ``clone3``, whose flags the
-filter cannot read, answers "not implemented", so the C library falls back to ``clone``.
+other process's priority, limits, CPUs, scheduling, I/O class or memory is touched, and no
+file is locked or leased (``flock`` is not allowed). Four calls are allowed only in part:
+``ioctl`` for the terminal and descriptor requests of ``IOCTL_REQUESTS`` (never the ones
+that set inode flags), ``fcntl`` for the descriptor requests of ``FCNTL_REQUESTS`` (never a
+lock, a lease or a signal), ``prlimit64`` on the process itself (process id 0), and
+``clone`` without a namespace flag; ``clone3``, whose flags the filter cannot read, answers
+"not implemented", so the C library falls back to ``clone``. Before all of this, where the
+kernel lets an unprivileged program do it, the process enters a user namespace and an
+inter-process communication namespace of its own, so it cannot see or reach any System V
+object or POSIX message queue of the user's (``CONTAIN_IPC`` in the environment says
+``own`` or ``shared`` to the command).
 A call of another architecture's numbering ends the process. Then it runs the command in
 its place. Where any of this cannot be installed it runs nothing, writes why on standard
 error and exits 125. Standard library only, Linux only; it imports nothing of this package.
@@ -56,13 +62,19 @@ CLONE_NAMESPACES = 0x00020000 | 0x02000000 | 0x04000000 | 0x08000000 | 0x1000000
 #: The ioctl requests allowed: TCGETS, TIOCGPGRP, FIONREAD, FIONBIO, TIOCGWINSZ, FIONCLEX,
 #: FIOCLEX (the same numbers on both architectures).
 IOCTL_REQUESTS = (0x5401, 0x540F, 0x541B, 0x5421, 0x5413, 0x5450, 0x5451)
+#: The fcntl requests allowed: F_DUPFD, F_GETFD, F_SETFD, F_GETFL, F_SETFL, F_DUPFD_CLOEXEC
+#: (the same numbers on both architectures). Every lock, lease, owner and signal request
+#: (F_SETLK, F_SETLKW, F_OFD_SETLK, F_SETLEASE, F_SETOWN, F_SETSIG, ...) is refused.
+FCNTL_REQUESTS = (0, 1, 2, 3, 4, 1030)
+#: unshare's flags for the run's own user and inter-process communication namespaces.
+CLONE_NEWUSER, CLONE_NEWIPC = 0x10000000, 0x08000000
 
 #: Per architecture: the audit architecture, the seccomp call, the lowest number of a
 #: second numbering on the same architecture (x32 on x86_64), which ends the process, and
-#: the numbers of the calls allowed only in part: ioctl, prlimit64, clone, clone3.
+#: the numbers of the calls allowed only in part: ioctl, prlimit64, clone, clone3, fcntl.
 ARCHITECTURES = {
-    "x86_64": (0xC000003E, 317, 0x40000000, (16, 302, 56, 435)),
-    "aarch64": (0xC00000B7, 277, None, (29, 261, 220, 435)),
+    "x86_64": (0xC000003E, 317, 0x40000000, (16, 302, 56, 435, 72)),
+    "aarch64": (0xC00000B7, 277, None, (29, 261, 220, 435, 25)),
 }
 
 #: The calls allowed whatever their arguments, by name, with each architecture's number
@@ -77,7 +89,7 @@ ALLOWED = {
         "sched_yield": 24, "mremap": 25, "msync": 26, "mincore": 27, "madvise": 28, "dup": 32,
         "dup2": 33, "pause": 34, "nanosleep": 35, "getitimer": 36, "alarm": 37,
         "setitimer": 38, "getpid": 39, "sendfile": 40, "fork": 57, "vfork": 58, "execve": 59,
-        "exit": 60, "wait4": 61, "kill": 62, "uname": 63, "fcntl": 72, "flock": 73,
+        "exit": 60, "wait4": 61, "kill": 62, "uname": 63,
         "fsync": 74, "fdatasync": 75, "truncate": 76, "ftruncate": 77, "getdents": 78,
         "getcwd": 79, "chdir": 80, "fchdir": 81, "rename": 82, "mkdir": 83, "rmdir": 84,
         "creat": 85, "link": 86, "unlink": 87, "symlink": 88, "readlink": 89, "umask": 95,
@@ -113,7 +125,7 @@ ALLOWED = {
     "aarch64": {
         "getxattr": 8, "lgetxattr": 9, "fgetxattr": 10, "listxattr": 11, "llistxattr": 12,
         "flistxattr": 13, "getcwd": 17, "eventfd2": 19, "epoll_create1": 20, "epoll_ctl": 21,
-        "epoll_pwait": 22, "dup": 23, "dup3": 24, "fcntl": 25, "flock": 32, "mkdirat": 34,
+        "epoll_pwait": 22, "dup": 23, "dup3": 24, "mkdirat": 34,
         "unlinkat": 35, "symlinkat": 36, "linkat": 37, "renameat": 38, "statfs": 43,
         "fstatfs": 44, "truncate": 45, "ftruncate": 46, "fallocate": 47, "faccessat": 48,
         "chdir": 49, "fchdir": 50, "openat": 56, "close": 57, "pipe2": 59, "getdents64": 61,
@@ -201,17 +213,21 @@ def landlock(libc, folder):
 
 def filter_program(arch):
     """The seccomp filter, as (code, jump if true, jump if false, k) instructions."""
-    audit, _, second, (ioctl, prlimit, clone, clone3) = ARCHITECTURES[arch]
+    audit, _, second, (ioctl, prlimit, clone, clone3, fcntl) = ARCHITECTURES[arch]
     allowed = sorted(set(ALLOWED[arch].values()))
     body = [(_LD_W_ABS, 0, 0, _ARCH), (_JEQ_K, "next", "kill", audit), (_LD_W_ABS, 0, 0, _NR)]
     if second is not None:
         body.append((_JGE_K, "kill", "next", second))
     body += [(_JEQ_K, "nosys", "next", clone3), (_JEQ_K, "ioctl", "next", ioctl),
-             (_JEQ_K, "prlimit", "next", prlimit), (_JEQ_K, "clone", "next", clone)]
+             (_JEQ_K, "prlimit", "next", prlimit), (_JEQ_K, "clone", "next", clone),
+             (_JEQ_K, "fcntl", "next", fcntl)]
     body += [(_JEQ_K, "allow", "next", number) for number in allowed]
     body.append(("refuse",))
     body.append(("ioctl:", (_LD_W_ABS, 0, 0, _ARG1_LOW)))
     body += [(_JEQ_K, "allow", "next", request) for request in IOCTL_REQUESTS]
+    body.append(("refuse",))
+    body.append(("fcntl:", (_LD_W_ABS, 0, 0, _ARG1_LOW)))
+    body += [(_JEQ_K, "allow", "next", request) for request in FCNTL_REQUESTS]
     body.append(("refuse",))
     body.append(("prlimit:", (_LD_W_ABS, 0, 0, _ARG0_LOW)))
     body += [(_JEQ_K, "next", "refuse", 0), (_LD_W_ABS, 0, 0, _ARG0_HIGH),
@@ -256,8 +272,27 @@ def seccomp(libc, arch):
           ctypes.c_uint(0), ctypes.byref(prog), what="the seccomp filter cannot be installed")
 
 
+def own_ipc(libc) -> bool:
+    """Enter a user namespace and an inter-process communication namespace of this run's
+    own, where the kernel lets an unprivileged program make them; True when it did. The
+    process's own user and group are mapped to themselves where the kernel allows it, and
+    otherwise read as the overflow ids inside; what it may read and write is unchanged."""
+    uid, gid = os.getuid(), os.getgid()
+    if libc.unshare(ctypes.c_int(CLONE_NEWUSER | CLONE_NEWIPC)) != 0:
+        return False
+    for path, text in (("/proc/self/setgroups", "deny"), ("/proc/self/uid_map", f"{uid} {uid} 1"),
+                       ("/proc/self/gid_map", f"{gid} {gid} 1")):
+        try:
+            with open(path, "w") as f:
+                f.write(text)
+        except OSError:
+            break
+    return True
+
+
 def install(folder):
-    """Contain this process: no new privileges, Landlock, then seccomp."""
+    """Contain this process: its own inter-process namespace where it can, no new
+    privileges, Landlock, then seccomp. Returns "own" or "shared" (the namespace)."""
     if not sys.platform.startswith("linux"):
         raise CannotContain(f"containment needs Linux, and this is {sys.platform}")
     arch = platform.machine()
@@ -266,8 +301,10 @@ def install(folder):
     if not os.path.isdir(folder):
         raise CannotContain("the run's folder is not a folder")
     libc = _libc()
+    ipc = "own" if own_ipc(libc) else "shared"
     landlock(libc, folder)
     seccomp(libc, arch)
+    return ipc
 
 
 def main(argv):
@@ -275,7 +312,7 @@ def main(argv):
         sys.stderr.write("usage: contain.py WRITABLE_DIR -- COMMAND [ARGUMENT ...]\n")
         return 2
     try:
-        install(argv[1])
+        os.environ["CONTAIN_IPC"] = install(argv[1])
     except (CannotContain, OSError, AttributeError) as exc:
         sys.stderr.write(f"contain: cannot contain the command here: {exc}\n")
         return CANNOT_CONTAIN

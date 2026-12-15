@@ -19,11 +19,6 @@ Exit codes. 0 means ACCEPTED and nothing else, ever:
 
   0   ACCEPTED        every rule held and nothing was left unchecked
   1   REFUSED         some rule refused, or the plane or the issuer said FAILED
-  2   bad input       something the auditor supplied about themselves is
-                      wrong: a flag (unknown, abbreviated, repeated, malformed,
-                      missing), a path that is not a regular file, an anchor
-                      file (key, trusted root) that cannot be used; also -h,
-                      --help and --version, which print and exit 2
   3   INCOMPLETE      something that must be checked was not (an input was not
                       given, or a route this verifier cannot check yet)
   4   PARTIAL         only what may be left out offline was not checked: the
@@ -32,8 +27,17 @@ Exit codes. 0 means ACCEPTED and nothing else, ever:
   5   internal error  the verifier failed, or its report could not be written
                       or flushed to standard output (a full device, a closed
                       pipe, a closed stream); no verdict (--debug shows why)
+  6   bad input       something the auditor supplied about themselves is
+                      wrong: a flag (unknown, abbreviated, repeated, malformed,
+                      missing), an argument before -- that begins with - and is
+                      no flag, a path that is not a regular file, an anchor
+                      file (key, trusted root) that cannot be used; also -h,
+                      --help and --version, which print and exit 6
 
-Under --json, -h, --help and --version still print plain text (and exit 2);
+Exit 2 is never given: it is what a runtime's fatal error or a usage error of a
+common argument parser gives, so a reader takes it as an internal error.
+
+Under --json, -h, --help and --version still print plain text (and exit 6);
 every other exit under --json prints one JSON object. No behaviour depends on a
 docstring or an assert: the command works the same under python -OO.
 """
@@ -91,13 +95,13 @@ DESCRIPTION = "ztip verify-receipt: verify a ZTIP 2.0 receipt offline."
 
 
 class BadInput(Exception):
-    """An input the command cannot use; exit code 2. Its message may hold raw
+    """An input the command cannot use; exit code 6. Its message may hold raw
     values (paths, flag values): it is escaped once, by the one output function,
     when it is printed."""
 
 
 class _Stop(Exception):
-    """Help or version was printed: exit 2, never 0."""
+    """Help or version was printed: exit 6, never 0."""
 
 
 class _Parser(argparse.ArgumentParser):
@@ -160,16 +164,17 @@ def _version() -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     """The command's own parser: no abbreviations, no repeats of single-valued
-    flags, help and version exit 2, every error is :class:`BadInput`."""
+    flags, help and version exit 6, every error is :class:`BadInput`."""
     p = _Parser(prog=PROG, add_help=False, allow_abbrev=False,
                 description=DESCRIPTION,
-                epilog="exit codes: 0 accepted (and nothing else), 1 refused, 2 bad input "
-                       "(also after -h, --help, --version), 3 incomplete, 4 partial, "
-                       "5 internal error",
+                epilog="exit codes: 0 accepted (and nothing else), 1 refused, 3 incomplete, "
+                       "4 partial, 5 internal error, 6 bad input (also after -h, --help, "
+                       "--version); 2 is never given",
                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("-h", "--help", action=_Help, help="print this help and exit 2")
-    p.add_argument("--version", action=_Version, help="print the version and exit 2")
-    p.add_argument("file", metavar="RECEIPT", help="the receipt file (.intoto.jsonl)")
+    p.add_argument("-h", "--help", action=_Help, help="print this help and exit 6")
+    p.add_argument("--version", action=_Version, help="print the version and exit 6")
+    p.add_argument("file", metavar="RECEIPT", nargs="?", default=None,
+                   help="the receipt file (.intoto.jsonl); after --, a name that begins with -")
     once = {"action": OnceFlag, "default": None}
     p.add_argument("--plane-id", required=True, help="the plane the verifier trusts "
                                                      "(urn:uuid:...)", **once)
@@ -230,7 +235,7 @@ def add_parser(sub: Any) -> None:
     sub.add_parser(
         "verify-receipt", add_help=False,
         help="verify a ZTIP 2.0 signed receipt offline (exit 0 accepted and nothing else, "
-             "1 refused, 2 bad input, 3 incomplete, 4 partial, 5 internal error); "
+             "1 refused, 3 incomplete, 4 partial, 5 internal error, 6 bad input); "
              "ztip verify-receipt --help for its flags")
 
 
@@ -307,6 +312,41 @@ def check_values(argv: list[str]) -> None:
                                f"as {name}=VALUE")
         if not value:
             raise BadInput(f"{name} needs a value; an empty one is not a value")
+
+
+#: Every switch (VF-15), and the flags that print and stop.
+SWITCHES = ("--sigstore-test-instance", "--partial", "--json", "--debug", "-h", "--help",
+            "--version")
+
+
+def split_options(argv: list[str]) -> tuple[list[str], list[str]]:
+    """VF-15: ``--`` ends the options. The arguments before the first ``--`` and those after
+    it; every argument after it is a receipt, whatever it begins with."""
+    if "--" in argv:
+        at = argv.index("--")
+        return argv[:at], argv[at + 1:]
+    return list(argv), []
+
+
+def check_flags(options: list[str]) -> None:
+    """VF-15: before ``--`` an argument that begins with ``-`` is a flag, and one that is no
+    flag of the table (``-``, ``-1``, ``-1.5``, ``-x``) is bad input, never a receipt.
+    :func:`check_values` has already refused a separate value that begins with ``-``."""
+    for token in options:
+        if token.startswith("-") and not member(token.partition("=")[0],
+                                                VALUE_FLAGS + SWITCHES):
+            raise BadInput(f"{show(token, limit=80)} is not a flag; a receipt whose name "
+                           "begins with - is given after --")
+
+
+def one_receipt(args: argparse.Namespace, after: list[str]) -> None:
+    """The receipt: the one argument that is no flag, before or after ``--``."""
+    receipts = ([args.file] if args.file is not None else []) + list(after)
+    if not receipts:
+        raise BadInput("no receipt file was given")
+    if len(receipts) > 1:
+        raise BadInput("a second receipt file was given; give one receipt")
+    args.file = receipts[0]
 
 
 def gather(args: argparse.Namespace) -> dict:
@@ -475,8 +515,9 @@ def main(argv: list[str]) -> int:
     any unexpected error, and any failure to write or flush standard output, is
     the fixed internal-error result (exit 5)."""
     argv = list(argv)
-    as_json_wanted = "--json" in argv
-    debug = "--debug" in argv
+    options = split_options(argv)[0]
+    as_json_wanted = "--json" in options
+    debug = "--debug" in options
     if _stdout_missing():
         _err("ERROR  internal error: standard output is closed; no verdict")
         return EXIT_INTERNAL_ERROR
@@ -505,8 +546,11 @@ def main(argv: list[str]) -> int:
 
 def _run(argv: list[str], as_json_wanted: bool) -> int:
     try:
-        check_values(argv)
-        args = build_parser().parse_args(argv)
+        options, after = split_options(argv)
+        check_values(options)
+        check_flags(options)
+        args = build_parser().parse_args(options)
+        one_receipt(args, after)
         inputs = gather(args)
     except _Stop:
         return EXIT_BAD_INPUT

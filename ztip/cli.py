@@ -59,7 +59,7 @@ VERIFY_RECEIPT = "verify-receipt"
 CONFORMANCE = "conformance"
 #: ``ztip verify-receipt``'s bad-input and internal-error codes (``ztip.v2.command``),
 #: here too for when the verifier cannot be loaded at all.
-EXIT_RECEIPT_BAD_INPUT = 2
+EXIT_RECEIPT_BAD_INPUT = 6
 EXIT_RECEIPT_INTERNAL_ERROR = 5
 
 
@@ -279,7 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(CONFORMANCE, add_help=False,
                    help="run an implementation under test over the ZTIP 2.0 vectors and "
                         "compare verdict, codes and exit code (exit 0 all passed, 1 a "
-                        "difference, 2 bad input, 5 internal error); ztip conformance "
+                        "difference, 6 bad input, 5 internal error); ztip conformance "
                         "--implementation TEMPLATE")
 
     return parser
@@ -297,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
 
     argv = list(sys.argv[1:] if argv is None else argv)
     # ztip verify-receipt has its own parser and its own exit codes, where 0 means
-    # ACCEPTED and nothing else: help, version and every argument error exit 2.
+    # ACCEPTED and nothing else: help, version and every argument error exit 6.
     if argv[:1] == [VERIFY_RECEIPT]:
         try:
             from .v2 import command as receipt_command

@@ -9,7 +9,7 @@ verifier, smaller ones, and the ambiguities the documents settle.
   parsing turns any library exception into a coded refusal, and the command has
   one guard that turns anything unexpected into the fixed "internal error"
   result (exit 5, JSON under ``--json``, no traceback without ``--debug``).
-* Exit 0 means ACCEPTED and nothing else: help and version exit 2, no flag may
+* Exit 0 means ACCEPTED and nothing else: help and version exit 6, no flag may
   be abbreviated, a single-valued flag may not be given twice, unknown flags are
   bad input.
 
@@ -326,14 +326,14 @@ def test_a_hostile_file_name_is_escaped_on_both_streams(tmp_path):
     assert code == 0
     assert_safe_text(out, "ACCEPTED")
     code, out, err = run(files.args(plane_key=str(tmp_path / "missing\nACCEPTED\x1b[2K")))
-    assert code == 2 and out == "" and printable(err) and "ACCEPTED" in err
+    assert code == 6 and out == "" and printable(err) and "ACCEPTED" in err
     assert not any(line.startswith(w) for line in err.splitlines() for w in VERDICT_WORDS)
     # A printable look-alike survives repr(), and argparse quotes arguments raw:
     # both still reach standard error only through the one output function.
     code, out, err = run(files.args(plane_key=str(tmp_path / "caf\u00e9-\u0430")))
-    assert code == 2 and printable(err) and "caf\\xe9-\\u0430" in err, err
+    assert code == 6 and printable(err) and "caf\\xe9-\\u0430" in err, err
     code, out, err = run(files.args() + ["x\nACCEPTED\x1b[2K\u202e"])
-    assert code == 2 and printable(err) and "x\\nACCEPTED\\x1b[2K\\u202e" in err, err
+    assert code == 6 and printable(err) and "x\\nACCEPTED\\x1b[2K\\u202e" in err, err
 
 
 def test_the_command_with_hostile_fields_prints_safe_text_and_valid_json(tmp_path):
@@ -682,20 +682,20 @@ def accepted(tmp_path):
 @pytest.mark.requirement("VF-2")
 @pytest.mark.parametrize("where", ["end", "start", "middle"])
 @pytest.mark.parametrize("flag", ["-h", "--help", "--version"])
-def test_help_and_version_exit_2_wherever_they_are(accepted, flag, where):
+def test_help_and_version_exit_6_wherever_they_are(accepted, flag, where):
     args = accepted.args()
     position = {"end": len(args), "start": 1, "middle": 4}[where]
     code, out, err = run(args[:position] + [flag] + args[position:])
-    assert code == 2, (flag, where)
+    assert code == 6, (flag, where)
     assert not any(line.strip().startswith(w) for line in out.splitlines()
                    for w in VERDICT_WORDS)
 
 
 @pytest.mark.parametrize("argv", [["-h", "verify-receipt"], ["--help", "verify-receipt"],
                                   ["--he", "verify-receipt"]])
-def test_top_level_help_before_verify_receipt_exits_2(accepted, argv):
+def test_top_level_help_before_verify_receipt_exits_6(accepted, argv):
     code, _, _ = run(argv + accepted.args()[1:])
-    assert code == 2
+    assert code == 6
 
 
 @pytest.mark.parametrize("flag", SINGLE + REPEATABLE + SWITCHES)
@@ -709,7 +709,7 @@ def test_no_flag_may_be_abbreviated(accepted, flag):
     else:
         changed = args + [short, "x"]
     code, out, _ = run(changed)
-    assert code == 2 and out == "", flag
+    assert code == 6 and out == "", flag
 
 
 @pytest.mark.parametrize("flag", SINGLE + SWITCHES)
@@ -724,9 +724,9 @@ def test_a_single_valued_flag_may_not_be_given_twice(accepted, flag):
         value = {"--commit": "a" * 40, "--revocation-max-age": "7"}[flag]
         changed = args + [flag, value, flag, value]
     code, out, _ = run(changed)
-    assert code == 2, flag
+    assert code == 6, flag
     if "--json" in changed:   # bad input under --json is still one JSON object
-        assert json.loads(out) == {"verdict": "BAD_INPUT", "exitCode": 2,
+        assert json.loads(out) == {"verdict": "BAD_INPUT", "exitCode": 6,
                                    "error": json.loads(out)["error"]}
         assert "--json" in json.loads(out)["error"]
     else:
@@ -740,14 +740,14 @@ def test_a_second_plane_key_or_plane_id_is_bad_input_even_with_another_value(acc
                                                          "000000000000"],
                   ["--plane-key-id", S.key_id(S.STRANGER)]):
         code, _, _ = run(accepted.args() + extra)
-        assert code == 2, extra
+        assert code == 6, extra
 
 
 @pytest.mark.parametrize("extra", [["--unknown"], ["--plane-id2", "x"], ["-x"], ["--jsonx"],
                                    ["second-receipt"], ["--json=yes"]])
 def test_unknown_flags_and_arguments_are_bad_input(accepted, extra):
     code, out, _ = run(accepted.args() + extra)
-    assert code == 2 and out == ""
+    assert code == 6 and out == ""
 
 
 @pytest.mark.requirement("VF-2")
@@ -807,7 +807,7 @@ def test_every_input_path_must_be_a_regular_file(tmp_path, flag, kind):
     finally:
         while _SOCKETS:
             _SOCKETS.pop().close()
-    assert code == 2 and out == "", (flag, kind)
+    assert code == 6 and out == "", (flag, kind)
     assert "regular file" in err or "cannot read" in err, err
 
 
@@ -874,9 +874,9 @@ def test_an_anchor_file_with_a_small_order_key_is_bad_input(tmp_path, index):
     with pytest.raises(signatures.KeyFormatError, match="small-order or non-canonical"):
         signatures.load_public_key(base64.b64encode(raw))
     code, out, err = run(files.args(plane_key=key_file, plane_key_id=kid))
-    assert code == 2 and "small-order" in err
+    assert code == 6 and "small-order" in err
     code, out, err = run(files.args(witness_key=key_file, witness_key_id=kid))
-    assert code == 2 and "small-order" in err
+    assert code == 6 and "small-order" in err
 
 
 def test_a_key_file_of_an_unsupported_algorithm_is_bad_input_not_a_crash(tmp_path):
@@ -890,9 +890,9 @@ def test_a_key_file_of_an_unsupported_algorithm_is_bad_input_not_a_crash(tmp_pat
     files = Files(tmp_path, S.level1())
     odd = files.write("odd.pem", pem)
     code, out, err = run(files.args(plane_key=odd))
-    assert code == 2 and "Traceback" not in err
+    assert code == 6 and "Traceback" not in err
     code, out, err = run(files.args(witness_key=odd, json=True))
-    assert code == 2 and json.loads(out)["verdict"] == "BAD_INPUT"
+    assert code == 6 and json.loads(out)["verdict"] == "BAD_INPUT"
 
 
 def test_trust_anchors_refuse_an_unsafe_key():
@@ -999,7 +999,7 @@ def test_the_output_always_prints_the_lists_age(tmp_path):
 
 @pytest.mark.parametrize("value", ["-1", "x", "1.5", "", "99999999999", "1e3", "36501"])
 def test_a_malformed_maximum_age_is_bad_input(accepted, value):
-    assert run(accepted.args(revocation_max_age=value))[0] == 2
+    assert run(accepted.args(revocation_max_age=value))[0] == 6
 
 
 def test_the_largest_maximum_age_is_a_hundred_years(accepted):
@@ -1131,9 +1131,9 @@ def test_receipt_file_md_gives_one_base64_form_and_says_where_it_departs_from_ds
 def test_over_cap_anchor_files_are_bad_input_and_over_cap_evidence_is_refused(tmp_path):
     files = Files(tmp_path, S.level1())
     big_key = files.write("big.pem", b"A" * (MAX_KEY_FILE_BYTES + 1))
-    assert run(files.args(plane_key=big_key))[0] == 2
+    assert run(files.args(plane_key=big_key))[0] == 6
     big_root = files.write("big-root.json", b" " * (MAX_TRUSTED_ROOT_BYTES + 1))
-    assert run(files.args(sigstore_root=big_root))[0] == 2
+    assert run(files.args(sigstore_root=big_root))[0] == 6
     big_receipt = files.write("big.intoto.jsonl", b"x" * (MAX_RECEIPT_BYTES + 1))
     code, out, _ = run(files.args(json=True, other_receipt=big_receipt))
     assert code == 1 and "RECEIPT_TOO_LARGE" in json.loads(out)["codes"]

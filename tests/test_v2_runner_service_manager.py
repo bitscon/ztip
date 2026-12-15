@@ -188,11 +188,11 @@ def test_the_filter_allows_its_list_and_refuses_everything_else(arch):
     other number is refused, the calls allowed in part pass only with their safe
     arguments, and another architecture or numbering ends the process."""
     from ztip.v2 import contain
-    audit, _, second, (ioctl, prlimit, clone, clone3) = contain.ARCHITECTURES[arch]
+    audit, _, second, (ioctl, prlimit, clone, clone3, fcntl) = contain.ARCHITECTURES[arch]
     program = contain.filter_program(arch)
     allowed = set(contain.ALLOWED[arch].values())
     for number in range(1024):
-        if number in (ioctl, prlimit, clone, clone3):
+        if number in (ioctl, prlimit, clone, clone3, fcntl):
             continue
         want = ALLOW if number in allowed else EPERM
         assert _evaluate(program, audit, number, [-1 & (2**64 - 1)]) == want, number
@@ -214,6 +214,12 @@ def test_the_filter_allows_its_list_and_refuses_everything_else(arch):
     for flag in (0x10000000, 0x20000, 0x40000000, 0x08000000):
         assert _evaluate(program, audit, clone, [0x01200011 | flag]) == EPERM
     assert _evaluate(program, audit, clone3, [0, 88]) == ENOSYS
+    for request in contain.FCNTL_REQUESTS:
+        assert _evaluate(program, audit, fcntl, [3, request]) == ALLOW
+    # F_SETLK, F_SETLKW, F_SETOWN, F_SETSIG, F_OFD_SETLK, F_SETLEASE, F_GETLEASE: never.
+    # The kernel reads the request as 32 bits, and so does the filter.
+    for request in (6, 7, 8, 10, 37, 1024, 1025, 2**32 + 6):
+        assert _evaluate(program, audit, fcntl, [3, request]) == EPERM, request
     assert _evaluate(program, audit + 1, 0) == KILL
     if second is not None:
         assert _evaluate(program, audit, second + 1) == KILL
@@ -365,6 +371,15 @@ def test_metadata_a_run_changed_is_restored_and_fails_the_vector(uncontained, tm
     assert conformance._metadata(str(receipt)) == before
 
 
+#: The stand-in's first lines: it writes its process id into ``marker``.
+_NOTE_PID = "import os\nopen({marker!r}, 'w').write(str(os.getpid()))\n"
+
+
+def _named_by_the_run(marker, key: str) -> dict:
+    """The processes each object names: ``key`` names the stand-in once it has run."""
+    return {key: frozenset({int(marker.read_text())})} if marker.exists() else {}
+
+
 def test_an_object_a_run_left_fails_the_vector(uncontained, tmp_path, capsys):
     """The stand-in "makes" an object: the user's object list grows by one once it has
     run (a real one would fail the runs of other tests running beside this one). The
@@ -373,7 +388,8 @@ def test_an_object_a_run_left_fails_the_vector(uncontained, tmp_path, capsys):
     real = conformance._objects
     uncontained.setattr(conformance, "_objects", lambda: dict(real(), **(
         {"msg 4242": "state"} if marker.exists() else {})))
-    folder, template = _folder(tmp_path, f"open({str(marker)!r}, 'w').close()\n" + ANSWER)
+    uncontained.setattr(conformance, "_object_pids", lambda: _named_by_the_run(marker, "msg 4242"))
+    folder, template = _folder(tmp_path, _NOTE_PID.format(marker=str(marker)) + ANSWER)
     code, out = _run(capsys, folder, template)
     assert code != 0
     assert out["results"][0]["problem"] == "left 1 object(s) behind: msg 4242"
@@ -420,7 +436,8 @@ def test_an_object_a_run_changed_or_removed_fails_the_vector(uncontained, tmp_pa
     marker = tmp_path / "ran"
     uncontained.setattr(conformance, "_objects", lambda: (
         change if marker.exists() else {"msg 12": "0 12 600 0 0"}))
-    folder, template = _folder(tmp_path, f"open({str(marker)!r}, 'w').close()\n" + ANSWER)
+    uncontained.setattr(conformance, "_object_pids", lambda: _named_by_the_run(marker, "msg 12"))
+    folder, template = _folder(tmp_path, _NOTE_PID.format(marker=str(marker)) + ANSWER)
     code, out = _run(capsys, folder, template)
     assert code != 0
     assert out["results"][0]["problem"] == said
@@ -539,3 +556,23 @@ def test_a_contained_run_reaches_no_object_or_process_outside_it(held, tmp_path,
     finally:
         sleeper.kill()
         sleeper.wait(timeout=10)
+
+
+@pytest.mark.parametrize("namespace,named", [("shared", "another"), ("own", "the run")])
+def test_an_object_the_run_does_not_name_or_cannot_reach_is_not_counted(
+        uncontained, tmp_path, capsys, namespace, named):
+    """Another program of the user changes its own queue while the vector runs: its row
+    names no process of the run, so the vector passes. In its own namespace the run cannot
+    reach the user's objects at all, so nothing of theirs is counted, whatever it names."""
+    marker = tmp_path / "ran"
+    uncontained.setattr(conformance, "_objects", lambda: (
+        {"msg 12": "0 12 600 0 1"} if marker.exists() else {"msg 12": "0 12 600 0 0"}))
+    uncontained.setattr(conformance, "ipc_namespace", lambda: namespace)
+    if named == "another":
+        uncontained.setattr(conformance, "_object_pids", lambda: {"msg 12": frozenset({1})})
+    else:
+        uncontained.setattr(conformance, "_object_pids",
+                            lambda: _named_by_the_run(marker, "msg 12"))
+    folder, template = _folder(tmp_path, _NOTE_PID.format(marker=str(marker)) + ANSWER)
+    code, out = _run(capsys, folder, template)
+    assert code == 0, out["results"][0]["problem"]
