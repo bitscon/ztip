@@ -54,6 +54,7 @@ from . import schema
 from .guard import lookup, member
 from .identifiers import IDENTIFIER_FIELDS, gate_id_of, is_valid, is_valid_issuer_id
 from .limits import (
+    ALLOWED_LIVENESS_GAPS,
     CLOCK_SKEW_SECONDS,
     DEFAULT_REVOCATION_MAX_AGE_DAYS,
     MAX_NONCE_LIFETIME_MINUTES,
@@ -1274,7 +1275,7 @@ def r21_enforcement(completion: Any, *, contracts: ContractHistory | None,
         and session_start <= started
         and covered_from <= session_start and covered_from <= started
         and covered_to >= finished
-        and _is_int(gaps) and gaps == 0
+        and _is_int(gaps) and 0 <= gaps <= ALLOWED_LIVENESS_GAPS
         and not (isinstance(reasons, list) and C.ENFORCEMENT_NOT_CONTINUOUS in reasons)
     )
     if not continuous:

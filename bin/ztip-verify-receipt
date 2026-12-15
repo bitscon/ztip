@@ -1,0 +1,21 @@
+#!/bin/sh
+# ztip-verify-receipt: the reference verifier (ztip verify-receipt), its own exit status kept
+# apart from the interpreter's (docs/v2/verifier.md, VF-16).
+#
+# Python is started isolated from the environment (-I: no PYTHON* variable, no user site, not
+# the working folder). The verifier's statuses 0 to 6 arrive here as 16 to 22
+# (ztip.v2.launched); every other status is the runtime failing on its own (Python that
+# cannot start exits 1, a failed flush at exit 120, a signal 128 and more) and is given as 2,
+# the status that is never a verdict and never bad input.
+here=$(dirname -- "$0")
+if [ -x "$here/python3" ]; then
+    python=$here/python3
+else
+    python=python3
+fi
+"$python" -I -m ztip.v2.launched "$@"
+status=$?
+if [ "$status" -ge 16 ] && [ "$status" -le 22 ] && [ "$status" -ne 18 ]; then
+    exit $((status - 16))
+fi
+exit 2

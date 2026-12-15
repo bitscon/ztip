@@ -120,3 +120,17 @@ def test_every_mutant_says_which_identifiers_it_shows():
     for mutant in M.MUTANTS:
         assert mutant.shows, mutant.name
         assert set(mutant.shows) <= known, mutant.name
+
+
+def test_every_limit_is_moved_both_ways_and_each_unrun_mutant_says_why():
+    # wave 17, R16: each limit the code reads and each schema bound is moved by one both ways;
+    # a move no input can see is listed with its reason, never dropped silently
+    generated = {m.name for m in M.ALL_GENERATED}
+    assert set(M.EQUIVALENT) <= generated
+    assert set(M.EQUIVALENT.values()) <= set(M.EQUIVALENT_REASONS)
+    assert not {m.name for m in M.GENERATED} & set(M.EQUIVALENT)
+    assert {m.name for m in M.GENERATED} <= {m.name for m in M.MUTANTS}
+    bounds = M._boundaries()
+    for name in bounds.CODE_LIMITS:
+        slug = name.lower().replace("_", "-")
+        assert {f"limit-{slug}-plus-one", f"limit-{slug}-minus-one"} <= generated, name

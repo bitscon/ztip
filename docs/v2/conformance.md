@@ -149,6 +149,11 @@ and holds the text report to the display contract: every byte is printable ASCII
 feed; the report ends with a line feed; its last line is the verdict word alone; no earlier
 line begins with a verdict word; and the exit code is the one the verdict maps to.
 
+For a vector the manifest marks `plainText` (its command line asks for help or the version,
+which give no verdict) the runner holds the exit code alone, 6, and that standard output is
+text, not empty and not one JSON object; the vector's `expect` names `BAD_INPUT` for that
+exit.
+
 ### Bounds
 
 The vectors need no network. The runner starts each run under a process watcher
@@ -230,6 +235,12 @@ it leaves the process group or the session. The runner bounds every run:
   message queue of the user's, and whatever it makes there ends with its run. The runner
   checks before the first vector, in a contained child, whether the run gets its own
   namespace ("ipc namespace: own" or "ipc namespace: shared" in the self-check).
+  A kernel that restricts unprivileged user namespaces may make the namespace and still
+  refuse its user map (the `setgroups` and `uid_map` writes); the implementation then runs
+  in it as the kernel's overflow user (`nobody`) and sees that user as the owner of every
+  file it is handed. No rule of ZTIP 2.0 reads who owns a file, so the verdict is the same;
+  an implementation that decides anything by a file's owner would behave differently
+  under the runner than outside it.
   Around every run the runner also proves that nothing outside the run changed, with a
   listing taken before the first vector and again after every run and compared both ways,
   so an entry that disappeared shows as well as one that is new or changed: every file and

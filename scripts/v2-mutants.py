@@ -66,6 +66,9 @@ class Mutant:
     killed_by: tuple
     #: The identifiers of docs/v2 this breakage violates; its proofs name them.
     shows: tuple = ()
+    #: When set, ``file`` is JSON and the breakage sets the number at this JSON pointer from
+    #: ``old`` to ``new`` (a generated mutant of a schema bound).
+    pointer: str = ""
 
 
 def _both(name: str) -> tuple:
@@ -766,7 +769,7 @@ BREAKAGES = (
     Mutant('root-fraction-12',
            'a trusted root time may carry a fraction longer than nanoseconds',
            'ztip/v2/certificates.py',
-           '(?:\\.([0-9]{1,9}))?Z")',
+           '(?:\\.([0-9]{1,%d}))?Z" % TIME_FRACTION_MAX_DIGITS)',
            '(?:\\.([0-9]{1,12}))?Z")',
            _both("trust-root-fraction-10-digits"), ('VF-5',)),
     Mutant('identity-path-any',
@@ -872,7 +875,7 @@ BREAKAGES = (
     Mutant('root-years-any',
            'a trusted root time may name a time before the Unix epoch',
            'ztip/v2/certificates.py',
-           '    if int(found.group(1)) < 1970:',
+           '    if not ROOT_YEAR_FIRST <= int(found.group(1)) <= ROOT_YEAR_LAST:',
            '    if False:',
            _both("trust-root-year-0001") + _both("trust-root-year-1969"), ('VF-5',)),
     Mutant('leaf-any-key',
@@ -1547,7 +1550,8 @@ FURTHER = (
     Mutant("max-age-range-free",
            "--revocation-max-age is not held to its largest value",
            "ztip/v2/command.py",
-           '                or int(args.revocation_max_age) > MAX_REVOCATION_AGE_DAYS:',
+           '                or not MIN_REVOCATION_MAX_AGE_DAYS <= int(args.revocation_max_age) \\\n'
+           '                <= MAX_REVOCATION_AGE_DAYS:',
            '                or False:',
            _both("cli-revocation-max-age-over"), ("VF-15",)),
     Mutant("hex-upper-case-read",
@@ -1559,7 +1563,7 @@ FURTHER = (
     Mutant("repository-id-length-free",
            "--repository-id is read at any length",
            "ztip/v2/command.py",
-           '_DIGITS = re.compile(r"[0-9]{1,20}")',
+           '_DIGITS = re.compile(r"[0-9]{1,%d}" % NUMERIC_ID_MAX_DIGITS)',
            '_DIGITS = re.compile(r"[0-9]+")',
            _both("cli-repository-id-21-digits"), ("VF-15",)),
     Mutant("bad-input-exits-2",
@@ -1692,6 +1696,65 @@ FURTHER = (
            '                or hashlib.sha256(bytes(data)).hexdigest() != want:',
            '                or hashlib.sha256(bytes(data)).hexdigest() == want:',
            _both("check-output-matches"), ("R25",)),
+    # wave 17
+    Mutant("help-exit-zero",
+           "help and version exit 0, as if a verdict",
+           "ztip/v2/command.py",
+           '                 else f"{PROG} {_version()}\\n")\n            return EXIT_BAD_INPUT',
+           '                 else f"{PROG} {_version()}\\n")\n            return 0',
+           ("settled-cli-print-help-exit-6-sha1", "settled-cli-print-version-exit-6-sha1"),
+           ("VF-15", "VF-16")),
+    Mutant("help-before-reading",
+           "help and version act before the rest of the command line is read",
+           "ztip/v2/command.py",
+           '        ends_empty(argv, after)\n        check_values(options)\n'
+           '        check_flags(options)\n',
+           '        if not any(member(t, PRINTING) for t in options):\n'
+           '            ends_empty(argv, after)\n            check_values(options)\n'
+           '            check_flags(options)\n',
+           _both("cli-unreadable-beside-help-nothing-after-end"), ("VF-15",)),
+    Mutant("end-empty-accepted",
+           "-- with nothing after it is accepted",
+           "ztip/v2/command.py",
+           '    if "--" in argv and not after:',
+           '    if False:',
+           _both("cli-end-nothing-after"), ("VF-15",)),
+    Mutant("second-end-dropped",
+           "a second -- is dropped, not read as a receipt",
+           "ztip/v2/command.py",
+           '        return argv[:at], argv[at + 1:]',
+           '        return argv[:at], [a for a in argv[at + 1:] if a != "--"]',
+           _both("cli-end-twice"), ("VF-15",)),
+    Mutant("json-read-past-end",
+           "--json after -- is read as the flag, not as the receipt's name",
+           "ztip/v2/command.py",
+           '    if args.json:\n        _out(json.dumps(as_json(report)',
+           '    if args.json or "--json" in argv:\n        _out(json.dumps(as_json(report)',
+           ("settled-cli-end-json-receipt-sha1",), ("VF-15",)),
+    Mutant("witness-issuer-folded",
+           "the witness token's issuer is compared without case",
+           "ztip/v2/rules.py",
+           '    if _get(w, "token", "issuer") != GITHUB_TOKEN_ISSUER:',
+           '    if str(_get(w, "token", "issuer")).lower() != GITHUB_TOKEN_ISSUER.lower():',
+           _both("exact-witness-token-issuer-upper-case"), ("R31",)),
+    Mutant("witness-issuer-trailing-slash",
+           "the witness token's issuer is compared without a trailing slash",
+           "ztip/v2/rules.py",
+           '    if _get(w, "token", "issuer") != GITHUB_TOKEN_ISSUER:',
+           '    if str(_get(w, "token", "issuer")).rstrip("/") != GITHUB_TOKEN_ISSUER:',
+           _both("exact-witness-token-issuer-trailing-slash"), ("R31",)),
+    Mutant("gate-self-report-ignored",
+           "a completion that reports its gate was not live the whole window is not refused",
+           "ztip/v2/rules.py",
+           '        and not (isinstance(reasons, list) and C.ENFORCEMENT_NOT_CONTINUOUS in reasons)\n',
+           '',
+           _both("completion-failed-enforcement-not-continuous"), ("R21",)),
+    Mutant("revocation-signature-cap-off",
+           "a revocation list's envelope may carry any number of signatures",
+           "ztip/v2/revocations.py",
+           '    if isinstance(entries, list) and len(entries) > MAX_SIGNATURES:',
+           '    if False:',
+           _both("limit-max-signatures-revocations-over"), ("R3",)),
 )
 
 #: Mutants of earlier suites that the stage order (AR-12) or the one base64 form (RF-2)
@@ -1963,8 +2026,188 @@ def _rule_off(rule: str) -> Mutant:
                   KILLS[rule], (rule,) + ALSO_SHOWS.get(rule, ()))
 
 
+# -- generated: every limit one past where it stands (wave 17, R16) -------------------------
+# Each limit the code reads (constants.json) and each bound of a schema is moved by one, both
+# ways. Moved toward the side its vectors refuse, the vector one past the limit is let through;
+# moved away, the vector exactly at the limit is refused: either way the runner must fail.
+
+def _boundaries():
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import v2_boundaries
+    return v2_boundaries
+
+
+def _manifest() -> dict:
+    return {v["id"]: v for v in json.loads((VECTORS / "manifest.json").read_text("utf-8"))[
+        "vectors"] if v.get("normative", True)}
+
+
+def _ids(stems, manifest: dict) -> tuple:
+    out = []
+    for stem in stems:
+        for vid in (f"{stem}-sha1", f"{stem}-sha256", stem):
+            if vid in manifest and vid not in out:
+                out.append(vid)
+    return tuple(out)
+
+
+def _proved(ids, manifest: dict) -> tuple:
+    """``(proof, shows)``: the identifiers every proof names; when the proofs name none in
+    common, those of the first proof, with the proofs that name them all."""
+    known = {s["id"] for s in json.loads(INDEX.read_text("utf-8"))["statements"]}
+    named = [set(manifest[vid].get("requirements", ())) & known for vid in ids]
+    common = set.intersection(*named) if named else set()
+    if not common and named:
+        common = named[0]
+        ids = tuple(vid for vid, n in zip(ids, named) if common <= n)
+    return tuple(ids), tuple(sorted(common))
+
+
+#: Limits the code reads whose vectors lie below them (a least value): one less lets the
+#: vector under the limit through.
+_LEAST = ("MIN_REVOCATION_MAX_AGE_DAYS", "NOW_FIRST_YEAR", "ROOT_YEAR_FIRST")
+#: Limits that are an exact size: one more or one less refuses the passing vector.
+_EXACT = ("PUBLIC_KEY_BYTES", "SIGNATURE_BYTES")
+
+
+def _limit_mutants() -> tuple:
+    import re
+    B = _boundaries()
+    manifest = _manifest()
+    text = (PACKAGE / "v2" / "constants.json").read_text("utf-8")
+    out = []
+    for name, entry in B.CODE_LIMITS.items():
+        found = re.search(r'\{"name": "%s", "value": (-?\d+),' % name, text)
+        if found is None:
+            raise BadMutant(f"{name} has no value in constants.json")
+        value = int(found.group(1))
+        at = _ids([a for a, _ in entry["pairs"]], manifest)
+        past = _ids([b for _, b in entry["pairs"]
+                     if b not in SECOND_READER.get(name, ())], manifest)
+        for step, word in ((1, "plus-one"), (-1, "minus-one")):
+            toward = (step < 0) if name in _LEAST else (step > 0)
+            proof = at if name in _EXACT or not toward else past
+            proof, shows = _proved(proof, manifest)
+            out.append(Mutant(
+                f"limit-{name.lower().replace('_', '-')}-{word}",
+                f"{name} is {value + step}, not {value}", "ztip/v2/constants.json",
+                f'{{"name": "{name}", "value": {value},',
+                f'{{"name": "{name}", "value": {value + step},',
+                proof, shows))
+    return tuple(out)
+
+
+def _schema_mutants() -> tuple:
+    import re
+    B = _boundaries()
+    manifest = _manifest()
+    where: dict = {}
+    for spec in B.schema_specs():
+        if spec.shadowed or spec.id not in manifest:
+            continue
+        place = spec.place
+        key = (place.definition, place.keyword, place.bound)
+        where.setdefault(key, {"at": [], "past": []})[
+            "at" if spec.side == "at" else "past"].append(spec.id)
+    out = []
+    for (definition, keyword, bound), sides in sorted(where.items()):
+        file, _, pointer = definition.partition("#")
+        least = keyword.startswith("min")
+        slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"([a-z])([A-Z])", r"\1-\2",
+                      file.replace(".schema.json", "") + "-" + pointer.split("/$defs/")[-1]
+                      .replace("properties/", "").replace(B.ZTIP, "")).lower()).strip("-")
+        for step, word in ((1, "plus-one"), (-1, "minus-one")):
+            toward = (step < 0) if least else (step > 0)
+            proof = tuple(sides["past"] if toward else sides["at"])
+            if not proof or (least and bound + step < 0):
+                continue
+            proof, shows = _proved(proof, manifest)
+            out.append(Mutant(
+                f"schema-{slug}-{keyword.lower()}-{word}",
+                f"the schema {keyword} at {file}#{pointer} is {bound + step}, not {bound}",
+                f"ztip/v2/schemas/{file}", str(bound), str(bound + step),
+                proof, shows, pointer=f"{pointer}/{keyword}"))
+    return tuple(out)
+
+
+#: Generated mutants no input can tell from the unbroken reference, with the reason: the same
+#: bound is held a second time beside the one moved. The suite does not run them; a test
+#: checks that each still names a generated mutant.
+EQUIVALENT_REASONS = {
+    "pattern": "the schema's pattern beside the bound holds the same length (and "
+               "ztip/v2/identifiers.py holds it again from the same constant)",
+    "enum": "the items are distinct values of a list of that many (uniqueItems and enum), "
+            "so no list can be longer",
+    "contains": "contains requires the one item, so no list can be shorter",
+    "code": "the code holds the same count again from its own constant",
+    "form": "the value's form cannot write one past the limit",
+    "schema": "the schema holds the same bound again",
+}
+EQUIVALENT = {
+    "schema-common-git-object-hex-maxlength-plus-one": "pattern",
+    "schema-common-git-object-hex-minlength-minus-one": "pattern",
+    "schema-common-nonce-maxlength-plus-one": "pattern",
+    "schema-common-nonce-minlength-minus-one": "pattern",
+    "schema-common-numeric-id-maxlength-plus-one": "pattern",
+    "schema-common-numeric-id-minlength-minus-one": "pattern",
+    "schema-common-plane-id-maxlength-plus-one": "pattern",
+    "schema-common-plane-id-minlength-minus-one": "pattern",
+    "schema-common-sha256hex-maxlength-plus-one": "pattern",
+    "schema-common-sha256hex-minlength-minus-one": "pattern",
+    "schema-common-timestamp-maxlength-plus-one": "pattern",
+    "schema-gate-key-v1-gate-key-key-key-id-maxlength-plus-one": "pattern",
+    "schema-gate-key-v1-gate-key-key-key-id-minlength-minus-one": "pattern",
+    "schema-gate-key-v1-gate-key-key-public-key-maxlength-plus-one": "pattern",
+    "schema-gate-key-v1-gate-key-key-public-key-minlength-minus-one": "pattern",
+    "schema-identifiers-event-kind-maxlength-plus-one": "pattern",
+    "schema-identifiers-event-kind-minlength-minus-one": "pattern",
+    "schema-identifiers-gate-id-maxlength-plus-one": "pattern",
+    "schema-identifiers-gate-id-minlength-minus-one": "pattern",
+    "schema-identifiers-gate-issuer-id-maxlength-plus-one": "pattern",
+    "schema-identifiers-gate-issuer-id-minlength-minus-one": "pattern",
+    "schema-identifiers-git-ref-minlength-minus-one": "pattern",
+    "schema-identifiers-https-uri-minlength-minus-one": "pattern",
+    "schema-identifiers-label-maxlength-plus-one": "pattern",
+    "schema-identifiers-label-minlength-minus-one": "pattern",
+    "schema-identifiers-name-part-maxlength-plus-one": "pattern",
+    "schema-identifiers-name-part-minlength-minus-one": "pattern",
+    "schema-identifiers-path-pattern-minlength-minus-one": "pattern",
+    "schema-identifiers-repository-name-minlength-minus-one": "pattern",
+    "schema-revocations-v1-revocations-revoked-items-key-id-maxlength-plus-one": "pattern",
+    "schema-revocations-v1-revocations-revoked-items-key-id-minlength-minus-one": "pattern",
+    "schema-witness-v1-witness-token-audience-maxlength-plus-one": "pattern",
+    "schema-witness-v1-witness-token-audience-minlength-minus-one": "pattern",
+    "schema-witness-v1-witness-witness-key-id-maxlength-plus-one": "pattern",
+    "schema-witness-v1-witness-witness-key-id-minlength-minus-one": "pattern",
+    "schema-acceptance-v1-summary-reason-codes-maxitems-plus-one": "enum",
+    "schema-completion-v1-completion-reason-codes-maxitems-plus-one": "enum",
+    "schema-contract-terms-v1-level2-allowed-signing-routes-maxitems-plus-one": "enum",
+    "schema-contract-terms-v1-level2-triggers-maxitems-plus-one": "enum",
+    "schema-acceptance-v1-summary-input-attestations-minitems-minus-one": "contains",
+    "schema-contract-terms-v1-checks-maxitems-plus-one": "code",
+    # a four-digit year cannot be 10000; a time to the microsecond has no seventh digit;
+    # the age has no sign, so -1 is not in its form
+    "limit-now-last-year-plus-one": "form",
+    "limit-root-year-last-plus-one": "form",
+    "limit-max-fraction-digits-plus-one": "form",
+    "limit-min-revocation-max-age-days-minus-one": "form",
+    # the contract schema's maximum is the same 1440
+    "limit-max-nonce-lifetime-minutes-plus-one": "schema",
+}
+
+#: Vectors that do not prove a generated limit mutant because a second reader refuses them as
+#: well: a value one level too deep inside a Sigstore bundle is refused by the bundle's own
+#: reading (ENVELOPE_INVALID either way).
+SECOND_READER = {"MAX_DEPTH": ("settled-depth-one-past-in-bundle",)}
+
+ALL_GENERATED = _limit_mutants() + _schema_mutants()
+GENERATED = tuple(m for m in ALL_GENERATED if m.name not in EQUIVALENT)
+
+
 RULES_OFF = tuple(_rule_off(rule) for rule in KILLS)
-MUTANTS = BREAKAGES + FURTHER + RULES_OFF
+MUTANTS = BREAKAGES + FURTHER + RULES_OFF + GENERATED
 
 #: Named breakages no vector shows yet: (name, what, why not yet). None is open.
 OPEN: tuple = ()
@@ -1975,7 +2218,34 @@ def index_statements() -> list:
     return json.loads(INDEX.read_text("utf-8"))["statements"]
 
 
+def _parent(doc, pointer: str):
+    """The object holding the last step of ``pointer`` and that step. A member name may hold a
+    slash (the ZTIP predicate members are URLs), so steps are joined until a member matches."""
+    parts = pointer.strip("/").split("/")
+    node, i = doc, 0
+    while i < len(parts) - 1:
+        for j in range(len(parts) - 1, i, -1):
+            step = "/".join(parts[i:j])
+            if isinstance(node, dict) and step in node:
+                node, i = node[step], j
+                break
+            if isinstance(node, list) and step.isdigit() and int(step) < len(node):
+                node, i = node[int(step)], j
+                break
+        else:
+            raise BadMutant(f"no member at {pointer}")
+    return node, parts[-1]
+
+
 def mutate(text: str, mutant: Mutant) -> str:
+    if mutant.pointer:
+        doc = json.loads(text)
+        node, last = _parent(doc, mutant.pointer)
+        if not isinstance(node, dict) or node.get(last) != int(mutant.old) \
+                or type(node.get(last)) is not int:
+            raise BadMutant(f"{mutant.name}: {mutant.pointer} is not {mutant.old}")
+        node[last] = int(mutant.new)
+        return json.dumps(doc, indent=2) + "\n"
     if text.count(mutant.old) != 1:
         raise BadMutant(f"{mutant.name}: the text to break occurs {text.count(mutant.old)} "
                         f"times in {mutant.file}, not once")

@@ -60,6 +60,8 @@ from .display import show
 from .guard import member
 from .limits import (
     MAX_REVOCATION_AGE_DAYS,
+    MIN_REVOCATION_MAX_AGE_DAYS,
+    NUMERIC_ID_MAX_DIGITS,
     NOW_FIRST_YEAR,
     NOW_LAST_YEAR,
     MAX_CONTRACT_BYTES,
@@ -82,7 +84,7 @@ from .verify import (
 )
 
 _HEX_OBJECT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
-_DIGITS = re.compile(r"[0-9]{1,20}")
+_DIGITS = re.compile(r"[0-9]{1,%d}" % NUMERIC_ID_MAX_DIGITS)
 _DAYS = re.compile(r"[0-9]{1,5}")
 #: A plane id as the plane writes it (verifier.md, Inputs): anything else is bad input.
 _PLANE_ID = re.compile(r"urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -98,10 +100,6 @@ class BadInput(Exception):
     """An input the command cannot use; exit code 6. Its message may hold raw
     values (paths, flag values): it is escaped once, by the one output function,
     when it is printed."""
-
-
-class _Stop(Exception):
-    """Help or version was printed: exit 6, never 0."""
 
 
 class _Parser(argparse.ArgumentParser):
@@ -140,18 +138,24 @@ class AppendFlag(argparse._AppendAction):
 
 
 class _Help(argparse.Action):
+    """``-h``/``--help`` (and ``--version``) only mark what to print: it is printed once
+    every argument is read, so an argument the command line cannot be read with is bad
+    input beside it (VF-15)."""
+
     def __init__(self, option_strings, dest, **kwargs):
         super().__init__(option_strings, dest, nargs=0, default=argparse.SUPPRESS, **kwargs)
 
     def __call__(self, parser, namespace, values, option_string=None):
-        _out(parser.format_help())
-        raise _Stop()
+        namespace.print_help = True
 
 
 class _Version(_Help):
     def __call__(self, parser, namespace, values, option_string=None):
-        _out(f"{PROG} {_version()}\n")
-        raise _Stop()
+        namespace.print_version = True
+
+
+#: The flags that print and stop.
+PRINTING = ("-h", "--help", "--version")
 
 
 def _version() -> str:
@@ -339,14 +343,21 @@ def check_flags(options: list[str]) -> None:
                            "begins with - is given after --")
 
 
-def one_receipt(args: argparse.Namespace, after: list[str]) -> None:
-    """The receipt: the one argument that is no flag, before or after ``--``."""
+def ends_empty(argv: list[str], after: list[str]) -> None:
+    """VF-15: exactly one argument follows ``--``; nothing after it is bad input."""
+    if "--" in argv and not after:
+        raise BadInput("nothing follows --; the receipt file follows it")
+
+
+def one_receipt(args: argparse.Namespace, after: list[str], *, needed: bool = True) -> None:
+    """The receipt: the one argument that is no flag, before or after ``--``. A second is bad
+    input; none is bad input when ``needed``."""
     receipts = ([args.file] if args.file is not None else []) + list(after)
-    if not receipts:
+    if not receipts and needed:
         raise BadInput("no receipt file was given")
     if len(receipts) > 1:
         raise BadInput("a second receipt file was given; give one receipt")
-    args.file = receipts[0]
+    args.file = receipts[0] if receipts else None
 
 
 def gather(args: argparse.Namespace) -> dict:
@@ -388,9 +399,11 @@ def gather(args: argparse.Namespace) -> dict:
     max_age = DEFAULT_REVOCATION_MAX_AGE
     if args.revocation_max_age is not None:
         if not _DAYS.fullmatch(args.revocation_max_age) \
-                or int(args.revocation_max_age) > MAX_REVOCATION_AGE_DAYS:
+                or not MIN_REVOCATION_MAX_AGE_DAYS <= int(args.revocation_max_age) \
+                <= MAX_REVOCATION_AGE_DAYS:
             raise BadInput(f"--revocation-max-age {args.revocation_max_age!r} is not a "
-                           f"whole number of days from 0 to {MAX_REVOCATION_AGE_DAYS}")
+                           f"whole number of days from {MIN_REVOCATION_MAX_AGE_DAYS} to "
+                           f"{MAX_REVOCATION_AGE_DAYS}")
         max_age = timedelta(days=int(args.revocation_max_age))
     if args.now is not None:
         now = parse_time(args.now)
@@ -547,13 +560,22 @@ def main(argv: list[str]) -> int:
 def _run(argv: list[str], as_json_wanted: bool) -> int:
     try:
         options, after = split_options(argv)
+        ends_empty(argv, after)
         check_values(options)
         check_flags(options)
-        args = build_parser().parse_args(options)
-        one_receipt(args, after)
+        parser = build_parser()
+        printing = any(member(token, PRINTING) for token in options)
+        if printing:
+            # what is missing is not asked for: help and version print whatever is missing
+            for action in parser._actions:
+                action.required = False
+        args = parser.parse_args(options)
+        one_receipt(args, after, needed=not printing)
+        if printing:
+            _out(parser.format_help() if getattr(args, "print_help", False)
+                 else f"{PROG} {_version()}\n")
+            return EXIT_BAD_INPUT
         inputs = gather(args)
-    except _Stop:
-        return EXIT_BAD_INPUT
     except BadInput as exc:
         text = show(exc, limit=1000)
         _err("ERROR  " + text)

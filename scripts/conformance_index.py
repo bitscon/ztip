@@ -958,6 +958,98 @@ def _vector_outcomes(manifest: Path) -> dict:
             for v in json.loads(manifest.read_text("utf-8"))["vectors"] if v.get("normative")}
 
 
+def split_outside(text: str, separator: str) -> list[str]:
+    """``text`` split at ``separator`` (a regular expression) wherever it is outside
+    parentheses and backticks."""
+    found, depth, tick, start, at = [], 0, False, 0, 0
+    pattern = re.compile(separator)
+    while at < len(text):
+        ch = text[at]
+        if ch == "`":
+            tick = not tick
+        elif not tick and ch == "(":
+            depth += 1
+        elif not tick and ch == ")":
+            depth -= 1
+        if depth == 0 and not tick:
+            match = pattern.match(text, at)
+            if match and match.end() > at:
+                found.append(text[start:at])
+                start = at = match.end()
+                continue
+        at += 1
+    found.append(text[start:])
+    return [part.strip() for part in found if part.strip()]
+
+
+def cell_rules(cell: str) -> list[str]:
+    """The rules of a command-line cell (R16): its parts between semicolons, each split at
+    every "or" outside parentheses and backticks. Each has an outcome of its own."""
+    rules = []
+    for part in split_outside(cell, r";\s+"):
+        rules += split_outside(part, r",? or ")
+    return rules
+
+
+def rule_sentences(rule: str) -> list[str]:
+    """The sentences of a command-line rule (a bullet of verifier.md): each is a rule of its
+    own (R16), held by a record of ``commandLineRuleVectors``."""
+    return [s for s in re.split(r"(?<=\.)\s+(?=[A-Z`])", rule.lstrip("- ").strip()) if s]
+
+
+def _vector_entries(manifest: Path) -> dict:
+    return {v["id"]: v for v in json.loads(manifest.read_text("utf-8"))["vectors"]
+            if v.get("normative")}
+
+
+def command_line_rule_problems(record: dict, manifest: Path = MANIFEST) -> list[Problem]:
+    """R16: every sentence of the rules for every command-line input has a record of
+    ``commandLineRuleVectors`` naming vectors that keep it (accepted, or the help text's exit
+    6) and vectors that break it (refused or bad input), or the reason it is no rule."""
+    entries = _vector_entries(manifest)
+    rules = record.get("commandLineRules", [])
+    held = record.get("commandLineRuleVectors", [])
+    problems = []
+    text = " ".join(rules)
+    for item in held:
+        fragment = item.get("rule", "")
+        if not fragment or fragment not in text:
+            problems.append(Problem("constants.json commandLineRuleVectors",
+                                    f"{fragment!r} is in no command-line rule"))
+            continue
+        if item.get("reason"):
+            continue
+        for side in ("holds", "breaks"):
+            if not item.get(side):
+                problems.append(Problem("constants.json commandLineRuleVectors",
+                                        f"{fragment!r} names no vector that {side[:-1]}s it"))
+            for name in item.get(side, []):
+                got = [entries[n] for n in (f"{name}-sha1", f"{name}-sha256", name)
+                       if n in entries]
+                if not got:
+                    problems.append(Problem("constants.json commandLineRuleVectors",
+                                            f"{name} is not a normative vector"))
+                    continue
+                for entry in got:
+                    verdict = entry["expect"]["verdict"]
+                    keeps = verdict != "BAD_INPUT" or entry.get("plainText") is True
+                    if side == "holds" and not keeps:
+                        problems.append(Problem("constants.json commandLineRuleVectors",
+                                                f"{entry['id']} does not keep {fragment!r}"))
+                    if side == "breaks" and (verdict == "ACCEPTED"
+                                             or entry.get("plainText") is True):
+                        problems.append(Problem("constants.json commandLineRuleVectors",
+                                                f"{entry['id']} does not break {fragment!r}"))
+    fragments = [item.get("rule", "") for item in held]
+    for rule in rules:
+        for sentence in rule_sentences(rule):
+            if not any(f and f in sentence for f in fragments):
+                problems.append(Problem("verifier.md", "the command-line rule "
+                                        f"{sentence[:70]!r} has no record of vectors that keep "
+                                        "and break it"))
+    return problems
+
+
 def _both_sizes(outcomes: dict, name: str) -> list:
     """The outcomes of both tree sizes of vector ``name``, or of ``name`` itself."""
     found = [outcomes[n] for n in (f"{name}-sha1", f"{name}-sha256") if n in outcomes]
@@ -1010,6 +1102,18 @@ def command_line_problems(docs: Path = DOCS, table: Path | None = None,
             cell = held.get("outcomes", {}).get(column, [])
             if not cell:
                 problems.append(Problem(where, f"the {column} cell has no outcome"))
+            words = row["cells"][column]
+            whens = [outcome.get("when") for outcome in cell]
+            for when in whens:
+                if when is not None and when not in words:
+                    problems.append(Problem(where, f"the {column} cell's outcome for {when!r} "
+                                            "is no part of the cell"))
+            parts = cell_rules(words)
+            if len(parts) > 1:
+                for part in parts:
+                    if not any(when and when in part for when in whens):
+                        problems.append(Problem(where, f"the {column} cell's rule "
+                                                f"{part[:60]!r} has no outcome of its own"))
             for outcome in cell:
                 if outcome.get("reason"):
                     continue
@@ -1026,6 +1130,75 @@ def command_line_problems(docs: Path = DOCS, table: Path | None = None,
         if not refused:
             problems.append(Problem(where, "no vector that a cell of the row refuses or does "
                                     "not accept"))
+    return problems + command_line_rule_problems(record, manifest)
+
+
+STAGE_WORDS = re.compile(r"\b[Ss]tages? ([1-7](?:(?:, | to | and | or )[1-7])*)\b")
+
+
+def stage_table(docs: Path = DOCS) -> dict[str, set[int]]:
+    """The stages acceptance-rules.md's stage table puts each rule at."""
+    stages: dict[str, set[int]] = {}
+    for line in (docs / "acceptance-rules.md").read_text("utf-8").splitlines():
+        match = re.match(r"\| Stage ([1-7]): .*\| ([^|]*) \|\s*$", line)
+        if not match:
+            continue
+        number, rules = int(match.group(1)), match.group(2)
+        for first, last in re.findall(r"\bR(\d+)(?: to R(\d+))?", rules):
+            for n in range(int(first), int(last or first) + 1):
+                stages.setdefault(f"R{n}", set()).add(number)
+    return stages
+
+
+def stage_mentions(docs: Path = DOCS) -> list[dict]:
+    """Every sentence of the documents that names a stage by its number, with the numbers it
+    names: the record constants.json's ``stageMentions`` holds."""
+    found = []
+    for path in sorted(docs.glob("*.md")):
+        for _section, _kind, text, _line in units(path):
+            for body, _tags in sentences(text):
+                body = _normal(body)
+                numbers = [int(n) for match in STAGE_WORDS.finditer(body)
+                           for n in re.findall(r"[1-7]", match.group(1))]
+                if numbers:
+                    found.append({"file": path.name, "stages": numbers,
+                                  "sha256": hashlib.sha256(body.encode()).hexdigest()[:16],
+                                  "text": body})
+    return found
+
+
+def stage_problems(docs: Path = DOCS, table: Path | None = None) -> list[Problem]:
+    """A stage number written in prose is the stage table's: beside a rule, the number is one
+    of the stages the table puts that rule at; and every sentence that names a stage is the
+    one constants.json's ``stageMentions`` records, so a number changed in prose fails the
+    check until it is checked against the stage table and the record is changed with it."""
+    table = table or CONSTANTS
+    record = json.loads(table.read_text("utf-8")).get("stageMentions", [])
+    have = stage_mentions(docs)
+    stages = stage_table(docs)
+    problems = []
+    kept = {(m["file"], m["sha256"], tuple(m["stages"])) for m in record}
+    for mention in have:
+        if (mention["file"], mention["sha256"], tuple(mention["stages"])) not in kept:
+            problems.append(Problem(mention["file"], "the stage numbers of "
+                                    f"{mention['text'][:70]!r} are not the ones constants.json's "
+                                    "stageMentions records: check them against the stage table, "
+                                    "then change the record"))
+        if mention["text"].startswith("| Stage "):
+            continue
+        for clause in re.split(r";\s+|\|", mention["text"]):
+            numbers = {int(n) for match in STAGE_WORDS.finditer(clause)
+                       for n in re.findall(r"[1-7]", match.group(1))}
+            rules = {f"R{n}" for n in re.findall(r"\bR(\d+)\b", clause)} & set(stages)
+            if numbers and rules and not all(any(n in stages[r] for r in rules)
+                                             for n in numbers):
+                problems.append(Problem(mention["file"], f"stage {sorted(numbers)} beside "
+                                        f"{', '.join(sorted(rules))}, which the stage table puts "
+                                        f"at stages {sorted(set().union(*(stages[r] for r in rules)))}: "
+                                        f"{clause[:70]!r}"))
+    if len(have) != len(record):
+        problems.append(Problem("constants.json stageMentions", f"the documents name stages in "
+                                f"{len(have)} sentences, the record holds {len(record)}"))
     return problems
 
 
@@ -1043,7 +1216,7 @@ def statement_digest_problems(statements: list, table: Path | None = None) -> li
             problems.append(Problem(ident, "is not in statementDigests"))
         elif want[ident] != have[ident]:
             problems.append(Problem(ident, "its text is not the one statementDigests "
-                                    "records: review the vectors and tests that prove it, then "
+                                    "records: read again the vectors and tests that prove it, then "
                                     "change the record"))
     return problems
 
@@ -1413,6 +1586,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     problems += value_table_problems(docs, CONSTANTS)
     problems += command_line_problems(docs, CONSTANTS, manifest)
     problems += statement_digest_problems(statements, CONSTANTS)
+    problems += stage_problems(docs, CONSTANTS)
     problems += reference_problems(statements, docs, CONFORMANCE_MD)
     markers = test_markers(tests)
     vectors, normative = vector_requirements(manifest)

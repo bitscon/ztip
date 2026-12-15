@@ -41,7 +41,7 @@ Install it from the public package index pinned by hash, never from the party be
 | `--partial` | no | Ask for an offline partial verdict. It changes only how an otherwise incomplete verdict is reported: what was not given is listed and a verdict that would be `INCOMPLETE` is `PARTIAL` instead. A receipt with nothing refused and nothing unchecked is still `ACCEPTED` (exit 0); a certificate that could not be verified stays `INCOMPLETE` (AR-9, AR-11; vector `settled-partial-full-pass-*`). |
 | `--json` | no | Print the report as JSON. Every exit prints one JSON object then: the report, or `{"verdict": "BAD_INPUT", ...}` (exit 6) or `{"verdict": "INTERNAL_ERROR", ...}` (exit 5). |
 | `--debug` | no | On an internal error, print the traceback to standard error. |
-| `-h`, `--help`, `--version` | no | Print the help or the version and exit 6: there is no verdict, and 0 means `ACCEPTED` only. |
+| `-h`, `--help`, `--version` | no | Print the help or the version and exit 6: there is no verdict, and 0 means `ACCEPTED` only. An argument the command line cannot be read with is bad input beside them ([the command line](#the-command-line)). |
 
 Every flag is spelled out: no abbreviation is accepted (`--part` is not `--partial`), a
 single-valued flag given twice is bad input (even with the same value: a second
@@ -85,11 +85,19 @@ These hold for every input:
 - A single-valued flag given twice is bad input, even with the same value; only
   `--contract`, `--check-output` and `--other-receipt` repeat. Flags are written in full:
   an abbreviation (`--tre`) is an unknown flag, bad input.
-- `--` ends the options: every argument after it is the receipt, whatever it begins with,
-  so exactly one argument may follow it (a second is a second receipt, bad input). Before
+- `--` ends the options: every argument after it is the receipt, whatever it begins with
+  (`--json`, `--debug` and `--` after it are the receipt's name, never a switch), so exactly
+  one argument follows it: nothing after it, or a second argument (a second receipt), is bad
+  input. Before
   `--`, an argument that begins with `-` is a flag: one that is no flag of the table (`-`,
   `-1`, `-x`) is bad input, never a receipt. A receipt whose name begins with `-`
   is given after `--`, or as `./-1`.
+- `-h`, `--help` and `--version` act only once every argument is read: an argument the
+  command line cannot be read with (an unknown or abbreviated flag, a flag without its value,
+  a switch with a value, a single-valued flag twice, a second receipt, nothing after `--`, an
+  argument before `--` that begins with `-` and is no flag) is bad input beside them too, one
+  JSON object under `--json`. With none of these they print their text and exit 6, whatever
+  is missing and whatever a value holds: no value is held to its form and no file is read.
 - Every value given is held to its form whatever the route: a key, a trusted root or a
   revocation list given where the route does not need it is still read and still bad
   input when it is not in its form.
@@ -197,12 +205,19 @@ exit code 0 means `ACCEPTED` and nothing else, ever.
 | 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. An implementation MAY treat a standard output that is the null device opened for reading and writing as a closed stream, and so give the internal-error exit there: some runtimes put exactly that on a closed descriptor, and the choice errs towards an internal error, never towards success. A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
 | 6 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), an argument before `--` that begins with `-` and is no flag, a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 6 |
 
-Exit 2 is never a verdict, and no verifier gives it: it is the status the Go runtime
-gives on a fatal error (a removed `GODEBUG` setting, memory exhausted, a stack overflow, an
-unrecovered panic) and the one many argument parsers give on a usage error, so bad input
-has its own status, 6. A verifier MUST NOT exit 2, and a reader of its status MUST take an
-exit that is not in the table above, or an exit that did not print its one line or JSON
-object, as an internal error, never as a verdict and never as bad input. [VF-16]
+Exit 2 is never a verdict and never bad input: it is the status of a runtime that fails on
+its own, before or outside the verifier's code. The Go runtime gives it on a fatal error (a
+removed `GODEBUG` setting, memory exhausted, a stack overflow, an unrecovered panic), and
+many argument parsers give it on a usage error, so bad input has its own status, 6. An
+interpreter that gives another status when it fails on its own, as Python gives 1 when it
+cannot start (an unreadable `PYTHONHASHSEED`, memory exhausted while it starts), is started
+by a launcher that gives 2 in its place: the reference's command `ztip-verify-receipt` starts
+Python isolated from the environment, takes the verifier's own status apart from the
+interpreter's, and exits 2 for every status the verifier did not give. A verifier MUST NOT
+give a verdict's status, the bad-input status or the internal-error status for its
+runtime's own failure, its own code MUST NOT exit 2, and a reader of its status MUST take
+exit 2, an exit that is not in the table above, or an exit that did not print its one line
+or JSON object, as an internal error, never as a verdict and never as bad input. [VF-16]
 
 No behaviour of the command depends on a docstring or an `assert`: it gives the same
 verdicts, codes and exit codes under `python -OO`, and the test suite runs the command's

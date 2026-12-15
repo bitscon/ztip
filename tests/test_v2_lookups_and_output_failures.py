@@ -500,7 +500,7 @@ print(json.dumps(results))
 
 def test_every_vector_gives_the_same_result_under_python_OO():
     import test_v2_vectors as tv
-    wanted = {v["id"]: v for v in tv.ALL if v["normative"]
+    wanted = {v["id"]: v for v in tv.ALL if v["normative"] and not v.get("plainText")
               and (HAVE_SIGSTORE or "public-good" not in v["id"])}
     argvs = {vid: tv.argv_of(v) for vid, v in wanted.items()}
     done = _oo(["-c", _DRIVER, str(REPO_ROOT), str(tv.VECTORS)], input=json.dumps(argvs))

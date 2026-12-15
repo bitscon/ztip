@@ -1,0 +1,33 @@
+{
+  "repository": {
+    "name": "example-org/example-repo",
+    "uri": "https://github.com/example-org/example-repo",
+    "id": "100001"
+  },
+  "requiredLevel": "level-1",
+  "checks": [
+    {
+      "id": "u",
+      "definition": {
+        "sha256": "0a185a7d60d0334412223f0d7100736b115b69cb7788d1adc9c77df700113d0b"
+      }
+    },
+    {
+      "id": "lint",
+      "definition": {
+        "sha256": "8fe06cff69593eeb70810ec5e1bf6cae790e05387c50ad50b5b34d0916051f37"
+      }
+    }
+  ],
+  "forbiddenPaths": [
+    ".github/workflows/**",
+    "ci/**"
+  ],
+  "allowedPaths": [
+    "src/**",
+    "tests/**"
+  ],
+  "requireEnforcement": true,
+  "minIssuerProfile": 1,
+  "nonceLifetimeMinutes": 60
+}

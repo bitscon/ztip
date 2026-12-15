@@ -167,3 +167,66 @@ def test_every_statement_shown_by_vectors_has_both_directions():
     for entry in index["statements"]:
         if entry["shownBy"] == "vectors":
             assert entry["holds"] and entry["breaks"], entry["id"]
+
+
+# -- R16: stage numbers in prose, and one outcome for each rule of a cell -----------------
+
+#: Stage numbers changed in prose: each fails the check (finding: 34 changes passed before).
+STAGE_EDITS = {
+    "a stage 4 fault": ("acceptance-rules.md", "is a stage 4 fault", "is a stage 5 fault"),
+    "a stage 6 fault": ("acceptance-rules.md", "is a stage 6 fault", "is a stage 7 fault"),
+    "receipt file stage": ("receipt-file.md", "stage 1", "stage 2"),
+    "verifier stage": ("verifier.md", "stage 2", "stage 3"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(STAGE_EDITS))
+def test_a_stage_number_changed_in_prose_fails(tmp_path, name):
+    document, old, new = STAGE_EDITS[name]
+    text = (CI.DOCS / document).read_text("utf-8")
+    assert old in text, name
+    docs = tmp_path / "docs"
+    shutil.copytree(CI.DOCS, docs)
+    (docs / document).write_text(text.replace(old, new, 1), "utf-8")
+    assert CI.stage_problems(docs)
+
+
+def test_the_stages_in_prose_are_the_record():
+    assert CI.stage_problems() == []
+
+
+def test_a_stage_beside_a_rule_is_the_stage_table_s(tmp_path):
+    docs = tmp_path / "docs"
+    shutil.copytree(CI.DOCS, docs)
+    path = docs / "verifier.md"
+    text = path.read_text("utf-8")
+    assert "(R23, stage 7)" in text
+    path.write_text(text.replace("(R23, stage 7)", "(R23, stage 4)", 1), "utf-8")
+    assert any("which the stage table puts" in p.what for p in CI.stage_problems(docs))
+
+
+@pytest.mark.requirement("VF-15")
+def test_each_rule_of_a_cell_has_its_own_outcome(tmp_path):
+    record = json.loads(CI.CONSTANTS.read_text("utf-8"))
+    contract = next(r for r in record["commandLine"] if r["input"] == "`--contract`")
+    contract["outcomes"]["malformed"] = contract["outcomes"]["malformed"][1:]
+    table = tmp_path / "constants.json"
+    table.write_text(json.dumps(record), "utf-8")
+    problems = [p.what for p in CI.command_line_problems(table=table)]
+    assert any("'over its cap' has no outcome of its own" in m for m in problems)
+
+
+@pytest.mark.requirement("VF-15")
+def test_each_command_line_rule_has_vectors_both_ways(tmp_path):
+    record = json.loads(CI.CONSTANTS.read_text("utf-8"))
+    record["commandLineRuleVectors"] = [r for r in record["commandLineRuleVectors"]
+                                        if not r["rule"].startswith("`--` ends")]
+    table = tmp_path / "constants.json"
+    table.write_text(json.dumps(record), "utf-8")
+    problems = [p.what for p in CI.command_line_problems(table=table)]
+    assert any("has no record of vectors that keep and break it" in m for m in problems)
+    record = json.loads(CI.CONSTANTS.read_text("utf-8"))
+    record["commandLineRuleVectors"][0]["breaks"] = []
+    table.write_text(json.dumps(record), "utf-8")
+    problems = [p.what for p in CI.command_line_problems(table=table)]
+    assert any("names no vector that break" in m for m in problems)

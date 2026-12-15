@@ -97,6 +97,13 @@ def test_each_vector_gives_exactly_its_verdict_and_codes(vector, monkeypatch):
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv_of(vector))
+    if vector.get("plainText"):
+        # help and version: the exit code alone, and text that is not one JSON object
+        assert code == vector["expect"]["exitCode"]
+        assert out.getvalue().strip()
+        with pytest.raises(ValueError):
+            json.loads(out.getvalue())
+        return
     report = json.loads(out.getvalue())
     # A bad-input result carries no codes and no rules (conformance.md, CF-2).
     assert report["verdict"] == vector["expect"]["verdict"], (report.get("rules"),

@@ -274,6 +274,7 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
     maps a line kind to a function of its bytes, applied as soon as the line is
     written, before any digest of it is taken."""
     signers = signers or {}
+    edit = edit or {}
     lines: dict[str, bytes] = {}
     completion = copy.deepcopy(case["completion"])
     binding = _member(completion, "predicate", "repository", "binding")
@@ -283,6 +284,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
         lines["enrollment"] = compact(envelope(render(case["enrollment"]),
                                                *signers.get("enrollment", (PLANE,)),
                                                encoding=encoding))
+        if "enrollment" in edit:
+            lines["enrollment"] = edit["enrollment"](lines["enrollment"])
         if link and binding.get("type") == "plane-enrollment":
             binding["digest"] = {"sha256": sha256(lines["enrollment"])}
     payload = render(completion)
@@ -294,7 +297,7 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
         default = (GATE,) if btype == "plane-enrollment" else (WITNESS,)
         lines["completion"] = compact(envelope(payload, *signers.get("completion", default),
                                                encoding=encoding))
-    if edit and "completion" in edit:
+    if "completion" in edit:
         lines["completion"] = edit["completion"](lines["completion"])
     if case["witness"] is not None:
         witness = copy.deepcopy(case["witness"])
@@ -306,6 +309,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
         lines["witness"] = compact(envelope(render(witness),
                                             *signers.get("witness", (WITNESS,)),
                                             encoding=encoding))
+        if "witness" in edit:
+            lines["witness"] = edit["witness"](lines["witness"])
     acceptance = copy.deepcopy(case["acceptance"])
     if link:
         attestations = _member(acceptance, "predicate", "inputAttestations")
@@ -317,6 +322,8 @@ def assemble(case: dict, *, signers: dict | None = None, link: bool = True,
     lines["acceptance"] = compact(envelope(render(acceptance),
                                            *signers.get("acceptance", (PLANE,)),
                                            encoding=encoding))
+    if "acceptance" in edit:
+        lines["acceptance"] = edit["acceptance"](lines["acceptance"])
     order = [k for k in ("enrollment", "completion", "witness", "acceptance") if k in lines]
     return b"".join(lines[k] + b"\n" for k in order) + b"".join(
         line + b"\n" for line in extra_lines)

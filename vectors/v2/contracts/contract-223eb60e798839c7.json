@@ -1,0 +1,106 @@
+{
+  "repository": {
+    "name": "example-org/example-repo",
+    "uri": "https://github.com/example-org/example-repo",
+    "id": "100001",
+    "ownerId": "200002"
+  },
+  "requiredLevel": "level-2",
+  "checks": [
+    {
+      "id": "unit-tests",
+      "definition": {
+        "sha256": "0a185a7d60d0334412223f0d7100736b115b69cb7788d1adc9c77df700113d0b"
+      }
+    },
+    {
+      "id": "lint",
+      "definition": {
+        "sha256": "8fe06cff69593eeb70810ec5e1bf6cae790e05387c50ad50b5b34d0916051f37"
+      }
+    }
+  ],
+  "nonceLifetimeMinutes": 60,
+  "level2": {
+    "signers": [
+      {
+        "uri": "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1",
+        "digests": [
+          "3f2a9c0b5d7e1f4a6c8b0d2e4f6a8c0b1d3e5f7a",
+          "4d02a5c7006270ad51fb846d7d3cce7f50ebddc3",
+          "bafddcbd245aaab8732865d8e78f4ffb7b37a78c",
+          "f6340c59284f4769912dc6380427b9a002c22a26",
+          "46d5603544b140ff6789a2187253860a8096da35",
+          "b8cd4e3e368a3f9748b77eceb37f3d46e9e85a74",
+          "ff289781a30453b533a7bc464cbab52672a2260e",
+          "2ad9035b1719c595e3cd65ad336f0181b20001a4",
+          "ebd78a2c270196950d13b35369c67c47a4d25d0d",
+          "75b2c475d44c7e675244adb5b399e316a48e2cfc",
+          "5cc43787bd219dd51bf7c003fb3082e1a1005558",
+          "ceb695537c80196b583ffb984016317cd8d17a9c",
+          "75b1b31fb527f607f5ccc5ee9c4d4eec762b82b1",
+          "380b3b5b1a43230c0bd1062c45ba52671d993fe8",
+          "0804b2492a1ba4e52a226addd5736cae8799ba80",
+          "fa3761727a13bdeabb12ec7ffbc4736339d4355c",
+          "b301dcaf7a64b11c1b1764376920b3abf5f8f61a",
+          "241f471c01f06efbde20418cdba14b72347192ff",
+          "20b4b09638486d9a6a69418fd3daab85ea01ba6e",
+          "4c98999e63794b98a3c47b675661c3ee2a932b4a",
+          "6a603a1c49ce2899277eb731769c9d500f021942",
+          "9bd302d918f0407ed2d561869330232fdbb6ff6c",
+          "de74b38b589a14a248c5d866ff54fd1dc97e3992",
+          "76d635e8efa35a6deaece6500cd0cd436397e53e",
+          "a189eac3a7981087e5cfd1d9bcb021d24dbcf2b3",
+          "7fb936243982895c1366bf27db86efe9932b7fb7",
+          "9b6eded0cf20f5bdbbb8554ffa3e7f782ac61685",
+          "0f0887cd82ba794ac2dd3189d06de89a511ffd8a",
+          "339996538590bc21e236cb2ce0873a48e35d2467",
+          "56d0eea8c4e7bf7d2aa7f72fc1dfb6b48a2c0546",
+          "4769465de4ac20d2523a064cddf2679e26fdfe70",
+          "8394e99f5900c06a451c612907dcb21257d16920",
+          "2e56736f03646fc43769be7987738b796ede51d0",
+          "511e0171ca48e0ed9b552fda6470c791d542489e",
+          "efed73c15054a677a0ba38af2d6a8a3e79fe19b7",
+          "98ea02c075d1481b37f2357afcde6dbe64b49ee5",
+          "82652a6cbf9e9bcc6e65ce1f6c13e35b5ced1a59",
+          "8ac8da579e17185e6616a789296253c729c70e73",
+          "4b7802092fa16709577a70c881dca4df033f86fb",
+          "996c98efc7297d0a56baaba97df1674624a04305",
+          "59e94b8e25f55ef453c4d618b6546820dc0f9c83",
+          "2b585ebff2f728ec445d6aa08da325fdfdc99845",
+          "39b52930257dcc56aa1af6c0b3cd4d83742c6130",
+          "1bd6899f7be27801efad7cf0d12bd3788687b00a",
+          "890b17451a198d6bda4ddc4812a8275f237f6304",
+          "aea1fd4c183a61780ea57c927d672756111e8e83",
+          "6bee476071401d71533a082bfef1782cb4dcb035",
+          "419abe491afc0d1fdee2b18985c199100c59d591",
+          "279c17dddf0c5f728b4367f14f39449d91c10410",
+          "9885d13b4c0b97d1993c4e4c725bab3b29e47071",
+          "1d489ae0205ba8c2fd05ac289d6f96204a821c12",
+          "c380302a221f587eb9af19e8885a9e8a6668f601",
+          "6a843bc0d70db8f11ba2a000725e3fbdd0f0f17a",
+          "3f8f9a3c77a6c924a9ac51ee44177be3af338445",
+          "b3c174c3ce445b5f2395b93dd7f0d2327df2851c",
+          "a7abbfa2cb86c56baf941ead67a55ea43939c1f4",
+          "97f1351f35eb65e9835547dbc09adb725149e18f",
+          "52b8bc876accad4dd5f3eebffe962286fe471895",
+          "78e9ccf5f6574bb517056478d74436e47e574e2e",
+          "146a015511b1acbb32286bef97c495b38a9c91e3",
+          "f25c47e8a1940a552eee09b9a9e2705b5f935e3c",
+          "4e8b7a6b2258e8dea2a664cc00f2f7bc8fbce320",
+          "8eeed67866651d557b6b9808b31514be82352141",
+          "335c211949054e7e443ccf5ddf0f321443b09215"
+        ]
+      }
+    ],
+    "triggers": [
+      "pull_request",
+      "merge_group"
+    ],
+    "runnerEnvironment": "github-hosted",
+    "allowedSigningRoutes": [
+      "github",
+      "plane-witnessed"
+    ]
+  }
+}

@@ -37,10 +37,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v2_test_signing as S  # noqa: E402
 import v2_role_cases as ROLES  # noqa: E402
 import v2_sweep as SWEEP  # noqa: E402
+import v2_boundaries as BOUNDS  # noqa: E402
 from v2_mock_sigstore import MockInstance  # noqa: E402
 from ztip.v2.limits import (EXIT_ACCEPTED, EXIT_BAD_INPUT, EXIT_INCOMPLETE,  # noqa: E402
                              EXIT_PARTIAL, EXIT_REFUSED, MAX_LINE_BYTES)
 from ztip.v2.receipt import pem_certificate  # noqa: E402
+from ztip.v2 import limits as LIMITS  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT = REPO_ROOT / "vectors" / "v2"
@@ -2286,10 +2288,10 @@ ROUTE_CASES = {
     "route-all-github": (
         "a github receipt under a contract that lists all three routes: allowed, and the "
         "signature not checked", h_route("github", ALL_ROUTES), "INCOMPLETE",
-        [], [], GITHUB),
+        [], ["AR-9"], GITHUB),
     "route-only-github": (
         "a github receipt under a contract that lists github alone",
-        h_route("github", ["github"]), "INCOMPLETE", [], [], GITHUB),
+        h_route("github", ["github"]), "INCOMPLETE", [], ["AR-9"], GITHUB),
     "route-unlisted-plane-witnessed": (
         "a plane-witnessed receipt under a contract that lists public-good alone",
         h_route("plane-witnessed", ["public-good"]), "REFUSED", ["ROUTE_NOT_ALLOWED"],
@@ -2301,7 +2303,7 @@ ROUTE_CASES = {
     "route-unlisted-github": (
         "a github receipt under a contract that lists plane-witnessed and public-good",
         h_route("github", ["plane-witnessed", "public-good"]), "REFUSED",
-        ["ROUTE_NOT_ALLOWED"], [], GITHUB),
+        ["ROUTE_NOT_ALLOWED"], ["R30", "AR-12"], GITHUB),
 }
 
 
@@ -3665,7 +3667,7 @@ def _time_settled() -> dict:
             found[f"certificate-time-gen-time-{name}"] = (
                 f"github: the signed timestamp's genTime {name.replace('-read', '').replace('-', ' ')}: within the "
                 "window, read; the route is not checked", h_leaf(leaf, "github"), "INCOMPLETE",
-                [], [], GITHUB)
+                [], ["VF-12", "AR-9"], GITHUB)
         else:
             found[f"certificate-time-gen-time-{name}"] = (
                 f"github: the signed timestamp's genTime {name.replace('-', ' ')}: outside the "
@@ -4040,7 +4042,7 @@ def _fulcio_settled() -> dict:
             found[f"certificate-fulcio-{name}-read{suffix}"] = (
                 f"{route}: the leaf certificate with {what}: in the profile, and read",
                 h_leaf(leaf, route), verdict, [],
-                ["VF-10", "VF-14"] if route == "public-good" else [],
+                ["VF-10", "VF-14"] if route == "public-good" else ["AR-9"],
                 *([GITHUB] if route == "github" else []))
 
     right = b"https://token.actions.githubusercontent.com"
@@ -4422,6 +4424,13 @@ SETTLED.update({
         s_failed_with(code), "REFUSED", ["COMPLETION_FAILED"], ["R0", "AR-3"])
     for code in ("LEFTOVERS_REMAIN", "SERVICE_MANAGER_REACHABLE", "TOO_MANY_ENTRIES")})
 SETTLED.update({
+    "completion-failed-enforcement-not-continuous": (
+        "the completion failed with the gate's own reason ENFORCEMENT_NOT_CONTINUOUS and its "
+        "enforcement block reports no gap: R21 takes the gate's report at its word, so the "
+        "verdict carries ENFORCEMENT_NOT_CONTINUOUS beside COMPLETION_FAILED",
+        s_failed_with("ENFORCEMENT_NOT_CONTINUOUS"), "REFUSED",
+        ["COMPLETION_FAILED", "ENFORCEMENT_NOT_CONTINUOUS"], ["R0", "R21", "AR-3"])})
+SETTLED.update({
     "negative-zero-float": ("the completion's payload with one more top-level member _x "
                             "written -0.0: not one strict JSON statement, refused at stage 1 "
                             "before its members are read",
@@ -4561,6 +4570,19 @@ def c_contracts(route: str, alone: bool):
         case = S.passing(route, fmt)
         extra = level1_contract()
         case["contracts"] = [extra] if alone else case["contracts"] + [extra]
+        return {"case": case}
+    return build
+
+
+def c_contract_other_repository(alone: bool):
+    """level-1, with the contract text of another repository beside its own, or alone."""
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        doc = json.loads(case["contracts"][0])
+        doc["repository"]["name"] = "example-org/other-repo"
+        doc["repository"]["uri"] = "https://github.com/example-org/other-repo"
+        other = (json.dumps(doc, indent=2) + "\n").encode()
+        case["contracts"] = [other] if alone else case["contracts"] + [other]
         return {"case": case}
     return build
 
@@ -4797,6 +4819,44 @@ def c_argv(route: str, make, *, receipt_name=None):
         built = {"case": S.passing(route, fmt), "argv": make}
         if receipt_name:
             built["receipt_name"] = receipt_name(fmt)
+        return built
+    return build
+
+
+def flat_equals(args: dict) -> list[str]:
+    """:func:`flat`, each flag and its value one argument, ``--flag=VALUE``."""
+    out: list[str] = []
+    for flag, value in args.items():
+        if value is True:
+            out.append(flag)
+            continue
+        out += [f"{flag}={item}" for item in (value if isinstance(value, list) else [value])]
+    return out
+
+
+def c_argv_receipt(route: str, make, receipt: bytes):
+    """:func:`c_argv` with the receipt file's bytes ``receipt``."""
+    def build(fmt):
+        built = c_argv(route, make)(fmt)
+        built["receipt"] = receipt
+        return built
+    return build
+
+
+def c_plain(route: str, make):
+    """:func:`c_argv` for a command line that prints help or version text: the runner holds
+    its exit code and that it prints something other than a JSON object."""
+    def build(fmt):
+        built = c_argv(route, make)(fmt)
+        built["plain_text"] = True
+        return built
+    return build
+
+
+def c_display(make):
+    def build(fmt):
+        built = make(fmt)
+        built["display"] = True
         return built
     return build
 
@@ -5221,6 +5281,574 @@ def _direction_settled() -> dict:
 SETTLED.update(_direction_settled())
 
 
+# -- R16: the limits the code reads, at the limit and one past it ----------------------------
+
+#: The route each line kind's limit vectors use.
+LIMIT_LINE_ROUTE = {"enrollment": "level-1", "completion": "level-1",
+                    "witness": "plane-witnessed", "acceptance": "level-1"}
+LIMIT_LINES = ("enrollment", "completion", "witness", "acceptance")
+#: TEST ONLY: extra signers, published here, so an envelope can carry many signatures.
+EXTRA_SIGNERS = [hashlib.sha256(b"ztip test-only extra signer %d" % n).digest()
+                 for n in range(32)]
+
+
+def _role_key(kind: str) -> bytes:
+    return {"enrollment": S.PLANE, "completion": S.GATE, "witness": S.WITNESS,
+            "acceptance": S.PLANE}[kind]
+
+
+def _padded(n: int):
+    """A line edit: blanks after the envelope's opening brace, so the line (without its LF)
+    is exactly ``n`` bytes. JSON allows the blanks; the signature covers the payload."""
+    def edit(line: bytes) -> bytes:
+        assert len(line) <= n, (len(line), n)
+        return b"{" + b" " * (n - len(line)) + line[1:]
+    return edit
+
+
+def lim_line(kind: str, n: int):
+    def build(fmt):
+        case = S.passing(LIMIT_LINE_ROUTE[kind], fmt)
+        return {"case": case, "receipt": S.assemble(case, edit={kind: _padded(n)})}
+    return build
+
+
+def lim_receipt(last: int):
+    """plane-witnessed, its three lines of ``MAX_LINE_BYTES - 1`` bytes, and one more line,
+    an empty object padded with blanks to ``last`` bytes: with their LFs, the file is
+    ``3 * MAX_LINE_BYTES + last + 1`` bytes."""
+    def build(fmt):
+        case = S.passing("plane-witnessed", fmt)
+        edit = {k: _padded(MAX_LINE_BYTES - 1) for k in ("completion", "witness", "acceptance")}
+        extra = b"{" + b" " * (last - 2) + b"}"
+        return {"case": case, "receipt": S.assemble(case, edit=edit, extra_lines=(extra,))}
+    return build
+
+
+def lim_signatures(kind: str, n: int):
+    def build(fmt):
+        case = S.passing(LIMIT_LINE_ROUTE[kind], fmt)
+        keys = (_role_key(kind),) + tuple(EXTRA_SIGNERS[:n - 1])
+        return {"case": case, "receipt": S.assemble(case, signers={kind: keys})}
+    return build
+
+
+def lim_lines(n: int):
+    """level-1, and lines ``{}`` after it to ``n`` lines in all."""
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        return {"case": case, "receipt": S.assemble(case, extra_lines=(b"{}",) * (n - 3))}
+    return build
+
+
+def lim_revocation_signatures(n: int):
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        line = json.loads(S.revocation_list())
+        payload = base64.b64decode(line["payload"])
+        data = S.compact(S.envelope(payload, S.PLANE, *EXTRA_SIGNERS[:n - 1],
+                                    payload_type=line["payloadType"])) + b"\n"
+        return {"case": case, "files": {"list": data}, "args": {"--revocations": "list"}}
+    return build
+
+
+def lim_contract(n: int):
+    """level-1, its contract text followed by blanks to exactly ``n`` bytes, named by the
+    completion and the acceptance."""
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        text = case["contracts"][0]
+        S._set_contract(case, text + b" " * (n - len(text)))
+        return {"case": case}
+    return build
+
+
+def lim_revocations(n: int):
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        data = S.revocation_list()
+        data = b"{" + b" " * (n - len(data)) + data[1:]
+        return {"case": case, "files": {"list": data}, "args": {"--revocations": "list"}}
+    return build
+
+
+def lim_key(flag: str, route: str, secret: bytes, n: int):
+    def build(fmt):
+        pem = S.public_pem(secret)
+        return {"case": S.passing(route, fmt), "files": {"key.pem": pem + b"\n" * (n - len(pem))},
+                "args": {flag: "key.pem"}}
+    return build
+
+
+def lim_root(n: int):
+    def build(fmt):
+        root = SHARED["trust/public-good-trusted-root.json"]
+        return {"case": S.passing("public-good", fmt),
+                "files": {"root.json": root + b" " * (n - len(root))},
+                "args": {"--sigstore-root": "root.json"}}
+    return build
+
+
+def lim_output(n: int):
+    """level-1, its first check's output kept: ``n`` bytes, and the completion names their
+    digest."""
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        check = case["completion"]["predicate"]["checks"][0]
+        data = b"x" * n
+        check["outputDigest"] = {"sha256": S.sha256(data)}
+        return {"case": case, "files": {"out": data},
+                "args": {"--check-output": [f"{check['id']}=out"]}}
+    return build
+
+
+def lim_profile(value: int, contract_too: bool):
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        case["completion"]["predicate"]["issuer"]["profile"] = \
+            min(value, LIMITS.MAX_EXACT_INTEGER) if contract_too else value
+        if contract_too:
+            doc = json.loads(case["contracts"][0])
+            doc["minIssuerProfile"] = value
+            S._set_contract(case, (json.dumps(doc, indent=2) + "\n").encode())
+        return {"case": case}
+    return build
+
+
+def lim_now(seconds_from_verified: int, *, partial: bool, revocations: bool):
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        verified = datetime.strptime(case["acceptance"]["predicate"]["timeVerified"], STAMP)
+        args = {"--now": (verified + timedelta(seconds=seconds_from_verified)).strftime(STAMP)}
+        if partial:
+            args["--partial"] = True
+        if not revocations:
+            args["--revocations"] = None
+        return {"case": case, "args": args}
+    return build
+
+
+def lim_list_age(seconds: int):
+    """level-1, the verifier's clock ``seconds`` after the revocation list was issued."""
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        issued = datetime.strptime("2026-12-03T18:00:00Z", STAMP)
+        return {"case": case, "args": {"--now": (issued + timedelta(seconds=seconds))
+                                       .strftime(STAMP)}}
+    return build
+
+
+def lim_default_nonce(seconds: int):
+    """level-1, its contract without ``nonceLifetimeMinutes`` (so the default lifetime), the
+    nonce issued ``seconds`` before the plane verified the completion."""
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        doc = json.loads(case["contracts"][0])
+        del doc["nonceLifetimeMinutes"]
+        S._set_contract(case, (json.dumps(doc, indent=2) + "\n").encode())
+        acceptance = case["acceptance"]["predicate"]
+        verified = datetime.strptime(acceptance["timeVerified"], STAMP)
+        acceptance[ZTIP + "nonceIssuedOn"] = (verified - timedelta(seconds=seconds)).strftime(
+            STAMP)
+        return {"case": case}
+    return build
+
+
+def _spki_pem(raw: bytes) -> bytes:
+    """A PEM public key of the Ed25519 algorithm holding ``raw`` as its key, whatever its
+    length."""
+    D = _der()
+    der = D.seq(D.seq(D.oid("1.3.101.112")), D.tlv(0x03, b"\x00" + raw))
+    text = base64.b64encode(der).decode()
+    lines = [text[i:i + 64] for i in range(0, len(text), 64)]
+    return ("-----BEGIN PUBLIC KEY-----\n" + "\n".join(lines)
+            + "\n-----END PUBLIC KEY-----\n").encode()
+
+
+def lim_signature_size(size: int):
+    """level-1, its acceptance line's one signature cut or lengthened to ``size`` bytes."""
+    def edit(line: bytes) -> bytes:
+        envelope = json.loads(line)
+        sig = base64.b64decode(envelope["signatures"][0]["sig"])
+        sig = (sig + b"\x00" * size)[:size]
+        envelope["signatures"][0]["sig"] = base64.b64encode(sig).decode()
+        return S.compact(envelope)
+
+    def build(fmt):
+        case = S.passing("level-1", fmt)
+        return {"case": case, "receipt": S.assemble(case, edit={"acceptance": edit})}
+    return build
+
+
+def _figure(name: str) -> int:
+    """A number of the constants table, a figure or a constant."""
+    table = json.loads((Path(__file__).resolve().parent.parent / "ztip" / "v2"
+                        / "constants.json").read_text("utf-8"))
+    return next(entry["value"] for entry in table["figures"] + table["constants"]
+                if entry["name"] == name)
+
+
+def _code_limit_settled() -> dict:
+    L = LIMITS
+    found = {}
+
+    def pair(name, at, past, past_side="over"):
+        found[f"limit-{name}-at"] = at
+        found[f"limit-{name}-{past_side}"] = past
+
+    too_large = ("REFUSED", ["RECEIPT_TOO_LARGE"])
+    one = {"formats": ("sha1",)}
+    for kind in LIMIT_LINES:
+        route = LIMIT_LINE_ROUTE[kind]
+        pair(f"max-line-bytes-{kind}",
+             (f"{route}: the {kind} line padded with blanks to exactly MAX_LINE_BYTES "
+              f"({L.MAX_LINE_BYTES}) bytes without its LF: read, and accepted",
+              lim_line(kind, L.MAX_LINE_BYTES), "ACCEPTED", [], ["R1"], one),
+             (f"{route}: the {kind} line one byte over MAX_LINE_BYTES: never read, "
+              "RECEIPT_TOO_LARGE", lim_line(kind, L.MAX_LINE_BYTES + 1), *too_large, ["R1"],
+              one))
+        pair(f"max-signatures-{kind}",
+             (f"{route}: the {kind} envelope with MAX_SIGNATURES ({L.MAX_SIGNATURES}) "
+              "signatures, its role's first and the others by keys no role holds: accepted",
+              lim_signatures(kind, L.MAX_SIGNATURES), "ACCEPTED", [], ["R1", "R2"]),
+             (f"{route}: the {kind} envelope with one signature more than MAX_SIGNATURES: "
+              "RECEIPT_TOO_LARGE", lim_signatures(kind, L.MAX_SIGNATURES + 1), *too_large,
+              ["R1", "R2"]))
+    pair("max-signatures-revocations",
+         ("level-1: the revocation list's envelope with MAX_SIGNATURES signatures, the "
+          "plane's first: the list is read, and accepted",
+          lim_revocation_signatures(L.MAX_SIGNATURES), "ACCEPTED", [], ["R3"]),
+         ("level-1: the revocation list's envelope with one signature more than "
+          "MAX_SIGNATURES: the list cannot be read, so every key it could name is revoked",
+          lim_revocation_signatures(L.MAX_SIGNATURES + 1), "REFUSED", ["KEY_REVOKED"], ["R3"]))
+    pair("max-receipt-bytes",
+         ("plane-witnessed: its three lines and one more (an empty object), each of "
+          "MAX_LINE_BYTES - 1 bytes, so the file is exactly MAX_RECEIPT_BYTES "
+          f"({L.MAX_RECEIPT_BYTES}) bytes: every line is read, the line that is no envelope "
+          "is refused with its own code, never RECEIPT_TOO_LARGE",
+          lim_receipt(L.MAX_LINE_BYTES - 1), "REFUSED", ["ENVELOPE_INVALID"], ["R1"], one),
+         ("plane-witnessed: the same file one byte longer (its last line MAX_LINE_BYTES "
+          "bytes): RECEIPT_TOO_LARGE, no line read", lim_receipt(L.MAX_LINE_BYTES),
+          *too_large, ["R1"], one))
+    pair("max-lines",
+         (f"level-1 and lines {{}} after it to MAX_LINES ({L.MAX_LINES}) lines: within the "
+          "caps, so every line is read, and the lines that are no envelope are refused, "
+          "never RECEIPT_TOO_LARGE", lim_lines(L.MAX_LINES), "REFUSED", ["ENVELOPE_INVALID"],
+          ["R1"]),
+         ("level-1 and lines {} after it to one line more than MAX_LINES: RECEIPT_TOO_LARGE, "
+          "no line read", lim_lines(L.MAX_LINES + 1), *too_large, ["R1"]))
+    pair("max-contract-bytes",
+         ("level-1, its contract text followed by blanks to exactly MAX_CONTRACT_BYTES "
+          f"({L.MAX_CONTRACT_BYTES}) bytes, named by the completion and the acceptance: "
+          "read, and accepted", lim_contract(L.MAX_CONTRACT_BYTES), "ACCEPTED", [],
+          ["R0", "VF-15"], one),
+         ("level-1, the same text one byte longer: over its cap, CONTRACT_INVALID",
+          lim_contract(L.MAX_CONTRACT_BYTES + 1), "REFUSED", ["CONTRACT_INVALID"],
+          ["R0", "VF-15"], one))
+    pair("max-revocation-bytes",
+         ("level-1, the revocation list padded with blanks to exactly MAX_REVOCATION_BYTES "
+          f"({L.MAX_REVOCATION_BYTES}) bytes: read, and accepted",
+          lim_revocations(L.MAX_REVOCATION_BYTES), "ACCEPTED", [], ["R3", "VF-15"], one),
+         ("level-1, the same list one byte longer: over its cap, so every key it could name "
+          "is revoked", lim_revocations(L.MAX_REVOCATION_BYTES + 1), "REFUSED",
+          ["KEY_REVOKED"], ["R3", "VF-15"], one))
+    for flag, route, secret, label in (("--plane-key", "level-1", S.PLANE, "plane"),
+                                       ("--witness-key", "plane-witnessed", S.WITNESS,
+                                        "witness")):
+        pair(f"max-key-file-bytes-{label}",
+             (f"{route}: the {label} key file followed by LFs to exactly MAX_KEY_FILE_BYTES "
+              f"({L.MAX_KEY_FILE_BYTES}) bytes: read, and accepted",
+              lim_key(flag, route, secret, L.MAX_KEY_FILE_BYTES), "ACCEPTED", [], ["VF-7"]),
+             (f"{route}: the same key file one byte longer: bad input (exit 6)",
+              lim_key(flag, route, secret, L.MAX_KEY_FILE_BYTES + 1), "BAD_INPUT", [],
+              ["VF-7"]))
+    pair("max-trusted-root-bytes",
+         ("public-good: the trusted root followed by blanks to exactly "
+          f"MAX_TRUSTED_ROOT_BYTES ({L.MAX_TRUSTED_ROOT_BYTES}) bytes: read, and accepted",
+          lim_root(L.MAX_TRUSTED_ROOT_BYTES), "ACCEPTED", [], ["VF-5"], one),
+         ("public-good: the same file one byte longer: bad input (exit 6)",
+          lim_root(L.MAX_TRUSTED_ROOT_BYTES + 1), "BAD_INPUT", [], ["VF-5"], one))
+    pair("max-output-bytes",
+         (f"level-1, a kept check output of exactly MAX_OUTPUT_BYTES ({L.MAX_OUTPUT_BYTES}) "
+          "bytes whose digest the completion names: compared, and accepted",
+          lim_output(L.MAX_OUTPUT_BYTES), "ACCEPTED", [], ["R25", "VF-15"], one),
+         ("level-1, a kept output one byte longer whose digest the completion names: over "
+          "its cap, EVIDENCE_DIGEST_MISMATCH", lim_output(L.MAX_OUTPUT_BYTES + 1), "REFUSED",
+          ["EVIDENCE_DIGEST_MISMATCH"], ["R25", "VF-15"], one))
+    pair("max-exact-integer-completion",
+         ("level-1, the completion's issuer profile MAX_EXACT_INTEGER "
+          f"({L.MAX_EXACT_INTEGER}): read exactly, and accepted",
+          lim_profile(L.MAX_EXACT_INTEGER, False), "ACCEPTED", [], ["RF-5"]),
+         ("level-1, the completion's issuer profile one more than MAX_EXACT_INTEGER: not an "
+          "exact integer, STATEMENT_INVALID", lim_profile(L.MAX_EXACT_INTEGER + 1, False),
+          "REFUSED", ["STATEMENT_INVALID"], ["RF-5"]))
+    pair("max-exact-integer-contract",
+         ("level-1, the contract's minIssuerProfile and the completion's profile "
+          "MAX_EXACT_INTEGER: read exactly, and accepted",
+          lim_profile(L.MAX_EXACT_INTEGER, True), "ACCEPTED", [], ["RF-5", "R0"]),
+         ("level-1, the contract's minIssuerProfile one more than MAX_EXACT_INTEGER: not an "
+          "exact integer, CONTRACT_INVALID", lim_profile(L.MAX_EXACT_INTEGER + 1, True),
+          "REFUSED", ["CONTRACT_INVALID"], ["RF-5", "R0"]))
+    pair("clock-skew-seconds",
+         ("level-1, --partial, no revocation list, the verifier's clock CLOCK_SKEW_SECONDS "
+          f"({L.CLOCK_SKEW_SECONDS}) behind the plane's timeVerified: inside the skew, "
+          "PARTIAL", lim_now(-L.CLOCK_SKEW_SECONDS, partial=True, revocations=False),
+          "PARTIAL", [], ["R19"]),
+         ("level-1, the same, the clock one second further behind: timeVerified is ahead of "
+          "it by more than the skew, TIME_INVALID",
+          lim_now(-L.CLOCK_SKEW_SECONDS - 1, partial=True, revocations=False), "REFUSED",
+          ["TIME_INVALID"], ["R19"]))
+    pair("default-revocation-max-age-days",
+         ("level-1, the verifier's clock exactly DEFAULT_REVOCATION_MAX_AGE_DAYS "
+          f"({L.DEFAULT_REVOCATION_MAX_AGE_DAYS}) days after the list was issued: the list "
+          "is counted, and accepted",
+          lim_list_age(L.DEFAULT_REVOCATION_MAX_AGE_DAYS * 86400), "ACCEPTED", [], ["R3"]),
+         ("level-1, one second later: the list is older than the maximum age, so revocation "
+          "is not checked and the verdict is at best partial (PARTIAL)",
+          lim_list_age(L.DEFAULT_REVOCATION_MAX_AGE_DAYS * 86400 + 1), "PARTIAL", [],
+          ["R3"]))
+    pair("max-revocation-age-days",
+         ("level-1, --revocation-max-age MAX_REVOCATION_AGE_DAYS "
+          f"({L.MAX_REVOCATION_AGE_DAYS}): a value in its form, and accepted",
+          c_args("level-1", {"--revocation-max-age": str(L.MAX_REVOCATION_AGE_DAYS)}),
+          "ACCEPTED", [], ["VF-15", "R3"]),
+         ("level-1, --revocation-max-age one more: bad input (exit 6)",
+          c_args("level-1", {"--revocation-max-age": str(L.MAX_REVOCATION_AGE_DAYS + 1)}),
+          "BAD_INPUT", [], ["VF-15"]))
+    pair("now-first-year",
+         (f"level-1, --now the first second of NOW_FIRST_YEAR ({L.NOW_FIRST_YEAR}): a clock "
+          "in its form, before every time the receipt holds, so TIME_INVALID",
+          c_args("level-1", {"--now": f"{L.NOW_FIRST_YEAR}-01-01T00:00:00Z"}), "REFUSED",
+          ["TIME_INVALID"], ["VF-15", "R19"]),
+         ("level-1, --now the last second before it: bad input (exit 6)",
+          c_args("level-1", {"--now": f"{L.NOW_FIRST_YEAR - 1}-12-31T23:59:59Z"}),
+          "BAD_INPUT", [], ["VF-15"]), "under")
+    pair("max-fraction-digits-now",
+         (f"level-1, --now written with MAX_FRACTION_DIGITS ({L.MAX_FRACTION_DIGITS}) "
+          "fraction digits: in its form, and accepted",
+          c_args("level-1", {"--now": "2026-12-03T19:00:00." + "1" * L.MAX_FRACTION_DIGITS
+                             + "Z"}), "ACCEPTED", [], ["VF-15"]),
+         ("level-1, --now with one fraction digit more: bad input (exit 6)",
+          c_args("level-1", {"--now": "2026-12-03T19:00:00."
+                             + "1" * (L.MAX_FRACTION_DIGITS + 1) + "Z"}),
+          "BAD_INPUT", [], ["VF-15"]))
+    pair("default-nonce-lifetime-minutes",
+         ("level-1, its contract without nonceLifetimeMinutes, the nonce issued exactly "
+          f"DEFAULT_NONCE_LIFETIME_MINUTES ({L.DEFAULT_NONCE_LIFETIME_MINUTES}) minutes "
+          "before the plane verified the completion: still live, accepted",
+          lim_default_nonce(L.DEFAULT_NONCE_LIFETIME_MINUTES * 60), "ACCEPTED", [], ["R18"]),
+         ("level-1, the same, the nonce issued one second earlier: expired, NONCE_EXPIRED",
+          lim_default_nonce(L.DEFAULT_NONCE_LIFETIME_MINUTES * 60 + 1), "REFUSED",
+          ["NONCE_EXPIRED"], ["R18"]))
+    found["limit-min-revocation-max-age-days-at"] = (
+        f"level-1, --revocation-max-age MIN_REVOCATION_MAX_AGE_DAYS "
+        f"({_figure('MIN_REVOCATION_MAX_AGE_DAYS')}): a value in its form; the list, an hour "
+        "old, is older than that, so revocation is not checked (PARTIAL)",
+        c_args("level-1", {"--revocation-max-age": str(_figure("MIN_REVOCATION_MAX_AGE_DAYS"))}),
+        "PARTIAL", [], ["VF-15", "R3"])
+    found["limit-min-revocation-max-age-days-under"] = (
+        "level-1, --revocation-max-age=-1, one less: bad input (exit 6)",
+        c_argv("level-1", lambda a, r: flat(a) + [r, f"--revocation-max-age="
+                                                  f"{_figure('MIN_REVOCATION_MAX_AGE_DAYS') - 1}"]),
+        "BAD_INPUT", [], ["VF-15"])
+    found["limit-now-last-year-over"] = (
+        f"level-1, --now in the year after NOW_LAST_YEAR ({L.NOW_LAST_YEAR}): bad input (exit 6)",
+        c_args("level-1", {"--now": f"{L.NOW_LAST_YEAR + 1}-01-01T00:00:00Z"}), "BAD_INPUT", [],
+        ["VF-15"])
+    root_at = "in its form, so read; the entry is then not the pinned one, refused at stage 2"
+    found["limit-root-year-first-at"] = (
+        f"public-good, the trusted root's certificate transparency log key starting at the "
+        f"first second of ROOT_YEAR_FIRST ({_figure('ROOT_YEAR_FIRST')}): {root_at}",
+        h_root(_root_doc(lambda d: d["ctlogs"][0]["publicKey"]["validFor"].update(
+            start=f"{_figure('ROOT_YEAR_FIRST')}-01-01T00:00:00Z"))), *PIN_REFUSED, ["VF-5", "VF-9"])
+    found["limit-root-year-last-at"] = (
+        f"public-good, the trusted root's authority ending at the last second of ROOT_YEAR_LAST "
+        f"({_figure('ROOT_YEAR_LAST')}): in its form, so read, and accepted",
+        h_root(_root_doc(lambda d: d["certificateAuthorities"][0]["validFor"].update(
+            end=f"{_figure('ROOT_YEAR_LAST')}-12-31T23:59:59Z"))), "ACCEPTED", [], ["VF-5", "VF-9"])
+    found["limit-root-year-last-over"] = (
+        "public-good, the trusted root's authority ending in the year after ROOT_YEAR_LAST: "
+        "bad input (exit 6), the trusted root is not in its form",
+        h_root(_root_doc(lambda d: d["certificateAuthorities"][0]["validFor"].update(
+            end=f"{_figure('ROOT_YEAR_LAST') + 1}-01-01T00:00:00Z"))), "BAD_INPUT", [], ["VF-5"])
+    found["limit-time-fraction-max-digits-at"] = (
+        f"public-good, the trusted root's authority starting at a time with "
+        f"TIME_FRACTION_MAX_DIGITS ({_figure('TIME_FRACTION_MAX_DIGITS')}) fraction digits: "
+        "in its form, so read, and accepted",
+        h_root(_root_doc(lambda d: d["certificateAuthorities"][0]["validFor"].update(
+            start="2026-01-01T00:00:00." + "1" * _figure("TIME_FRACTION_MAX_DIGITS") + "Z"))),
+        "ACCEPTED", [], ["VF-5", "VF-9"])
+    for size, side in ((L.PUBLIC_KEY_BYTES - 1, "under"), (L.PUBLIC_KEY_BYTES + 1, "over")):
+        found[f"limit-public-key-bytes-key-file-{side}"] = (
+            f"level-1, the plane key file holding a key of {size} bytes, not PUBLIC_KEY_BYTES "
+            f"({L.PUBLIC_KEY_BYTES}): not an Ed25519 key, bad input (exit 6)",
+            c_args("level-1", {"--plane-key": "key.pem"}, {"key.pem": _spki_pem(b"\x07" * size)}),
+            "BAD_INPUT", [], ["VF-7"])
+    for size, side in ((L.SIGNATURE_BYTES - 1, "under"), (L.SIGNATURE_BYTES + 1, "over")):
+        found[f"limit-signature-bytes-{side}"] = (
+            f"level-1, the acceptance line's one signature {size} bytes long, not "
+            f"SIGNATURE_BYTES ({L.SIGNATURE_BYTES}): it verifies under no key, so the line is "
+            "signed by no role", lim_signature_size(size), "REFUSED", ["SIGNATURE_INVALID"],
+            ["R2", "RF-7"])
+    D = _der()
+    SKI_OID = "2.5.29.14"
+    #: Read in the leaf profile's form, then refused later: the issuer is no longer the
+    #: issuing certificate's subject, or r is no signature, so the certificate's signature
+    #: does not verify (SIGNATURE_INVALID, never the form's ENVELOPE_INVALID at stage 2).
+    later = ("REFUSED", ["SIGNATURE_INVALID"])
+    for name, what, at_leaf, outcome in (
+            ("leaf-issuer-max-names", f"an issuer of LEAF_ISSUER_MAX_NAMES "
+             f"({L.LEAF_ISSUER_MAX_NAMES}) relative distinguished names",
+             {"tbs_edit": tbs_item(3, lambda v: _name(*["ztip"] * L.LEAF_ISSUER_MAX_NAMES))},
+             later),
+            ("leaf-name-max-characters", f"an issuer name of LEAF_NAME_MAX_CHARACTERS "
+             f"({L.LEAF_NAME_MAX_CHARACTERS}) characters",
+             {"tbs_edit": tbs_item(3, lambda v: _name("z" * L.LEAF_NAME_MAX_CHARACTERS))},
+             later),
+            ("leaf-key-id-max-bytes", f"a subject key identifier of LEAF_KEY_ID_MAX_BYTES "
+             f"({L.LEAF_KEY_ID_MAX_BYTES}) bytes",
+             {"tbs_edit": tbs_replace(SKI_OID, lambda e: _extension(
+                 SKI_OID, D.octet(b"\x01" * L.LEAF_KEY_ID_MAX_BYTES)))}, ("ACCEPTED", [])),
+            ("ecdsa-integer-max-bytes", f"its signature's r an integer of "
+             f"ECDSA_INTEGER_MAX_BYTES ({L.ECDSA_INTEGER_MAX_BYTES}) bytes",
+             {"cert_edit": _signature_r(lambda r: D.tlv(
+                 0x02, b"\x00" + b"\xff" * (L.ECDSA_INTEGER_MAX_BYTES - 1)))}, later)):
+        found[f"limit-{name}-at"] = (
+            f"public-good: the leaf certificate with {what}: in the one form of the leaf "
+            "profile, so read at stage 2"
+            + ("" if outcome[0] == "ACCEPTED" else "; its signature then does not verify "
+               "(SIGNATURE_INVALID), never the form's ENVELOPE_INVALID"),
+            h_leaf((lambda leaf: lambda: dict(leaf))(at_leaf)), *outcome,
+            LEAF_PROVES + ["VF-14"])
+    for flag, value, what in (
+            ("--repository", _long_repository(L.REPOSITORY_MAX + 1),
+             f"a repository name of REPOSITORY_MAX + 1 ({L.REPOSITORY_MAX + 1}) characters, "
+             "every segment in its form"),
+            ("--repository-uri", "https://github.com/" + "a" * (L.HTTPS_URI_MAX - 18),
+             f"an address of HTTPS_URI_MAX + 1 ({L.HTTPS_URI_MAX + 1}) characters"),
+            ("--repository-id", "1" * (_figure("NUMERIC_ID_MAX_DIGITS") + 1),
+             "a repository id of one digit more than its form allows")):
+        found[f"limit-cli{flag[1:]}-over"] = (
+            f"level-1, {flag} {what}: not in its form, bad input (exit 6)",
+            c_args("level-1", {flag: value}), "BAD_INPUT", [], ["VF-15"])
+    return found
+
+
+def _long_repository(n: int) -> str:
+    """A repository name of ``n`` characters whose every segment is in its form (at most
+    NAME_PART_MAX characters), so only the name's own cap can refuse it."""
+    step = "b" * (LIMITS.NAME_PART_MAX - 1) + "/"
+    value = (step * (n // len(step) + 1))[:n]
+    return value[:-1] + "b" if value.endswith("/") else value
+
+
+SETTLED.update(_code_limit_settled())
+
+
+def _cli_reading_settled() -> dict:
+    """VF-2, VF-15: help and version exit 6 with their text once every argument is read; an
+    argument the command line cannot be read with is bad input beside them; exactly one
+    argument follows ``--``, and ``--json`` after it is the receipt's name."""
+    found = {}
+    printed = {"formats": ("sha1",)}
+    for flag in ("-h", "--help", "--version"):
+        found[f"cli-print{flag.lstrip('-') and '-' + flag.lstrip('-')}-exit-6"] = (
+            f"level-1, every flag and the receipt, then {flag}: it prints its text and exits 6 "
+            "(no verdict: 0 means ACCEPTED only), plain text even under --json",
+            c_plain("level-1", lambda a, r, flag=flag: flat(a) + [r, flag]), "BAD_INPUT", [],
+            ["VF-2", "VF-15"], printed)
+    found["cli-print-help-beside-bad-value"] = (
+        "level-1, --help beside a --plane-id that is not in its form: no value is held to its "
+        "form beside help, so the help text and exit 6",
+        c_plain("level-1", lambda a, r: flat(dict(a, **{"--plane-id": "not a plane"}))
+                + [r, "--help"]), "BAD_INPUT", [], ["VF-2", "VF-15"], printed)
+    found["cli-print-help-missing-flags"] = (
+        "--help alone, every required flag and the receipt missing: the help text and exit 6",
+        c_plain("level-1", lambda a, r: ["--help"]), "BAD_INPUT", [], ["VF-2", "VF-15"],
+        printed)
+    for name, tail, what in (
+            ("flag-without-value", ["--help", "--tree"], "--help, then --tree with no value"),
+            ("switch-with-value", ["--help", "--partial=1"], "--help and a switch given a value"),
+            ("version-unknown-flag", ["--version", "--nope"], "--version and an unknown flag"),
+            ("abbreviated-flag", ["-h", "--tre", "x"], "-h and an abbreviated flag"),
+            ("nothing-after-end", ["--help", "--"], "--help, then -- with nothing after it")):
+        found[f"cli-unreadable-beside-help-{name}"] = (
+            f"level-1, every flag and the receipt, {what}: an argument the command line cannot "
+            "be read with is bad input beside help and version, one JSON object under --json",
+            c_argv("level-1", lambda a, r, tail=tail: flat(a) + [r] + tail), "BAD_INPUT", [],
+            ["VF-2", "VF-15"])
+    for alone in (False, True):
+        found[f"cli-contract-another-repository-{'alone' if alone else 'beside'}"] = (
+            "level-1, the contract text of another repository (its name and address changed) "
+            + ("given alone" if alone else "given beside the right one")
+            + ": every contract text in hand is judged, so REPOSITORY_MISMATCH",
+            c_contract_other_repository(alone), "REFUSED", ["REPOSITORY_MISMATCH"],
+            ["R7", "VF-15"])
+    found["cli-revocations-another-file"] = (
+        "level-1, --revocations naming the receipt itself, another file than a revocation "
+        "list: a list that cannot be used, so KEY_REVOKED",
+        c_argv("level-1", lambda a, r: flat(dict(a, **{"--revocations": r})) + [r]),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "VF-15"])
+    found["cli-value-after-equals"] = (
+        "level-1, every flag written --flag=VALUE in one argument: the same inputs, accepted",
+        c_argv("level-1", lambda a, r: [r] + flat_equals(a)), "ACCEPTED", [], ["VF-15"])
+    found["cli-value-dash-after-equals"] = (
+        "level-1, the receipt named -other, given after -- and again as --other-receipt=-other: "
+        "a value that begins with - written with =, read as the value; the same receipt twice "
+        "counts once, accepted",
+        c_argv("level-1", lambda a, r: flat(a) + [f"--other-receipt={r}", "--", r],
+               receipt_name=lambda fmt: f"-other-{fmt}.intoto.jsonl"), "ACCEPTED", [],
+        ["VF-15", "R23"])
+    found["cli-receipt-dash-number-dot-slash"] = (
+        "level-1, the receipt named -1 given as ./-1: a receipt whose name begins with -, "
+        "given in a form that does not begin with -, accepted",
+        c_argv("level-1", lambda a, r: flat(a) + ["./" + r], receipt_name=_dash_name),
+        "ACCEPTED", [], ["VF-15"])
+    found["cli-bad-input-before-stage-1"] = (
+        "a receipt of 17 lines, over its caps, and an unknown flag: bad input is decided "
+        "before stage 1, so BAD_INPUT, never RECEIPT_TOO_LARGE",
+        c_argv_receipt("level-1", lambda a, r: flat(a) + [r, "--nope"], b"{}\n" * 17),
+        "BAD_INPUT", [], ["VF-15", "VF-16"])
+    found["cli-end-nothing-after"] = (
+        "level-1, the receipt, every flag, then -- with nothing after it: exactly one argument "
+        "follows --, so bad input", c_argv("level-1", lambda a, r: [r] + flat(a) + ["--"]),
+        "BAD_INPUT", [], ["VF-15"])
+    found["cli-end-twice"] = (
+        "level-1, every flag, then -- -- and the receipt: the second -- is an argument after "
+        "the first, so a second receipt, bad input",
+        c_argv("level-1", lambda a, r: flat(a) + ["--", "--", r]), "BAD_INPUT", [], ["VF-15"])
+    found["cli-end-json-receipt"] = (
+        "level-1, every flag, then -- --json, the receipt being the file named --json: after "
+        "-- it is the receipt's name, never the switch, so the text report without --json "
+        "is plain text", c_display(c_argv("level-1", lambda a, r: flat(a) + ["--", r],
+                                          receipt_name=lambda fmt: "--json")),
+        "ACCEPTED", [], ["VF-15"], printed)
+    return found
+
+
+SETTLED.update(_cli_reading_settled())
+
+
+def s_witness_issuer(issuer: str):
+    def build(fmt):
+        case = S.passing("plane-witnessed", fmt)
+        case["witness"]["predicate"]["token"]["issuer"] = issuer
+        return {"case": case}
+    return build
+
+
+SETTLED.update({
+    f"exact-witness-token-issuer-{name}": (
+        f"plane-witnessed, the witness token's issuer {what}: compared byte for byte, so not "
+        "the GitHub issuer, WITNESS_MISMATCH", s_witness_issuer(issuer), "REFUSED",
+        ["WITNESS_MISMATCH"], ["R31"])
+    for name, what, issuer in (
+        ("upper-case", "with an upper-case letter in its host",
+         "https://Token.actions.githubusercontent.com"),
+        ("trailing-slash", "with a slash after it",
+         "https://token.actions.githubusercontent.com/"))})
+
+
 # -- pinned cases of the differential sweep ----------------------------------------------------
 # scripts/v2_sweep.py builds every single-field fault of two passing routes and
 # scripts/v2-differential.py runs it against a second checker. These cases of it are pinned
@@ -5491,6 +6119,8 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
         entry["argv"] = list(built["argv"](args, receipt_path))
     if built.get("display") is True:   # the runner also holds the text report to its contract
         entry["display"] = True
+    if built.get("plain_text") is True:   # help or version text: the exit code and no JSON
+        entry["plainText"] = True
     if built.get("limits"):             # lines the report's limits list must hold
         entry["expect"]["limits"] = list(built["limits"])
     return entry
@@ -5520,12 +6150,18 @@ def build() -> tuple[dict[str, bytes], list[dict]]:
     for name, entry in SETTLED.items():
         description, builder, verdict, codes, proves = entry[:5]
         options = entry[5] if len(entry) > 5 else {}
-        for fmt in S.FORMATS:
+        for fmt in options.get("formats", S.FORMATS):
             vectors.append(vector(f"settled-{name}-{fmt}", builder(fmt), code=None,
                                   verdict=verdict, codes=codes, how="settled",
                                   description=description, fmt=fmt, files=files,
                                   requirements=proves,
                                   normative=options.get("normative", True)))
+    for spec in BOUNDS.schema_specs():
+        if spec.shadowed or spec.existing:   # held by the passing vector it names
+            continue
+        vectors.append(vector(spec.id, spec.build(), code=None, verdict=spec.verdict,
+                              codes=spec.codes, how="settled", description=spec.description(),
+                              fmt=spec.fmt, files=files, requirements=spec.requirements()))
     for name, (stage, route, which, codes) in PINNED.items():
         for fmt in S.FORMATS:
             vectors.append(vector(f"sweep-{name}-{fmt}", pinned_builder(route, which)(fmt),
@@ -5640,15 +6276,28 @@ def readme(vectors: list[dict]) -> str:
         "|---|---|---|---|---|",
     ]
     settled: dict[str, dict] = {}
+    limits = [v for v in vectors if v["id"].startswith("limit-")]
     for v in vectors:
-        if v["how"] == "settled":
+        if v["how"] == "settled" and not v["id"].startswith("limit-"):
             settled.setdefault(v["id"].rsplit("-", 1)[0], {})[v["format"]] = v
     for name in sorted(settled):
         pair = settled[name]
-        codes = ", ".join(f"`{c}`" for c in pair["sha1"]["expect"]["codes"]) or "none"
-        lines.append(f"| `{pair['sha1']['id']}` | `{pair['sha256']['id']}` | "
-                     f"{pair['sha1']['expect']['verdict']} | {codes} | "
-                     f"{pair['sha1']['description']} |")
+        first = pair.get("sha1") or pair["sha256"]
+        codes = ", ".join(f"`{c}`" for c in first["expect"]["codes"]) or "none"
+        ids = [f"`{pair[f]['id']}`" if f in pair else "(one tree size: the limit is not about it)"
+               for f in ("sha1", "sha256")]
+        lines.append(f"| {ids[0]} | {ids[1]} | {first['expect']['verdict']} | {codes} | "
+                     f"{first['description']} |")
+    lines += [
+        "",
+        "## Every schema bound, at it and one past it",
+        "",
+        f"The {len(limits)} `limit-*` vectors are generated by `scripts/v2_boundaries.py` from "
+        "the schemas: for every place a schema bounds a size (a string's length, a list's "
+        "items, an object's members, a number), one vector exactly at the bound, accepted, and "
+        "one a single step past it, refused. Each vector's description names the place. The "
+        "`settled-limit-*` vectors above do the same for the limits the code reads.",
+    ]
     return "\n".join(lines) + "\n"
 
 

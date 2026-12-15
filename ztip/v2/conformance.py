@@ -932,6 +932,10 @@ def load_manifest(folder: Path) -> list[dict]:
             argv = vector.get("argv", [])
             if not isinstance(argv, list) or not all(isinstance(x, str) for x in argv):
                 raise ValueError(f"vector {vector['id']}: argv is not a list of arguments")
+            if vector.get("plainText", False) not in (True, False) \
+                    or (vector.get("plainText") is True and expect["exitCode"] != EXIT_BAD_INPUT):
+                raise ValueError(f"vector {vector['id']}: plainText is not a switch of a "
+                                 "bad-input exit")
             limits = expect.get("limits", [])
             if not isinstance(limits, list) or not all(isinstance(x, str) and x
                                                        for x in limits):
@@ -1018,6 +1022,15 @@ def run_one(vector: dict, folder: Path, template: list[str], timeout: float,
         return Result(vector["id"], route, expected, None, left)
     if done.problem:
         return Result(vector["id"], route, expected, None, done.problem)
+    if vector.get("plainText") is True:
+        # help or version: their text and exit 6, never a JSON object, never a verdict
+        got = (None, (), done.returncode)
+        if done.returncode != expected[2]:
+            return Result(vector["id"], route, expected, got, "differs: exit code")
+        if not done.stdout.strip() or not parse_report(done.stdout)[2]:
+            return Result(vector["id"], route, expected, got,
+                          "the help or version text is empty or a JSON object")
+        return Result(vector["id"], route, expected, expected, "")
     verdict, codes, problem = parse_report(done.stdout)
     if problem:
         return Result(vector["id"], route, expected, (verdict, None, done.returncode), problem)

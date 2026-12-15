@@ -27,7 +27,7 @@ from typing import Any, Mapping
 from . import codes as C
 from . import jsonio, schema
 from .keys import UNSAFE_KEY_REASON, is_unsafe_key_id
-from .limits import MAX_REVOCATION_BYTES
+from .limits import MAX_REVOCATION_BYTES, MAX_SIGNATURES
 from .receipt import decode_base64, encoding_problem, non_ascii_name
 from .signatures import signed_by
 from .statements import PAYLOAD_TYPE, REVOCATIONS_PREDICATE, STATEMENT_TYPE
@@ -89,6 +89,10 @@ def _read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList |
         return None, "the revocation list has a member name that is not printable ASCII (RF-9)"
     if not isinstance(envelope, dict) or envelope.get("payloadType") != PAYLOAD_TYPE:
         return None, "the revocation list is not a DSSE envelope of an in-toto statement"
+    entries = envelope.get("signatures")
+    if isinstance(entries, list) and len(entries) > MAX_SIGNATURES:
+        return None, (f"the revocation list's envelope has {len(entries)} signature entries, "
+                      f"over the cap of {MAX_SIGNATURES}")
     payload = decode_base64(envelope.get("payload"))
     if payload is None:
         return None, "the revocation list's payload is not base64"

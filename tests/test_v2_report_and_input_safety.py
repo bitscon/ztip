@@ -698,6 +698,52 @@ def test_top_level_help_before_verify_receipt_exits_6(accepted, argv):
     assert code == 6
 
 
+#: Arguments the command line cannot be read with (VF-15): bad input beside help and version.
+UNREADABLE = {
+    "unknown flag": ["--nope"],
+    "abbreviated flag": ["--plane-i", "x"],
+    "flag without its value": ["--plane-id"],
+    "flag with an empty value": ["--plane-id="],
+    "switch with a value": ["--partial=yes"],
+    "switch twice": ["--partial", "--partial"],
+    "single-valued flag twice": ["--repository", "a/b", "--repository", "a/b"],
+    "second receipt": ["one.jsonl", "two.jsonl"],
+    "nothing after --": ["--"],
+    "argument that begins with - and is no flag": ["-x"],
+    "second argument after --": ["--", "one.jsonl", "two.jsonl"],
+}
+
+
+@pytest.mark.requirement("VF-15")
+@pytest.mark.parametrize("fault", sorted(UNREADABLE))
+@pytest.mark.parametrize("flag", ["-h", "--help", "--version"])
+def test_an_unreadable_command_line_is_bad_input_beside_help_and_version(flag, fault):
+    code, out, _ = run(["verify-receipt", "--json", flag] + UNREADABLE[fault])
+    assert code == 6, (flag, fault)
+    report = json.loads(out)
+    assert report["verdict"] == "BAD_INPUT", (flag, fault)
+
+
+@pytest.mark.requirement("VF-15")
+@pytest.mark.parametrize("flag", ["-h", "--help", "--version"])
+@pytest.mark.parametrize("extra", [[], ["--plane-id", "not a plane"], ["--revocation-max-age",
+                                   "forever"], ["no-such-file.jsonl"], ["--", "-receipt"]])
+def test_help_and_version_print_whatever_is_missing_or_a_value_holds(flag, extra):
+    code, out, _ = run(["verify-receipt", "--json", flag] + extra)
+    assert code == 6, (flag, extra)
+    with pytest.raises(ValueError):
+        json.loads(out)
+    assert out.strip(), (flag, extra)
+
+
+@pytest.mark.requirement("VF-15")
+def test_nothing_after_the_end_of_options_is_bad_input(accepted):
+    code, out, _ = run(accepted.args() + ["--"])
+    assert code == 6
+    code, out, _ = run(accepted.args()[:-1] + ["--json", "--"])
+    assert code == 6 and json.loads(out)["verdict"] == "BAD_INPUT"
+
+
 @pytest.mark.parametrize("flag", SINGLE + REPEATABLE + SWITCHES)
 def test_no_flag_may_be_abbreviated(accepted, flag):
     args = accepted.args()

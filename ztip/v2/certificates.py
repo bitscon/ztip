@@ -52,6 +52,7 @@ from cryptography import x509
 
 from . import jsonio, leaf
 from .limits import IDENTIFIERS as ID
+from .limits import ROOT_YEAR_FIRST, ROOT_YEAR_LAST, TIME_FRACTION_MAX_DIGITS
 from .guard import lookup, member
 from .model import CertificateIdentity
 from .receipt import decode_base64, pem_certificate
@@ -313,7 +314,7 @@ def about_problem(bundle: Any, payload: bytes | None) -> str | None:
 
 
 _ROOT_TIME = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})"
-                        r"(?:\.([0-9]{1,9}))?Z")
+                        r"(?:\.([0-9]{1,%d}))?Z" % TIME_FRACTION_MAX_DIGITS)
 
 
 def root_time(text: Any) -> tuple[int, int] | None:
@@ -323,7 +324,7 @@ def root_time(text: Any) -> tuple[int, int] | None:
     found = _ROOT_TIME.fullmatch(text)
     if not found:
         return None
-    if int(found.group(1)) < 1970:
+    if not ROOT_YEAR_FIRST <= int(found.group(1)) <= ROOT_YEAR_LAST:
         return None
     try:
         when = dt.datetime(*(int(part) for part in found.groups()[:6]),
