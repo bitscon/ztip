@@ -214,8 +214,10 @@ REVIEWED = {
         'an int one below a held chain seq, which chain_of checked as an int',
     ('rules.py', 'anchoring', 'by_seq[at]'):
         'a held chain seq, which chain_of checked as an int, from the keys of the same dict',
-    ('rules.py', 'anchoring', 'by_seq.get(change.seq - 1, [])'):
+    ('rules.py', 'anchoring', 'by_seq.get(crossed.seq - 1, [])'):
         'an int one below a key change seq, which the key history reader checked as an int',
+    ('rules.py', 'anchoring', 'history.changes[-1]'):
+        'the last of a non-empty tuple of key changes, the empty one returned before',
     ('rules.py', 'seq_fork', 'first.setdefault(one.seq, one)'):
         'a chain seq chain_of read and checked as an int before it is held',
     ('leaf.py', '_extensions', 'FULCIO[name] in FULCIO_OLDER'):

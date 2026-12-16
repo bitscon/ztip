@@ -88,7 +88,10 @@ acceptances, and that none was taken out, can be checked offline from the receip
   use the first test for every link (R32, a fork marker, an anchoring path) and the second
   wherever acceptances are counted or weighed for a fork (R23, R32), so that one given twice
   counts once in any envelope, and nobody without the plane's key can make a fork out of an
-  honest acceptance. [AC-2]
+  honest acceptance. [AC-2] A fork at a seq that a retired key of the line signs may be the
+  plane's own or a forgery made with that key once it leaked: the verifier cannot tell which,
+  refuses it all the same (`CONFLICTING_RECEIPTS`, the safe side), and its reason says that a
+  retired key signs at that seq ([stated limits](acceptance-rules.md#stated-limits)).
 - The block is required at every level. An acceptance without it, or with a member it does
   not name, is refused at stage 4 (`STATEMENT_INVALID`, R0). Absence never means the
   genesis: an acceptance without the block is refused, never taken as the first.
@@ -142,12 +145,17 @@ its own choosing for a verifier that pinned a newer key.
   signed by a retired key counts only when anchored (AC-8). A verifier MUST judge an
   acceptance at the entry's seq or above under the new key and one below it under the old
   key, the retired key signing at or above its retirement seq being `SIGNATURE_INVALID` (R2,
-  R22.signature), MUST judge a revocation list under the newest key of the line alone, and
+  R22.signature), MUST judge an acceptance whose seq does not read under the newest key of
+  the line alone (the step that reads its chain then refuses it, AR-15, AR-22, AR-25), MUST
+  judge a revocation list under the newest key of the line alone, and
   MUST take an enrollment as signed by the plane only when a key of the line signs it.
   [AC-4]
 - The first entry's old key is the oldest key of the line, and the newest key of the line is
   the last entry's new key. Without a key history, or with one that cannot be used, the line
-  is the pinned key alone: it is the newest key, and no key is retired. A history that holds
+  is the pinned key alone: it is the newest key, and no key is retired. Without an acceptance
+  whose chain reads (a receipt with no acceptance line), a key history given is not weighed:
+  the line is the pinned key alone, the history gives no code, and the missing line decides at
+  stage 6 (`ACCEPTANCE_MISSING`, R22.signature). A history that holds
   a second handover (AC-6) makes no line: neither handover is in force, and no key is newest
   or retired. A verifier MAY pin any key of the history, the newest included, and MUST then
   walk the history from it (backwards to older keys through each entry's signature by its new
@@ -172,30 +180,39 @@ its own choosing for a verifier that pinned a newer key.
 ### Anchoring what a retired key signed
 
 A key change retires a key that may have leaked, and whoever holds a leaked key can sign what
-it signed before its retirement seq. The change's fork marker is signed by the new key, and
+it signed before its retirement seq. A change's fork marker is signed by its new key, and
 each acceptance names the one before it by the digest of its exact bytes, so a path of links
-from an acceptance up to the one the marker names carries the new key's vouching down to it.
-This is the consistency proof of a transparency log, kept to one writer: the cost is that a
-verifier of an old receipt needs its stretch of the chain.
+from an acceptance up to the one a marker names carries that marker's key's vouching down to
+it. Anchoring is transitive: a change's new key may itself be retired by a later change, and
+whoever holds both keys of a change can write that change and its marker themselves, so the
+path runs across every later change up to the last one, whose marker the newest key signs.
+This is the consistency proof of a transparency log carried up to its newest signed head,
+kept to one writer: the cost is that a verifier of an old receipt needs its stretch of the
+chain, up to the last key change.
 
 - An acceptance whose key in force at its seq is a retired key of the line (any key but the
-  newest) counts only when it is anchored to the key change that retired that key, through
-  its anchoring path: the repository's acceptances at every seq from the one above it up to
-  the seq before that change's (`--anchor-receipt`), each signed by the plane's acceptance
-  key in force at its seq, each one's `previousDigest` the line digest of the one below it
-  (this acceptance's for the first), and the line digest of the last one, or of this
-  acceptance when it sits at the seq before the change's, the change's
-  `lastAcceptanceDigest`. A verifier MUST check each link of that path, a link that does not
-  hold being `CHAIN_LINK_MISMATCH` (R32), and without the whole path MUST NOT report the
-  receipt accepted, MUST list `signed by a retired key, not anchored to its key change` in
-  the report's limits, and MUST make the verdict at most partial (AR-20, AR-26). [AC-7]
+  newest) counts only when it is anchored to the newest key, across every key change above
+  it, through its anchoring path: the repository's acceptances at every seq from the one
+  above it up to the seq before the last change's (the change whose new key is the newest
+  key), the last change's own seq never part of it (`--anchor-receipt`), each signed by the plane's
+  acceptance key in force at its seq, each one's `previousDigest` the line digest of the one
+  below it (this acceptance's for the first), the line digest of the one at the seq before
+  each change on the way that change's `lastAcceptanceDigest`, and the line digest of the
+  last one, or of this acceptance when it sits at the seq before the last change's, the last
+  change's `lastAcceptanceDigest`. A path that stops at the change that retired this
+  acceptance's key while a later change retired that change's new key is never enough: it
+  ends at a key that is itself retired. A verifier MUST check each link of that path, a link
+  that does not hold being `CHAIN_LINK_MISMATCH` (R32), and without the whole path MUST NOT
+  report the receipt accepted, MUST list `signed by a retired key, not anchored to its key
+  change` in the report's limits, and MUST make the verdict at most partial (AR-20, AR-26).
+  [AC-7]
 - The acceptance names the enrollment by the digest of its exact bytes (R22), so an
   enrollment signed by a retired key of the line is anchored when that acceptance counts,
-  signed by the newest key or anchored itself (AC-7); an enrollment signed by no key of the
-  line is `SIGNATURE_INVALID` (R2). A revocation list is never anchored, since only the newest
-  key signs a current list (AC-4). A verifier MUST judge the acceptances of other receipts, of
-  the previous receipt and of the anchoring path under the key in force at their seq, and MUST
-  NOT ask a path of them: none of them makes a receipt accepted alone. [AC-8]
+  signed by the newest key or anchored itself (AC-7). A revocation list is never anchored,
+  since only the newest key signs a current list (AC-4). A verifier MUST refuse an enrollment
+  signed by no key of the line (`SIGNATURE_INVALID`, R2), MUST judge the acceptances of other
+  receipts, of the previous receipt and of the anchoring path under the key in force at their
+  seq, and MUST NOT ask a path of them: none of them makes a receipt accepted alone. [AC-8]
 
 A key history file is lines, each ending in LF, each one key-change entry in the exact DSSE
 envelope of a receipt line ([receipt file](receipt-file.md#lines)): the envelope's members and

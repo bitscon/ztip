@@ -94,16 +94,12 @@ class KeyHistory:
         """The retired keys of the line: every key of it but the newest."""
         return () if self.fork else tuple(k for k in self.line_keys() if k != self.newest())
 
-    def retiring(self, key: bytes) -> Change | None:
-        """The change of the line that retired ``key``, or None."""
-        return next((c for c in self.changes if c.old == key), None)
-
     def key_at(self, seq: Any) -> bytes:
         """The acceptance key in force at ``seq``: the new key of the last change of the
         line whose seq is at or below it, else the line's oldest key (the pinned key when
-        there is no change). A seq that does not read gets the pinned key."""
+        there is no change). A seq that does not read gets the newest key alone (AC-4)."""
         if not isinstance(seq, int) or isinstance(seq, bool):
-            return self.pinned
+            return self.newest()
         key = self.changes[0].old if self.changes else self.pinned
         for change in self.changes:
             if change.seq <= seq:

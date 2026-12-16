@@ -34,7 +34,6 @@ from .limits import (
     EXIT_INTERNAL_ERROR,
     EXIT_PARTIAL,
     EXIT_REFUSED,
-    GENESIS_SEQ,
 )
 from .model import ContractHistory, ContractVersion, JudgedRepository, TrustAnchors
 from .receipt import parse
@@ -187,10 +186,11 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
                 limits.append(f"{part}: give the anchoring receipts up to the acceptance the "
                               "key change's fork marker names")
     link = R.chain_of(acceptance)
-    if key_history is None and link is not None and link[0] > GENESIS_SEQ:
-        limits.append(f"key changes not followed: no key history was given, so the pinned key "
-                      f"was taken as in force at seq {link[0]}; a key the plane retired at or "
-                      "below that seq would not show (pin the newest key, or give the history)")
+    if key_history is None:
+        # Whatever the seq, the genesis included (verifier.md, --key-history).
+        limits.append("key changes not followed: no key history was given, so the pinned key "
+                      f"was taken as in force at every seq ({_seq_text(link)}); a key the "
+                      "plane retired would not show (pin the newest key, or give the history)")
     time_verified = R._get(acceptance, "predicate", "timeVerified")
     issued = (by_id["R3"].facts or {}).get("revocationList")
     revocation = None
@@ -415,3 +415,8 @@ def _duration(span) -> str:
 
 __all__ = ["Report", "verify_receipt", "acceptances_of", "as_json", "as_text", "EXIT_CODES",
            "EXIT_BAD_INPUT", "EXIT_INTERNAL_ERROR", "PARTIAL", "INCOMPLETE"]
+
+
+def _seq_text(link) -> str:
+    """This acceptance's seq, for the report, or what stands in for it."""
+    return f"this acceptance is seq {link[0]}" if link is not None else "no acceptance was read"

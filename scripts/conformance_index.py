@@ -40,6 +40,8 @@ checks everything below in ``--check`` mode:
 * every document carries identifiers or says it is informative only
   (:func:`document_problems`); every sentence with requirement language is listed in
   the index (:func:`requirement_language`);
+* every row and plain sentence that restates a rule (names a code, a flag, a rule or a
+  stage) is recorded, by section, in constants.json (:func:`restatement_problems`);
 * every number in the documents is the constants table's (:func:`number_problems`);
 * the identifier list and the mutant table of CONFORMANCE.md are what the index and
   the mutant suite give (:func:`generated_problems`).
@@ -1221,6 +1223,57 @@ def statement_digest_problems(statements: list, table: Path | None = None) -> li
     return problems
 
 
+#: What makes a sentence restate a rule: a code span (a reason code, a flag, a field, a limit's
+#: words, a verdict), a rule id, a document identifier or a stage number.
+RESTATES = re.compile(r"`[^`]+`|\bR[0-9]+(?:\.signature)?\b|\b[A-Z]{2}-[0-9]+\b|\b[Ss]tages? [0-9]")
+
+
+def restating_sentences(docs: Path = DOCS) -> dict[str, str]:
+    """Every sentence of docs/v2 that restates a rule without being a statement (it names a
+    code span, a rule, an identifier or a stage, and carries no identifier): table rows and
+    plain sentences included. The digest of each section's such sentences, by
+    ``document#section``, the first 16 hex digits."""
+    found: dict[str, list[str]] = {}
+    for path in sorted(docs.glob("*.md")):
+        for section, kind, text, _ in units(path):
+            if kind == "heading":
+                continue
+            if path.name == "acceptance-rules.md" and section == "the-rules" \
+                    and RULE_ROW.match(text):
+                continue                      # a rule row: statementDigests holds it
+            for body, tags in sentences(text):
+                if tags or not RESTATES.search(body):
+                    continue                  # a statement: statementDigests holds it
+                found.setdefault(f"{path.name}#{section}", []).append(_normal(body))
+    return {key: hashlib.sha256("\n".join(found[key]).encode("utf-8")).hexdigest()[:16]
+            for key in sorted(found)}
+
+
+def restatement_problems(docs: Path = DOCS, table: Path | None = None) -> list[Problem]:
+    """Every section's restating sentences (:func:`restating_sentences`) are constants.json's
+    ``restatementDigests`` record: a row or a plain sentence that names a code, a flag, a rule
+    or a stage, added, removed or reworded, is a problem until the record is changed with it."""
+    table = table or CONSTANTS
+    want = json.loads(table.read_text("utf-8")).get("restatementDigests", {})
+    have = restating_sentences(docs)
+    problems = []
+    for key in sorted(set(want) | set(have)):
+        where = f"docs/v2/{key}"
+        if key not in have:
+            problems.append(Problem(where, "is in restatementDigests but holds no sentence "
+                                           "that restates a rule"))
+        elif key not in want:
+            problems.append(Problem(where, "holds sentences that restate a rule (a code, a "
+                                           "flag, a rule or a stage) that restatementDigests "
+                                           "does not record"))
+        elif want[key] != have[key]:
+            problems.append(Problem(where, "a row or a sentence that names a code, a flag, a "
+                                           "rule or a stage changed: read again the rule it "
+                                           "restates and the vectors that prove it, then "
+                                           "change restatementDigests"))
+    return problems
+
+
 def number_problems(docs: Path = DOCS, conformance: Path | None = None,
                     table: Path | None = None) -> list[Problem]:
     """Every number in docs/v2 and in the ZTIP 2.0 part of CONFORMANCE.md is a value
@@ -1586,6 +1639,7 @@ def build(docs: Path = DOCS, tests: Path = TESTS, manifest: Path = MANIFEST):
     problems += value_table_problems(docs, CONSTANTS)
     problems += command_line_problems(docs, CONSTANTS, manifest)
     problems += statement_digest_problems(statements, CONSTANTS)
+    problems += restatement_problems(docs, CONSTANTS)
     problems += stage_problems(docs, CONSTANTS)
     problems += reference_problems(statements, docs, CONFORMANCE_MD)
     markers = test_markers(tests)

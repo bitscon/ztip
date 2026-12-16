@@ -88423,6 +88423,3418 @@
       }
     },
     {
+      "id": "settled-two-changes-thief-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seq 1 with its forged seqs 2 and 3 as anchoring receipts: the path stops at a retired key, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-20",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-path-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-sha1-anchor-0",
+          "inputs/settled-two-changes-thief-path-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-path-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seq 1 with its forged seqs 2 and 3 as anchoring receipts: the path stops at a retired key, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-20",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-path-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-sha256-anchor-0",
+          "inputs/settled-two-changes-thief-path-sha256-anchor-1"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-no-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seq 1 without anchoring receipts: not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-no-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-no-path-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-no-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-no-path-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-thief-no-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-path-real-above-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seqs 2 and 3 and the real seqs 4 to 6 as anchoring receipts: the real seq 4 does not link to the forged marker, a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-6",
+        "AR-24",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-real-above-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-path-real-above-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-real-above-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-real-above-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-real-above-sha1-anchor-0",
+          "inputs/settled-two-changes-thief-path-real-above-sha1-anchor-1",
+          "inputs/settled-two-changes-thief-path-real-above-sha1-anchor-2",
+          "inputs/settled-two-changes-thief-path-real-above-sha1-anchor-3",
+          "inputs/settled-two-changes-thief-path-real-above-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-real-above-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-path-real-above-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seqs 2 and 3 and the real seqs 4 to 6 as anchoring receipts: the real seq 4 does not link to the forged marker, a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-6",
+        "AR-24",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-real-above-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-path-real-above-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-real-above-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-real-above-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-real-above-sha256-anchor-0",
+          "inputs/settled-two-changes-thief-path-real-above-sha256-anchor-1",
+          "inputs/settled-two-changes-thief-path-real-above-sha256-anchor-2",
+          "inputs/settled-two-changes-thief-path-real-above-sha256-anchor-3",
+          "inputs/settled-two-changes-thief-path-real-above-sha256-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-real-above-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-path-forged-above-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seqs 2 to 6 (4 to 6 signed with K1) as anchoring receipts: the top of the path is not the acceptance the K1-to-K2 change names, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-forged-above-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-path-forged-above-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-forged-above-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-forged-above-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-forged-above-sha1-anchor-0",
+          "inputs/settled-two-changes-thief-path-forged-above-sha1-anchor-1",
+          "inputs/settled-two-changes-thief-path-forged-above-sha1-anchor-2",
+          "inputs/settled-two-changes-thief-path-forged-above-sha1-anchor-3",
+          "inputs/settled-two-changes-thief-path-forged-above-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-forged-above-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-path-forged-above-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seqs 2 to 6 (4 to 6 signed with K1) as anchoring receipts: the top of the path is not the acceptance the K1-to-K2 change names, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-forged-above-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-path-forged-above-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-forged-above-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-forged-above-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-forged-above-sha256-anchor-0",
+          "inputs/settled-two-changes-thief-path-forged-above-sha256-anchor-1",
+          "inputs/settled-two-changes-thief-path-forged-above-sha256-anchor-2",
+          "inputs/settled-two-changes-thief-path-forged-above-sha256-anchor-3",
+          "inputs/settled-two-changes-thief-path-forged-above-sha256-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-forged-above-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-real-entry-too-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry, the real first entry also in the history: two handovers from K0, a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-6",
+        "R23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-real-entry-too-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-real-entry-too-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-real-entry-too-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-real-entry-too-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-real-entry-too-sha1-anchor-0",
+          "inputs/settled-two-changes-thief-real-entry-too-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-real-entry-too-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-path-pinned-first-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the verifier pinning K0; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seq 1 with its forged seqs 2 and 3: the newest key is K2 whatever key is pinned, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "AC-7",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-pinned-first-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-pinned-first-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-pinned-first-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-pinned-first-sha1-anchor-0",
+          "inputs/settled-two-changes-thief-path-pinned-first-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-pinned-first-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-thief-path-pinned-middle-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the verifier pinning K1; a thief holding the retired K0 and K1 forges seqs 0 to 3 with K0 and puts its own K0-to-K1 change (signed by both, naming its forged seq 3) in place of the first entry, keeping the real K1-to-K2 entry: its forged seq 1 with its forged seqs 2 and 3: the newest key is K2 whatever key is pinned, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "AC-7",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-thief-path-pinned-middle-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-thief-path-pinned-middle-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-thief-path-pinned-middle-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-thief-path-pinned-middle-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-thief-path-pinned-middle-sha1-anchor-0",
+          "inputs/settled-two-changes-thief-path-pinned-middle-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-two-changes-thief-path-pinned-middle-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-k1-thief-no-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K1 alone signs another acceptance at seq 5, linked to the real seq 4: not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-k1-thief-no-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-k1-thief-no-path-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-k1-thief-no-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-k1-thief-no-path-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-k1-thief-no-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-k1-thief-real-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K1 alone signs another acceptance at seq 5, with the real seq 6 as anchoring receipt: it does not link to the forgery, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-k1-thief-real-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-k1-thief-real-path-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-k1-thief-real-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-k1-thief-real-path-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-k1-thief-real-path-sha1-anchor-0"
+        ],
+        "--key-history": "inputs/settled-two-changes-k1-thief-real-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-k1-thief-forged-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K1 alone signs another acceptance at seq 5 and another at seq 6 linked to it: the top of the path is not the acceptance the K1-to-K2 change names, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-k1-thief-forged-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-k1-thief-forged-path-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-k1-thief-forged-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-k1-thief-forged-path-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-k1-thief-forged-path-sha1-anchor-0"
+        ],
+        "--key-history": "inputs/settled-two-changes-k1-thief-forged-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-k0-thief-no-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 alone signs another acceptance at seq 1, linked to the real seq 0: not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-k0-thief-no-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-k0-thief-no-path-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-k0-thief-no-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-k0-thief-no-path-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-k0-thief-no-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-k0-thief-real-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history; a thief holding the retired K0 alone signs another acceptance at seq 1, with the real seqs 2 to 6 as anchoring receipts: the real seq 2 does not link to it, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-k0-thief-real-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-k0-thief-real-path-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-k0-thief-real-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-k0-thief-real-path-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-k0-thief-real-path-sha1-anchor-0",
+          "inputs/settled-two-changes-k0-thief-real-path-sha1-anchor-1",
+          "inputs/settled-two-changes-k0-thief-real-path-sha1-anchor-2",
+          "inputs/settled-two-changes-k0-thief-real-path-sha1-anchor-3",
+          "inputs/settled-two-changes-k0-thief-real-path-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-k0-thief-real-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-second-marker-off-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the K1-to-K2 change naming the real seq 5 as K1's last: the real seq 1 with the real seqs 2 to 6 as anchoring receipts reaches that marker, and seq 6 is not the acceptance it names, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-second-marker-off-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-second-marker-off-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-second-marker-off-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-second-marker-off-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-second-marker-off-sha1-anchor-0",
+          "inputs/settled-two-changes-second-marker-off-sha1-anchor-1",
+          "inputs/settled-two-changes-second-marker-off-sha1-anchor-2",
+          "inputs/settled-two-changes-second-marker-off-sha1-anchor-3",
+          "inputs/settled-two-changes-second-marker-off-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-second-marker-off-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-second-marker-off-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the K1-to-K2 change naming the real seq 5 as K1's last: the real seq 1 with the real seqs 2 to 6 as anchoring receipts reaches that marker, and seq 6 is not the acceptance it names, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-second-marker-off-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-second-marker-off-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-second-marker-off-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-second-marker-off-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-second-marker-off-sha256-anchor-0",
+          "inputs/settled-two-changes-second-marker-off-sha256-anchor-1",
+          "inputs/settled-two-changes-second-marker-off-sha256-anchor-2",
+          "inputs/settled-two-changes-second-marker-off-sha256-anchor-3",
+          "inputs/settled-two-changes-second-marker-off-sha256-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-second-marker-off-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-second-marker-off-held-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the K1-to-K2 change naming the real seq 5: the real seq 7, linked to the real seq 6, is held at the change's seq and does not link to that marker, a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-6",
+        "AR-24",
+        "R23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-second-marker-off-held-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-second-marker-off-held-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-second-marker-off-held-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-second-marker-off-held-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-second-marker-off-held-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-second-marker-off-held-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the K1-to-K2 change naming the real seq 5: the real seq 7, linked to the real seq 6, is held at the change's seq and does not link to that marker, a fork, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-6",
+        "AR-24",
+        "R23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-second-marker-off-held-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-second-marker-off-held-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-second-marker-off-held-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-second-marker-off-held-sha256-previous",
+        "--key-history": "inputs/settled-two-changes-second-marker-off-held-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-anchored-whole-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 1 with the real seqs 2 to 6 as anchoring receipts: anchored across both changes, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-anchored-whole-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-anchored-whole-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-anchored-whole-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-anchored-whole-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-anchored-whole-sha1-anchor-0",
+          "inputs/settled-two-changes-anchored-whole-sha1-anchor-1",
+          "inputs/settled-two-changes-anchored-whole-sha1-anchor-2",
+          "inputs/settled-two-changes-anchored-whole-sha1-anchor-3",
+          "inputs/settled-two-changes-anchored-whole-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-anchored-whole-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-anchored-whole-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 1 with the real seqs 2 to 6 as anchoring receipts: anchored across both changes, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-anchored-whole-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-anchored-whole-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-anchored-whole-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-anchored-whole-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-anchored-whole-sha256-anchor-0",
+          "inputs/settled-two-changes-anchored-whole-sha256-anchor-1",
+          "inputs/settled-two-changes-anchored-whole-sha256-anchor-2",
+          "inputs/settled-two-changes-anchored-whole-sha256-anchor-3",
+          "inputs/settled-two-changes-anchored-whole-sha256-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-anchored-whole-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-anchored-first-change-only-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 1 with the real seqs 2 and 3 alone: the path stops at K1, itself retired, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-20",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-anchored-first-change-only-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-anchored-first-change-only-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-anchored-first-change-only-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-anchored-first-change-only-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-anchored-first-change-only-sha1-anchor-0",
+          "inputs/settled-two-changes-anchored-first-change-only-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-two-changes-anchored-first-change-only-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-anchored-first-change-only-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 1 with the real seqs 2 and 3 alone: the path stops at K1, itself retired, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-20",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-anchored-first-change-only-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-anchored-first-change-only-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-anchored-first-change-only-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-anchored-first-change-only-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-anchored-first-change-only-sha256-anchor-0",
+          "inputs/settled-two-changes-anchored-first-change-only-sha256-anchor-1"
+        ],
+        "--key-history": "inputs/settled-two-changes-anchored-first-change-only-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-anchored-whole-pinned-first-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the verifier pinning K0: the real seq 1 with the real seqs 2 to 6: accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "AC-7",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-anchored-whole-pinned-first-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-anchor-0",
+          "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-anchor-1",
+          "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-anchor-2",
+          "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-anchor-3",
+          "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-anchored-whole-pinned-first-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-anchored-whole-pinned-middle-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, but the verifier pinning K1: the real seq 1 with the real seqs 2 to 6: accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "AC-7",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-anchored-whole-pinned-middle-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-anchor-0",
+          "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-anchor-1",
+          "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-anchor-2",
+          "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-anchor-3",
+          "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-anchored-whole-pinned-middle-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-anchored-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 5, signed by K1, with the real seq 6 as anchoring receipt: accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-anchored-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-anchored-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-middle-anchored-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-anchored-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-middle-anchored-sha1-anchor-0"
+        ],
+        "--key-history": "inputs/settled-two-changes-middle-anchored-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-anchored-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 5, signed by K1, with the real seq 6 as anchoring receipt: accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-anchored-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-anchored-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-middle-anchored-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-anchored-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-middle-anchored-sha256-anchor-0"
+        ],
+        "--key-history": "inputs/settled-two-changes-middle-anchored-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-not-anchored-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 5, signed by K1, without anchoring receipts: K1 is retired, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "AC-7",
+        "AR-20",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-not-anchored-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-not-anchored-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-middle-not-anchored-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-not-anchored-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-middle-not-anchored-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-not-anchored-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 5, signed by K1, without anchoring receipts: K1 is retired, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "AC-7",
+        "AR-20",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-not-anchored-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-not-anchored-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-middle-not-anchored-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-not-anchored-sha256-previous",
+        "--key-history": "inputs/settled-two-changes-middle-not-anchored-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-before-change-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 6, the acceptance the K1-to-K2 change names: anchored by itself, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-before-change-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-before-change-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-middle-before-change-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-before-change-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-middle-before-change-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-newest-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 8, signed by K2: nothing to anchor, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R32"
+      ],
+      "receipt": "receipts/settled-two-changes-newest-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-newest-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-newest-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-newest-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-newest-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-key-list-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 8 with a revocation list K1 signed: K1 is retired, a retired key never signs a current list, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R3"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-key-list-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-key-list-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-middle-key-list-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-key-list-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-middle-key-list-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-key-list-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 8 with a revocation list K1 signed: K1 is retired, a retired key never signs a current list, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R3"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-key-list-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-key-list-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-middle-key-list-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-key-list-sha256-previous",
+        "--key-history": "inputs/settled-two-changes-middle-key-list-sha256-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-anchored-whole-old-list-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history: the real seq 1 anchored across both changes, with a revocation list K0 signed: KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R3"
+      ],
+      "receipt": "receipts/settled-two-changes-anchored-whole-old-list-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-anchored-whole-old-list-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-two-changes-anchored-whole-old-list-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-anchored-whole-old-list-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-two-changes-anchored-whole-old-list-sha1-anchor-0",
+          "inputs/settled-two-changes-anchored-whole-old-list-sha1-anchor-1",
+          "inputs/settled-two-changes-anchored-whole-old-list-sha1-anchor-2",
+          "inputs/settled-two-changes-anchored-whole-old-list-sha1-anchor-3",
+          "inputs/settled-two-changes-anchored-whole-old-list-sha1-anchor-4"
+        ],
+        "--key-history": "inputs/settled-two-changes-anchored-whole-old-list-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-key-comeback-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, the history also handing over from K2 back to K1 at seq 9, no revocation list: a retired key never comes back, the history cannot be used, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-key-comeback-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-key-comeback-sha1-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-key-comeback-sha1-previous",
+        "--key-history": "inputs/settled-two-changes-middle-key-comeback-sha1-history"
+      }
+    },
+    {
+      "id": "settled-two-changes-middle-key-comeback-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3, K1 seqs 4 to 6 and K2 from seq 7 (each change naming the real last acceptance of its old key), the verifier pinning K2 with the history, the history also handing over from K2 back to K1 at seq 9, no revocation list: a retired key never comes back, the history cannot be used, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-two-changes-middle-key-comeback-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-two-changes-middle-key-comeback-sha256-pin",
+        "--plane-key-id": "SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-two-changes-middle-key-comeback-sha256-previous",
+        "--key-history": "inputs/settled-two-changes-middle-key-comeback-sha256-history"
+      }
+    },
+    {
+      "id": "settled-anchored-copy-beside-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, and seq 2 again with its keyid changed: the line the link names is held, the copy breaks nothing, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-anchored-copy-beside-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchored-copy-beside-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchored-copy-beside-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchored-copy-beside-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchored-copy-beside-sha1-anchor-0",
+          "inputs/settled-anchored-copy-beside-sha1-anchor-1",
+          "inputs/settled-anchored-copy-beside-sha1-anchor-2"
+        ],
+        "--key-history": "inputs/settled-anchored-copy-beside-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchored-copy-beside-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, and seq 2 again with its keyid changed: the line the link names is held, the copy breaks nothing, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-anchored-copy-beside-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchored-copy-beside-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchored-copy-beside-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchored-copy-beside-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchored-copy-beside-sha256-anchor-0",
+          "inputs/settled-anchored-copy-beside-sha256-anchor-1",
+          "inputs/settled-anchored-copy-beside-sha256-anchor-2"
+        ],
+        "--key-history": "inputs/settled-anchored-copy-beside-sha256-history"
+      }
+    },
+    {
+      "id": "settled-anchored-copy-beside-top-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, and seq 3 again with its keyid changed: the acceptance the marker names is held, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-anchored-copy-beside-top-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchored-copy-beside-top-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchored-copy-beside-top-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchored-copy-beside-top-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchored-copy-beside-top-sha1-anchor-0",
+          "inputs/settled-anchored-copy-beside-top-sha1-anchor-1",
+          "inputs/settled-anchored-copy-beside-top-sha1-anchor-2"
+        ],
+        "--key-history": "inputs/settled-anchored-copy-beside-top-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchored-copy-beside-top-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, and seq 3 again with its keyid changed: the acceptance the marker names is held, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-anchored-copy-beside-top-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchored-copy-beside-top-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchored-copy-beside-top-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchored-copy-beside-top-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchored-copy-beside-top-sha256-anchor-0",
+          "inputs/settled-anchored-copy-beside-top-sha256-anchor-1",
+          "inputs/settled-anchored-copy-beside-top-sha256-anchor-2"
+        ],
+        "--key-history": "inputs/settled-anchored-copy-beside-top-sha256-history"
+      }
+    },
+    {
+      "id": "settled-anchored-copy-only-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seq 3 and seq 2 with its keyid changed only: the copy is not the line seq 3 names, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-anchored-copy-only-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchored-copy-only-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchored-copy-only-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchored-copy-only-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchored-copy-only-sha1-anchor-0",
+          "inputs/settled-anchored-copy-only-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-anchored-copy-only-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchored-gap-change-seq-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 with the real seqs 3 and 4 as anchoring receipts, seq 2 missing: the change's seq is no part of the path, not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-anchored-gap-change-seq-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchored-gap-change-seq-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchored-gap-change-seq-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchored-gap-change-seq-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchored-gap-change-seq-sha1-anchor-0",
+          "inputs/settled-anchored-gap-change-seq-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-anchored-gap-change-seq-sha1-history"
+      }
+    },
+    {
+      "id": "settled-retired-forged-gap-change-seq-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: an acceptance K0 signed again at seq 1, with the real seqs 3 and 4 as anchoring receipts, seq 2 missing: not anchored, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-7",
+        "AR-26",
+        "R32"
+      ],
+      "receipt": "receipts/settled-retired-forged-gap-change-seq-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed by a retired key, not anchored to its key change"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-retired-forged-gap-change-seq-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-retired-forged-gap-change-seq-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-retired-forged-gap-change-seq-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-retired-forged-gap-change-seq-sha1-anchor-0",
+          "inputs/settled-retired-forged-gap-change-seq-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-retired-forged-gap-change-seq-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-then-passed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 PASSED, anchored by the real seqs 2 and 3, seq 2 a FAILED acceptance for the same tree and seq 3 a PASSED one: every acceptance held decides, the newest (seq 3) passed, accepted after one failure",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-then-passed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-then-passed-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-then-passed-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-then-passed-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-then-passed-sha1-anchor-0",
+          "inputs/settled-anchor-failed-then-passed-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-then-passed-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-then-passed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 PASSED, anchored by the real seqs 2 and 3, seq 2 a FAILED acceptance for the same tree and seq 3 a PASSED one: every acceptance held decides, the newest (seq 3) passed, accepted after one failure",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-then-passed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-then-passed-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-then-passed-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-then-passed-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-then-passed-sha256-anchor-0",
+          "inputs/settled-anchor-failed-then-passed-sha256-anchor-1"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-then-passed-sha256-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-same-tree-top-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 PASSED, anchored by the real seqs 2 and 3, the real seq 3 a FAILED acceptance for the same tree: the newest acceptance for the tree, given as an anchoring receipt, is FAILED, TREE_DECIDED_FAILED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-same-tree-top-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "TREE_DECIDED_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-same-tree-top-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-same-tree-top-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-same-tree-top-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-same-tree-top-sha1-anchor-0",
+          "inputs/settled-anchor-failed-same-tree-top-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-same-tree-top-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-same-tree-top-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 PASSED, anchored by the real seqs 2 and 3, the real seq 3 a FAILED acceptance for the same tree: the newest acceptance for the tree, given as an anchoring receipt, is FAILED, TREE_DECIDED_FAILED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-same-tree-top-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "TREE_DECIDED_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-same-tree-top-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-same-tree-top-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-same-tree-top-sha256-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-same-tree-top-sha256-anchor-0",
+          "inputs/settled-anchor-failed-same-tree-top-sha256-anchor-1"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-same-tree-top-sha256-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-same-tree-alone-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 with the FAILED seq 2 alone as anchoring receipt (the path not whole): the newer FAILED acceptance still decides, TREE_DECIDED_FAILED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-same-tree-alone-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "TREE_DECIDED_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-same-tree-alone-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-same-tree-alone-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-same-tree-alone-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-same-tree-alone-sha1-anchor-0"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-same-tree-alone-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-same-tree-outside-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, and the real seq 5, a FAILED acceptance for the same tree, as one more anchoring receipt: TREE_DECIDED_FAILED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-same-tree-outside-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "TREE_DECIDED_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-same-tree-outside-path-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-same-tree-outside-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-same-tree-outside-path-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-same-tree-outside-path-sha1-anchor-0",
+          "inputs/settled-anchor-failed-same-tree-outside-path-sha1-anchor-1",
+          "inputs/settled-anchor-failed-same-tree-outside-path-sha1-anchor-2"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-same-tree-outside-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-other-tree-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, seq 2 a FAILED acceptance for another tree: it does not decide this tree, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-other-tree-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-other-tree-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-other-tree-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-other-tree-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-other-tree-sha1-anchor-0",
+          "inputs/settled-anchor-failed-other-tree-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-other-tree-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-then-passed-as-other-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the same, the FAILED seq 2 also given as another receipt: the newest held (seq 3, an anchoring receipt) still decides, accepted, the same answer whatever input the FAILED one arrives through",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-then-passed-as-other-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-then-passed-as-other-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-then-passed-as-other-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-then-passed-as-other-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-then-passed-as-other-sha1-anchor-0",
+          "inputs/settled-anchor-failed-then-passed-as-other-sha1-anchor-1"
+        ],
+        "--other-receipt": [
+          "inputs/settled-anchor-failed-then-passed-as-other-sha1-other-0"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-then-passed-as-other-sha1-history"
+      }
+    },
+    {
+      "id": "settled-anchor-failed-same-tree-top-as-other-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, the FAILED seq 3 also given as another receipt: TREE_DECIDED_FAILED, the same answer as through the anchors",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-anchor-failed-same-tree-top-as-other-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "TREE_DECIDED_FAILED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-anchor-failed-same-tree-top-as-other-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-anchor-failed-same-tree-top-as-other-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-anchor-failed-same-tree-top-as-other-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-anchor-failed-same-tree-top-as-other-sha1-anchor-0",
+          "inputs/settled-anchor-failed-same-tree-top-as-other-sha1-anchor-1"
+        ],
+        "--other-receipt": [
+          "inputs/settled-anchor-failed-same-tree-top-as-other-sha1-other-0"
+        ],
+        "--key-history": "inputs/settled-anchor-failed-same-tree-top-as-other-sha1-history"
+      }
+    },
+    {
+      "id": "settled-previous-failed-same-tree-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored, its previous receipt the real seq 0, a FAILED acceptance for the same tree: an older failure, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-previous-failed-same-tree-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-previous-failed-same-tree-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-previous-failed-same-tree-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-previous-failed-same-tree-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-previous-failed-same-tree-sha1-anchor-0",
+          "inputs/settled-previous-failed-same-tree-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-previous-failed-same-tree-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5 (its enrollment K1 signed), its acceptance line removed: the history is not weighed, the missing line decides at stage 6, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-sha1-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5 (its enrollment K1 signed), its acceptance line removed: the history is not weighed, the missing line decides at stage 6, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-sha256-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-sha256-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-alone-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5 (its enrollment K1 signed), its acceptance line removed, alone: the history is not weighed, the missing line decides at stage 6, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-alone-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-alone-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-alone-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-missing-acceptance-history-alone-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-no-list-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5 (its enrollment K1 signed), its acceptance line removed, no list: the history is not weighed, the missing line decides at stage 6, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-no-list-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-no-list-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-no-list-sha1-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-no-list-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-partial-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5 (its enrollment K1 signed), its acceptance line removed, partial: the history is not weighed, the missing line decides at stage 6, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-partial-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-partial-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-partial-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-partial-sha1-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-partial-sha1-history",
+        "--partial": true
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-other-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5 (its enrollment K1 signed), its acceptance line removed, other: the history is not weighed, the missing line decides at stage 6, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-other-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-other-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-other-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-other-sha1-previous",
+        "--other-receipt": [
+          "inputs/settled-missing-acceptance-history-other-sha1-other-0"
+        ],
+        "--key-history": "inputs/settled-missing-acceptance-history-other-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-old-enrollment-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 1 (its enrollment K0 signed), its acceptance line removed: judged under the pinned K1 alone, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-old-enrollment-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-old-enrollment-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-old-enrollment-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-old-enrollment-sha1-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-old-enrollment-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-old-enrollment-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 1 (its enrollment K0 signed), its acceptance line removed: judged under the pinned K1 alone, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-old-enrollment-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-old-enrollment-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-old-enrollment-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-old-enrollment-sha256-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-old-enrollment-sha256-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-old-enrollment-path-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the same with the real seqs 2 and 3 as anchoring receipts: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-old-enrollment-path-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-old-enrollment-path-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-old-enrollment-path-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-old-enrollment-path-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-missing-acceptance-history-old-enrollment-path-sha1-anchor-0",
+          "inputs/settled-missing-acceptance-history-old-enrollment-path-sha1-anchor-1"
+        ],
+        "--key-history": "inputs/settled-missing-acceptance-history-old-enrollment-path-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-old-list-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 1, its acceptance line removed, a list K0 signed: no plane time to judge the list at, so R3 reads none, SIGNATURE_INVALID alone",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature",
+        "R3"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-old-list-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-old-list-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-old-list-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-old-list-sha1-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-old-list-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-old-list-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 1, its acceptance line removed, a list K0 signed: no plane time to judge the list at, so R3 reads none, SIGNATURE_INVALID alone",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "R22.signature",
+        "R3"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-old-list-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-history-old-list-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-old-list-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-old-list-sha256-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-old-list-sha256-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-pinned-first-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history, but the verifier pinning K0: the receipt at seq 1, its acceptance line removed: ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature",
+        "R3"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-pinned-first-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-pinned-first-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-pinned-first-sha1-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-pinned-first-sha1-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-history-pinned-first-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history, but the verifier pinning K0: the receipt at seq 1, its acceptance line removed: ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R22.signature",
+        "R3"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-history-pinned-first-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-history-pinned-first-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-history-pinned-first-sha256-previous",
+        "--key-history": "inputs/settled-missing-acceptance-history-pinned-first-sha256-history"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-list-unread-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5, its acceptance line removed, no key history, a list signed by K0, a key the verifier does not pin: R3 reads no list without the plane's time, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R3"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-list-unread-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-list-unread-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-list-unread-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-list-unread-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-missing-acceptance-list-unread-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the receipt at seq 5, its acceptance line removed, no key history, a list signed by K0, a key the verifier does not pin: R3 reads no list without the plane's time, ACCEPTANCE_MISSING",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R22",
+        "R3"
+      ],
+      "receipt": "receipts/settled-missing-acceptance-list-unread-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "ACCEPTANCE_MISSING"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-missing-acceptance-list-unread-sha256-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-missing-acceptance-list-unread-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-missing-acceptance-list-unread-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-retired-forged-genesis-no-history-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history, but the verifier pinning K0 and given no history: an acceptance K0 signed again at seq 0 is accepted, the report listing key changes not followed",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-retired-forged-genesis-no-history-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "key changes not followed"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-retired-forged-genesis-no-history-sha1-list",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-retired-forged-genesis-no-history-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history, but the verifier pinning K0 and given no history: an acceptance K0 signed again at seq 0 is accepted, the report listing key changes not followed",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-retired-forged-genesis-no-history-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "key changes not followed"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-retired-forged-genesis-no-history-sha256-list",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-retired-fork-evidence-anchored-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real seq 3), the verifier pinning K1 with the history: the real seq 1 anchored by the real seqs 2 and 3, and another acceptance at seq 1 signed with K0 as another receipt: CONFLICTING_RECEIPTS (the plane's fork, or a forgery with the leaked retired key; refused either way)",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "AR-17",
+        "R23"
+      ],
+      "receipt": "receipts/settled-retired-fork-evidence-anchored-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-retired-fork-evidence-anchored-sha1-pin",
+        "--plane-key-id": "SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-retired-fork-evidence-anchored-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-retired-fork-evidence-anchored-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-retired-fork-evidence-anchored-sha1-anchor-0",
+          "inputs/settled-retired-fork-evidence-anchored-sha1-anchor-1"
+        ],
+        "--other-receipt": [
+          "inputs/settled-retired-fork-evidence-anchored-sha1-other-0"
+        ],
+        "--key-history": "inputs/settled-retired-fork-evidence-anchored-sha1-history"
+      }
+    },
+    {
+      "id": "settled-unordered-other-by-newest-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "two key changes (K0 to K1 at seq 4, K1 to K2 at seq 7), the verifier pinning K0: the receipt at seq 8, and as the other receipt an acceptance with no chain block signed by the newest key: a seq that does not read is judged under the newest key alone, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "AR-15",
+        "R2"
+      ],
+      "receipt": "receipts/settled-unordered-other-by-newest-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-unordered-other-by-newest-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-unordered-other-by-newest-sha1-previous",
+        "--other-receipt": [
+          "inputs/settled-unordered-other-by-newest-sha1-other-0"
+        ],
+        "--key-history": "inputs/settled-unordered-other-by-newest-sha1-history"
+      }
+    },
+    {
+      "id": "settled-unordered-other-by-first-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "two key changes (K0 to K1 at seq 4, K1 to K2 at seq 7), the verifier pinning K0: the receipt at seq 8, and as the other receipt an acceptance with no chain block signed by the first key: a seq that does not read is judged under the newest key alone, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R2"
+      ],
+      "receipt": "receipts/settled-unordered-other-by-first-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-unordered-other-by-first-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-unordered-other-by-first-sha1-previous",
+        "--other-receipt": [
+          "inputs/settled-unordered-other-by-first-sha1-other-0"
+        ],
+        "--key-history": "inputs/settled-unordered-other-by-first-sha1-history"
+      }
+    },
+    {
+      "id": "settled-unordered-previous-by-newest-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "two key changes (K0 to K1 at seq 4, K1 to K2 at seq 7), the verifier pinning K0: the receipt at seq 8, and as the previous receipt an acceptance with no chain block signed by the newest key: a seq that does not read is judged under the newest key alone, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "AR-22",
+        "R2"
+      ],
+      "receipt": "receipts/settled-unordered-previous-by-newest-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-unordered-previous-by-newest-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-unordered-previous-by-newest-sha1-previous",
+        "--key-history": "inputs/settled-unordered-previous-by-newest-sha1-history"
+      }
+    },
+    {
+      "id": "settled-unordered-previous-by-first-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "two key changes (K0 to K1 at seq 4, K1 to K2 at seq 7), the verifier pinning K0: the receipt at seq 8, and as the previous receipt an acceptance with no chain block signed by the first key: a seq that does not read is judged under the newest key alone, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R2"
+      ],
+      "receipt": "receipts/settled-unordered-previous-by-first-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-unordered-previous-by-first-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-unordered-previous-by-first-sha1-previous",
+        "--key-history": "inputs/settled-unordered-previous-by-first-sha1-history"
+      }
+    },
+    {
+      "id": "settled-unordered-anchor-by-newest-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "two key changes (K0 to K1 at seq 4, K1 to K2 at seq 7), the verifier pinning K0: the receipt at seq 8, and as the anchor receipt an acceptance with no chain block signed by the newest key: a seq that does not read is judged under the newest key alone, CHAIN_LINK_MISMATCH",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "AR-25",
+        "R2"
+      ],
+      "receipt": "receipts/settled-unordered-anchor-by-newest-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_LINK_MISMATCH"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-unordered-anchor-by-newest-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-unordered-anchor-by-newest-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-unordered-anchor-by-newest-sha1-anchor-0"
+        ],
+        "--key-history": "inputs/settled-unordered-anchor-by-newest-sha1-history"
+      }
+    },
+    {
+      "id": "settled-unordered-anchor-by-first-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "two key changes (K0 to K1 at seq 4, K1 to K2 at seq 7), the verifier pinning K0: the receipt at seq 8, and as the anchor receipt an acceptance with no chain block signed by the first key: a seq that does not read is judged under the newest key alone, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-4",
+        "R2"
+      ],
+      "receipt": "receipts/settled-unordered-anchor-by-first-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance.pem",
+        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-unordered-anchor-by-first-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-unordered-anchor-by-first-sha1-previous",
+        "--anchor-receipt": [
+          "inputs/settled-unordered-anchor-by-first-sha1-anchor-0"
+        ],
+        "--key-history": "inputs/settled-unordered-anchor-by-first-sha1-history"
+      }
+    },
+    {
       "id": "settled-limit-uri-host-max-at-sha1",
       "code": null,
       "format": "sha1",

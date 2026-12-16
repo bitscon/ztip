@@ -68,6 +68,11 @@ workflow, fails when:
 - a statement's text is not the one `ztip/v2/constants.json` records (`statementDigests`):
   writing the index again does not change the record, so a reworded statement fails until
   the record is changed by hand with the vectors and tests that prove it;
+- a table row or a plain sentence that restates a rule without being a statement (it
+  names a code span, such as a reason code, a flag or a limit, a rule id, an identifier or a
+  stage) is not the one `ztip/v2/constants.json` records for its section
+  (`restatementDigests`): a reworded row fails like a reworded statement, until the record is
+  changed by hand;
 - a document in `docs/v2` carries no identifier and does not say in its first lines that
   it is informative only;
 - the identifier list or the mutant table of [CONFORMANCE.md](../../CONFORMANCE.md) is not

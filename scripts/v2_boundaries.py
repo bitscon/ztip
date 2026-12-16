@@ -999,8 +999,7 @@ CODE_LIMITS: dict[str, dict] = {
                               "pairs": _pairs("max-key-history-bytes")},
     "MAX_KEY_CHANGES": {"sites": ["keyhistory.py:_read"], "pairs": _pairs("max-key-changes")},
     # The chain (C1): seq 0 is the genesis, and holds without a previous receipt.
-    "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:r32_chain_link",
-                             "verify.py:verify_receipt"], "pairs": [
+    "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:r32_chain_link"], "pairs": [
         ("settled-chain-genesis-accepted", "settled-chain-link-not-checked"),
         ("settled-chain-genesis-accepted", "settled-chain-seq-negative")]},
 }

@@ -354,7 +354,10 @@ def _key_history(inputs: Inputs, acceptance: Any
     pinned = inputs.anchors.plane_key
     link = R.chain_of(acceptance)
     history, problem = keyhistory.KeyHistory(pinned), ""
-    if inputs.key_history is not None:
+    # Without an acceptance whose chain reads, the history is not weighed: the pinned key
+    # alone, no code from the history, and the missing line decides at stage 6
+    # (R22.signature).
+    if inputs.key_history is not None and link is not None:
         history, problem = keyhistory.read(
             inputs.key_history, pinned=pinned, witness_key=inputs.anchors.witness_key,
             plane_id=inputs.plane_id, repository_id=link[2] if link else None)

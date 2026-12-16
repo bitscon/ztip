@@ -1595,25 +1595,39 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
                            "an acceptance for another tree or repository was given")
         entries.append((link[0], when, verdict))
         held.append(Held(link[0], link[1], digest, acc, content))
+    # The previous receipt's and the anchoring receipts' acceptances for this tree and
+    # repository decide too, whatever input they arrived through (AR-17).
+    before = chain_of(previous) if previous is not None else None
+    extra: list[Held] = []
+    if before is not None and before[2] == own_link[2]:
+        extra.append(Held(before[0], before[1], previous_digest, previous, previous_content))
+    for _, statement, digest, content in anchors:
+        at = chain_of(statement)
+        if at is not None and at[2] == own_link[2]:
+            extra.append(Held(at[0], at[1], digest, statement, content))
+    for one in extra:
+        if _single_tree(one.statement) != tree \
+                or _get(one.statement, "predicate", "resourceUri") != resource:
+            continue
+        when = parse_time(_get(one.statement, "predicate", "timeVerified"))
+        verdict = _get(one.statement, "predicate", "verificationResult")
+        if when is None or verdict not in ("PASSED", "FAILED"):
+            return _refuse(rule, [C.CONFLICTING_RECEIPTS],
+                           "an acceptance has no readable time, result or chain, so the "
+                           "receipts cannot be ordered")
+        entries.append((one.seq, when, verdict))
     clock = now if isinstance(now, datetime) and _aware(now) else None
     if clock is not None:
         future = [i for i, entry in enumerate(entries) if entry[1] - clock > _SKEW]
         if future:
-            which = ", ".join("this receipt's" if i == 0 else f"other {i}" for i in future[:4])
+            which = ", ".join("this receipt's" if i == 0 else f"held {i}" for i in future[:4])
             return _refuse(rule, [C.TIME_INVALID],
                            f"an acceptance is dated after the verifier's clock plus five "
                            f"minutes ({which}); it can never decide which result is newest")
     # Every acceptance held for the repository is weighed for a fork, the previous and the
     # anchoring receipts' too, whatever their tree (AR-17).
-    before = chain_of(previous) if previous is not None else None
-    weighed = list(held)
-    if before is not None and before[2] == own_link[2]:
-        weighed.append(Held(before[0], before[1], previous_digest, previous, previous_content))
-    for _, statement, digest, content in anchors:
-        at = chain_of(statement)
-        if at is not None and at[2] == own_link[2]:
-            weighed.append(Held(at[0], at[1], digest, statement, content))
-    fork = seq_fork(weighed) or history_fork(weighed, history)
+    weighed = list(held) + extra
+    fork = seq_fork(weighed, history) or history_fork(weighed, history)
     if fork:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], fork)
     seqs = {seq for seq, _, _ in entries}
@@ -1659,7 +1673,7 @@ class Held:
             "statement:" + same_statement_key(self.statement)
 
 
-def seq_fork(held: Iterable[Held]) -> str:
+def seq_fork(held: Iterable[Held], history: Any = None) -> str:
     """Why two of ``held`` are different acceptances at one seq (a fork, by signed content,
     AC-2), or ``""``."""
     first: dict[int, Held] = {}
@@ -1667,8 +1681,19 @@ def seq_fork(held: Iterable[Held]) -> str:
         other = first.setdefault(one.seq, one)
         if other.identity() != one.identity():
             return (f"two different acceptances, each signed by the plane, carry the chain seq "
-                    f"{one.seq}: a fork")
+                    f"{one.seq}: a fork{retired_note(one.seq, history)}")
     return ""
+
+
+def retired_note(seq: int, history: Any) -> str:
+    """AC-2: when a retired key of the line signs at ``seq``, a fork there may be the plane's
+    or a forgery made with that key once it leaked; the reason says so."""
+    if history is None or getattr(history, "fork", "") or not history.changes:
+        return ""
+    if history.key_at(seq) == history.newest():
+        return ""
+    return (" (a retired key of the line signs at that seq: the plane's own fork, or a "
+            "forgery made with that key once it leaked; refused either way)")
 
 
 def line_content(envelope: Any) -> str | None:
@@ -1793,7 +1818,7 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
         return _refuse(rule, [previous_refused[0]], previous_refused[1])
     elif before is None or before[2] != repository or before[0] >= seq:
         if before is not None and before[2] == repository and before[0] == seq:
-            fork = seq_fork(held)
+            fork = seq_fork(held, history)
             if fork:
                 return _refuse(rule, [C.CONFLICTING_RECEIPTS],
                                f"the previous receipt's acceptance is another acceptance at "
@@ -1824,7 +1849,7 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
             faults.append((C.CONFLICTING_RECEIPTS,
                            f"anchoring receipt {number} is another "
                            f"acceptance at the chain seq {one.seq} than one already held "
-                           "there: a fork"))
+                           f"there: a fork{retired_note(one.seq, history)}"))
     if faults:
         return _refuse(rule, [code for code, _ in faults], "; ".join(why for _, why in faults[:4]))
     refusal, missing = anchoring(own, [one for _, one in path], history)
@@ -1842,19 +1867,18 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
 
 
 def anchoring(own: Held, path: Iterable[Held], history: Any) -> tuple[str, str]:
-    """AR-26: when ``own``'s key in force is a retired key of the line, its anchoring path up
-    to the change that retired that key (AC-7). ``(why a link of the path does not hold,
-    why the path is not whole)``, both ``""`` when it is anchored or needs no anchoring. Only
-    the links whose two ends are held are checked, so the work is bounded by the receipts
-    given, never by the seqs."""
+    """AR-26: when ``own``'s key in force is a retired key of the line, its anchoring path
+    (AC-7), transitive: across every later key change up to the seq before the last one's,
+    whose fork marker the newest key signs. ``(why a link of the path does not hold, why the
+    path is not whole)``, both ``""`` when it is anchored or needs no anchoring. Only the
+    links whose two ends are held are checked, so the work is bounded by the receipts given,
+    never by the seqs."""
     if history is None or getattr(history, "fork", "") or not history.changes:
         return "", ""
     key = history.key_at(own.seq)
     if key == history.newest():
         return "", ""
-    change = history.retiring(key)
-    if change is None:
-        return "", ""
+    change = history.changes[-1]
     by_seq: dict[int, list[Held]] = {own.seq: [own]}
     for one in path:
         if own.seq < one.seq < change.seq:
@@ -1868,15 +1892,19 @@ def anchoring(own: Held, path: Iterable[Held], history: Any) -> tuple[str, str]:
             return (f"the anchoring path does not hold: the acceptance at seq {at} does not "
                     f"link to the one held at seq {at - 1} (the link names another acceptance, "
                     "or not the plane's exact bytes)"), ""
-    top = by_seq.get(change.seq - 1, [])
-    if top and not any(h.digest is not None and h.digest == change.last for h in top):
-        return (f"the anchoring path does not hold: the acceptance held at seq "
-                f"{change.seq - 1} is not the one the key change at seq {change.seq} names as "
-                "the old key's last (another acceptance, or not the plane's exact bytes)"), ""
+    for crossed in history.changes:
+        if crossed.seq <= own.seq:
+            continue
+        top = by_seq.get(crossed.seq - 1, [])
+        if top and not any(h.digest is not None and h.digest == crossed.last for h in top):
+            return (f"the anchoring path does not hold: the acceptance held at seq "
+                    f"{crossed.seq - 1} is not the one the key change at seq {crossed.seq} "
+                    "names as the old key's last (another acceptance, or not the plane's "
+                    "exact bytes)"), ""
     if len(by_seq) - 1 != change.seq - 1 - own.seq:
-        return "", (f"{NOT_ANCHORED}: seq {own.seq} is signed by a key retired at seq "
-                    f"{change.seq}, and the acceptances from seq {own.seq + 1} to seq "
-                    f"{change.seq - 1} were not all given")
+        return "", (f"{NOT_ANCHORED}: seq {own.seq} is signed by a retired key, and the "
+                    f"acceptances from seq {own.seq + 1} to seq {change.seq - 1}, the one "
+                    "the last key change names, were not all given")
     return "", ""
 
 
