@@ -296,6 +296,11 @@ NEEDS_REVOCATION_LIST = "revocation-list"
 #: A chain link above seq 0 without the previous receipt (R32): like a missing revocation
 #: list, it makes the verdict PARTIAL, never ACCEPTED.
 NEEDS_PREVIOUS_RECEIPT = "previous-receipt"
+#: R32 without the whole anchoring path of an acceptance signed by a retired key (AC-7).
+NEEDS_ANCHORING_PATH = "anchoring-path"
+#: The beginnings of R32's not-checked reasons, and of the report's limits for them (AR-20).
+LINK_NOT_CHECKED = "link not checked"
+NOT_ANCHORED = "signed by a retired key, not anchored to its key change"
 
 #: Which key may sign which line, by the completion's binding. ``gate`` is the key
 #: the verified enrollment line names; ``witness`` and ``plane`` are trust anchors.
@@ -313,21 +318,42 @@ _ROLE_NAMES = {"plane": "the plane's acceptance key", "witness": "the plane's le
                "gate": "the enrolled gate key", "certificate": "a certificate"}
 
 
+def plane_keys(anchors: Any, kind: str) -> tuple[bytes, ...]:
+    """The keys taken as the plane's acceptance key for a line ``kind`` (AC-4, AC-5):
+    ``acceptance``, the keys taken at this acceptance's seq; ``enrollment``, every key of the
+    plane's line of acceptance keys; ``revocations``, the newest key alone; ``retired``, the
+    retired keys of the line. Without a key history, the pinned key (no retired key)."""
+    if not isinstance(anchors, TrustAnchors):
+        return ()
+    line = anchors.plane_line
+    if line is None:
+        return () if kind == "retired" else (anchors.plane_key,)
+    return tuple(getattr(line, kind))
+
+
+def _plane_signer(envelope: Any, anchors: Any, kind: str) -> bytes | None:
+    """The first of :func:`plane_keys` for ``kind`` that ``envelope`` verifies under, or None."""
+    for key in plane_keys(anchors, kind):
+        if signatures.signed_by(envelope, {"plane": key}):
+            return key
+    return None
+
+
 def role_keys(receipt: Any, anchors: Any) -> dict[str, bytes | None]:
     """The raw key for each role: the plane's acceptance and witness keys from the
     trust anchors, and the gate key from the enrollment line, but only when that
-    line verifies under the plane's acceptance key and the key is not one of the
-    plane's own."""
+    line verifies under a key of the plane's line of acceptance keys and the key is not
+    one of the plane's own."""
     if not isinstance(anchors, TrustAnchors):
         return {}
     keys: dict[str, bytes | None] = {"plane": anchors.plane_key, "witness": anchors.witness_key,
                                      "gate": None}
     line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
-    if line is not None and "plane" in signatures.signed_by(line.envelope,
-                                                             {"plane": anchors.plane_key}):
+    if line is not None and _plane_signer(line.envelope, anchors, "enrollment") is not None:
         raw = _b64_std(_get(line.statement, "predicate", "key", "publicKey"))
         if raw is not None and len(raw) == signatures.PUBLIC_KEY_BYTES \
                 and raw not in (anchors.plane_key, anchors.witness_key) \
+                and raw not in plane_keys(anchors, "enrollment") \
                 and not signatures.is_unsafe_key(raw):
             keys["gate"] = raw
     return keys
@@ -337,8 +363,8 @@ def _unsafe_gate_key(receipt: Any, anchors: Any) -> bool:
     """True when the plane-signed enrollment names a small-order or non-canonical
     gate key (``ztip.v2.keys``): refused ``KEY_INVALID``, never used."""
     line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
-    if line is None or not isinstance(anchors, TrustAnchors) or "plane" not in \
-            signatures.signed_by(line.envelope, {"plane": anchors.plane_key}):
+    if line is None or not isinstance(anchors, TrustAnchors) or \
+            _plane_signer(line.envelope, anchors, "enrollment") is None:
         return False
     return signatures.is_unsafe_key(_b64_std(_get(line.statement, "predicate", "key",
                                                   "publicKey")))
@@ -443,6 +469,13 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
             # lines it signs are not checked (INCOMPLETE), never a bad signature.
             witness_missing = True
             continue
+        if role == "plane" and kind in ("enrollment", "acceptance"):
+            # AC-4, AC-5, AC-8: the acceptance under the keys taken at its seq; the
+            # enrollment under any key of the plane's line of acceptance keys.
+            signer = _plane_signer(line.envelope, anchors, kind)
+            if signer is not None:
+                signers[kind] = f"{role} key {signatures.key_id(signer)}"
+                continue
         why = _signed_line(line.envelope, role, keys, kind)
         if why:
             problems.append(why)
@@ -536,8 +569,20 @@ def r3_key_status(*, enrollment: Any = None, time_verified: datetime | None = No
     if not isinstance(anchors, TrustAnchors):
         return _not_checked(rule, "no trust anchors were given, so the revocation list could not "
                                   "be verified")
-    listed, why, code = revocation_list.read_coded(revocations, plane_key=anchors.plane_key,
-                                                   plane_id=plane_id)
+    listed, why, code = None, "", None
+    for key in plane_keys(anchors, "revocations"):
+        listed, why, code = revocation_list.read_coded(revocations, plane_key=key,
+                                                       plane_id=plane_id)
+        if listed is not None or why != revocation_list.NOT_SIGNED:
+            break
+    if listed is None and why == revocation_list.NOT_SIGNED and any(
+            revocation_list.read_coded(revocations, plane_key=key, plane_id=plane_id)[1]
+            != revocation_list.NOT_SIGNED for key in plane_keys(anchors, "retired")):
+        # AC-4: a revocation list is judged under the newest key of the line alone; a
+        # retired key never signs a current list.
+        return _refuse(rule, [C.KEY_INVALID], "the revocation list is signed by a retired key "
+                                              "of the plane's line of acceptance keys: a "
+                                              "retired key never signs a current list")
     if listed is None:
         return _refuse(rule, [code], f"the revocation list given cannot be used ({why}), "
                                      "so the key's status is unknown")
@@ -1459,12 +1504,13 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
         return _refuse(rule, codes, key_history_problem)
     if acceptance_envelope is None:
         return _not_checked(rule, "no acceptance line to verify (R22 refuses its absence)")
+    signer = _plane_signer(acceptance_envelope, anchors, "acceptance")
+    if signer is not None:
+        return _ok(rule, "signed by the plane acceptance key " + signatures.key_id(signer))
     keys = role_keys(receipt, anchors) or {"plane": anchors.plane_key}
-    why = _signed_line(acceptance_envelope, "plane", keys, "acceptance")
-    if why:
-        return _refuse(rule, [C.SIGNATURE_INVALID], why)
-    return _ok(rule, "signed by the plane acceptance key "
-               + signatures.key_id(anchors.plane_key))
+    why = _signed_line(acceptance_envelope, "plane", keys, "acceptance") or \
+        "acceptance: no signature verifies under the plane's acceptance key in force at its seq"
+    return _refuse(rule, [C.SIGNATURE_INVALID], why)
 
 
 def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
@@ -1472,7 +1518,11 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
                         now: datetime | None = None, own_digest: str | None = None,
                         other_digests: Iterable[str | None] | None = None,
                         previous: Any = None, previous_digest: str | None = None,
-                        history: Any = None) -> RuleResult:
+                        history: Any = None, own_content: str | None = None,
+                        other_contents: Iterable[str | None] | None = None,
+                        previous_content: str | None = None,
+                        anchors: Iterable[tuple[int, Any, str | None, str | None]] = ()
+                        ) -> RuleResult:
     """R23. Several receipts for one tree and repository: all are kept, the newest
     acceptance decides, and the receipt counts only when that decision is PASSED.
 
@@ -1482,10 +1532,11 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
     given without its bytes). ``previous`` and ``previous_digest`` are the previous
     receipt's acceptance, when it counts, and ``history`` the key history.
 
-    Every acceptance held for the repository, the previous receipt's included and whatever
-    its tree, is weighed for a fork (AR-17): two different acceptances at one seq, by the one
-    test of the same acceptance (its exact bytes, AC-2), or a fork the key history shows
-    (AC-6), are ``CONFLICTING_RECEIPTS``. Then the newest of this receipt's and the other
+    Every acceptance held for the repository, the previous and the anchoring receipts'
+    included and whatever their tree, is weighed for a fork (AR-17): two different
+    acceptances at one seq, by signed content (AC-2; ``own_content``, ``other_contents``,
+    ``previous_content`` and each anchor's), or a fork the key history shows (AC-6), are
+    ``CONFLICTING_RECEIPTS``; one given twice, in any envelope, counts once. Then the newest of this receipt's and the other
     receipts' acceptances, by chain seq and never by ``timeVerified``, decides. A newer
     ``FAILED`` acceptance than this receipt's is ``TREE_DECIDED_FAILED``. When this
     receipt's own acceptance is the newest and ``FAILED``, the rule holds with ``decided``
@@ -1522,12 +1573,14 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
     try:
         candidates = [acceptance] + list(others or ())
         digests = [own_digest] + list(other_digests or ())
+        contents = [own_content] + list(other_contents or ())
     except TypeError:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], "the other acceptances are not a list")
     digests += [None] * (len(candidates) - len(digests))
+    contents += [None] * (len(candidates) - len(contents))
     entries: list[tuple[int, datetime, str]] = []
     held: list[Held] = []
-    for acc, digest in zip(candidates, digests):
+    for acc, digest, content in zip(candidates, digests, contents):
         when = parse_time(_get(acc, "predicate", "timeVerified"))
         verdict = _get(acc, "predicate", "verificationResult")
         link = chain_of(acc)
@@ -1541,7 +1594,7 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
             return _refuse(rule, [C.CONFLICTING_RECEIPTS],
                            "an acceptance for another tree or repository was given")
         entries.append((link[0], when, verdict))
-        held.append(Held(link[0], link[1], digest, acc))
+        held.append(Held(link[0], link[1], digest, acc, content))
     clock = now if isinstance(now, datetime) and _aware(now) else None
     if clock is not None:
         future = [i for i, entry in enumerate(entries) if entry[1] - clock > _SKEW]
@@ -1550,12 +1603,16 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
             return _refuse(rule, [C.TIME_INVALID],
                            f"an acceptance is dated after the verifier's clock plus five "
                            f"minutes ({which}); it can never decide which result is newest")
-    # Every acceptance held for the repository is weighed for a fork, the previous
-    # receipt's too, whatever its tree (AR-17).
+    # Every acceptance held for the repository is weighed for a fork, the previous and the
+    # anchoring receipts' too, whatever their tree (AR-17).
     before = chain_of(previous) if previous is not None else None
     weighed = list(held)
     if before is not None and before[2] == own_link[2]:
-        weighed.append(Held(before[0], before[1], previous_digest, previous))
+        weighed.append(Held(before[0], before[1], previous_digest, previous, previous_content))
+    for _, statement, digest, content in anchors:
+        at = chain_of(statement)
+        if at is not None and at[2] == own_link[2]:
+            weighed.append(Held(at[0], at[1], digest, statement, content))
     fork = seq_fork(weighed) or history_fork(weighed, history)
     if fork:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], fork)
@@ -1591,44 +1648,53 @@ class Held:
     link: str
     digest: str | None
     statement: Any
+    #: The signed content (payload type and payload) of a line given as bytes, else None.
+    content: str | None = None
 
     def identity(self) -> str:
-        """The one test of the same acceptance (AC-2): its exact bytes, by line digest. A
-        statement given without its bytes (a library caller's) is known by its text."""
-        return self.digest if self.digest is not None else \
+        """The test of the same acceptance for forks (AC-2): its signed content, whatever the
+        envelope bytes around it. A statement given without its bytes (a library caller's)
+        is known by its text."""
+        return "content:" + self.content if self.content is not None else \
             "statement:" + same_statement_key(self.statement)
 
 
 def seq_fork(held: Iterable[Held]) -> str:
-    """Why two of ``held`` are different acceptances at one seq (a fork), or ``""``."""
+    """Why two of ``held`` are different acceptances at one seq (a fork, by signed content,
+    AC-2), or ``""``."""
     first: dict[int, Held] = {}
     for one in held:
         other = first.setdefault(one.seq, one)
-        if other.identity() == one.identity():
-            continue
-        if same_statement_key(other.statement) == same_statement_key(one.statement):
-            return (f"the same statement at the chain seq {one.seq} in other bytes: not the "
-                    "plane's exact bytes, so another acceptance there, a fork")
-        return f"two different acceptances carry the chain seq {one.seq}: a fork"
+        if other.identity() != one.identity():
+            return (f"two different acceptances, each signed by the plane, carry the chain seq "
+                    f"{one.seq}: a fork")
     return ""
 
 
+def line_content(envelope: Any) -> str | None:
+    """A line's signed content: its payload type and payload, or None."""
+    if not isinstance(envelope, Mapping):
+        return None
+    kind, payload = envelope.get("payloadType"), envelope.get("payload")
+    if not isinstance(kind, str) or not isinstance(payload, str):
+        return None
+    return kind + "\x00" + payload
+
+
 def history_fork(held: Iterable[Held], history: Any) -> str:
-    """Why the key history shows a fork (AC-6), or ``""``: a second handover at one seq, or
-    a change whose fork marker disagrees with an acceptance held, one at the seq before the
-    change's whose line digest is another, or one at the change's seq whose link is."""
+    """Why the key history shows a fork (AC-6), or ``""``: a second handover, or an
+    acceptance held at a change's seq whose link is not the change's fork marker. An
+    acceptance at the seq before whose line digest is another is not by itself a fork (its
+    envelope may have been written again): a link or an anchoring path that needs it refuses
+    it."""
     if history is None:
         return ""
-    seconds = getattr(history, "seconds", ())
-    if seconds:
-        return (f"the key history holds a second handover from one key at seq "
-                f"{seconds[0].seq}: a fork")
+    fork = getattr(history, "fork", "")
+    if fork:
+        return fork
+    held = list(held)
     for change in history.markers():
         for one in held:
-            if one.seq == change.seq - 1 and one.digest is not None \
-                    and one.digest != change.last:
-                return (f"the key change at seq {change.seq} names another last acceptance "
-                        f"of the old key than the one held at seq {one.seq}: a fork")
             if one.seq == change.seq and one.link != change.last:
                 return (f"the acceptance held at seq {one.seq} links to another acceptance "
                         "than the key change there names as the old key's last: a fork")
@@ -1671,40 +1737,61 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
                    previous_digest: str | None = None,
                    previous_refused: tuple[str, str] | None = None,
                    given: bool = False, own_digest: str | None = None,
-                   history: Any = None) -> RuleResult:
-    """R32. The acceptance's chain link holds.
+                   history: Any = None, own_content: str | None = None,
+                   previous_content: str | None = None,
+                   anchors: Iterable[tuple[int, Any, str | None, str | None]] = (),
+                   anchors_refused: Iterable[tuple[int, str, str]] = ()) -> RuleResult:
+    """R32. The acceptance's chain link holds, and an acceptance signed by a retired key is
+    anchored to its key change.
 
     First, whether or not the previous receipt was given, a fork the key history shows
-    (AR-24): a second handover, or a fork marker that disagrees with this receipt's
-    acceptance (``own_digest``) or the previous receipt's. At seq 0 the link is the genesis
-    and holds with no previous receipt. Above 0 the previous receipt's acceptance
-    (``previous``, its line digest ``previous_digest``) must be the one the link names: the
-    steps AR-21 to AR-23, "the same acceptance" being its exact bytes (AC-2).
+    (AR-24): a second handover, or an acceptance held at a change's seq (this receipt's, the
+    previous receipt's or an anchoring receipt's) whose link is not the change's fork marker.
+    At seq 0 the link is the genesis and holds with no previous receipt. Above 0 the previous
+    receipt's acceptance (``previous``, its line digest ``previous_digest``) must be the one
+    the link names: the steps AR-21 to AR-23, a link naming exact bytes (AC-2).
     ``previous_refused`` is ``(code, why)`` when the previous receipt was given but cannot
-    count (AR-21). Without it (``given`` false) a link above 0 is not checked (AR-20): the
-    verdict is at best PARTIAL.
+    count (AR-21). Then the anchoring receipts: ``anchors`` are those that count, each
+    ``(number, statement, line digest, signed content)``, and ``anchors_refused`` those that
+    do not, each ``(number, code, why)`` (AR-25). Last, when this acceptance's key in force
+    is a retired key of the line, its anchoring path (AC-7, AR-26). Without the previous
+    receipt (``given`` false) a link above 0 is not checked (AR-20), and without the whole
+    path an acceptance signed by a retired key is not anchored: neither ends the rule, and
+    the verdict is at best PARTIAL.
     """
     rule = "R32"
     link = chain_of(acceptance)
     if link is None:
         return _not_checked(rule, "this acceptance has no chain block that reads (stage 4)")
     seq, previous_digest_named, repository = link
-    held = [Held(seq, previous_digest_named, own_digest, acceptance)]
+    own = Held(seq, previous_digest_named, own_digest, acceptance, own_content)
+    held = [own]
     before = chain_of(previous) if given and previous_refused is None else None
+    prior = None
     if before is not None and before[2] == repository:
-        held.append(Held(before[0], before[1], previous_digest, previous))
-    fork = history_fork(held, history)
+        prior = Held(before[0], before[1], previous_digest, previous, previous_content)
+        held.append(prior)
+    faults: list[tuple[str, str]] = [(code, why) for _, code, why in anchors_refused]
+    path: list[tuple[int, Held]] = []
+    for number, statement, digest, content in anchors:
+        at = chain_of(statement)
+        if at is None or at[2] != repository:
+            faults.append((C.CHAIN_LINK_MISMATCH, f"anchoring receipt {number} has no chain "
+                                                  "block that reads, or is for another "
+                                                  "repository"))
+            continue
+        path.append((number, Held(at[0], at[1], digest, statement, content)))
+    fork = history_fork(held + [one for _, one in path], history)
     if fork:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], fork)
+    not_checked: list[str] = []
+    linked = ""
     if not given:
-        if seq == GENESIS_SEQ:
-            return _ok(rule, "the genesis: seq 0 has no previous acceptance")
-        return RuleResult(rule, NOT_CHECKED, (),
-                          f"link not checked: seq {seq} without the previous receipt",
-                          NEEDS_PREVIOUS_RECEIPT)
-    if previous_refused is not None:
+        if seq != GENESIS_SEQ:
+            not_checked.append(f"{LINK_NOT_CHECKED}: seq {seq} without the previous receipt")
+    elif previous_refused is not None:
         return _refuse(rule, [previous_refused[0]], previous_refused[1])
-    if before is None or before[2] != repository or before[0] >= seq:
+    elif before is None or before[2] != repository or before[0] >= seq:
         if before is not None and before[2] == repository and before[0] == seq:
             fork = seq_fork(held)
             if fork:
@@ -1714,17 +1801,83 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
         return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
                        "the previous receipt's acceptance has no chain that reads, is for "
                        "another repository, or is not below this acceptance's seq")
-    if seq - before[0] > 1:
+    elif seq - before[0] > 1:
         return _refuse(rule, [C.CHAIN_GAP],
                        f"the previous receipt's acceptance is seq {before[0]}, more than one "
                        f"below {seq}")
-    if previous_digest != previous_digest_named:
+    elif previous_digest != previous_digest_named:
         return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
                        "the previous receipt's acceptance line is not the one this link names: "
                        "the link is stale or names another acceptance at that seq, or the "
                        "previous receipt is not the plane's exact bytes (an unsigned member "
                        "changed or a signature added changes the line digest)")
-    return _ok(rule, f"linked to seq {before[0]}")
+    else:
+        linked = f"linked to seq {before[0]}"
+    # AR-25: an anchoring receipt that is another acceptance (by signed content) at a seq
+    # already held: this acceptance's, the previous receipt's or another anchoring receipt's.
+    known = {own.seq: own.identity()}
+    if prior is not None:
+        known.setdefault(prior.seq, prior.identity())
+    for number, one in path:
+        other = known.setdefault(one.seq, one.identity())
+        if other != one.identity():
+            faults.append((C.CONFLICTING_RECEIPTS,
+                           f"anchoring receipt {number} is another "
+                           f"acceptance at the chain seq {one.seq} than one already held "
+                           "there: a fork"))
+    if faults:
+        return _refuse(rule, [code for code, _ in faults], "; ".join(why for _, why in faults[:4]))
+    refusal, missing = anchoring(own, [one for _, one in path], history)
+    if refusal:
+        return _refuse(rule, [C.CHAIN_LINK_MISMATCH], refusal)
+    if missing:
+        not_checked.append(missing)
+    if not_checked:
+        needs = NEEDS_PREVIOUS_RECEIPT if not_checked[0].startswith(LINK_NOT_CHECKED) \
+            else NEEDS_ANCHORING_PATH
+        return RuleResult(rule, NOT_CHECKED, (), "; ".join(not_checked), needs)
+    if linked:
+        return _ok(rule, linked)
+    return _ok(rule, "the genesis: seq 0 has no previous acceptance")
+
+
+def anchoring(own: Held, path: Iterable[Held], history: Any) -> tuple[str, str]:
+    """AR-26: when ``own``'s key in force is a retired key of the line, its anchoring path up
+    to the change that retired that key (AC-7). ``(why a link of the path does not hold,
+    why the path is not whole)``, both ``""`` when it is anchored or needs no anchoring. Only
+    the links whose two ends are held are checked, so the work is bounded by the receipts
+    given, never by the seqs."""
+    if history is None or getattr(history, "fork", "") or not history.changes:
+        return "", ""
+    key = history.key_at(own.seq)
+    if key == history.newest():
+        return "", ""
+    change = history.retiring(key)
+    if change is None:
+        return "", ""
+    by_seq: dict[int, list[Held]] = {own.seq: [own]}
+    for one in path:
+        if own.seq < one.seq < change.seq:
+            by_seq.setdefault(one.seq, []).append(one)
+    for at in sorted(by_seq):
+        if at == own.seq:
+            continue
+        lower = by_seq.get(at - 1, [])
+        if lower and not any(h.digest is not None and h.digest == by_seq[at][0].link
+                             for h in lower):
+            return (f"the anchoring path does not hold: the acceptance at seq {at} does not "
+                    f"link to the one held at seq {at - 1} (the link names another acceptance, "
+                    "or not the plane's exact bytes)"), ""
+    top = by_seq.get(change.seq - 1, [])
+    if top and not any(h.digest is not None and h.digest == change.last for h in top):
+        return (f"the anchoring path does not hold: the acceptance held at seq "
+                f"{change.seq - 1} is not the one the key change at seq {change.seq} names as "
+                "the old key's last (another acceptance, or not the plane's exact bytes)"), ""
+    if len(by_seq) - 1 != change.seq - 1 - own.seq:
+        return "", (f"{NOT_ANCHORED}: seq {own.seq} is signed by a key retired at seq "
+                    f"{change.seq}, and the acceptances from seq {own.seq + 1} to seq "
+                    f"{change.seq - 1} were not all given")
+    return "", ""
 
 
 def r24_legacy_receipt(*, is_legacy: bool, newly_shipped: bool,

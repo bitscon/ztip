@@ -4,7 +4,7 @@ Predicate type: `https://slsa.dev/verification_summary/v1` (SLSA v1.2), filled a
 profile says. No new predicate type.
 Schema: [`schemas/v2/acceptance-v1.schema.json`](../../schemas/v2/acceptance-v1.schema.json).
 Status: ZTIP 2.0 development draft.
-The chain and the key changes carry identifiers of their own (AC-1 to AC-6). The rest of
+The chain and the key changes carry identifiers of their own (AC-1 to AC-8). The rest of
 what this document requires is held by the numbered rules of
 [acceptance rules](acceptance-rules.md#the-rules) and the statements of
 [the receipt file](receipt-file.md), which name what it defines.
@@ -76,11 +76,19 @@ acceptances, and that none was taken out, can be checked offline from the receip
   twice, MUST write into each the line digest of the one before (the SHA-256 of its exact
   envelope bytes without the LF, signatures included), and MUST write the genesis value, 64
   hex digits that are all `0`, at the genesis seq and at no other seq. [AC-1]
-- Acceptance lines are the same acceptance exactly when their exact envelope bytes are the
-  same, so only the plane's exact bytes hold a link. A verifier MUST use this one test
-  wherever the rules compare acceptances (R23, R32), so that one given twice in the same
-  bytes counts once and the same statement in other bytes (a signature's unsigned `keyid`
-  changed, a signature added) is another acceptance, never the one a link names. [AC-2]
+- A link and a fork each have their own test of when acceptance lines are the same
+  acceptance. A link names exact bytes: a chain link (`previousDigest`), a key change's fork marker
+  and an anchoring path hold only for the line whose exact envelope bytes, signatures
+  included, have the digest they name, so the same statement in other bytes (a signature's
+  unsigned `keyid` changed, a signature added, the envelope's members reordered or spaced) is
+  never the line a link names. A fork is signed content: acceptance lines, each with a valid
+  signature by the plane's acceptance key in force at its seq, are the same acceptance when
+  their payload type and payload bytes are the same, whatever envelope bytes are around them,
+  and lines at one seq are a fork only when that signed content differs. A verifier MUST
+  use the first test for every link (R32, a fork marker, an anchoring path) and the second
+  wherever acceptances are counted or weighed for a fork (R23, R32), so that one given twice
+  counts once in any envelope, and nobody without the plane's key can make a fork out of an
+  honest acceptance. [AC-2]
 - The block is required at every level. An acceptance without it, or with a member it does
   not name, is refused at stage 4 (`STATEMENT_INVALID`, R0). Absence never means the
   genesis: an acceptance without the block is refused, never taken as the first.
@@ -121,28 +129,73 @@ be walked from any key in it, and a leaked old key alone cannot hand the chain t
 its own choosing for a verifier that pinned a newer key.
 
 - A plane MUST sign each key-change entry with both the old key and the new key, and MUST
-  name in it the seq from which the new key signs and, as `lastAcceptanceDigest`, the line
-  digest of the last acceptance the old key signed (the acceptance at the seq before the
-  entry's), which is never the genesis value; a verifier MUST NOT use an entry that a
+  name in it the seq from which the new key signs, above the genesis seq, and, as
+  `lastAcceptanceDigest`, the line digest of the last acceptance the old key signed (the
+  acceptance at the seq before the entry's), which is never the genesis value; a verifier MUST NOT use an entry that a
   signature by either key does not verify, and a history holding one cannot be used
   (`KEY_INVALID`). [AC-3]
-- The old key is retired at the entry's seq. A verifier MUST judge an acceptance, enrollment
-  or revocation list at that seq or above under the new key, and one below it under the old
-  key: the retired key signing at or above its retirement seq is `SIGNATURE_INVALID` (R2,
-  R22.signature). [AC-4]
-- The first entry's old key is the oldest key of the line. A verifier MAY pin any key of the
-  history, the newest included, and MUST then walk the history from it (backwards to older
-  keys through each entry's signature by its new key, forwards through each entry's signature
-  by its old key), where each entry's old key MUST be the new key of the entry before it, at a
-  seq above it, and a history that does not hold this way, or whose line of keys does not hold
-  the pinned key, cannot be used (`KEY_INVALID`). [AC-5]
-- An entry at the seq of the entry before it that hands over from the same old key, in other
-  bytes, is a second handover, a fork whose new key is never in force (the same bytes twice
-  count once). An entry whose `lastAcceptanceDigest` disagrees with an acceptance the verifier
-  holds is a fork as well: an acceptance at the seq before the entry's whose line digest is
-  another, or one at the entry's seq whose `previousDigest` is another. A verifier MUST check
-  a second handover as any entry and MUST report every such fork in R23 and R32,
-  `CONFLICTING_RECEIPTS`. [AC-6]
+- The old key is retired at the entry's seq, for good, and never comes back into force: a
+  history whose new key is a key its line already holds (the oldest key, or the new key of an
+  entry before it) cannot be used (`KEY_INVALID`). A revocation list has no seq, and an
+  enrollment has none either: a list signed by a retired key of the line is refused
+  (`KEY_INVALID`, R3), since a retired key never signs a current list, and an enrollment
+  signed by a retired key counts only when anchored (AC-8). A verifier MUST judge an
+  acceptance at the entry's seq or above under the new key and one below it under the old
+  key, the retired key signing at or above its retirement seq being `SIGNATURE_INVALID` (R2,
+  R22.signature), MUST judge a revocation list under the newest key of the line alone, and
+  MUST take an enrollment as signed by the plane only when a key of the line signs it.
+  [AC-4]
+- The first entry's old key is the oldest key of the line, and the newest key of the line is
+  the last entry's new key. Without a key history, or with one that cannot be used, the line
+  is the pinned key alone: it is the newest key, and no key is retired. A history that holds
+  a second handover (AC-6) makes no line: neither handover is in force, and no key is newest
+  or retired. A verifier MAY pin any key of the history, the newest included, and MUST then
+  walk the history from it (backwards to older keys through each entry's signature by its new
+  key, forwards through each entry's signature by its old key), where each entry's old key
+  MUST be the new key of the entry before it, at a seq above it, and a history that does not
+  hold this way, or whose line of keys does not hold the pinned key, cannot be used
+  (`KEY_INVALID`); with a second handover it MUST instead take a line signed by the pinned key
+  or by any key the history names as signed by the plane's acceptance key wherever a rule
+  asks for one (R2, R3, R22.signature), so that the fork is refused at stage 7 (R23, R32)
+  whatever key was pinned and wherever the entries sit. [AC-5]
+- Entries that hand over from the same old key with different signed content (payload type
+  and payload bytes, as for an acceptance, AC-2) are a second handover, wherever they sit in
+  the file and whatever their seqs: a fork, and neither entry is in force (the same signed
+  content counts once, in any envelope). An acceptance the verifier holds at an entry's seq
+  whose `previousDigest` is not the entry's `lastAcceptanceDigest` is a fork as well, since
+  the plane signed both. An acceptance at the seq before an entry's whose line digest is not
+  the entry's marker is not by itself a fork, since its envelope may have been written again:
+  it is not the acceptance the marker names, and a link or an anchoring path that needs it
+  refuses it (AC-7, R32). A verifier MUST check each entry of a second handover as any entry
+  (AC-3) and MUST report every such fork in R23 and R32, `CONFLICTING_RECEIPTS`. [AC-6]
+
+### Anchoring what a retired key signed
+
+A key change retires a key that may have leaked, and whoever holds a leaked key can sign what
+it signed before its retirement seq. The change's fork marker is signed by the new key, and
+each acceptance names the one before it by the digest of its exact bytes, so a path of links
+from an acceptance up to the one the marker names carries the new key's vouching down to it.
+This is the consistency proof of a transparency log, kept to one writer: the cost is that a
+verifier of an old receipt needs its stretch of the chain.
+
+- An acceptance whose key in force at its seq is a retired key of the line (any key but the
+  newest) counts only when it is anchored to the key change that retired that key, through
+  its anchoring path: the repository's acceptances at every seq from the one above it up to
+  the seq before that change's (`--anchor-receipt`), each signed by the plane's acceptance
+  key in force at its seq, each one's `previousDigest` the line digest of the one below it
+  (this acceptance's for the first), and the line digest of the last one, or of this
+  acceptance when it sits at the seq before the change's, the change's
+  `lastAcceptanceDigest`. A verifier MUST check each link of that path, a link that does not
+  hold being `CHAIN_LINK_MISMATCH` (R32), and without the whole path MUST NOT report the
+  receipt accepted, MUST list `signed by a retired key, not anchored to its key change` in
+  the report's limits, and MUST make the verdict at most partial (AR-20, AR-26). [AC-7]
+- The acceptance names the enrollment by the digest of its exact bytes (R22), so an
+  enrollment signed by a retired key of the line is anchored when that acceptance counts,
+  signed by the newest key or anchored itself (AC-7); an enrollment signed by no key of the
+  line is `SIGNATURE_INVALID` (R2). A revocation list is never anchored, since only the newest
+  key signs a current list (AC-4). A verifier MUST judge the acceptances of other receipts, of
+  the previous receipt and of the anchoring path under the key in force at their seq, and MUST
+  NOT ask a path of them: none of them makes a receipt accepted alone. [AC-8]
 
 A key history file is lines, each ending in LF, each one key-change entry in the exact DSSE
 envelope of a receipt line ([receipt file](receipt-file.md#lines)): the envelope's members and
@@ -158,8 +211,8 @@ every depth.
 | `subject` | yes | Exactly one subject, `{"digest": {"sha256": ...}}`: the SHA-256 of the new key's raw 32 bytes. |
 | `predicate.plane.id` | yes | The plane id, `urn:uuid:...`: the plane the verifier trusts. |
 | `predicate.repositoryId` | yes | The repository whose chain changes key: its numeric id, as in the chain block. |
-| `predicate.seq` | yes | The first seq of that chain the new key signs, above the genesis seq: the old key's retirement seq. Below it the old key signs. |
-| `predicate.lastAcceptanceDigest` | yes | `{"sha256": ...}`, closed: the fork marker, the line digest of the last acceptance the old key signed, the one at the seq before this entry's. Never the genesis value. |
+| `predicate.seq` | yes | The old key's retirement seq: the first seq of that chain the new key signs (AC-3, AC-4). |
+| `predicate.lastAcceptanceDigest` | yes | `{"sha256": ...}`, closed: the fork marker (AC-3). |
 | `predicate.previousKey.keyId` | yes | The old key's id, `SHA256:` and the hex SHA-256 of its raw 32 bytes. |
 | `predicate.previousKey.publicKey` | yes | The old key's raw 32 bytes, standard base64 with padding. |
 | `predicate.newKey.keyId` | yes | The new key's id, in the same form. |

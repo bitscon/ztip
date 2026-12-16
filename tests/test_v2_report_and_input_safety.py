@@ -667,7 +667,8 @@ SINGLE, REPEATABLE, SWITCHES = _parser_flags()
 def test_the_parser_knows_every_flag():
     assert hasattr(command, "build_parser")
     assert set(SINGLE) == set(KNOWN_SINGLE)
-    assert set(REPEATABLE) == {"--contract", "--check-output", "--other-receipt"}
+    assert set(REPEATABLE) == {"--contract", "--check-output", "--other-receipt",
+                               "--anchor-receipt"}
     assert set(SWITCHES) == {"--partial", "--json", "--debug", "--sigstore-test-instance"}
 
 

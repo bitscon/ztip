@@ -54,6 +54,10 @@ def read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList | 
     return listed, why
 
 
+#: Why a list whose envelope reads is not taken: no signature verifies under the key tried.
+NOT_SIGNED = "the revocation list is not signed by the plane's acceptance key"
+
+
 def read_coded(data: Any, *, plane_key: Any, plane_id: Any
                ) -> tuple[RevocationList | None, str, str | None]:
     """The verified list in ``data``, or ``(None, why, code)``: ``KEY_INVALID`` for a
@@ -98,7 +102,7 @@ def _read(data: Any, *, plane_key: Any, plane_id: Any) -> tuple[RevocationList |
         return None, "the revocation list's payload is not base64"
     if not isinstance(plane_key, bytes) or "plane" not in signed_by(envelope,
                                                                     {"plane": plane_key}):
-        return None, "the revocation list is not signed by the plane's acceptance key"
+        return None, NOT_SIGNED
     problem = encoding_problem(payload)
     if problem:
         return None, f"the revocation list's statement {problem}: it is UTF-8 JSON (RF-9)"

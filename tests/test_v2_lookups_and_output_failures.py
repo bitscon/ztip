@@ -184,14 +184,38 @@ OWN = "the key is a value of the package's own making, never read from an input"
 CONSTANT = "the key is a constant string of the package"
 PROC = "a process id the watcher parsed with int() from /proc, never read from an input"
 REVIEWED = {
-    ('keyhistory.py', '_read', 'line[-1]'):
-        'the last change of a list the reader built, by the int literal -1',
-    ('keyhistory.py', '_read', 'pinned not in keys'):
+    ('keyhistory.py', 'KeyHistory.newest', 'self.changes[-1]'):
+        'the last change of a tuple the reader built, by the int literal -1',
+    ('keyhistory.py', '_read', 'entries[i - 1]'):
+        'an int index from enumerate, one below it, over a list the reader built',
+    ('keyhistory.py', '_read', '{entries[0].old}'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'by_old.setdefault(change.old, change)'):
+        'key bytes the reader decoded and checked itself, in a dict of such bytes',
+    ('keyhistory.py', '_read', 'change.content in seen'):
+        'signed content text the reader built from a line it split, in a set of such texts',
+    ('keyhistory.py', '_read', 'seen.add(change.content)'):
+        'signed content text the reader built from a line it split, in a set of such texts',
+    ('keyhistory.py', '_read', 'change.new in in_line'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'in_line.add(change.new)'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'pinned not in in_line'):
         "the caller's pinned key bytes, among key bytes the reader decoded itself",
-    ('keyhistory.py', '_read', 'raw in seen'):
-        'bytes of a line the reader split from the file, in a set of such bytes',
-    ('keyhistory.py', '_read', 'seen.add(raw)'):
-        'bytes of a line the reader split from the file, in a set of such bytes',
+    ('rules.py', 'role_keys', "raw not in plane_keys(anchors, 'enrollment')"):
+        "key bytes decoded and checked as 32 bytes, among the key bytes of the plane's line",
+    ('rules.py', 'r32_chain_link', 'known.setdefault(prior.seq, prior.identity())'):
+        'a chain seq chain_of read and checked as an int before it is held',
+    ('rules.py', 'r32_chain_link', 'known.setdefault(one.seq, one.identity())'):
+        'a chain seq chain_of read and checked as an int before it is held',
+    ('rules.py', 'anchoring', 'by_seq.setdefault(one.seq, [])'):
+        'a chain seq chain_of read and checked as an int before it is held',
+    ('rules.py', 'anchoring', 'by_seq.get(at - 1, [])'):
+        'an int one below a held chain seq, which chain_of checked as an int',
+    ('rules.py', 'anchoring', 'by_seq[at]'):
+        'a held chain seq, which chain_of checked as an int, from the keys of the same dict',
+    ('rules.py', 'anchoring', 'by_seq.get(change.seq - 1, [])'):
+        'an int one below a key change seq, which the key history reader checked as an int',
     ('rules.py', 'seq_fork', 'first.setdefault(one.seq, one)'):
         'a chain seq chain_of read and checked as an int before it is held',
     ('leaf.py', '_extensions', 'FULCIO[name] in FULCIO_OLDER'):

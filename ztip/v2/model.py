@@ -354,6 +354,9 @@ class TrustAnchors:
     #: Pin the test-only stand-in instance of the vectors too (VF-9,
     #: ``--sigstore-test-instance``); never for a real receipt.
     sigstore_test_instance: bool = False
+    #: The plane's line of acceptance keys, which the verdict derives from a key history
+    #: (:class:`ztip.v2.keyhistory.PlaneLine`, AC-4 and AC-5); None means the pinned key alone.
+    plane_line: Any = None
 
     def __post_init__(self) -> None:
         for name, key in (("plane_key", self.plane_key), ("witness_key", self.witness_key)):

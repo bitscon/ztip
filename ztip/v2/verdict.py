@@ -145,6 +145,10 @@ class Inputs:
     ``key_history``
         The exact bytes of the plane's key history for the repository: its signed
         key-change entries, oldest first. Without it the pinned key signs every seq.
+    ``anchor_receipts``
+        The exact bytes of the receipts holding the anchoring path of an acceptance signed
+        by a retired key (AC-7, R32). Without the whole path that acceptance is not
+        anchored and the verdict is at best ``PARTIAL``.
     """
 
     receipt: bytes
@@ -165,6 +169,7 @@ class Inputs:
     revocation_max_age: timedelta = R.DEFAULT_REVOCATION_MAX_AGE
     previous_receipt: bytes | None = None
     key_history: bytes | None = None
+    anchor_receipts: tuple[bytes, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -249,6 +254,12 @@ class _Context:
     previous: Any = None
     previous_digest: str | None = None
     previous_refused: tuple[str, str] | None = None
+    previous_content: str | None = None
+    other_contents: tuple[str | None, ...] = ()
+    #: The anchoring receipts that count, each ``(number, statement, digest, content)``, and
+    #: those that do not, each ``(number, code, why)`` (R32, AR-25).
+    anchor_held: tuple[tuple[int, Any, str | None, str | None], ...] = ()
+    anchor_refused: tuple[tuple[int, str, str], ...] = ()
 
 
 def _context(inputs: Inputs) -> _Context:
@@ -295,8 +306,10 @@ def _context(inputs: Inputs) -> _Context:
             if anchors is not None and isinstance(route, str) else None,
             test_instance=anchors is not None and anchors.sigstore_test_instance is True)
     history, history_problem, anchors_in_force = _key_history(inputs, acceptance)
-    others, other_digests, refused_others = _other_receipts(inputs, history)
-    previous, previous_digest, previous_refused = _previous_receipt(inputs, history)
+    others, other_digests, refused_others, other_contents = _other_receipts(inputs, history)
+    previous, previous_digest, previous_refused, previous_content = \
+        _previous_receipt(inputs, history)
+    anchor_held, anchor_refused = _anchor_receipts(inputs, history)
     return _Context(
         inputs=inputs,
         receipt=receipt,
@@ -324,6 +337,10 @@ def _context(inputs: Inputs) -> _Context:
         previous=previous,
         previous_digest=previous_digest,
         previous_refused=previous_refused,
+        previous_content=previous_content,
+        other_contents=other_contents,
+        anchor_held=anchor_held,
+        anchor_refused=anchor_refused,
     )
 
 
@@ -341,65 +358,91 @@ def _key_history(inputs: Inputs, acceptance: Any
         history, problem = keyhistory.read(
             inputs.key_history, pinned=pinned, witness_key=inputs.anchors.witness_key,
             plane_id=inputs.plane_id, repository_id=link[2] if link else None)
-    key = history.key_at(link[0] if link else None)
-    anchors = inputs.anchors if key == pinned else replace(inputs.anchors, plane_key=key)
+    seq = link[0] if link else None
+    line = keyhistory.plane_line(history, seq)
+    anchors = replace(inputs.anchors, plane_key=line.acceptance[0], plane_line=line)
     return history, problem, anchors
 
 
 def _acceptance_of(data: Any, what: str, history: keyhistory.KeyHistory | None
-                   ) -> tuple[Any, str | None, tuple[str, str] | None]:
+                   ) -> tuple[Any, str | None, tuple[str, str] | None, str | None]:
     """Of another receipt's exact bytes, only the acceptance line signed by the plane's
-    acceptance key in force at that acceptance's seq: ``(statement, line digest, None)``,
-    or ``(None, None, (code, why))``."""
+    acceptance key in force at that acceptance's seq: ``(statement, line digest, None,
+    signed content)``, or ``(None, None, (code, why), None)``."""
     if not isinstance(data, (bytes, bytearray)):
-        return None, None, (C.SIGNATURE_INVALID, f"{what} is not a file's bytes")
+        return None, None, (C.SIGNATURE_INVALID, f"{what} is not a file's bytes"), None
     whole = over_caps(bytes(data))
     if whole:
         # Over a receipt's caps, as this receipt would be (RF-14): refused, never read.
-        return None, None, (C.RECEIPT_TOO_LARGE, f"{what}: {whole}")
+        return None, None, (C.RECEIPT_TOO_LARGE, f"{what}: {whole}"), None
     parsed = parse(bytes(data))
     many = parsed.count("acceptance")
     if many > 1:
         # A receipt holds one acceptance line; of several, none is taken as its acceptance.
         return None, None, (C.SIGNATURE_INVALID, f"{what} holds {many} acceptance lines, and "
-                                                 "a receipt holds one: none of them is taken")
+                                                 "a receipt holds one: none of them is "
+                                                 "taken"), None
     line = parsed.line("acceptance")
     link = R.chain_of(line.statement) if line is not None else None
-    key = history.key_at(link[0] if link else None) if history is not None else None
-    if line is None or key is None or "plane" not in signatures.signed_by(
-            line.envelope, {"plane": key}):
+    keys = history.keys_at(link[0] if link else None) if history is not None else ()
+    if line is None or not keys or not signatures.signed_by(
+            line.envelope, {str(i): key for i, key in enumerate(keys)}):
         return None, None, (C.SIGNATURE_INVALID, f"{what} has no acceptance line signed by "
                                                  "the plane's acceptance key in force at its "
-                                                 "seq")
-    return line.statement, line.digest, None
+                                                 "seq"), None
+    return line.statement, line.digest, None, R.line_content(line.envelope)
 
 
 def _previous_receipt(inputs: Inputs, history: keyhistory.KeyHistory | None
-                      ) -> tuple[Any, str | None, tuple[str, str] | None]:
+                      ) -> tuple[Any, str | None, tuple[str, str] | None, str | None]:
     if inputs.previous_receipt is None:
-        return None, None, None
+        return None, None, None, None
     return _acceptance_of(inputs.previous_receipt, "the previous receipt", history)
+
+
+def _anchor_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None
+                     ) -> tuple[tuple[tuple[int, Any, str | None, str | None], ...],
+                                tuple[tuple[int, str, str], ...]]:
+    """The anchoring receipts (AC-7): those that count, each ``(number, statement, line
+    digest, signed content)``, and those that do not, each ``(number, code, why)``."""
+    try:
+        files = tuple(inputs.anchor_receipts or ())
+    except TypeError:
+        return (), ((1, C.CHAIN_LINK_MISMATCH, "the anchoring receipts are not a list"),)
+    held, refused = [], []
+    for number, data in enumerate(files, start=1):
+        statement, digest, why, content = _acceptance_of(
+            data, f"anchoring receipt {number}", history)
+        if why is not None:
+            refused.append((number, why[0], why[1]))
+        else:
+            held.append((number, statement, digest, content))
+    return tuple(held), tuple(refused)
 
 
 def _other_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None = None
                     ) -> tuple[tuple[Any, ...], tuple[str | None, ...],
-                               tuple[tuple[str, str], ...]]:
+                               tuple[tuple[str, str], ...], tuple[str | None, ...]]:
     """The acceptances of the other receipts that count, their line digests (None for a
-    statement given without its bytes), and why the others refuse."""
+    statement given without its bytes), why the others refuse, and the signed content of
+    each that counts (None for a statement given without its bytes)."""
     try:
         given = tuple(inputs.other_acceptances or ())
         files = tuple(inputs.other_receipts or ())
     except TypeError:
-        return (), (), ((C.CONFLICTING_RECEIPTS, "the other receipts are not a list"),)
+        return (), (), ((C.CONFLICTING_RECEIPTS, "the other receipts are not a list"),), ()
     found, digests, refused = list(given), [None] * len(given), []
+    contents: list[str | None] = [None] * len(given)
     for number, data in enumerate(files, start=1):
-        statement, digest, why = _acceptance_of(data, f"other receipt {number}", history)
+        statement, digest, why, content = _acceptance_of(data, f"other receipt {number}",
+                                                         history)
         if why is not None:
             refused.append(why)
             continue
         found.append(statement)
         digests.append(digest)
-    return tuple(found), tuple(digests), tuple(refused)
+        contents.append(content)
+    return tuple(found), tuple(digests), tuple(refused), tuple(contents)
 
 
 def _valid(statement: Any, kind: str) -> Any:
@@ -478,7 +521,11 @@ _APPLY = {
                                            other_digests=c.other_digests,
                                            previous=c.previous,
                                            previous_digest=c.previous_digest,
-                                           history=c.history),
+                                           history=c.history,
+                                           own_content=_own_content(c),
+                                           other_contents=c.other_contents,
+                                           previous_content=c.previous_content,
+                                           anchors=c.anchor_held),
     "R24": lambda c: R.r24_legacy_receipt(is_legacy=False, newly_shipped=False, now=None),
     "R25": lambda c: R.r25_check_outputs(c.completion, outputs=c.inputs.outputs),
     "R26": lambda c: R.r26_signer(c.completion, certificate=c.certificate,
@@ -500,8 +547,18 @@ _APPLY = {
                                       previous_refused=c.previous_refused,
                                       given=c.inputs.previous_receipt is not None,
                                       own_digest=c.receipt.digest("acceptance"),
-                                      history=c.history),
+                                      history=c.history,
+                                      own_content=_own_content(c),
+                                      previous_content=c.previous_content,
+                                      anchors=c.anchor_held,
+                                      anchors_refused=c.anchor_refused),
 }
+
+
+def _own_content(c: _Context) -> str | None:
+    """This receipt's acceptance line's signed content."""
+    line = c.receipt.line("acceptance")
+    return R.line_content(line.envelope) if line is not None else None
 
 
 def _at_stage(result: R.RuleResult, first: int) -> R.RuleResult:
@@ -567,7 +624,8 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
         needs = {r.needs for r in results if r.status == R.NOT_CHECKED}
         if needs & BLOCKING:
             outcome = INCOMPLETE
-        elif partial or needs <= {R.NEEDS_REVOCATION_LIST, R.NEEDS_PREVIOUS_RECEIPT}:
+        elif partial or needs <= {R.NEEDS_REVOCATION_LIST, R.NEEDS_PREVIOUS_RECEIPT,
+                                  R.NEEDS_ANCHORING_PATH}:
             outcome = PARTIAL
         else:
             outcome = INCOMPLETE

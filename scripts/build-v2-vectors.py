@@ -6101,6 +6101,156 @@ def _kc_edit(path, value):
     return edit
 
 
+# -- Anchoring what a retired key signed (AC-4 to AC-8, AR-25, AR-26) -----------------------
+
+K0, K1, KX = S.PLANE, S.PLANE_NEXT, S.PLANE_THIRD
+#: The seq of the key change in the rotation vectors: K0 signs seqs 0 to 3, K1 from seq 4 on.
+ROT_AT = 4
+ROT_TOP = 5
+NOT_ANCHORED_LIMIT = "signed by a retired key, not anchored to its key change"
+
+
+def _by(key: bytes, enrollment: bytes | None = None) -> dict:
+    return {"enrollment": (enrollment or key,), "acceptance": (key,)}
+
+
+def _rot_when(case: dict, seq: int, later: int = 0) -> str:
+    """The time the plane accepted seq ``seq`` of the rotation chain: ten seconds apart,
+    from this case's own time on (``later`` seconds more for another acceptance there)."""
+    base = S.parse_time(case["acceptance"]["predicate"]["timeVerified"])
+    return (base + timedelta(seconds=10 * seq + later)).strftime(STAMP)
+
+
+def _rot_chain(case: dict, enrollment_at: dict | None = None) -> list:
+    """The honest chain of seqs 0 to ROT_TOP for ``case``'s tree: each acceptance ten seconds
+    after the one before (:func:`_rot_when`), linked to it,
+    signed by K0 below ROT_AT and by K1 from it; ``enrollment_at`` names another enrollment
+    signer for a seq."""
+    chain, link = [], None
+    for seq in range(ROT_TOP + 1):
+        one = copy.deepcopy(case)
+        one["acceptance"]["predicate"]["timeVerified"] = _rot_when(case, seq)
+        S.set_chain(one, seq, link)
+        key = K0 if seq < ROT_AT else K1
+        data = S.assemble(one, signers=_by(key, (enrollment_at or {}).get(seq)))
+        chain.append(data)
+        link = S.acceptance_digest(data)
+    return chain
+
+
+def _rot_forged(chain: list, case: dict, seq: int, key: bytes = K0,
+                repository_id: str = S.REPO_ID) -> bytes:
+    """Another acceptance at ``seq`` than the honest one (five seconds later), linked to the
+    honest seq below, signed by ``key``."""
+    one = copy.deepcopy(case)
+    one["acceptance"]["predicate"]["timeVerified"] = _rot_when(case, seq, 5)
+    S.set_chain(one, seq, S.acceptance_digest(chain[seq - 1]) if seq else None,
+                repository_id=repository_id)
+    return S.assemble(one, signers=_by(key))
+
+
+def _rot_change(chain: list) -> bytes:
+    """The honest change: K0 hands over to K1 at ROT_AT, naming the real seq ROT_AT - 1."""
+    return S.key_change(K0, K1, ROT_AT, last=S.acceptance_digest(chain[ROT_AT - 1]))
+
+
+def _rot_list(which) -> bytes:
+    if which == "K1":
+        return S.revocation_list(signer=K1, subject_key=K1)
+    if which == "K0":
+        return S.revocation_list()
+    return which()
+
+
+def m_rot(seq: int, *, forged: bool = False, signer: bytes = K0, enrollment=None,
+          previous=True, anchors=(), others=(), rlist="K1", pinned: bytes | None = K1,
+          history=_rot_change, limits=()):
+    """This receipt at ``seq`` of the rotation chain (:func:`_rot_chain`): the honest one
+    (its enrollment signed by ``enrollment`` when given), or with ``forged`` another
+    acceptance at that seq signed by ``signer``. ``previous``: give the honest receipt below
+    (or a function of the chain giving the file). ``anchors``, ``others``: seqs of the honest
+    chain, or functions of the chain and the case, given as anchoring and other receipts.
+    ``rlist``: "K1", "K0", None (no list) or a function. ``pinned``: the key the verifier
+    pins (None: the first key). ``history``: a function of the chain, or None."""
+    def make(case):
+        chain = _rot_chain(case, {seq: enrollment} if enrollment else None)
+        own = _rot_forged(chain, case, seq, signer) if forged else chain[seq]
+        files, args = {}, {}
+        if previous and seq > 0:
+            files["previous"] = previous(chain) if callable(previous) else chain[seq - 1]
+            args["--previous-receipt"] = "previous"
+        for kind, flag, given in (("anchor", "--anchor-receipt", anchors),
+                                  ("other", "--other-receipt", others)):
+            for n, one in enumerate(given):
+                files[f"{kind}-{n}"] = one(chain, case) if callable(one) else chain[one]
+            if given:
+                args[flag] = [f"{kind}-{n}" for n in range(len(given))]
+        if history is not None:
+            files["history"], args["--key-history"] = history(chain), "history"
+        if rlist is None:
+            args["--revocations"] = None
+        else:
+            files["list"], args["--revocations"] = _rot_list(rlist), "list"
+        if pinned is not None:
+            files["pin"], args["--plane-key"] = S.public_pem(pinned), "pin"
+            args["--plane-key-id"] = S.key_id(pinned)
+        out = {"files": files, "args": args, "receipt": lambda c: own}
+        if limits:
+            out["limits"] = list(limits)
+        return out
+    return make
+
+
+def _keyid_changed(e):
+    e["signatures"][0].update(keyid="SHA256:" + "1" * 64)
+
+
+def _stranger_added(e):
+    e["signatures"].append(S.envelope(base64.b64decode(e["payload"]), S.STRANGER)
+                           ["signatures"][0])
+
+
+def _stranger_only(e):
+    e["signatures"] = S.envelope(base64.b64decode(e["payload"]), S.STRANGER)["signatures"]
+
+
+def _reordered(e):
+    for name in reversed(list(e)):
+        e[name] = e.pop(name)
+
+
+def _swap_signatures(e):
+    e["signatures"].reverse()
+
+
+def _leading_space(data: bytes) -> bytes:
+    """A file whose last line starts with a blank: the same JSON value in other bytes."""
+    lines = data.rstrip(b"\n").split(b"\n")
+    lines[-1] = b" " + lines[-1]
+    return b"\n".join(lines) + b"\n"
+
+
+def _entry_rebytes(line: bytes, edit) -> bytes:
+    """A key-change entry line with its envelope changed by ``edit`` after signing."""
+    envelope = json.loads(line)
+    edit(envelope)
+    return S.compact(envelope) + b"\n"
+
+
+def m_other_copy(edit=None, *, own_seq: int = 2, of_previous: bool = False):
+    """This receipt at ``own_seq`` linked to its previous receipt, and another receipt that
+    is this receipt (or with ``of_previous`` the previous one) in other bytes: its acceptance
+    envelope changed by ``edit``, or its acceptance line led by a blank when ``edit`` is
+    None."""
+    def make(case):
+        previous = S.chained(case, own_seq)
+        base = previous if of_previous else S.assemble(case)
+        other = _leading_space(base) if edit is None else _rebytes_acceptance(base, edit)
+        return {"files": {"previous": previous, "other": other},
+                "args": {"--previous-receipt": "previous", "--other-receipt": ["other"]}}
+    return make
+
+
 def c_stale_binding(route: str):
     """``route``'s passing receipt, its completion's binding digest set to a line not in the
     receipt after the lines are linked, the completion signed again; the acceptance names
@@ -6286,10 +6436,16 @@ def _chain_settled() -> dict:
         ["SIGNATURE_INVALID"],
         ["R2", "R22.signature"], {})
     add("key-change-at-next-seq",
-        "level-1 at seq 1 signed by the pinned key, the change at seq 2: below it the key "
-        "before signs, accepted",
+        "level-1 at seq 1 signed by the pinned key, the change at seq 2 naming this "
+        "acceptance, the revocation list signed by the newest key: below the change the key "
+        "before signs, and this acceptance is the one the marker names, accepted",
+        ch(m_key_change(1, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2), signers=None)),
+        "ACCEPTED", [], ["R22.signature", "AC-7"])
+    add("key-change-at-next-seq-old-list",
+        "the same with the revocation list signed by the pinned key, which the change "
+        "retires: a retired key never signs a current list, KEY_INVALID",
         ch(m_key_change(1, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2), signers=None,
-                        revocations=None)), "ACCEPTED", [], ["R22.signature"])
+                        revocations=None)), "REFUSED", ["KEY_INVALID"], ["R3", "AC-4"])
     add("key-change-old-key-after",
         "level-1 at seq 1 signed by the pinned key, the change at seq 1: the old key no "
         "longer signs it, SIGNATURE_INVALID",
@@ -6349,9 +6505,10 @@ def _chain_settled() -> dict:
                        lambda: b"\n" + S.key_change(S.PLANE, S.PLANE_NEXT, 1)),
         "new-key-small-order": ("an entry whose new key is the small-order identity point",
                                 lambda: S.key_change(S.PLANE, S.SMALL_ORDER_SIGNER, 1)),
-        "line-broken": ("a second entry whose old key is not the first entry's new key",
+        "line-broken": ("a second entry whose old key is a stranger's, not the first "
+                        "entry's new key",
                         lambda: history((S.PLANE, S.PLANE_NEXT, 1),
-                                        (S.PLANE, S.PLANE_THIRD, 2))),
+                                        (S.STRANGER, S.PLANE_THIRD, 2))),
         "seq-not-above": ("two entries at seq 1",
                           lambda: history((S.PLANE, S.PLANE_NEXT, 1),
                                           (S.PLANE_NEXT, S.PLANE_THIRD, 1))),
@@ -6380,6 +6537,18 @@ def _chain_settled() -> dict:
             ch(m_key_change(1, make, revocations=None)), "REFUSED",
             ["KEY_INVALID", "SIGNATURE_INVALID"],
             ["R22.signature"] + more.get(name, []))
+    add("key-history-seq-not-above-last-key-signs",
+        "level-1 at seq 1 signed by the third key, the history holding two changes at seq 1 "
+        "(to the next key, then to the third key), the revocation list signed by the third "
+        "key: the history cannot be used, so the pinned key alone is in force (KEY_INVALID; "
+        "the acceptance's signature and the list fail under it)",
+        ch(m_key_change(1, lambda: history((S.PLANE, S.PLANE_NEXT, 1),
+                                           (S.PLANE_NEXT, S.PLANE_THIRD, 1)),
+                        signers={"enrollment": (S.PLANE_THIRD,),
+                                 "acceptance": (S.PLANE_THIRD,)},
+                        revocations=lambda: S.revocation_list(signer=S.PLANE_THIRD,
+                                                              subject_key=S.PLANE_THIRD))),
+        "REFUSED", ["KEY_INVALID", "KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature"])
     add("key-history-unusable-at-genesis",
         "level-1 at seq 0 signed by the pinned key, a key history whose entry is for another "
         "plane: refused KEY_INVALID, though the pinned key signs seq 0",
@@ -6389,9 +6558,10 @@ def _chain_settled() -> dict:
         ["R22.signature"])
     add("key-change-revocations-old-key",
         "level-1 at seq 1 under the next key, the history given, but the revocation list "
-        "signed by the key before: the list is the key in force's, so it cannot be used "
-        "(KEY_REVOKED)", ch(m_key_change(1, across, revocations=lambda: S.revocation_list())),
-        "REFUSED", ["KEY_REVOKED"], ["R3", "R22.signature"])
+        "signed by the key before, which the change retired: a retired key never signs a "
+        "current list (KEY_INVALID)",
+        ch(m_key_change(1, across, revocations=lambda: S.revocation_list())),
+        "REFUSED", ["KEY_INVALID"], ["R3", "R22.signature", "AC-4"])
     n = LIMITS.MAX_KEY_CHANGES
     add("limit-max-key-changes-at",
         f"level-1 at seq {n}, a key history of exactly MAX_KEY_CHANGES ({n}) changes in a "
@@ -6449,8 +6619,7 @@ def _chain_settled() -> dict:
         "level-1 at seq 1 signed by the first key, the change at seq 2 naming this receipt as "
         "the old key's last acceptance, the verifier pinning the next key: walked backwards, "
         "the first key is in force at seq 1, accepted",
-        ch(m_key_change(1, at_two, signers=None, revocations=lambda: S.revocation_list(),
-                        pinned=S.PLANE_NEXT)), "ACCEPTED", [],
+        ch(m_key_change(1, at_two, signers=None, pinned=S.PLANE_NEXT)), "ACCEPTED", [],
         ["R22.signature", "AC-4", "AC-5"], {})
     add("key-rotation-retired-key-no-history",
         "level-1 at seq 2 signed by the first key, which a change at seq 2 retired, no key "
@@ -6467,9 +6636,9 @@ def _chain_settled() -> dict:
     add("key-rotation-retired-key-with-history",
         "level-1 at seq 2 signed by the first key, the history holding its retirement at seq "
         "2: the retired key at its retirement seq, SIGNATURE_INVALID (and the revocation "
-        "list, signed by the retired key, KEY_REVOKED)",
+        "list, signed by the retired key, KEY_INVALID)",
         ch(m_key_change(2, at_two, signers=None, revocations=None)), "REFUSED",
-        ["KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature", "AC-4"], {})
+        ["KEY_INVALID", "SIGNATURE_INVALID"], ["R3", "R22.signature", "AC-4"], {})
     leak = lambda: S.key_change(S.PLANE, S.PLANE_THIRD, 2)
     third = {"enrollment": (S.PLANE_THIRD,), "acceptance": (S.PLANE_THIRD,)}
     third_list = lambda: S.revocation_list(signer=S.PLANE_THIRD, subject_key=S.PLANE_THIRD)
@@ -6530,19 +6699,34 @@ def _chain_settled() -> dict:
         "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AR-24"])
     add("key-rotation-old-key-signs-again",
         "level-1 at seq 1 newly signed by the first key, which a change at seq 2 retires "
-        "naming another acceptance as its last: the old key signed twice at its last seq, a "
-        "fork, CONFLICTING_RECEIPTS",
+        "naming another acceptance as its last: this acceptance is not the one the marker "
+        "names, so it is not anchored to the change, CHAIN_LINK_MISMATCH (another line "
+        "digest is not by itself a fork: it may be the same content in other bytes)",
         ch(m_key_change(1, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2,
                                                 last=S.sha256(b"ztip test only: the real "
                                                               b"seq 1")),
-                        signers=None, revocations=lambda: S.revocation_list())),
-        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AR-24"], {})
+                        signers=None)),
+        "REFUSED", ["CHAIN_LINK_MISMATCH"], ["R32", "AR-26", "AC-6", "AC-7"], {})
+    def _next_at_two(case):
+        other = copy.deepcopy(case)
+        when = S.parse_time(case["acceptance"]["predicate"]["timeVerified"]) \
+            + timedelta(minutes=1)
+        other["acceptance"]["predicate"]["timeVerified"] = when.strftime(STAMP)
+        S.set_chain(other, 2)
+        return S.assemble(other, signers=NEXT_SIGNS)
+    add("key-rotation-marker-disagrees-other-at-change",
+        "level-1 at seq 1 signed by the first key, which a change at seq 2 retires naming this "
+        "acceptance, and another receipt at seq 2 signed by the next key whose link is not "
+        "the marker: the plane signed both, a fork only R23 holds, CONFLICTING_RECEIPTS",
+        ch(m_key_change(1, lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2), signers=None,
+                        others=(_next_at_two,))),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AC-6", "AR-17"])
     add("key-rotation-marker-disagrees-other",
         "level-1 at seq 2 signed by the next key, without the previous receipt, another "
         "receipt for this tree at seq 1 (signed by the first key) whose line digest is not "
-        "the change's marker: R23 sees the fork, CONFLICTING_RECEIPTS",
-        ch(m_key_marker_other()), "REFUSED", ["CONFLICTING_RECEIPTS"],
-        ["R23", "AC-6", "AR-17"])
+        "the change's marker: another line digest is not by itself a fork, so the link is "
+        "not checked and the verdict partial",
+        ch(m_key_marker_other()), "PARTIAL", [], ["R23", "AC-6", "AR-17"])
 
     # A fork is seen whatever inputs its halves arrive through.
     add("history-fork-previous-and-other",
@@ -6559,7 +6743,7 @@ def _chain_settled() -> dict:
         "another receipt: the same acceptance counts once, accepted",
         ch(m_previous_and_other(2, same=True)), "ACCEPTED", [], ["R23", "AR-17", "AC-2"])
 
-    # The same acceptance is its exact bytes.
+    # A link names the exact bytes; a fork is other signed content (AC-2).
     add("chain-previous-other-bytes",
         "level-1 at seq 1, the previous receipt's acceptance with the unsigned keyid of its "
         "signature changed: the same statement in other bytes, not the line the link names, "
@@ -6574,10 +6758,11 @@ def _chain_settled() -> dict:
         "REFUSED", ["CHAIN_LINK_MISMATCH"], ["R32", "AR-23", "AC-2"])
     add("history-same-statement-other-bytes",
         "level-1 at seq 1, another receipt holding this receipt's acceptance with the "
-        "unsigned keyid changed: another acceptance at this seq, CONFLICTING_RECEIPTS",
+        "unsigned keyid changed: the same signed content in other bytes counts once, "
+        "accepted",
         ch(m_others(lambda c: _rebytes_acceptance(
             S.assemble(c), lambda e: e["signatures"][0].update(keyid="SHA256:" + "1" * 64)))),
-        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AR-17", "AC-2"], {})
+        "ACCEPTED", [], ["R23", "AR-17", "AC-2"], {})
     add("history-same-bytes-twice",
         "level-1 at seq 1, this receipt's own bytes also given as another receipt: the same "
         "acceptance counts once, accepted",
@@ -6604,6 +6789,257 @@ def _chain_settled() -> dict:
         "value: its chain does not read, CONFLICTING_RECEIPTS",
         ch(m_others(oc(2, 1, "PASSED", lambda o: S.set_chain(o, 2, S.GENESIS)))), "REFUSED",
         ["CONFLICTING_RECEIPTS"], ["R23", "AR-15", "AC-1"])
+
+    # A retired key's acceptances count only when anchored to their key change (AC-4 to
+    # AC-8, AR-25, AR-26). The rotation chain: K0 signs seqs 0 to 3, the change hands over to
+    # K1 at seq 4 naming the real seq 3; the verifier pins K1 and holds the history.
+    rot = "K0 signs seqs 0 to 3 and hands over to K1 at seq 4 (the change names the real " \
+          "seq 3), the verifier pinning K1 with the history"
+    for seq, where in ((0, "at seq 0 (a genesis)"), (2, "at seq 2, linked to the real seq 1")):
+        name = "genesis" if seq == 0 else "linked"
+        add(f"retired-forged-{name}-old-list",
+            f"{rot}: an acceptance K0 signed again {where}, with a revocation list K0 signed: "
+            "a retired key never signs a current list, KEY_INVALID",
+            ch(m_rot(seq, forged=True, rlist="K0")), "REFUSED", ["KEY_INVALID"],
+            ["R3", "AC-4"], {})
+        add(f"retired-forged-{name}",
+            f"{rot}: an acceptance K0 signed again {where}, with the plane's current list: "
+            "not anchored to its key change, so partial without being asked, with that limit",
+            ch(m_rot(seq, forged=True, limits=(NOT_ANCHORED_LIMIT,))), "PARTIAL", [],
+            ["R32", "AR-20", "AR-26", "AC-7"], {})
+        add(f"retired-forged-{name}-path",
+            f"{rot}: the same forgery {where}, with the real acceptances above it up to seq 3 "
+            "as anchoring receipts: the first of them does not link to it, "
+            "CHAIN_LINK_MISMATCH",
+            ch(m_rot(seq, forged=True, anchors=tuple(range(seq + 1, ROT_AT)))), "REFUSED",
+            ["CHAIN_LINK_MISMATCH"], ["R32", "AR-26", "AC-7"], {})
+        add(f"retired-forged-{name}-real-held",
+            f"{rot}: the same forgery {where}, the real acceptance at that seq given as "
+            "another receipt: a fork, CONFLICTING_RECEIPTS",
+            ch(m_rot(seq, forged=True, others=(seq,))), "REFUSED", ["CONFLICTING_RECEIPTS"],
+            ["R23", "AR-17", "AC-2"])
+    add("retired-forged-newer-other-old-list",
+        f"{rot}: an acceptance K0 signed again at seq 2, no previous receipt, the real seq 4 "
+        "as another receipt, a list K0 signed: KEY_INVALID",
+        ch(m_rot(2, forged=True, previous=False, others=(4,), rlist="K0")), "REFUSED",
+        ["KEY_INVALID"], ["R3", "AC-4"])
+    add("retired-forged-newer-other",
+        f"{rot}: the same with the plane's current list: not anchored, partial",
+        ch(m_rot(2, forged=True, previous=False, others=(4,), limits=(NOT_ANCHORED_LIMIT,))), "PARTIAL",
+        [], ["R32", "AR-26", "AC-7"])
+    add("retired-forged-early-warning-old-list",
+        f"early warning, {rot}: an acceptance K0 signed again at seq 0, a list K0 signed: "
+        "KEY_INVALID", ch(m_rot(0, forged=True, rlist="K0"), "early-warning"), "REFUSED",
+        ["KEY_INVALID"], ["R3", "AC-4"])
+    add("retired-forged-early-warning",
+        f"early warning, {rot}: the same with the plane's current list: not anchored, partial",
+        ch(m_rot(0, forged=True, limits=(NOT_ANCHORED_LIMIT,)), "early-warning"), "PARTIAL", [],
+        ["R32", "AR-26", "AC-7"])
+    add("retired-forged-before-change",
+        f"{rot}: another acceptance K0 signed at seq 3, the seq the marker names: its line "
+        "digest is not the marker, CHAIN_LINK_MISMATCH",
+        ch(m_rot(3, forged=True)), "REFUSED", ["CHAIN_LINK_MISMATCH"],
+        ["R32", "AR-26", "AC-6", "AC-7"], {})
+    add("retired-forged-before-change-old-list",
+        f"{rot}: the same with a list K0 signed: KEY_INVALID",
+        ch(m_rot(3, forged=True, rlist="K0")), "REFUSED", ["KEY_INVALID"], ["R3", "AC-4"])
+    for seq, where in ((4, "at the change's seq"), (5, "one above it")):
+        add(f"retired-forged-seq-{seq}",
+            f"{rot}: an acceptance K0 signed {where}: the retired key no longer signs, "
+            "SIGNATURE_INVALID", ch(m_rot(seq, forged=True)), "REFUSED",
+            ["SIGNATURE_INVALID"], ["R2", "R22.signature", "AC-4"])
+        add(f"retired-forged-seq-{seq}-old-list",
+            f"{rot}: the same with a list K0 signed: KEY_INVALID and SIGNATURE_INVALID",
+            ch(m_rot(seq, forged=True, rlist="K0")), "REFUSED",
+            ["KEY_INVALID", "SIGNATURE_INVALID"], ["R3", "R22.signature", "AC-4"])
+    add("retired-forged-genesis-no-list",
+        f"{rot}: an acceptance K0 signed again at seq 0, no revocation list: partial",
+        ch(m_rot(0, forged=True, rlist=None, limits=(NOT_ANCHORED_LIMIT,))), "PARTIAL", [],
+        ["R32", "AR-20", "AC-7"])
+
+    # The honest side: a pre-rotation receipt anchored, or not (finding 2's cases).
+    add("anchored-genesis",
+        f"{rot}: the real seq 0 with the real seqs 1 to 3 as anchoring receipts and the "
+        "plane's current list: anchored, accepted",
+        ch(m_rot(0, anchors=(1, 2, 3))), "ACCEPTED", [], ["R32", "AR-26", "AC-7"], {})
+    add("anchored-linked",
+        f"{rot}: the real seq 2 linked to seq 1, the real seq 3 as anchoring receipt: accepted",
+        ch(m_rot(2, anchors=(3,))), "ACCEPTED", [], ["R32", "AR-26", "AC-7"], {})
+    add("anchored-before-change",
+        f"{rot}: the real seq 3, the acceptance the marker names: anchored by itself, accepted",
+        ch(m_rot(3)), "ACCEPTED", [], ["R32", "AR-26", "AC-7"], {})
+    add("anchored-gap",
+        f"{rot}: the real seq 0 with the real seqs 1 and 3 as anchoring receipts, seq 2 "
+        "missing: not anchored, partial",
+        ch(m_rot(0, anchors=(1, 3), limits=(NOT_ANCHORED_LIMIT,))), "PARTIAL", [],
+        ["R32", "AR-26", "AC-7"])
+    add("anchored-none",
+        f"{rot}: the real seq 1 with the plane's current list and no anchoring receipt: not "
+        "anchored, partial (never KEY_REVOKED)",
+        ch(m_rot(1, limits=(NOT_ANCHORED_LIMIT,))), "PARTIAL", [], ["R3", "R32", "AR-26", "AC-4", "AC-7"],
+        {})
+    add("anchored-none-pinned-first",
+        f"{rot}, but the verifier pinning K0: the real seq 1 without anchoring receipts, "
+        "partial", ch(m_rot(1, pinned=None, limits=(NOT_ANCHORED_LIMIT,))), "PARTIAL", [],
+        ["R32", "AC-5", "AC-7"])
+    add("anchored-pinned-first",
+        f"{rot}, but the verifier pinning K0: the real seq 1 with seqs 2 and 3 as anchoring "
+        "receipts, accepted", ch(m_rot(1, pinned=None, anchors=(2, 3))), "ACCEPTED", [],
+        ["R32", "AC-5", "AC-7"])
+    add("anchored-same-twice",
+        f"{rot}: the real seq 1 with seqs 2, 3 and 3 again as anchoring receipts: each copy "
+        "counts once, accepted", ch(m_rot(1, anchors=(2, 3, 3))), "ACCEPTED", [],
+        ["R32", "AR-25", "AC-7"])
+    add("anchored-old-list-stale",
+        f"{rot}: the real seq 1 anchored, with the plane's last K0 list (older than its "
+        "maximum age): a retired key never signs a current list, KEY_INVALID",
+        ch(m_rot(1, anchors=(2, 3), rlist=lambda: S.revocation_list(
+            issued_on="2026-11-20T18:00:00Z"))), "REFUSED", ["KEY_INVALID"],
+        ["R3", "AC-4"])
+    add("anchored-enrollment-before-change",
+        f"{rot}: the real seq 5, its acceptance K1 signed and its enrollment line K0 signed "
+        "before the change: the enrollment is anchored by the acceptance naming it, accepted",
+        ch(m_rot(5, enrollment=K0)), "ACCEPTED", [], ["R2", "AC-8"], {})
+    add("anchored-enrollment-after-change",
+        f"{rot}: the real seq 1, its acceptance K0 signed and its enrollment K1 signed, with "
+        "seqs 2 and 3 as anchoring receipts: accepted",
+        ch(m_rot(1, enrollment=K1, anchors=(2, 3))), "ACCEPTED", [], ["R2", "AC-7", "AC-8"])
+    add("anchored-enrollment-stranger",
+        f"{rot}: the real seq 5, its enrollment line signed by a stranger key, no key of the "
+        "line: SIGNATURE_INVALID", ch(m_rot(5, enrollment=S.STRANGER)), "REFUSED",
+        ["SIGNATURE_INVALID"], ["R2", "AC-8"])
+    add("anchor-over-cap",
+        f"{rot}: the real seq 1, an anchoring receipt of 17 lines: RECEIPT_TOO_LARGE",
+        ch(m_rot(1, anchors=(2, 3, lambda ch_, c: b"{}\n" * 17))), "REFUSED",
+        ["RECEIPT_TOO_LARGE"], ["R32", "AR-25"], {})
+    add("anchor-unsigned",
+        f"{rot}: the real seq 1, its seq 3 anchoring receipt signed by a stranger key: "
+        "SIGNATURE_INVALID",
+        ch(m_rot(1, anchors=(2, lambda ch_, c: _rebytes_acceptance(ch_[3], _stranger_only)))),
+        "REFUSED", ["SIGNATURE_INVALID"], ["R32", "AR-25"], {})
+    add("anchor-another-repository",
+        f"{rot}: the real seq 1, anchoring receipts the real seqs 2 and 3 and an acceptance "
+        "at seq 3 for repository 100002: another repository's, CHAIN_LINK_MISMATCH (never "
+        "weighed as a fork)",
+        ch(m_rot(1, anchors=(2, 3, lambda ch_, c: _rot_forged(ch_, c, 3,
+                                                             repository_id="100002")))),
+        "REFUSED", ["CHAIN_LINK_MISMATCH"], ["R32", "AR-25"], {})
+    add("anchor-fork",
+        f"{rot}: the real seq 1, anchoring receipts the real seqs 2 and 3 and another "
+        "acceptance at seq 3: a fork, CONFLICTING_RECEIPTS",
+        ch(m_rot(1, anchors=(2, 3, lambda ch_, c: _rot_forged(ch_, c, 3)))), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R32", "AR-25"], {})
+    add("anchor-fork-with-other",
+        f"{rot}: the real seq 1 anchored by the real seqs 2 and 3, and another acceptance at "
+        "seq 2 given as another receipt: R23 weighs the anchoring receipts too, a fork, "
+        "CONFLICTING_RECEIPTS",
+        ch(m_rot(1, anchors=(2, 3), others=(lambda ch_, c: _rot_forged(ch_, c, 2),))),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AR-17"])
+    add("anchor-link-broken",
+        f"{rot}: the real seq 1, anchoring receipts another acceptance at seq 2 and the real "
+        "seq 3: the real seq 3 does not link to it, CHAIN_LINK_MISMATCH",
+        ch(m_rot(1, anchors=(lambda ch_, c: _rot_forged(ch_, c, 2), 3))), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R32", "AR-26", "AC-7"], {})
+    add("anchor-top-not-marker",
+        f"{rot}: the real seq 1, anchoring receipts the real seq 2 and another acceptance at "
+        "seq 3: the top of the path is not the acceptance the marker names, "
+        "CHAIN_LINK_MISMATCH",
+        ch(m_rot(1, anchors=(2, lambda ch_, c: _rot_forged(ch_, c, 3)))), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R32", "AR-26"], {})
+    add("anchor-other-bytes",
+        f"{rot}: the real seq 1, anchoring receipts the real seq 2 and the real seq 3 with its "
+        "keyid changed: links are exact bytes, CHAIN_LINK_MISMATCH",
+        ch(m_rot(1, anchors=(2, lambda ch_, c: _rebytes_acceptance(ch_[3], _keyid_changed)))),
+        "REFUSED", ["CHAIN_LINK_MISMATCH"], ["R32", "AR-26", "AC-2"])
+    add("anchor-not-needed",
+        f"{rot}: the real seq 5 under K1, the real seqs 1 to 3 given as anchoring receipts "
+        "anyway: nothing to anchor, accepted",
+        ch(m_rot(5, anchors=(1, 2, 3))), "ACCEPTED", [], ["R32", "AR-26"])
+    add("cli-anchor-receipt-missing-file",
+        "level-1, --anchor-receipt naming a file that does not exist: bad input",
+        ch(lambda c: {"args": {"--anchor-receipt": ["no-such-file"]}}), "BAD_INPUT", [],
+        ["VF-15"])
+
+    # Forks are the same signed content, links the exact bytes (AC-2, AC-6).
+    for name, edit in (("leading-space", None), ("reordered", _reordered),
+                       ("keyid", _keyid_changed), ("signature-added", _stranger_added)):
+        add(f"fork-evidence-other-{name}",
+            f"level-1 at seq 2 linked to seq 1, this receipt also given as another receipt "
+            f"in other bytes ({name}): the same signed content counts once, accepted",
+            ch(m_other_copy(edit)), "ACCEPTED", [], ["R23", "AR-17", "AC-2"],
+            {} if name == "keyid" else one)
+    add("fork-evidence-other-previous-copy",
+        "level-1 at seq 2 linked to seq 1, the previous receipt also given as another receipt "
+        "with its keyid changed: the same signed content, accepted",
+        ch(m_other_copy(_keyid_changed, of_previous=True)), "ACCEPTED", [],
+        ["R23", "AR-17", "AC-2"])
+    for name, edit in (("leading-space", None), ("signature-added", _stranger_added),
+                       ("signatures-swapped", _swap_signatures)):
+        add(f"fork-evidence-history-{name}",
+            f"level-1 at seq 1 under the next key, the key history holding the real change "
+            f"and the same entry in other bytes ({name}): one entry, accepted",
+            ch(m_key_change(1, lambda edit=edit: history(
+                across, (lambda: b" " + across()) if edit is None
+                else (lambda: _entry_rebytes(across(), edit))))), "ACCEPTED", [],
+            ["R22.signature", "AC-2", "AC-6"])
+    add("fork-evidence-previous-copy-at-change",
+        f"{rot}: the real seq 4, its previous receipt the real seq 3 with its keyid changed: "
+        "not the bytes the link names, CHAIN_LINK_MISMATCH (never a fork)",
+        ch(m_rot(4, previous=lambda ch_: _rebytes_acceptance(ch_[3], _keyid_changed)),),
+        "REFUSED", ["CHAIN_LINK_MISMATCH"], ["R32", "AR-23", "AC-2", "AC-6"], {})
+
+    # A retired key never comes back (AC-4).
+    add("key-history-comeback",
+        "level-1 at seq 3 signed by the first key, the history handing over from it to the "
+        "next key at seq 2 and back at seq 3: a retired key never comes back, the history "
+        "cannot be used, KEY_INVALID",
+        ch(m_key_change(3, lambda: history((S.PLANE, S.PLANE_NEXT, 2),
+                                           (S.PLANE_NEXT, S.PLANE, 3)),
+                        signers=None, previous_signers=_by(S.PLANE_NEXT), revocations=None)),
+        "REFUSED", ["KEY_INVALID"], ["R22.signature", "AC-4"], {})
+
+    # A second handover is a fork wherever it sits in the file (AC-5, AC-6).
+    real2 = lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 2)
+    thief2 = lambda: S.key_change(S.PLANE, S.PLANE_THIRD, 2)
+    fourth = _keys(1)[1]
+    placements = {
+        "real-then-thief": (lambda: history(real2, thief2), None),
+        "thief-then-real": (lambda: history(thief2, real2), None),
+        "thief-then-real-pinned-next": (lambda: history(thief2, real2), S.PLANE_NEXT),
+        "after-a-later-change": (lambda: history(real2, (S.PLANE_NEXT, fourth, 4), thief2),
+                                 None),
+        "another-seq": (lambda: history(real2, (S.PLANE, S.PLANE_THIRD, 3)), None),
+        "pinned-thief": (lambda: history(real2, thief2), S.PLANE_THIRD),
+    }
+    for name, (file, pin) in placements.items():
+        add(f"key-rotation-second-handover-{name}",
+            "level-1 at seq 3 under the next key, linked to seq 2, the key history holding "
+            f"two handovers from the first key ({name}): a fork whatever the order or pin, "
+            "CONFLICTING_RECEIPTS",
+            ch(m_key_change(3, file, previous_signers=NEXT_SIGNS, pinned=pin)), "REFUSED",
+            ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AR-24", "AC-5", "AC-6"],
+            {} if name == "thief-then-real" else one)
+    add("key-history-second-handover-from-pinned",
+        "level-1 at seq 1 under the next key, the history holding the change at seq 1 and a "
+        "second entry from the first key at seq 2: a second handover, CONFLICTING_RECEIPTS",
+        ch(m_key_change(1, lambda: history((S.PLANE, S.PLANE_NEXT, 1),
+                                           (S.PLANE, S.PLANE_THIRD, 2)))), "REFUSED",
+        ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6"])
+
+    # Checks the suite now holds (the witness as an old key, another repository's previous
+    # acceptance at this seq).
+    add("key-history-witness-old-key",
+        "plane-witnessed at seq 1 under the next key, the verifier pinning it, the history "
+        "handing over from the witness key to it: the witness key is never a key of the "
+        "line, KEY_INVALID",
+        ch(m_key_change(1, lambda: S.key_change(S.WITNESS, S.PLANE_NEXT, 1),
+                        previous_signers=_by(S.WITNESS), pinned=S.PLANE_NEXT),
+           "plane-witnessed"), "REFUSED", ["KEY_INVALID"], ["R22.signature"], {})
+    add("chain-previous-another-repository-same-seq",
+        "level-1 at seq 1, the previous receipt another acceptance at seq 1 for repository "
+        "100002: another repository's, so no fork, CHAIN_LINK_MISMATCH alone",
+        ch(m_previous(lambda p: S.set_chain(p, 1, repository_id="100002"))), "REFUSED",
+        ["CHAIN_LINK_MISMATCH"], ["R23", "R32", "AR-17", "AR-22"])
     return found
 
 
@@ -7046,7 +7482,7 @@ def vector(vid: str, built: dict, *, code, verdict, codes, how, description, fmt
             continue
         if flag in ("--other-receipt", "--revocations", "--sigstore-root", "--plane-key",
                     "--witness-key", "--check-output", "--previous-receipt",
-                    "--key-history"):
+                    "--key-history", "--anchor-receipt"):
             value = [_input_path(vid, flag, item) for item in value] \
                 if isinstance(value, list) else _input_path(vid, flag, value)
         args[flag] = value

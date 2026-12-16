@@ -15,12 +15,18 @@ newest included; because each entry is signed by both its keys, the line is walk
 backwards and forwards. A history that cannot be used is refused whole (``KEY_INVALID`` in
 rule R22.signature), and the pinned key alone is then in force. It never raises on the
 file's content.
+
+Two entries are the same entry when their signed content (payload type and payload) is the
+same, whatever envelope bytes are around it (AC-6). Two entries from one old key whose signed
+content differs are a second handover wherever they sit: the history then makes no line, and
+the pinned key and every key the history names are taken as the plane's (AC-5), so the fork
+shows in R23 and R32 whatever key was pinned. A retired key never comes back (AC-4).
 """
 
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from . import jsonio, schema
@@ -42,16 +48,55 @@ class Change:
     old: bytes
     new: bytes
     last: str
+    content: str = ""
+    number: int = 0
 
 
 @dataclass(frozen=True)
 class KeyHistory:
-    """The pinned key, the line of verified changes in order, and the second handovers
-    (forks) the history holds."""
+    """The pinned key, the line of verified changes in order, every distinct entry the
+    history holds (``entries``, the fork marker test reads them) and, when it holds a second
+    handover, why (``fork``): there is then no line."""
 
     pinned: bytes
     changes: tuple[Change, ...] = ()
-    seconds: tuple[Change, ...] = ()
+    entries: tuple[Change, ...] = ()
+    fork: str = ""
+
+    def newest(self) -> bytes:
+        """The newest key of the line (AC-5): the last change's new key, else the pinned
+        key."""
+        return self.changes[-1].new if self.changes else self.pinned
+
+    def line_keys(self) -> tuple[bytes, ...]:
+        """Every key of the line, oldest first; with a second handover, the pinned key and
+        every key the history names (AC-5)."""
+        if self.fork:
+            keys = [self.pinned]
+            for change in self.entries:
+                keys += [change.old, change.new]
+            return tuple(dict.fromkeys(keys))
+        if not self.changes:
+            return (self.pinned,)
+        return (self.changes[0].old,) + tuple(c.new for c in self.changes)
+
+    def keys_at(self, seq: Any) -> tuple[bytes, ...]:
+        """The keys taken as the plane's at ``seq``: the key in force, or with a second
+        handover every key of :meth:`line_keys`."""
+        return self.line_keys() if self.fork else (self.key_at(seq),)
+
+    def list_keys(self) -> tuple[bytes, ...]:
+        """The keys a revocation list may be signed by (AC-4): the newest key alone, or with a
+        second handover every key of :meth:`line_keys`."""
+        return self.line_keys() if self.fork else (self.newest(),)
+
+    def retired(self) -> tuple[bytes, ...]:
+        """The retired keys of the line: every key of it but the newest."""
+        return () if self.fork else tuple(k for k in self.line_keys() if k != self.newest())
+
+    def retiring(self, key: bytes) -> Change | None:
+        """The change of the line that retired ``key``, or None."""
+        return next((c for c in self.changes if c.old == key), None)
 
     def key_at(self, seq: Any) -> bytes:
         """The acceptance key in force at ``seq``: the new key of the last change of the
@@ -66,8 +111,27 @@ class KeyHistory:
         return key
 
     def markers(self) -> tuple[Change, ...]:
-        """Every change the history holds, the second handovers included."""
-        return self.changes + self.seconds
+        """Every distinct entry the history holds, a second handover's included."""
+        return self.entries
+
+
+@dataclass(frozen=True)
+class PlaneLine:
+    """The keys taken as the plane's acceptance key, by what they sign (AC-4, AC-5, AC-8):
+    this receipt's acceptance (the key in force at its seq, or with a second handover every
+    key), an enrollment (any key of the line), a revocation list (the newest key alone, or
+    with a second handover every key) and the retired keys of the line."""
+
+    acceptance: tuple[bytes, ...]
+    enrollment: tuple[bytes, ...]
+    revocations: tuple[bytes, ...]
+    retired: tuple[bytes, ...]
+
+
+def plane_line(history: KeyHistory, seq: Any) -> PlaneLine:
+    """The :class:`PlaneLine` of ``history`` for an acceptance at ``seq``."""
+    return PlaneLine(history.keys_at(seq), history.line_keys(), history.list_keys(),
+                     history.retired())
 
 
 def read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
@@ -102,9 +166,8 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
     if not isinstance(repository_id, str):
         return KeyHistory(pinned), ("this acceptance has no chain whose repository the key "
                                     "history could be for")
-    line: list[Change] = []
-    seconds: list[Change] = []
-    seen: set[bytes] = set()
+    entries: list[Change] = []
+    seen: set[str] = set()
     for number, raw in enumerate(lines, start=1):
         where = f"key history entry {number}"
         change, statement, why = _entry(raw, witness_key, where)
@@ -116,24 +179,37 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
         if p["repositoryId"] != repository_id:
             return KeyHistory(pinned), (f"{where} is for another repository than this "
                                         "acceptance's chain")
-        if raw in seen:
-            continue                    # the same bytes twice count once
-        seen.add(raw)
-        if line and change.seq == line[-1].seq and change.old == line[-1].old:
-            seconds.append(change)      # a second handover: a fork, never in force
-            continue
-        if line and change.old != line[-1].new:
+        if change.content in seen:
+            continue                    # the same signed content twice counts once (AC-6)
+        seen.add(change.content)
+        entries.append(replace(change, number=number))
+    by_old: dict[bytes, Change] = {}
+    for change in entries:
+        first = by_old.setdefault(change.old, change)
+        if first is not change:
+            # Two handovers from one key, wherever they sit: a fork, and neither is in
+            # force (AC-6); the history makes no line (AC-5).
+            return KeyHistory(pinned, (), tuple(entries),
+                              f"the key history holds two different handovers from one key "
+                              f"(entries {first.number} and {change.number}, at seq "
+                              f"{first.seq} and {change.seq}): a second handover, a fork"), ""
+    in_line = {entries[0].old} if entries else set()
+    for i, change in enumerate(entries):
+        where = f"key history entry {change.number}"
+        if i and change.old != entries[i - 1].new:
             return KeyHistory(pinned), (f"{where} hands over from another key than the new "
                                         "key of the entry before it")
-        if line and change.seq <= line[-1].seq:
+        if i and change.seq <= entries[i - 1].seq:
             return KeyHistory(pinned), (f"{where} has a seq that is not above the entry "
                                         "before it")
-        line.append(change)
-    keys = [line[0].old] + [c.new for c in line]
-    if pinned not in keys:
+        if change.new in in_line:
+            return KeyHistory(pinned), (f"{where} hands over to a key the line already "
+                                        "holds: a retired key never comes back into force")
+        in_line.add(change.new)
+    if entries and pinned not in in_line:
         return KeyHistory(pinned), ("the key history's line of keys does not hold the pinned "
                                     "key")
-    return KeyHistory(pinned, tuple(line), tuple(seconds)), ""
+    return KeyHistory(pinned, tuple(entries), tuple(entries)), ""
 
 
 def _key(member: Any, where: str, which: str) -> tuple[bytes | None, str]:
@@ -185,8 +261,10 @@ def _entry(raw: bytes, witness_key: bytes | None, where: str
     new, why = _key(p["newKey"], where, "a new key")
     if why:
         return None, None, why
-    if new == old or (witness_key is not None and witness_key in (old, new)):
-        return None, None, f"{where} names the old key as the new key, or the witness key"
+    if witness_key is not None and witness_key in (old, new):
+        return None, None, f"{where} names the witness key as its old or its new key"
+    if new == old:
+        return None, None, f"{where} names the old key as the new key"
     if statement["subject"][0]["digest"]["sha256"] != hashlib.sha256(new).hexdigest():
         return None, None, f"{where} has a subject that is not the new key's"
     last = p["lastAcceptanceDigest"]["sha256"]
@@ -194,4 +272,5 @@ def _entry(raw: bytes, witness_key: bytes | None, where: str
         return None, None, f"{where} names the genesis value as the old key's last acceptance"
     if signed_by(envelope, {"old": old, "new": new}) != ["old", "new"]:
         return None, None, f"{where} is not signed by both its old and its new key"
-    return Change(p["seq"], old, new, last), statement, ""
+    content = envelope["payloadType"] + "\x00" + envelope["payload"]
+    return Change(p["seq"], old, new, last, content), statement, ""

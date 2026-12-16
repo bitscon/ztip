@@ -38,7 +38,8 @@ Install it from the public package index pinned by hash, never from the party be
 | `--check-output ID=FILE` | no, repeatable | A kept check output to compare with its digest (R25). The same check id twice is bad input. |
 | `--other-receipt FILE` | no, repeatable | Other receipts for the same tree and repository (R23). Each one counts only when its acceptance line is signed by the plane's acceptance key; one that is not, or that is over a receipt's caps (its bytes or its lines), refuses the verdict (`SIGNATURE_INVALID`, `RECEIPT_TOO_LARGE`), and one for another tree or another repository conflicts (`CONFLICTING_RECEIPTS`): it is never left out. |
 | `--previous-receipt FILE` | no | The receipt holding the repository's previous acceptance, the one this acceptance's chain link names (R32). Read as another receipt is: only its acceptance line, signed by the plane's acceptance key in force at its seq. Without it the link of a seq above 0 is not checked: `link not checked` in `limits`, and the verdict is at best `PARTIAL` (AR-20). |
-| `--key-history FILE` | no | The plane's key history for the repository: its key-change entries, oldest first ([key changes](acceptance-v1.md#key-changes)). Each entry is signed by both the old and the new key and names the old key's retirement seq and the line digest of the last acceptance the old key signed. `--plane-key` may be any key of the history, the newest included: the verifier walks the history from it, backwards to older keys and forwards to newer ones, and follows the chain across every change offline. The retired key signing at or above its retirement seq is `SIGNATURE_INVALID`. At most `MAX_KEY_HISTORY_BYTES` bytes and `MAX_KEY_CHANGES` entries. A history that cannot be used, or whose line of keys does not hold `--plane-key`, is refused (`KEY_INVALID`, R22.signature, stage 5). A second handover at one seq, or a fork marker that disagrees with an acceptance the verifier holds, is a fork (`CONFLICTING_RECEIPTS`, R23 and R32, stage 7). Without the history, `--plane-key` is taken as in force at every seq, and above the genesis seq `key changes not followed` is in `limits`: pin the newest key. |
+| `--key-history FILE` | no | The plane's key history for the repository, oldest first, in the form [key changes](acceptance-v1.md#key-changes) gives. The verifier walks it from `--plane-key`, which may be any key of it (AC-5), and judges each line under the key AC-4 names; what a retired key signed counts only when anchored (AC-7, AC-8, `--anchor-receipt`). At most `MAX_KEY_HISTORY_BYTES` bytes and `MAX_KEY_CHANGES` entries. A history that cannot be used is refused at stage 5 (R22.signature), and a fork it shows at stage 7 (AC-6, R23, R32). Without the history, `--plane-key` is taken as in force at every seq, and above the genesis seq `key changes not followed` is in `limits`: pin the newest key and give the history. |
+| `--anchor-receipt FILE` | no, repeatable | The anchoring path of an acceptance signed by a retired key ([anchoring](acceptance-v1.md#anchoring-what-a-retired-key-signed), AC-7): receipts holding the repository's acceptances at every seq from the one above this acceptance's up to the seq before its key change's, in any order. Each is read as another receipt is: only its acceptance line, signed by the plane's acceptance key in force at its seq. One that cannot count refuses the verdict and is never left out (AR-25, R32, stage 7). Without the whole path that acceptance is not anchored: `signed by a retired key, not anchored to its key change` in `limits`, and the verdict is at best `PARTIAL` (AR-20, AR-26). |
 | `--now TIME` | no | The verifier's clock, RFC 3339 UTC, in the years 1970 to 9999; any other value is bad input. Default: this machine's clock. Every age and difference from it is computed without overflow. |
 | `--partial` | no | Ask for an offline partial verdict. It changes only how an otherwise incomplete verdict is reported: what was not given is listed and a verdict that would be `INCOMPLETE` is `PARTIAL` instead. A receipt with nothing refused and nothing unchecked is still `ACCEPTED` (exit 0); a certificate that could not be verified stays `INCOMPLETE` (AR-9, AR-11; vector `settled-partial-full-pass-*`). |
 | `--json` | no | Print the report as JSON. Every exit prints one JSON object then: the report, or `{"verdict": "BAD_INPUT", ...}` (exit 6) or `{"verdict": "INTERNAL_ERROR", ...}` (exit 5). |
@@ -48,7 +49,7 @@ Install it from the public package index pinned by hash, never from the party be
 Every flag is spelled out: no abbreviation is accepted (`--part` is not `--partial`), a
 single-valued flag given twice is bad input (even with the same value: a second
 `--plane-key` never replaces the first), and an unknown flag or a second receipt is bad
-input. Only `--contract`, `--check-output` and `--other-receipt` repeat, and the printing
+input. Only `--contract`, `--check-output`, `--other-receipt` and `--anchor-receipt` repeat, and the printing
 flags `-h`, `--help` and `--version`, which may be given more than once.
 
 Every path names a regular file once symbolic links are followed, or it is bad input. It is
@@ -87,7 +88,7 @@ These hold for every input:
   (`--tree=<hex>`). An empty value, or a next argument that begins with `-`, is bad input
   (exit 6): a value that is meant to begin with `-` is written with `=`.
 - A single-valued flag given twice is bad input, even with the same value; only
-  `--contract`, `--check-output` and `--other-receipt` repeat. Flags are written in full:
+  `--contract`, `--check-output`, `--other-receipt` and `--anchor-receipt` repeat. Flags are written in full:
   an abbreviation (`--tre`) is an unknown flag, bad input.
 - The printing flags `-h`, `--help` and `--version` are no single-valued flags: each may be
   given more than once, and beside each other. The help prints when `-h` or `--help` is given
@@ -131,6 +132,7 @@ These hold for every input:
 | `--other-receipt` | a path to a regular file; repeats | no history beyond this receipt | each copy counts once; it never hides another | over a receipt's caps (bytes or lines): `RECEIPT_TOO_LARGE`; without an acceptance line signed by the plane's acceptance key: `SIGNATURE_INVALID` (both R23, stage 7) | another tree or another repository: `CONFLICTING_RECEIPTS` (R23, stage 7), never left out |
 | `--previous-receipt` | a path to a regular file | above seq 0 the link not checked: at best `PARTIAL` | bad input | over a receipt's caps (bytes or lines): `RECEIPT_TOO_LARGE`; without an acceptance line signed by the plane's acceptance key: `SIGNATURE_INVALID` (both R32, stage 7) | another repository's, or not the acceptance the link names: `CHAIN_LINK_MISMATCH` (R32, stage 7) |
 | `--key-history` | a path to a regular file | the pinned key signs every seq | bad input | over its caps, not a key history in its form, an entry not signed by both its keys, or a line of keys without the pinned key: `KEY_INVALID` (R22.signature, stage 5) | another plane's or another repository's: `KEY_INVALID` (R22.signature, stage 5) |
+| `--anchor-receipt` | a path to a regular file; repeats | an acceptance signed by a retired key is not anchored: at best `PARTIAL` | each copy counts once | over a receipt's caps (bytes or lines): `RECEIPT_TOO_LARGE`; without an acceptance line signed by the plane's acceptance key: `SIGNATURE_INVALID` (both R32, stage 7) | another repository's, or a link of the anchoring path that does not hold: `CHAIN_LINK_MISMATCH` (R32, stage 7) |
 | `--now` | RFC 3339 UTC, in the years the inputs above give | this machine's clock | bad input | bad input | not applicable |
 | `--partial`, `--json`, `--debug` | the switch alone | not asked | bad input | with a value: bad input | not applicable |
 
@@ -210,7 +212,7 @@ exit code 0 means `ACCEPTED` and nothing else, ever.
 | 0 | `ACCEPTED` | every rule held and nothing was left unchecked |
 | 1 | `REFUSED` | a rule refused, or the issuer or the plane said `FAILED` |
 | 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |
-| 4 | `PARTIAL` | only the revocation list was left out or too old, or the chain link was not checked (no previous receipt), or both, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |
+| 4 | `PARTIAL` | only the revocation list was left out or too old, the chain link was not checked (no previous receipt), or an acceptance signed by a retired key was not anchored (no anchoring path), one or more of these, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |
 | 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. An implementation MAY treat a standard output that is the null device opened for reading and writing as a closed stream, and so give the internal-error exit there: some runtimes put exactly that on a closed descriptor, and the choice errs towards an internal error, never towards success. A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
 | 6 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), an argument before `--` that begins with `-` and is no flag, a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 6 |
 
@@ -243,14 +245,14 @@ never read. Which key may sign which line:
 
 | Line | Signed by |
 |---|---|
-| enrollment | the plane's acceptance key in force at the acceptance's seq |
+| enrollment | a key of the plane's line of acceptance keys: the newest, or a retired one anchored by the acceptance that names it (AC-4, AC-8) |
 | completion, binding `plane-enrollment` (early warning, level 1) | the gate key the verified enrollment names, never one of the plane's own keys (R2 refuses it) |
 | completion, binding `plane-witnessed` | the plane's level-2 witness key |
 | completion, binding `oidc-certificate` | a short-lived certificate, in a Sigstore bundle |
 | witness | the plane's level-2 witness key |
 | acceptance | the plane's acceptance key in force at its seq: the pinned key, or the one a key history hands over to (R22.signature) |
-| revocation list (a separate file) | the plane's acceptance key in force at the acceptance's seq |
-| key-change entry (in the key history file) | the plane's acceptance key in force before it |
+| revocation list (a separate file) | the newest key of the plane's line of acceptance keys, never a retired one (AC-4) |
+| key-change entry (in the key history file) | both its old key and its new key (AC-3) |
 
 A valid signature by another role is refused (`SIGNATURE_INVALID`).
 

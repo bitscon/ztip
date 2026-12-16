@@ -82,7 +82,7 @@ MODES = ("verifier", "plane", "issuer")
 #: Flags whose value is a path in the vectors folder.
 PATH_FLAGS = frozenset({"--plane-key", "--witness-key", "--sigstore-root", "--revocations",
                         "--other-receipt", "--contract", "--previous-receipt",
-                        "--key-history"})
+                        "--key-history", "--anchor-receipt"})
 MAX_STDOUT = RUNNER_MAX_OUTPUT_BYTES
 MAX_STDERR = RUNNER_MAX_ERROR_BYTES
 DEFAULT_TIMEOUT = float(RUNNER_DEFAULT_TIMEOUT_SECONDS)
