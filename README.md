@@ -87,7 +87,7 @@ optional Sigstore library too (`ztip[sigstore]`, pinned the same way).
 ```bash
 ztip verify-receipt receipt-1813be90.intoto.jsonl \
   --plane-id urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14 \
-  --plane-key plane-acceptance.pem --plane-key-id SHA256:<id written down at install> \
+  --plane-key plane-acceptance.pem --plane-key-id ed25519:SHA256:<id written down at install> \
   --repository example-org/example-repo \
   --repository-uri https://github.com/example-org/example-repo --repository-id 100001 \
   --contract contract-v7.json --tree "$(git rev-parse <commit>^{tree})" \
@@ -97,7 +97,11 @@ ztip verify-receipt receipt-1813be90.intoto.jsonl \
 Exit codes: 0 accepted and nothing else, 1 refused, 6 bad input (also after `-h`, `--help`
 or `--version`), 3 incomplete (something that must be checked was not), 4 partial (only the
 revocation list, or what `--partial` allowed, was left out; with nothing left out the verdict
-stays accepted), 5 internal error (no verdict).
+stays accepted), 5 internal error (no verdict; also when the report cannot be written).
+To discard the report and keep only the exit code, open the null device for writing only:
+`>/dev/null` in a shell, `stdout=open(os.devnull, "w")` in Python. Python's
+`subprocess.DEVNULL` opens it for reading and writing, which the verifier takes as a closed
+output, so every receipt then gives 5.
 Take the verdict from the exit code or from `verdict` in the `--json` output, never by
 searching the text.
 

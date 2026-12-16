@@ -100129,6 +100129,84 @@
       }
     },
     {
+      "id": "settled-p256-signature-s-integer-tag-other-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the completion's P-256 signature with s tagged as another type (a bit string): it does not verify, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the completion's P-256 signature with s tagged as another type (a bit string): it does not verify, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
       "id": "settled-p256-signature-byte-inside-sequence-sha1",
       "code": null,
       "format": "sha1",
@@ -100648,6 +100726,84 @@
         "VF-19"
       ],
       "receipt": "receipts/settled-p256-signature-one-byte-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the completion's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: it does not verify, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the completion's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: it does not verify, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-sha256.intoto.jsonl",
       "expect": {
         "verdict": "REFUSED",
         "codes": [
@@ -101436,6 +101592,1010 @@
           "contracts/contract-7c4c3729c9fd7c99.json"
         ],
         "--tree": "09b51484c1b591a299564b62a7af76d0a1affaf66536a36bdfb4ca518a381ebf",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-enrollment-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the enrollment line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-enrollment-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-enrollment-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the enrollment line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-enrollment-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-acceptance-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the acceptance line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-acceptance-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-acceptance-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the acceptance line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-acceptance-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-witness-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the witness line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-witness-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-witness-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the witness line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-witness-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "09b51484c1b591a299564b62a7af76d0a1affaf66536a36bdfb4ca518a381ebf",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-completion-witnessed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the completion line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-completion-witnessed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-completion-witnessed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the completion line's P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-completion-witnessed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "09b51484c1b591a299564b62a7af76d0a1affaf66536a36bdfb4ca518a381ebf",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the completion line carries the P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-beside-valid-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the completion line carries the P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-beside-valid-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-enrollment-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the enrollment line carries the P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-enrollment-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-acceptance-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the acceptance line carries the P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-acceptance-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-negative-s-witness-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the witness line carries the P-256 signature with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-negative-s-witness-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-enrollment-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the enrollment line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-enrollment-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-enrollment-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the enrollment line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-enrollment-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-acceptance-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the acceptance line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-acceptance-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-acceptance-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the acceptance line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-acceptance-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-witness-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the witness line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-witness-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-witness-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the witness line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-witness-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "09b51484c1b591a299564b62a7af76d0a1affaf66536a36bdfb4ca518a381ebf",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-completion-witnessed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the completion line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-completion-witnessed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-completion-witnessed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the completion line's P-256 signature with s tagged as another type (a bit string): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-completion-witnessed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "09b51484c1b591a299564b62a7af76d0a1affaf66536a36bdfb4ca518a381ebf",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the completion line carries the P-256 signature with s tagged as another type (a bit string) and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-beside-valid-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the completion line carries the P-256 signature with s tagged as another type (a bit string) and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-beside-valid-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-enrollment-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the enrollment line carries the P-256 signature with s tagged as another type (a bit string) and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-enrollment-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-acceptance-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the acceptance line carries the P-256 signature with s tagged as another type (a bit string) and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-acceptance-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-signature-s-integer-tag-other-witness-beside-valid-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the witness line carries the P-256 signature with s tagged as another type (a bit string) and then the valid one: other signatures are ignored, accepted",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "R2",
+        "RF-7",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-signature-s-integer-tag-other-witness-beside-valid-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
         "--witness-key": "keys/witness-p256.pem",
         "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
         "--sigstore-root": "trust/public-good-trusted-root.json",
@@ -102565,6 +103725,162 @@
       }
     },
     {
+      "id": "settled-p256-revocations-negative-s-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the P-256 plane's revocation list with its signature's a valid s that needs its zero byte: it does not verify, KEY_REVOKED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-revocations-negative-s-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_REVOKED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-revocations-negative-s-sha1-list",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-revocations-negative-s-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the P-256 plane's revocation list with its signature's a valid s that needs its zero byte: it does not verify, KEY_REVOKED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-revocations-negative-s-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_REVOKED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-revocations-negative-s-sha256-list",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-revocations-s-integer-tag-other-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the P-256 plane's revocation list with its signature's s tagged as another type: it does not verify, KEY_REVOKED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-revocations-s-integer-tag-other-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_REVOKED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-revocations-s-integer-tag-other-sha1-list",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
+      "id": "settled-p256-revocations-s-integer-tag-other-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "the P-256 plane's revocation list with its signature's s tagged as another type: it does not verify, KEY_REVOKED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "R3",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-revocations-s-integer-tag-other-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_REVOKED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-revocations-s-integer-tag-other-sha256-list",
+        "--now": "2026-12-03T19:00:00Z"
+      }
+    },
+    {
       "id": "settled-p256-revocations-key-id-old-form-sha1",
       "code": null,
       "format": "sha1",
@@ -103651,6 +104967,90 @@
       }
     },
     {
+      "id": "settled-p256-key-change-new-key-negative-s-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the entry's signature by its new P-256 key with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: that key does not sign it, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-3",
+        "R22.signature",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-key-change-new-key-negative-s-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-p256-key-change-new-key-negative-s-sha1-pin",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-key-change-new-key-negative-s-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-p256-key-change-new-key-negative-s-sha1-previous",
+        "--key-history": "inputs/settled-p256-key-change-new-key-negative-s-sha1-history"
+      }
+    },
+    {
+      "id": "settled-p256-key-change-new-key-s-integer-tag-other-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the entry's signature by its new P-256 key with s tagged as another type (a bit string): that key does not sign it, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-3",
+        "R22.signature",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-key-change-new-key-s-integer-tag-other-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-p256-key-change-new-key-s-integer-tag-other-sha1-pin",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-key-change-new-key-s-integer-tag-other-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-p256-key-change-new-key-s-integer-tag-other-sha1-previous",
+        "--key-history": "inputs/settled-p256-key-change-new-key-s-integer-tag-other-sha1-history"
+      }
+    },
+    {
       "id": "settled-p256-key-change-old-key-r-zero-length-sha1",
       "code": null,
       "format": "sha1",
@@ -103690,6 +105090,90 @@
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-p256-key-change-old-key-r-zero-length-sha1-previous",
         "--key-history": "inputs/settled-p256-key-change-old-key-r-zero-length-sha1-history"
+      }
+    },
+    {
+      "id": "settled-p256-key-change-old-key-negative-s-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the entry's signature by its old P-256 key with a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a negative integer: that key does not sign it, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-3",
+        "R22.signature",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-key-change-old-key-negative-s-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-p256-key-change-old-key-negative-s-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-key-change-old-key-negative-s-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-p256-key-change-old-key-negative-s-sha1-previous",
+        "--key-history": "inputs/settled-p256-key-change-old-key-negative-s-sha1-history"
+      }
+    },
+    {
+      "id": "settled-p256-key-change-old-key-s-integer-tag-other-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "the entry's signature by its old P-256 key with s tagged as another type (a bit string): that key does not sign it, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-3",
+        "R22.signature",
+        "VF-19"
+      ],
+      "receipt": "receipts/settled-p256-key-change-old-key-s-integer-tag-other-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-p256-key-change-old-key-s-integer-tag-other-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-p256-key-change-old-key-s-integer-tag-other-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-p256-key-change-old-key-s-integer-tag-other-sha1-previous",
+        "--key-history": "inputs/settled-p256-key-change-old-key-s-integer-tag-other-sha1-history"
       }
     },
     {
@@ -104108,6 +105592,178 @@
           "inputs/settled-p256-history-same-statement-resigned-sha256-other-0"
         ],
         "--previous-receipt": "inputs/settled-p256-history-same-statement-resigned-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-p256-history-same-statement-enrollment-resigned-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "P-256 seq 1, another receipt for this tree at seq 1 whose enrollment line the plane signed again with another nonce: its acceptance names the other bytes, so it is other content at the same seq, a fork: CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "R23"
+      ],
+      "receipt": "receipts/settled-p256-history-same-statement-enrollment-resigned-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-p256-history-same-statement-enrollment-resigned-sha1-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-p256-history-same-statement-enrollment-resigned-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-p256-history-same-statement-enrollment-resigned-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "P-256 seq 1, another receipt for this tree at seq 1 whose enrollment line the plane signed again with another nonce: its acceptance names the other bytes, so it is other content at the same seq, a fork: CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-2",
+        "R23"
+      ],
+      "receipt": "receipts/settled-p256-history-same-statement-enrollment-resigned-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-p256-history-same-statement-enrollment-resigned-sha256-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-p256-history-same-statement-enrollment-resigned-sha256-previous"
+      }
+    },
+    {
+      "id": "settled-p256-history-same-statement-witness-resigned-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "P-256 seq 1, another receipt for this tree at seq 1 whose witness line the plane signed again with another nonce: its acceptance names the other bytes, so it is other content at the same seq, a fork: CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "AC-2",
+        "R23"
+      ],
+      "receipt": "receipts/settled-p256-history-same-statement-witness-resigned-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-p256-history-same-statement-witness-resigned-sha1-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-p256-history-same-statement-witness-resigned-sha1-previous"
+      }
+    },
+    {
+      "id": "settled-p256-history-same-statement-witness-resigned-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "P-256 seq 1, another receipt for this tree at seq 1 whose witness line the plane signed again with another nonce: its acceptance names the other bytes, so it is other content at the same seq, a fork: CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "plane-witnessed",
+      "requirements": [
+        "AC-2",
+        "R23"
+      ],
+      "receipt": "receipts/settled-p256-history-same-statement-witness-resigned-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-7c4c3729c9fd7c99.json"
+        ],
+        "--tree": "09b51484c1b591a299564b62a7af76d0a1affaf66536a36bdfb4ca518a381ebf",
+        "--witness-key": "keys/witness-p256.pem",
+        "--witness-key-id": "ecdsa-p256:SHA256:1167a9b3823725b2c0f58bf6668315625f30480c01f6a0389650e9f38ddd9487",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "revocations/current-p256.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z",
+        "--other-receipt": [
+          "inputs/settled-p256-history-same-statement-witness-resigned-sha256-other-0"
+        ],
+        "--previous-receipt": "inputs/settled-p256-history-same-statement-witness-resigned-sha256-previous"
       }
     },
     {

@@ -113,7 +113,14 @@ def _accept_case(name, case, *, verdict, codes, requirements, used=(), revocatio
     return entry, files
 
 
-def _enroll_case(name, public, proof, *, enrolled, requirements, algorithm="ed25519"):
+def _enroll_case(name, public, proof, *, enrolled, requirements, algorithm="ed25519",
+                 refused=None, plane=S.PLANE):
+    """An ``enroll`` case: the plane (signing with ``plane``) enrolls ``public`` with
+    ``proof``, or refuses it naming ``refused`` (CF-4): KEY_INVALID for a key in no
+    accepted form, PROOF_OF_POSSESSION_MISSING for a proof that is missing or does not
+    verify under it."""
+    if enrolled == (refused is not None):
+        raise SystemExit(f"{name}: a refused case names its code, an enrolled one none")
     folder = f"roles/cases/{name}"
     draft = S.load("gate-key-level-1.json")
     draft["subject"] = [{"digest": {"sha256": hashlib.sha256(public).hexdigest()}}]
@@ -122,12 +129,15 @@ def _enroll_case(name, public, proof, *, enrolled, requirements, algorithm="ed25
     draft["predicate"]["key"]["keyId"] = f"{algorithm}:SHA256:" + hashlib.sha256(public).hexdigest()
     request = {"command": "enroll", "publicKey": S.b64(public), "challenge": CHALLENGE,
                "proof": None if proof is None else S.b64(proof), "draft": draft,
-               "signingKey": "plane.TEST-ONLY.key", "keyId": S.key_id(S.PLANE)}
+               "signingKey": "plane.TEST-ONLY.key", "keyId": S.key_id(plane)}
     files = {f"{folder}/request.json": _json(request),
-             f"{folder}/plane.TEST-ONLY.key": _key_file(S.PLANE)}
+             f"{folder}/plane.TEST-ONLY.key": _key_file(plane)}
+    expect = {"enrolled": enrolled, "publicKey": S.b64(public)}
+    if refused is not None:
+        expect["refused"] = refused
     entry = {"mode": "plane", "name": name, "command": "enroll", "requirements": requirements,
-             "request": f"{folder}/request.json", "args": {"--plane-key": "keys/plane-acceptance.pem"},
-             "expect": {"enrolled": enrolled, "publicKey": S.b64(public)}}
+             "request": f"{folder}/request.json", "args": {"--plane-key": PLANE_KEY_FILES[plane]},
+             "expect": expect}
     return entry, files
 
 
@@ -219,22 +229,23 @@ def build(level_overclaimed, completion_failed, nonce_expired, current_first):
                      contracts=[(7, case["contracts"][0], True), (6, case["contracts"][1], False)],
                      requirements=["AR-10", "CF-4"]))
 
+    key, proof_code = "KEY_INVALID", "PROOF_OF_POSSESSION_MISSING"
     honest = S.public(S.GATE)
     add(_enroll_case("enroll-valid", honest, S.sign(S.GATE, CHALLENGE.encode()), enrolled=True,
                      requirements=["CF-4"]))
     identity = bytes([1]) + bytes(31)
     add(_enroll_case("enroll-small-order", identity, identity + bytes(32), enrolled=False,
-                     requirements=["GK-1", "CF-4"]))
+                     refused=key, requirements=["GK-1", "CF-4"]))
     non_canonical = (edwards.P + 1).to_bytes(32, "little")
     add(_enroll_case("enroll-non-canonical", non_canonical, identity + bytes(32),
-                     enrolled=False, requirements=["GK-1", "CF-4"]))
+                     enrolled=False, refused=key, requirements=["GK-1", "CF-4"]))
     mixed, proof = edwards.mixed_order_key(S.STRANGER, CHALLENGE.encode())
-    add(_enroll_case("enroll-mixed-order", mixed, proof, enrolled=False,
+    add(_enroll_case("enroll-mixed-order", mixed, proof, enrolled=False, refused=key,
                      requirements=["GK-3", "CF-4"]))
-    add(_enroll_case("enroll-no-proof", honest, None, enrolled=False,
+    add(_enroll_case("enroll-no-proof", honest, None, enrolled=False, refused=proof_code,
                      requirements=["GK-4", "CF-4"]))
     add(_enroll_case("enroll-bad-proof", honest, S.sign(S.STRANGER, CHALLENGE.encode()),
-                     enrolled=False, requirements=["GK-4", "CF-4"]))
+                     enrolled=False, refused=proof_code, requirements=["GK-4", "CF-4"]))
 
     # P-256 (GK-6): a gate key in its one form with a proof in its one form (low S) is
     # enrolled; an alias encoding of a valid point, a point off the curve, no proof, a
@@ -244,18 +255,23 @@ def build(level_overclaimed, completion_failed, nonce_expired, current_first):
     proof = S.sign(S.GATE_P256, CHALLENGE.encode())
     bad = S.bad_p256_keys()
     hybrid = "hybrid-07" if S.p256_xy(S.PLANE_P256)[1] & 1 else "hybrid-06"
-    for name, public, given, enrolled, shows in (
-            ("enroll-p256-valid", gate, proof, True, ["GK-6", "CF-4"]),
-            ("enroll-p256-no-proof", gate, None, False, ["GK-4", "GK-6", "CF-4"]),
-            ("enroll-p256-bad-proof", gate, S.sign(S.STRANGER_P256, CHALLENGE.encode()), False,
-             ["GK-4", "GK-6", "CF-4"]),
-            ("enroll-p256-high-s-proof", gate, S.high_s(proof), False, ["GK-6", "CF-4"]),
-            ("enroll-p256-off-curve", bad["off-curve"][1], proof, False, ["GK-6", "CF-4"]),
+    for name, public, given, refused, shows in (
+            ("enroll-p256-valid", gate, proof, None, ["GK-6", "CF-4"]),
+            ("enroll-p256-no-proof", gate, None, proof_code, ["GK-4", "GK-6", "CF-4"]),
+            ("enroll-p256-bad-proof", gate, S.sign(S.STRANGER_P256, CHALLENGE.encode()),
+             proof_code, ["GK-4", "GK-6", "CF-4"]),
+            ("enroll-p256-high-s-proof", gate, S.high_s(proof), proof_code, ["GK-6", "CF-4"]),
+            ("enroll-p256-off-curve", bad["off-curve"][1], proof, key, ["GK-6", "CF-4"]),
             ("enroll-p256-hybrid", bad[hybrid][1],
-             S.sign(S.PLANE_P256, CHALLENGE.encode()), False, ["GK-6", "CF-4"]),
-            ("enroll-p256-y-at-prime", bad["y-at-prime"][1], proof, False, ["GK-6", "CF-4"])):
-        add(_enroll_case(name, public, given, enrolled=enrolled, requirements=shows,
-                         algorithm="ecdsa-p256"))
+             S.sign(S.PLANE_P256, CHALLENGE.encode()), key, ["GK-6", "CF-4"]),
+            ("enroll-p256-y-at-prime", bad["y-at-prime"][1], proof, key, ["GK-6", "CF-4"])):
+        add(_enroll_case(name, public, given, enrolled=refused is None, refused=refused,
+                         requirements=shows, algorithm="ecdsa-p256"))
+    # The plane's own acceptance key is P-256: it signs the enrollment line in the one form
+    # too (low S), which the harness reads as a verifier does.
+    add(_enroll_case("enroll-p256-by-p256-plane", gate, proof, enrolled=True,
+                     requirements=["GK-6", "CF-4"], algorithm="ecdsa-p256",
+                     plane=S.PLANE_P256))
     add(_accept_case("accept-p256-level-1-sha1", S.passing("p256-level-1", "sha1"),
                      verdict="ACCEPTED", codes=[], requirements=["GK-6", "AR-2", "CF-4"]))
 

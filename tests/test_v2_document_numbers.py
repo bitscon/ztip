@@ -43,6 +43,9 @@ def test_the_documents_as_they_are_agree_with_the_table(copy):
 
 
 CHANGES = [
+    # A cited specification's number is held by constants.json's citations.
+    ("docs/v2/acceptance-v1.md", "(RFC 6979)", "(RFC 6978)"),
+    ("docs/v2/verifier.md", "FIPS 186-5", "FIPS 186-4"),
     ("docs/v2/revocations-v1.md", "each once, at most 4096.", "each once, at most 8192."),
     ("docs/v2/receipt-file.md", "| `MAX_REVOKED_KEYS` | 4096 |", "| `MAX_REVOKED_KEYS` | 8192 |"),
     ("docs/v2/acceptance-rules.md", "each with five minutes of clock skew",

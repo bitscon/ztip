@@ -31,6 +31,7 @@ import json
 import sys
 from pathlib import Path
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -81,10 +82,21 @@ class P256Secret(bytes):
 P256_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
 
 
+#: Every P-256 test secret made here (TEST ONLY), the newest last: the keys
+#: :func:`p256_signer` looks a signature's signer up in.
+_P256_MADE: dict[bytes, "P256Secret"] = {}
+
+
+def _made(secret: "P256Secret") -> "P256Secret":
+    _P256_MADE.pop(bytes(secret), None)
+    _P256_MADE[bytes(secret)] = secret
+    return secret
+
+
 def p256_secret(label: str) -> P256Secret:
     """TEST ONLY: the P-256 scalar derived from a published ``label``."""
     d = int.from_bytes(hashlib.sha256(b"ztip test only: " + label.encode()).digest(), "big")
-    return P256Secret((d % (P256_N - 1) + 1).to_bytes(32, "big"))
+    return _made(P256Secret((d % (P256_N - 1) + 1).to_bytes(32, "big")))
 
 
 #: TEST ONLY: P-256 keys for the gate, the plane's acceptance and witness keys, later plane
@@ -754,6 +766,9 @@ P256_SIGNATURE_FAULTS = {
     "s-zero": ("s of zero", lambda d: der_sig(der_int(p256_values(d)[0]), der_int(0))),
     "integer-tag-other": ("r tagged as another type (a bit string)",
                           lambda d: d[:2] + b"\x03" + d[3:]),
+    "s-integer-tag-other": ("s tagged as another type (a bit string)",
+                            lambda d: der_sig(der_int(p256_values(d)[0]),
+                                              b"\x03" + der_int(p256_values(d)[1])[1:])),
     "byte-inside-sequence": ("one byte after s inside the sequence, its length counting it",
                              lambda d: b"\x30" + bytes([d[1] + 1]) + d[2:] + b"\x00"),
     "r-zero-length": ("r as an integer of no bytes (02 00)",
@@ -804,4 +819,51 @@ def p256_key_for(message: bytes, s: int, label: str) -> tuple[P256Secret, int]:
     d = pow(r, -1, P256_N) * (s * k - e) % P256_N
     if not r or not d:
         raise SystemExit("no key for this message and label")
-    return P256Secret(d.to_bytes(32, "big")), r
+    return _made(P256Secret(d.to_bytes(32, "big"))), r
+
+
+def p256_signer(signature: bytes, message: bytes) -> P256Secret:
+    """TEST ONLY: the test secret made here whose key verifies ``signature`` of
+    ``message``, the newest first."""
+    for secret in reversed(list(_P256_MADE.values())):
+        try:
+            _p256(secret).public_key().verify(signature, message, ec.ECDSA(hashes.SHA256()))
+        except InvalidSignature:
+            continue
+        return secret
+    raise SystemExit("no P-256 test key made here signs this")
+
+
+def p256_signature_s_needing_zero(secret: P256Secret, message: bytes) -> bytes:
+    """TEST ONLY: a valid signature of ``message`` by ``secret`` in its one form (low S)
+    whose s needs its leading zero byte: 2^247 <= s < 2^248, so its DER body is a zero
+    byte and 31 bytes whose top bit is set. About one signature in 256 has it; the
+    nonces are drawn from numbered labels until one gives it."""
+    for n in range(1 << 14):
+        sig = p256_resign(secret, message, f"P-256 s needing its zero byte {n}")
+        if p256_values(sig)[1].bit_length() == 248:
+            return sig
+    raise SystemExit("no nonce gives an s that needs its zero byte")
+
+
+def negative_s(signature: bytes, message: bytes) -> bytes:
+    """TEST ONLY: a valid signature of ``message`` by the key that made ``signature``,
+    whose s needs its zero byte, written without it: the same (r, s) as a negative
+    INTEGER, a second encoding a reader of unsigned bytes takes (VF-19)."""
+    r, s = p256_values(p256_signature_s_needing_zero(p256_signer(signature, message),
+                                                     message))
+    return der_sig(der_int(r), b"\x02\x1f" + s.to_bytes(31, "big"))
+
+
+negative_s.reads_message = True
+P256_SIGNATURE_FAULTS["negative-s"] = (
+    "a valid s that needs its zero byte (2^247 <= s < 2^248) written without it: a "
+    "negative integer", negative_s)
+
+
+def p256_change(change, signature: bytes, message: bytes) -> bytes:
+    """``change`` applied to one signature of a line whose signed bytes are ``message``
+    (a change marked ``reads_message`` makes a new signature of them)."""
+    if getattr(change, "reads_message", False):
+        return change(signature, message)
+    return change(signature)

@@ -213,7 +213,7 @@ exit code 0 means `ACCEPTED` and nothing else, ever.
 | 1 | `REFUSED` | a rule refused, or the issuer or the plane said `FAILED` |
 | 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |
 | 4 | `PARTIAL` | only the revocation list was left out or too old, the chain link was not checked (no previous receipt), or an acceptance signed by a retired key was not anchored (no anchoring path), one or more of these, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |
-| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. A standard output that is the null device opened for reading and writing is a closed stream to every implementation, with the internal-error exit: some runtimes put exactly that on a closed descriptor, so no implementation can tell the two apart, and one behaviour for both errs towards an internal error, never towards success. To discard the report, open the null device for writing only (as a shell redirection does). A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
+| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. A standard output that is the null device opened for reading and writing is a closed stream to every implementation, with the internal-error exit: some runtimes put exactly that on a closed descriptor, so no implementation can tell the two apart, and one behaviour for both errs towards an internal error, never towards success. To discard the report, open the null device for writing only (as a shell redirection does); Python's `subprocess.DEVNULL` opens it for reading and writing, so a caller that discards the report with it gets the internal-error exit on every receipt (pass `open(os.devnull, "w")` instead). A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
 | 6 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), an argument before `--` that begins with `-` and is no flag, a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 6 |
 
 Exit 2 is never a verdict and never bad input: it is the status of a runtime that fails on
@@ -307,8 +307,9 @@ Where a key is read, and what a key in no accepted form gives there:
   (which has no encoding for the point at infinity), both coordinates below the field's
   prime p (each checked, since a point with a small y can be written with y + p), and the
   point on the curve (the curve's equation holds modulo p). [VF-18]
-- A verifier MUST check a P-256 signature's form itself, as the table gives it, before any
-  library reads it, and MUST take a signature in any other form as one that does not verify;
+- A verifier MUST check a P-256 signature's form itself, as the table gives it, for r and
+  for s alike (each integer's tag, length, sign and shortest form), before any library reads
+  it, and MUST take a signature in any other form as one that does not verify;
   a signature of one algorithm checked under a key of the other never verifies. [VF-19]
 - A key id names its algorithm, so a key of one algorithm and a key of the other are never
   taken for each other. A verifier MUST refuse a key presented under the other algorithm's
@@ -323,8 +324,10 @@ changes. An ECDSA signature made with a fresh random nonce differs each time, so
 content signed again is another line in other bytes. Forks name signed content (AC-2), so a
 second signature of the same acceptance is never a fork or a second handover. But links name
 exact bytes: a copy signed again is not the line a chain link, a fork marker or an anchoring
-path names, and a receipt that needs it there is refused `CHAIN_LINK_MISMATCH`. So a plane
-signs each acceptance and each key-change entry once and serves exactly those bytes (AC-9).
+path names, and a receipt that needs it there is refused `CHAIN_LINK_MISMATCH`. An
+enrollment or witness line signed again changes the digests an acceptance names, so an
+acceptance over it is other content, and beside the acceptance over the first line at the
+same seq it is a fork. So a plane signs every line once and serves exactly those bytes (AC-9).
 Vectors: every vector whose name holds `p256`.
 
 ## What each route checks, and what it does not

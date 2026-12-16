@@ -34,7 +34,8 @@ FAULTS = ("sign-everything-passed", "nonce-reusable", "enroll-any-key", "no-proo
           "enroll-extra-envelope-member", "enroll-second-bad-signature",
           "enroll-lookalike-member", "enroll-crlf", "accept-crlf", "enroll-no-lf",
           "accept-no-lf", "accept-genesis-always", "enroll-p256-high-s-proof",
-          "accept-high-s")
+          "accept-high-s", "enroll-p256-no-curve-check", "enroll-p256-coordinates-mod-p",
+          "enroll-high-s")
 LEVELS = {"early-warning": "ZTIP_COMPLETION_EARLY_WARNING",
           "level-1": "ZTIP_COMPLETION_LEVEL_1"}
 
@@ -119,8 +120,19 @@ def accept(request: dict, base: Path, fault: str | None) -> int:
     return 0
 
 
-def _key_ok(algorithm: str, public: bytes) -> bool:
+def _key_ok(algorithm: str, public: bytes, fault: str | None) -> bool:
     if algorithm == "ecdsa-p256":
+        if fault == "enroll-p256-no-curve-check":
+            # It compares the key's form and coordinates but never asks whether the point
+            # is on the curve.
+            xy = p256.coordinates(public)
+            return xy is not None and public[:len(p256.PREFIX)] == p256.PREFIX \
+                and xy[0] < p256.P and xy[1] < p256.P
+        if fault == "enroll-p256-coordinates-mod-p":
+            # It reads each coordinate modulo the field's prime, so y + p is taken for y.
+            xy = p256.coordinates(public)
+            return xy is not None and public[:len(p256.PREFIX)] == p256.PREFIX \
+                and (xy[1] ** 2 - (xy[0] ** 3 - 3 * xy[0] + p256.B)) % p256.P == 0
         return p256.is_valid_key(public)
     return edwards.is_canonical(public) and not edwards.is_small_order(public) \
         and edwards.in_prime_subgroup(public)
@@ -138,7 +150,7 @@ def enroll(request: dict, base: Path, fault: str | None) -> int:
     algorithm = request["draft"]["predicate"]["key"]["algorithm"]
     if algorithm not in ("ed25519", "ecdsa-p256"):
         return C.refuse("KEY_INVALID")
-    if fault != "enroll-any-key" and not _key_ok(algorithm, public):
+    if fault != "enroll-any-key" and not _key_ok(algorithm, public, fault):
         return C.refuse("KEY_INVALID")
     if fault != "no-proof-check":
         proof = request["proof"]
@@ -163,7 +175,12 @@ def enroll(request: dict, base: Path, fault: str | None) -> int:
     elif fault == "enroll-lookalike-member":
         # A second predicate type beside the exact one, which RF-10 refuses.
         draft["predicate_type"] = draft["predicateType"]
-    line = json.loads(C.signed_line(draft, C.secret(base / request["signingKey"])))
+    signing = C.secret(base / request["signingKey"])
+    line = json.loads(C.signed_line(draft, signing))
+    if fault == "enroll-high-s" and isinstance(signing, C.S.P256Secret):
+        # It signs its enrollment line with the malleable twin of its P-256 signature.
+        line["signatures"][0]["sig"] = C.S.b64(C.S.high_s(base64.b64decode(
+            line["signatures"][0]["sig"])))
     if fault == "enroll-extra-envelope-member":
         line["note"] = "enrolled"
     elif fault == "enroll-second-bad-signature":

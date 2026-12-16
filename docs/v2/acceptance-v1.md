@@ -92,13 +92,20 @@ acceptances, and that none was taken out, can be checked offline from the receip
   plane's own or a forgery made with that key once it leaked: the verifier cannot tell which,
   refuses it all the same (`CONFLICTING_RECEIPTS`, the safe side), and its reason says that a
   retired key signs at that seq ([stated limits](acceptance-rules.md#stated-limits)).
-- A plane MUST sign each acceptance and each key-change entry once, keep the exact line it
-  signed, and serve exactly those bytes whenever it gives that acceptance or entry out again
-  (in a receipt, as a previous or anchoring receipt, in a key history). [AC-9] The same
-  content signed again is other bytes: never a fork (AC-2), but never the line a link names
-  either, so a receipt built on it is refused `CHAIN_LINK_MISMATCH`. Ed25519 signatures, and
-  P-256 signatures made with deterministic nonces (RFC 6979) and then given the low S, come
-  out the same when made again; other P-256 signatures do not.
+- A plane MUST sign every line it signs once (each enrollment, witness line, acceptance,
+  key-change entry and revocation list), keep the exact line it signed, and serve exactly
+  those bytes whenever it gives that line out again (in a receipt, as a previous or
+  anchoring receipt, in a key history). [AC-9] Lines name each other by their exact bytes:
+  the completion's binding names the enrollment line by its digest, the acceptance names the
+  enrollment, completion and witness lines by theirs, and a chain link, a fork marker, an
+  anchoring path and a key history name acceptances and entries. The same content signed
+  again is other bytes. An acceptance or entry signed again is never a fork (AC-2), but never
+  the line a link names either, so a receipt built on it is refused `CHAIN_LINK_MISMATCH`.
+  An enrollment or witness line signed again changes the digests the acceptance names, so an
+  acceptance over it is other content, and beside the acceptance over the first line at the
+  same seq it is a fork (`CONFLICTING_RECEIPTS`). Ed25519 signatures, and P-256 signatures made with deterministic
+  nonces (RFC 6979) and then given the low S, come out the same when made again; other
+  P-256 signatures do not.
 - The block is required at every level. An acceptance without it, or with a member it does
   not name, is refused at stage 4 (`STATEMENT_INVALID`, R0). Absence never means the
   genesis: an acceptance without the block is refused, never taken as the first.

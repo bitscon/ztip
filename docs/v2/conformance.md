@@ -311,7 +311,10 @@ case's, and the receipt the case's lines and that acceptance make to get the cas
 verdict. The draft's chain link is signed as the draft gives it: one case is above the
 genesis seq, its judge given the previous receipt the link names, and one names a stale
 link, so the receipt it makes is refused. For `enroll` it prints its signed enrollment line, or refuses: exit 1 and one JSON
-object with `refused`. The harness requires a signed enrollment line to be one a verifier reads with no problem
+object whose `refused` names the reason, `KEY_INVALID` for a key in no accepted form
+(whatever the proof) and `PROOF_OF_POSSESSION_MISSING` for a proof that is missing or does
+not verify under the key; the harness compares it with the case's, so a plane that skips a
+key check and then refuses only the proof fails the case. The harness requires a signed enrollment line to be one a verifier reads with no problem
 (the exact envelope, its members and its signature entries: RF-9, RF-10, R1), to verify
 under the plane's key, to match the enrollment schema, and to sign the request's draft
 exactly: the draft is the whole statement, so a plane that widens, adds to or changes
@@ -321,8 +324,9 @@ a small-order key, a non-canonical encoding and a mixed-order key (GK-1, GK-3), 
 with no proof or a wrong one (GK-4); with a P-256 key they enroll an honest key with its
 proof, and offer a point off the curve, the hybrid form of a valid point with its owner's
 proof, a point written with y + p, no proof, a stranger's proof and the high-S twin of the
-honest proof (GK-6); they ask it to accept passing receipts, one of them as a plane whose
-acceptance key is P-256 (GK-6), receipts it
+honest proof (GK-6), and enroll once as a plane whose acceptance key is P-256, which signs
+its enrollment line in the one form (GK-6); they ask it to accept passing receipts, one of
+them as a plane whose acceptance key is P-256 (GK-6), receipts it
 is to sign `FAILED` with the right codes (AR-2, AR-3), a nonce used twice and one expired,
 a revoked key, and a current contract that is not the last one listed (AR-10).
 

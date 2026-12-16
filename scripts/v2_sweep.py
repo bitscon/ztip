@@ -744,11 +744,16 @@ def _role(kind: str) -> str:
     return {"completion": "gate", "witness": "witness"}.get(kind, "plane")
 
 
+def _signed_bytes(doc: dict) -> bytes:
+    return S.pae(doc["payloadType"], base64.b64decode(doc["payload"]))
+
+
 def _p256_resigned(change) -> Callable[[bytes], bytes]:
     def edit(line: bytes) -> bytes:
         doc = json.loads(line)
         for entry in doc["signatures"]:
-            entry["sig"] = S.b64(change(base64.b64decode(entry["sig"])))
+            entry["sig"] = S.b64(S.p256_change(change, base64.b64decode(entry["sig"]),
+                                               _signed_bytes(doc)))
         return S.compact(doc)
     return edit
 
@@ -757,8 +762,8 @@ def _p256_beside_valid(change) -> Callable[[bytes], bytes]:
     def edit(line: bytes) -> bytes:
         doc = json.loads(line)
         valid = doc["signatures"][0]
-        doc["signatures"] = [dict(valid, sig=S.b64(change(base64.b64decode(valid["sig"])))),
-                             valid]
+        doc["signatures"] = [dict(valid, sig=S.b64(S.p256_change(
+            change, base64.b64decode(valid["sig"]), _signed_bytes(doc)))), valid]
         return S.compact(doc)
     return edit
 

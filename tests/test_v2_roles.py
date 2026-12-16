@@ -73,6 +73,11 @@ FAULTS = [
                                  "enroll-p256-bad-proof", "enroll-p256-high-s-proof"}),
     ("plane", "enroll-p256-high-s-proof", {"enroll-p256-high-s-proof"}),
     ("plane", "accept-high-s", {"accept-p256-level-1-sha1"}),
+    # A plane that skips the curve check, or reads a coordinate modulo p, refuses those
+    # keys for their proof only: the refusal's code tells it from one that checks the key.
+    ("plane", "enroll-p256-no-curve-check", {"enroll-p256-off-curve"}),
+    ("plane", "enroll-p256-coordinates-mod-p", {"enroll-p256-y-at-prime"}),
+    ("plane", "enroll-high-s", {"enroll-p256-by-p256-plane"}),
     ("plane", "current-contract-last", {"current-contract-sha1"}),
     ("plane", "no-own-completion-failed", {"refuse-completion-failed-sha1"}),
     ("plane", "enroll-widened", {"enroll-valid", "enroll-p256-valid"}),

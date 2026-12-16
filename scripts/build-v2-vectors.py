@@ -7860,12 +7860,19 @@ def h_p256_low_s_boundary(s: int):
     return build
 
 
+def _signed_bytes(doc: dict) -> bytes:
+    """The bytes a line's signatures sign (its DSSE pre-authentication encoding)."""
+    return S.pae(doc["payloadType"], base64.b64decode(doc["payload"]))
+
+
 def _resigned(change):
-    """An ``assemble`` edit changing every signature of a line by ``change(der)``."""
+    """An ``assemble`` edit changing every signature of a line by ``change(der)`` (or
+    ``change(der, signed bytes)``, see ``S.p256_change``)."""
     def edit(line: bytes) -> bytes:
         doc = json.loads(line)
         for entry in doc["signatures"]:
-            entry["sig"] = S.b64(change(base64.b64decode(entry["sig"])))
+            entry["sig"] = S.b64(S.p256_change(change, base64.b64decode(entry["sig"]),
+                                               _signed_bytes(doc)))
         return S.compact(doc)
     return edit
 
@@ -7876,8 +7883,8 @@ def _plus_valid(change):
     def edit(line: bytes) -> bytes:
         doc = json.loads(line)
         valid = doc["signatures"][0]
-        doc["signatures"] = [dict(valid, sig=S.b64(change(base64.b64decode(valid["sig"])))),
-                             valid]
+        doc["signatures"] = [dict(valid, sig=S.b64(S.p256_change(
+            change, base64.b64decode(valid["sig"]), _signed_bytes(doc)))), valid]
         return S.compact(doc)
     return edit
 
@@ -7963,7 +7970,8 @@ def _p256_entry(old, new, seq, *, edit=None, sig_change=None, last=None):
         doc = json.loads(line)
         for index, change in sig_change.items():
             sig = doc["signatures"][index]
-            sig["sig"] = S.b64(change(base64.b64decode(sig["sig"])))
+            sig["sig"] = S.b64(S.p256_change(change, base64.b64decode(sig["sig"]),
+                                             _signed_bytes(doc)))
         return S.compact(doc) + b"\n"
     return make
 
@@ -8205,6 +8213,24 @@ def _p256_settled() -> dict:
             f"the {kind} line's P-256 signature with r an integer of no bytes (02 00): "
             "SIGNATURE_INVALID, never an internal error", h_p256_signature(kind, zero, route=route),
             *SIG, ["R2", "VF-19"])
+    # The sign and the tag of s, on every line a P-256 key signs, as for r: a valid
+    # signature whose s needs its zero byte written without it, and s under another tag.
+    # Alone each is SIGNATURE_INVALID; beside the valid signature it is set aside (RF-7).
+    for fault in ("negative-s", "s-integer-tag-other"):
+        what, change = P256_SIGNATURE_FAULTS[fault]
+        for kind, route in (("enrollment", P256), ("acceptance", P256),
+                            ("witness", P256_WITNESSED), ("completion", P256_WITNESSED)):
+            name = f"{kind}{'-witnessed' if kind == 'completion' else ''}"
+            add(f"signature-{fault}-{name}",
+                f"the {kind} line's P-256 signature with {what}: SIGNATURE_INVALID",
+                h_p256_signature(kind, change, route=route), *SIG, ["R2", "VF-19"])
+        for kind, route in (("completion", P256), ("enrollment", P256), ("acceptance", P256),
+                            ("witness", P256_WITNESSED)):
+            add(f"signature-{fault}-{'' if kind == 'completion' else kind + '-'}beside-valid",
+                f"the {kind} line carries the P-256 signature with {what} and then the valid "
+                "one: other signatures are ignored, accepted",
+                h_p256_signature(kind, change, route=route, plus_valid=True), "ACCEPTED", [],
+                ["R2", "RF-7", "VF-19"], both if kind == "completion" else one)
     for name in ("high-s", "raw-r-s", "padded-integer"):
         add(f"signature-{name}-beside-valid",
             f"the completion carries the P-256 signature with "
@@ -8282,6 +8308,15 @@ def _p256_settled() -> dict:
             S.revocation_list(signer=S.PLANE_P256, subject_key=S.PLANE_P256).rstrip(b"\n"))
             + b"\n"),
         "REFUSED", ["KEY_REVOKED"], ["R3", "VF-19"])
+    for fault in ("negative-s", "s-integer-tag-other"):
+        what, change = P256_SIGNATURE_FAULTS[fault]
+        add(f"revocations-{fault}",
+            f"the P-256 plane's revocation list with its signature's {what.split(' (')[0]}: "
+            "it does not verify, KEY_REVOKED",
+            h_p256_revocations(lambda change=change: _resigned(change)(
+                S.revocation_list(signer=S.PLANE_P256, subject_key=S.PLANE_P256).rstrip(b"\n"))
+                + b"\n"),
+            "REFUSED", ["KEY_REVOKED"], ["R3", "VF-19"])
     add("revocations-key-id-old-form",
         "the list names a key in the id form without an algorithm: outside its schema, the "
         "list cannot be used, KEY_REVOKED",
@@ -8370,6 +8405,13 @@ def _p256_settled() -> dict:
             ch(m_p256_change(1, old, new, entry=_p256_entry(
                 old, new, 1, sig_change={index: P256_SIGNATURE_FAULTS["r-zero-length"][1]})),
                route), "REFUSED", ["KEY_INVALID"], ["AC-3", "R22.signature", "VF-19"], one)
+        for fault in ("negative-s", "s-integer-tag-other"):
+            add(f"key-change-{who}-key-{fault}",
+                f"the entry's signature by its {who} P-256 key with "
+                f"{P256_SIGNATURE_FAULTS[fault][0]}: that key does not sign it, KEY_INVALID",
+                ch(m_p256_change(1, old, new, entry=_p256_entry(
+                    old, new, 1, sig_change={index: P256_SIGNATURE_FAULTS[fault][1]})),
+                   route), "REFUSED", ["KEY_INVALID"], ["AC-3", "R22.signature", "VF-19"], one)
 
     def keyed(which, raw_of, key_id_of):
         def edit(statement):
@@ -8417,6 +8459,23 @@ def _p256_settled() -> dict:
         "with another nonce: the same signed content counts once, no fork, accepted",
         ch(m_others(lambda c: _rebytes_acceptance(S.assemble(c), resigned)), P256),
         "ACCEPTED", [], ["R23", "AR-17", "AC-2"])
+
+    # An enrollment or witness line signed again (AC-9): the acceptance names lines by their
+    # digests, so an acceptance over the other bytes is other content at the same seq.
+    def resign_line(data: bytes) -> bytes:
+        doc = json.loads(data)
+        message = _signed_bytes(doc)
+        old = base64.b64decode(doc["signatures"][0]["sig"])
+        doc["signatures"][0]["sig"] = S.b64(S.p256_resign(
+            S.p256_signer(old, message), message, "P-256 second signature nonce"))
+        return S.compact(doc)
+    for kind, route in (("enrollment", P256), ("witness", P256_WITNESSED)):
+        add(f"history-same-statement-{kind}-resigned",
+            f"P-256 seq 1, another receipt for this tree at seq 1 whose {kind} line the plane "
+            "signed again with another nonce: its acceptance names the other bytes, so it is "
+            "other content at the same seq, a fork: CONFLICTING_RECEIPTS",
+            ch(m_others(lambda c, kind=kind: S.assemble(c, edit={kind: resign_line})), route),
+            "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "AC-2"])
 
     # Anchoring across algorithms (AC-7): a retired key of one algorithm, the newest of the
     # other.

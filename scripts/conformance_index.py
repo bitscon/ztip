@@ -1344,6 +1344,29 @@ def number_problems(docs: Path = DOCS, conformance: Path | None = None,
             near = " ".join(text[max(0, key[2] - 40):key[2] + len(token) + 20].split())
             problems.append(Problem(f"{key[0]}:{key[1]}", f"the number {token!r} is not a "
                                     f"value of constants.json (... {near} ...)"))
+    problems.extend(_citation_problems(read, table))
+    return problems
+
+
+#: A specification the documents cite by its number ("RFC 6979", "FIPS 186-5").
+CITATION = re.compile(r"\b(?:RFC|BCP|FIPS|SP|IEEE) ?\d+(?:-\d+)?\b|\bECMA-\d+\b")
+
+
+def _citation_problems(read: list, table: Path) -> list[Problem]:
+    """A cited specification's number is not a quantity, but it is not free text either:
+    an implementer follows it. Every citation in the documents is one that constants.json's
+    ``citations`` lists, written exactly so, and every one listed is cited somewhere."""
+    listed = {c["name"] for c in json.loads(table.read_text("utf-8")).get("citations", [])}
+    problems, seen = [], set()
+    for name, line, text in read:
+        for m in CITATION.finditer(text):
+            seen.add(m.group(0))
+            if m.group(0) not in listed:
+                problems.append(Problem(f"{name}:{line}", f"cites {m.group(0)!r}, which "
+                                        "constants.json's citations do not list"))
+    for missing in sorted(listed - seen):
+        problems.append(Problem("constants.json citations", f"{missing!r} is cited in no "
+                                "document"))
     return problems
 
 
@@ -1390,8 +1413,10 @@ NOT_TESTABLE = {
     "AC-9": ("a verifier sees only the bytes it is given: whether a plane kept the line it "
              "signed or signed the same content again is its storage, which plane mode does "
              "not run; what a copy signed again gets is held by the vectors "
-             "settled-p256-chain-previous-resigned-* (CHAIN_LINK_MISMATCH) and "
-             "settled-p256-history-same-statement-resigned-* (no fork)"),
+             "settled-p256-chain-previous-resigned-* (CHAIN_LINK_MISMATCH), "
+             "settled-p256-history-same-statement-resigned-* (no fork) and "
+             "settled-p256-history-same-statement-enrollment-resigned-* and -witness-resigned-* "
+             "(a fork)"),
 }
 
 

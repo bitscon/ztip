@@ -479,7 +479,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        "publicKey": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "refused": "KEY_INVALID"
       }
     },
     {
@@ -496,7 +497,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "7v///////////////////////////////////////38="
+        "publicKey": "7v///////////////////////////////////////38=",
+        "refused": "KEY_INVALID"
       }
     },
     {
@@ -513,7 +515,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "xn7oA+uzjcvwmC8NzpF8eTEAQNTb1zY64BCDpoDivZE="
+        "publicKey": "xn7oA+uzjcvwmC8NzpF8eTEAQNTb1zY64BCDpoDivZE=",
+        "refused": "KEY_INVALID"
       }
     },
     {
@@ -530,7 +533,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+        "refused": "PROOF_OF_POSSESSION_MISSING"
       }
     },
     {
@@ -547,7 +551,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+        "refused": "PROOF_OF_POSSESSION_MISSING"
       }
     },
     {
@@ -582,7 +587,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA==",
+        "refused": "PROOF_OF_POSSESSION_MISSING"
       }
     },
     {
@@ -600,7 +606,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA==",
+        "refused": "PROOF_OF_POSSESSION_MISSING"
       }
     },
     {
@@ -617,7 +624,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA==",
+        "refused": "PROOF_OF_POSSESSION_MISSING"
       }
     },
     {
@@ -634,7 +642,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5g=="
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5g==",
+        "refused": "KEY_INVALID"
       }
     },
     {
@@ -651,7 +660,8 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAHEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5Q=="
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAHEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5Q==",
+        "refused": "KEY_INVALID"
       }
     },
     {
@@ -668,7 +678,25 @@
       },
       "expect": {
         "enrolled": false,
-        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjQF366ucbp4Q223QldusDWN16Kl7cPYRh12HfwBp0sf/////AAAAAQAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAA=="
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjQF366ucbp4Q223QldusDWN16Kl7cPYRh12HfwBp0sf/////AAAAAQAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAA==",
+        "refused": "KEY_INVALID"
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-p256-by-p256-plane",
+      "command": "enroll",
+      "requirements": [
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-by-p256-plane/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance-p256.pem"
+      },
+      "expect": {
+        "enrolled": true,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
       }
     },
     {

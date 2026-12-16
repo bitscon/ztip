@@ -1,5 +1,5 @@
 {
-  "note": "ZTIP 2.0 constants: every limit, size, time and count the documents in docs/v2 state. The code reads the constants from here (ztip/v2/limits.py). Figures are numbers the documents give that the code does not use (examples, sizes of real files, other systems' limits). Under stated, each entry lists where the documents give it, {} standing for the number; scripts/build-conformance-index.py --check fails when a stated place is missing or holds another value, and when any number in docs/v2 or in the ZTIP 2.0 part of CONFORMANCE.md is at no stated place. Units: bytes, seconds, minutes, days, count, characters, columns, exit (an exit status). Under algorithms, each entry names a digest the documents keep and lists where they give it; --check fails when a place is missing or names another algorithm.",
+  "note": "ZTIP 2.0 constants: every limit, size, time and count the documents in docs/v2 state. The code reads the constants from here (ztip/v2/limits.py). Figures are numbers the documents give that the code does not use (examples, sizes of real files, other systems' limits). Under stated, each entry lists where the documents give it, {} standing for the number; scripts/build-conformance-index.py --check fails when a stated place is missing or holds another value, and when any number in docs/v2 or in the ZTIP 2.0 part of CONFORMANCE.md is at no stated place. Units: bytes, seconds, minutes, days, count, characters, columns, exit (an exit status). Under citations, each entry is a specification the documents cite by its number, written as they write it; --check fails when the documents cite one not listed or one listed is cited nowhere. Under algorithms, each entry names a digest the documents keep and lists where they give it; --check fails when a place is missing or names another algorithm.",
   "constants": [
     {"name": "MAX_CHECKS", "value": 256, "unit": "count", "meaning": "checks in one contract version, and results in one completion", "stated": ["| `MAX_CHECKS` | {} |", "the schemas allow ({} checks,", "(R13). At most {} (`MAX_CHECKS`)."]},
     {"name": "MAX_PATH_PATTERNS", "value": 256, "unit": "count", "meaning": "patterns in forbiddenPaths and in allowedPaths, each", "stated": ["| `MAX_PATH_PATTERNS` | {} |", "the change may not touch, at most {}.", {"text": "may touch, at most {}.", "in": "contract-terms-v1.md"}]},
@@ -396,7 +396,7 @@
     "VF-16": "b42d46b325df7c09b79348779a9af08997d1c4680fb5f529716aff68ca692a8a",
     "VF-17": "b638c7aae6817f37ba358878700a972f56e1bab8660f537bd1f9735e8208beb1",
     "VF-18": "bc66afc8a83c14159e6c3ce87340e8d42d29c3bccb8434d1edffda3fbd748d7d",
-    "VF-19": "87141dd7d44507bce76fc271feaf83a5835683e5c319e48460ec812a0727b386",
+    "VF-19": "02e59785d25661b6cb0d8588cad76f15040922db4cf016d173e6233c1fe95998",
     "VF-20": "97958682f8aca7a501f4032aabe62526c89bdf3121bede12bad8345b0e21037a",
     "VF-3": "c32b41adafb1498230eb7830b00beccc1c9303e1a3e07065db43d019b94d6eb0",
     "VF-8": "161d676bf9fd68d62beec7f16746271d5330b9dfa0ead8353bdf2ecd695aed06",
@@ -418,7 +418,7 @@
     "AC-6": "21b6f2098ff9beb984c5de1088a732b3b72b781067dad0acd9c752be44921ba1",
     "AC-7": "80aee41230d831fa9772ecc4c7a3028e7fbb9a4beb62f4f89e0bcc416fec86af",
     "AC-8": "fb14983c2e5c948ba80c02df3bcc8d1d0773073885fcc677414c1104b3f56a00",
-    "AC-9": "c3f7e3f37c32f440b88c3eb41c90861aa3ad69dd237a2d610d93a22ccf9cf6cb"
+    "AC-9": "4055b5adcf9e80bdbf4f0050b95c123aa567938867dd25259e7ead836a6a32c0"
   },
   "restatementDigests": {
     "acceptance-rules.md#level-2-the-signing-identity": "a1361d4a9c5b6acd",
@@ -442,7 +442,7 @@
     "acceptance-v1.md#key-changes": "446585cb07712934",
     "acceptance-v1.md#purpose": "73fb6f25e6ad36c8",
     "acceptance-v1.md#subject": "46ee382e19cf0cd2",
-    "acceptance-v1.md#the-chain": "27ab28a1bfee30a5",
+    "acceptance-v1.md#the-chain": "bb59ddab1bbed97a",
     "acceptance-v1.md#why-a-hash-chain": "11cb08f137eb5918",
     "acceptance-v1.md#worked-example": "b1e6f142b97536f8",
     "completion-v1.md#fields": "9958448f36a32f8f",
@@ -454,7 +454,7 @@
     "completion-v1.md#worked-examples": "7a20c8be2f2cf7a2",
     "conformance.md#bounds": "0eccb184394944dd",
     "conformance.md#key-words-and-identifiers": "fee5d34e325d60ae",
-    "conformance.md#roles-other-than-the-verifier": "ea10bf873197c76c",
+    "conformance.md#roles-other-than-the-verifier": "d95d77e74233f490",
     "conformance.md#the-index-and-its-check": "6e58cc79c4828c52",
     "conformance.md#the-runner-testing-another-implementation": "58821aada4644150",
     "conformance.md#ztip-20-conformance-statements-identifiers-and-the-runner": "d3d7f26e64a9a475",
@@ -495,9 +495,9 @@
     "revocations-v1.md#what-a-verifier-checks-before-it-believes-an-entry": "139ae0dbca9a5e56",
     "verifier.md#bad-input-or-refused": "157d94f627a42726",
     "verifier.md#every-value-that-can-change-the-verdict": "c09e04256439b2ee",
-    "verifier.md#exit-codes": "053b637d9249ba52",
+    "verifier.md#exit-codes": "f6239c60959eebf6",
     "verifier.md#inputs": "50994a04544ab4cc",
-    "verifier.md#key-algorithms": "99b86669058d704c",
+    "verifier.md#key-algorithms": "7364b33b89553d81",
     "verifier.md#known-limits": "f3a5061af844fc64",
     "verifier.md#output": "638f1299940a5a8d",
     "verifier.md#signatures-and-roles": "8e7b96b70929d602",
@@ -608,5 +608,23 @@
     {"file": "verifier.md", "stages": [2], "sha256": "5c7c3cc362ba5570"},
     {"file": "verifier.md", "stages": [2, 5], "sha256": "3e57fa2125187c87"},
     {"file": "verifier.md", "stages": [2], "sha256": "e110dbefbcfc60e9"}
+  ],
+  "citations": [
+    {"name": "BCP 14", "meaning": "the key words MUST, SHOULD and MAY (RFC 2119 and RFC 8174)"},
+    {"name": "ECMA-262", "meaning": "the JavaScript number and string forms JSON reads"},
+    {"name": "FIPS 186-5", "meaning": "the curve P-256 and ECDSA"},
+    {"name": "IEEE 754", "meaning": "binary floating point, which JSON numbers are read as elsewhere"},
+    {"name": "RFC 2119", "meaning": "the key words"},
+    {"name": "RFC 3161", "meaning": "the time-stamp protocol and its token"},
+    {"name": "RFC 3339", "meaning": "date and time on the Internet"},
+    {"name": "RFC 4648", "meaning": "base64"},
+    {"name": "RFC 5480", "meaning": "the SubjectPublicKeyInfo of an elliptic-curve key"},
+    {"name": "RFC 6962", "meaning": "the Merkle tree of a transparency log"},
+    {"name": "RFC 6979", "meaning": "deterministic nonces for ECDSA"},
+    {"name": "RFC 7493", "meaning": "I-JSON"},
+    {"name": "RFC 8032", "meaning": "Ed25519"},
+    {"name": "RFC 8174", "meaning": "the key words in upper case only"},
+    {"name": "RFC 8259", "meaning": "JSON"},
+    {"name": "RFC 8785", "meaning": "JSON canonicalization"}
   ]
 }

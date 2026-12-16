@@ -202,7 +202,16 @@ def _accept(case, done, folder, work, timeout, deadline):
 def _enroll(case, done, folder, work, timeout, deadline):
     if not case["expect"]["enrolled"]:
         problem = _refusal(done)
-        return (None, problem) if problem else (("REFUSED", (), 1), "")
+        if problem:
+            return None, problem
+        # The refusal names its reason (CF-4): a key in no accepted form is KEY_INVALID
+        # whatever the proof, so a plane that skips a key check and then refuses only the
+        # proof is told from one that makes it.
+        wanted = lookup(case["expect"], "refused", None)
+        got = jsonio.loads(done.stdout)["refused"]
+        if wanted is not None and got != wanted:
+            return None, f"it refused {show(got, 60)}, expected {show(wanted, 60)}"
+        return ("REFUSED", (), 1), ""
     if done.returncode != 0:
         return None, f"it exited {done.returncode}; an enrollment is exit 0 and one line"
     envelope, problem = _one_line(done.stdout)

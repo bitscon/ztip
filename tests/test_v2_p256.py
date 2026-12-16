@@ -202,7 +202,9 @@ def test_the_documents_ask_a_plane_to_sign_once_and_a_copy_signed_again_fails_a_
 
     root = Path(__file__).resolve().parents[1]
     text = " ".join((root / "docs" / "v2" / "acceptance-v1.md").read_text("utf-8").split())
-    assert "A plane MUST sign each acceptance and each key-change entry once" in text
+    assert "A plane MUST sign every line it signs once (each enrollment, witness line, " \
+        "acceptance, key-change entry and revocation list)" in text
+    assert "same seq it is a fork (`CONFLICTING_RECEIPTS`)" in text
     algorithms = " ".join((root / "docs" / "v2" / "verifier.md").read_text("utf-8").split())
     assert "changes no verdict" not in algorithms
     vectors = {v["id"]: v for v in conformance.load_manifest(root / "vectors" / "v2")}
@@ -211,6 +213,10 @@ def test_the_documents_ask_a_plane_to_sign_once_and_a_copy_signed_again_fails_a_
         assert (resigned["verdict"], resigned["codes"]) == ("REFUSED", ["CHAIN_LINK_MISMATCH"])
         other = vectors[f"settled-p256-history-same-statement-resigned-{fmt}"]["expect"]
         assert (other["verdict"], other["codes"]) == ("ACCEPTED", [])
+        # An enrollment or witness line signed again: the acceptance over it is a fork.
+        for kind in ("enrollment", "witness"):
+            fork = vectors[f"settled-p256-history-same-statement-{kind}-resigned-{fmt}"]["expect"]
+            assert (fork["verdict"], fork["codes"]) == ("REFUSED", ["CONFLICTING_RECEIPTS"])
     # The test keys sign deterministically (RFC 6979, then low S): signed again, the same bytes.
     message = b"ztip test only: signed twice"
     assert S.sign(S.PLANE_P256, message) == S.sign(S.PLANE_P256, message)

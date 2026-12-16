@@ -75,6 +75,18 @@ def _both(name: str) -> tuple:
     return (f"settled-{name}-sha1", f"settled-{name}-sha256")
 
 
+def S_LINES(fault: str) -> tuple:
+    """The vectors of a P-256 signature fault on every other line a P-256 key signs: the
+    enrollment, the acceptance, the witness line, the witnessed route's completion, the
+    revocation list and both signatures of a key-change entry."""
+    return (_both(f"p256-signature-{fault}-enrollment") + _both(f"p256-signature-{fault}-acceptance")
+            + _both(f"p256-signature-{fault}-witness")
+            + _both(f"p256-signature-{fault}-completion-witnessed")
+            + _both(f"p256-revocations-{fault}")
+            + (f"settled-p256-key-change-new-key-{fault}-sha1",
+               f"settled-p256-key-change-old-key-{fault}-sha1"))
+
+
 def _p256_key_proofs(name: str) -> tuple:
     """The one-line key file and the enrollment vectors of a bad P-256 key."""
     return (f"settled-p256-key-file-raw-line-{name}-sha1",) + _both(f"p256-enrollment-{name}")
@@ -1030,6 +1042,56 @@ FURTHER = (
            "        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or rest[1] == 0 \\",
            "        if len(rest) < 2 or rest[1] >= 0x80 or rest[1] == 0 \\",
            _both("p256-signature-integer-tag-other"), ("VF-19",)),
+    # Each per-integer check of VF-19 held for r and for s alike: the check made for one
+    # integer only is killed by the vector of the other.
+    Mutant("p256-r-sign-unread",
+           "a P-256 signature integer's sign (top bit set: negative) is checked for s only, not for r",
+           "ztip/v2/keys.py",
+           '        if body[0] & 0x80:      # negative',
+           '        if body[0] & 0x80 and values:      # negative',
+           _both("p256-signature-negative-r"), ("VF-19",)),
+    Mutant("p256-r-tag-unread",
+           "a P-256 signature integer's tag (02) is checked for s only, not for r",
+           "ztip/v2/keys.py",
+           '        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or rest[1] == 0 \\',
+           '        if len(rest) < 2 or (rest[0] != 0x02 and values) or rest[1] >= 0x80 or rest[1] == 0 \\',
+           _both("p256-signature-integer-tag-other"), ("VF-19",)),
+    Mutant("p256-r-padding-unread",
+           "a P-256 signature integer's shortest form (no zero byte it does not need) is checked for s only, not for r",
+           "ztip/v2/keys.py",
+           '        if body[0] == 0 and (len(body) == 1 or not body[1] & 0x80):  # zero, or padded',
+           '        if values and body[0] == 0 and (len(body) == 1 or not body[1] & 0x80):  # zero, or padded',
+           _both("p256-signature-padded-integer"), ("VF-19",)),
+    Mutant("p256-r-zero-length-read",
+           "a P-256 signature integer of no bytes (02 00) is checked for s only, not for r",
+           "ztip/v2/keys.py",
+           '        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or rest[1] == 0 \\',
+           '        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or (rest[1] == 0 and values) \\',
+           _both("p256-signature-r-zero-length"), ("VF-19",)),
+    Mutant("p256-s-sign-unread",
+           "a P-256 signature integer's sign (top bit set: negative) is checked for r only, not for s",
+           "ztip/v2/keys.py",
+           '        if body[0] & 0x80:      # negative',
+           '        if body[0] & 0x80 and not values:      # negative',
+           _both("p256-signature-negative-s") + S_LINES("negative-s"), ("VF-19",)),
+    Mutant("p256-s-tag-unread",
+           "a P-256 signature integer's tag (02) is checked for r only, not for s",
+           "ztip/v2/keys.py",
+           '        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or rest[1] == 0 \\',
+           '        if len(rest) < 2 or (rest[0] != 0x02 and not values) or rest[1] >= 0x80 or rest[1] == 0 \\',
+           _both("p256-signature-s-integer-tag-other") + S_LINES("s-integer-tag-other"), ("VF-19",)),
+    Mutant("p256-s-padding-unread",
+           "a P-256 signature integer's shortest form (no zero byte it does not need) is checked for r only, not for s",
+           "ztip/v2/keys.py",
+           '        if body[0] == 0 and (len(body) == 1 or not body[1] & 0x80):  # zero, or padded',
+           '        if not values and body[0] == 0 and (len(body) == 1 or not body[1] & 0x80):  # zero, or padded',
+           _both("p256-signature-padded-s"), ("VF-19",)),
+    Mutant("p256-s-zero-length-read",
+           "a P-256 signature integer of no bytes (02 00) is checked for r only, not for s",
+           "ztip/v2/keys.py",
+           '        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or rest[1] == 0 \\',
+           '        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or (rest[1] == 0 and not values) \\',
+           _both("p256-signature-s-zero-length"), ("VF-19",)),
     Mutant("gate-key-algorithm-unread",
            "the enrollment's gate key is checked to be a key of either algorithm, not of the "
            "one its key.algorithm names (R2)",
