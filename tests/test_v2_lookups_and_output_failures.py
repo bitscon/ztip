@@ -200,8 +200,20 @@ REVIEWED = {
         'key bytes the reader decoded and checked itself, in a set of such bytes',
     ('keyhistory.py', '_read', 'in_line.add(change.new)'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'pinned not in in_line'):
+    ('keyhistory.py', '_read', 'pinned in in_line'):
         "the caller's pinned key bytes, among key bytes the reader decoded itself",
+    ('keyhistory.py', '_read', 'pinned not in after_break'):
+        "the caller's pinned key bytes, among key bytes the reader decoded itself",
+    ('keyhistory.py', '_read', 'after_break.add(change.new)'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'held.setdefault(change.seq, change.last)'):
+        'a seq the reader matched against the schema as an integer, in a dict of such seqs',
+    ('keyhistory.py', '_read', 'broke.get(change.seq, named)'):
+        'a seq the reader matched against the schema as an integer, in a dict of such seqs',
+    ('keyhistory.py', '_read', 'broke[change.seq]'):
+        'a seq the reader matched against the schema as an integer, in a dict of such seqs',
+    ('rules.py', 'history_fork', 'change.seq in broken'):
+        'a seq the key history reader matched against the schema as an integer, among such seqs',
     ('rules.py', 'role_keys', "raw not in plane_keys(anchors, 'enrollment')"):
         "key bytes decoded and checked as 32 bytes, among the key bytes of the plane's line",
     ('rules.py', 'r32_chain_link', 'known.setdefault(prior.seq, prior.identity())'):

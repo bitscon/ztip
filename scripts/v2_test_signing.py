@@ -631,6 +631,45 @@ def key_change(old: bytes, new: bytes, seq: int, *, plane_id: str = PLANE_ID,
         signers = (signer,) if signer is not None else (old, new)
     return compact(envelope(render(statement), *signers)) + b"\n"
 
+#: TEST ONLY: a fourth plane acceptance key, for the vectors of a chain idle across three key
+#: changes. Seed derived from a fixed label, never enrolled or trusted anywhere.
+PLANE_FOURTH = hashlib.sha256(b"ztip test only: plane acceptance key, fourth").digest()
+BREAK_REASONS = ("KEY_LOST", "KEY_COMPROMISED")
+
+
+def chain_break(old: bytes, new: bytes, seq: int, *, last: str, reason: str = "KEY_LOST",
+                plane_id: str = PLANE_ID, repository_id: str = REPO_ID,
+                signers: tuple | None = None, edit=None) -> bytes:
+    """One break record line (with its LF): the chain whose current key ``old`` is lost
+    restarts at ``seq`` under ``new``, naming ``last`` as the line digest of the last
+    acceptance the plane still holds and ``reason``. Signed by ``new`` alone unless
+    ``signers`` names the keys that sign it. ``edit`` may change the statement before it is
+    signed."""
+    raw = public(new)
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"digest": {"sha256": sha256(raw)}}],
+        "predicateType": ZTIP + "chain-break/v1",
+        "predicate": {
+            "plane": {"id": plane_id},
+            "repositoryId": repository_id,
+            "seq": seq,
+            "lastHeldDigest": {"sha256": last},
+            "reason": reason,
+            "previousKey": {"keyId": key_id(old), "publicKey": b64(public(old))},
+            "newKey": {"keyId": key_id(new), "publicKey": b64(raw)},
+        },
+    }
+    if edit is not None:
+        edit(statement)
+    return compact(envelope(render(statement), *(signers or (new,)))) + b"\n"
+
+
+def line_digest(line: bytes) -> str:
+    """The line digest of one line (a break record, an entry): its bytes without the LF."""
+    return sha256(line.rstrip(b"\n"))
+
+
 # -- P-256 faults (TEST ONLY): keys and signatures in no accepted form, shared by the
 # vector builder and the differential sweep ----------------------------------------------
 

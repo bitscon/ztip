@@ -37,6 +37,7 @@ SCHEMA_FILES = {
     "witness": "witness-v1.schema.json",
     "revocations": "revocations-v1.schema.json",
     "key-change": "key-change-v1.schema.json",
+    "chain-break": "chain-break-v1.schema.json",
 }
 
 SUPPORTED_KEYWORDS = frozenset({

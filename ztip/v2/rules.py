@@ -301,6 +301,8 @@ NEEDS_ANCHORING_PATH = "anchoring-path"
 #: The beginnings of R32's not-checked reasons, and of the report's limits for them (AR-20).
 LINK_NOT_CHECKED = "link not checked"
 NOT_ANCHORED = "signed by a retired key, not anchored to its key change"
+#: acceptance-v1.md, AC-13: an acceptance below a chain break is never anchored.
+BEFORE_BREAK = "signed before a chain break, not anchored across it"
 
 #: Which key may sign which line, by the completion's binding. ``gate`` is the key
 #: the verified enrollment line names; ``witness`` and ``plane`` are trust anchors.
@@ -1723,7 +1725,11 @@ def history_fork(held: Iterable[Held], history: Any) -> str:
     if fork:
         return fork
     held = list(held)
+    broken = {c.seq for c in history.markers() if getattr(c, "kind", "change") == "break"}
     for change in history.markers():
+        # At a break's seq the acceptance names the break, never a marker (AC-13, AR-27).
+        if getattr(change, "kind", "change") == "break" or change.seq in broken:
+            continue
         for one in held:
             if one.seq == change.seq and one.link != change.last:
                 return (f"the acceptance held at seq {one.seq} links to another acceptance "
@@ -1814,13 +1820,20 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
     fork = history_fork(held + [one for _, one in path], history)
     if fork:
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], fork)
+    if given and previous_refused is not None:
+        return _refuse(rule, [previous_refused[0]], previous_refused[1])
+    # AR-27: the chain before a break and the chain after it are two chains.
+    breaking = chain_break_fault(seq, previous_digest_named, prior, history)
+    if breaking:
+        return _refuse(rule, [C.CHAIN_BREAK], breaking)
+    restart = history.break_link(seq) if history is not None else None
     not_checked: list[str] = []
     linked = ""
     if not given:
-        if seq != GENESIS_SEQ:
+        if restart is not None:
+            linked = f"the first acceptance after the chain break at seq {seq}: it names the break"
+        elif seq != GENESIS_SEQ:
             not_checked.append(f"{LINK_NOT_CHECKED}: seq {seq} without the previous receipt")
-    elif previous_refused is not None:
-        return _refuse(rule, [previous_refused[0]], previous_refused[1])
     elif before is None or before[2] != repository or before[0] >= seq:
         if before is not None and before[2] == repository and before[0] == seq:
             fork = seq_fork(held, history)
@@ -1871,6 +1884,23 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
     return _ok(rule, "the genesis: seq 0 has no previous acceptance")
 
 
+def chain_break_fault(seq: int, link: str, prior: Held | None, history: Any) -> str:
+    """AR-27: why a link would cross a chain break, or ``""``: an acceptance at a break's
+    seq that does not name the last break record there, or a previous receipt below the last
+    break at or below this acceptance's seq (AC-13)."""
+    if history is None or getattr(history, "fork", ""):
+        return ""
+    restart = history.break_link(seq)
+    if restart is not None and link != restart:
+        return (f"the acceptance at seq {seq}, where the chain restarts after a break, does "
+                "not name the break record: a path across a break is never continuous")
+    floor = history.last_break_at_or_below(seq)
+    if prior is not None and floor is not None and prior.seq < floor:
+        return (f"the previous receipt's acceptance is seq {prior.seq}, below the chain break "
+                f"at seq {floor}: a path across a break is never continuous")
+    return ""
+
+
 def anchoring(own: Held, path: Iterable[Held], history: Any) -> tuple[str, str]:
     """AR-26: when ``own``'s key in force is a retired key of the line, its anchoring path
     (AC-7), transitive: across every later key change up to the seq before the last one's,
@@ -1883,6 +1913,11 @@ def anchoring(own: Held, path: Iterable[Held], history: Any) -> tuple[str, str]:
     key = history.key_at(own.seq)
     if key == history.newest():
         return "", ""
+    above = history.break_above(own.seq)
+    if above is not None:
+        # AC-13: anchoring stops at a break; the receipts given are weighed, never a path.
+        return "", (f"{BEFORE_BREAK}: seq {own.seq} is below the chain break at seq "
+                    f"{above.seq}")
     change = history.changes[-1]
     by_seq: dict[int, list[Held]] = {own.seq: [own]}
     for one in path:
@@ -2320,7 +2355,7 @@ RULES: tuple[Rule, ...] = (
     Rule("R29", (C.RUN_MISMATCH, C.SUBJECT_MISMATCH), r29_run),
     Rule("R30", (C.SIGNING_ROUTE_NOT_ALLOWED, C.ROUTE_NOT_ALLOWED), r30_signing_route),
     Rule("R31", (C.WITNESS_MISMATCH,), r31_witness),
-    Rule("R32", (C.CHAIN_LINK_MISMATCH, C.CHAIN_GAP, C.CONFLICTING_RECEIPTS,
+    Rule("R32", (C.CHAIN_LINK_MISMATCH, C.CHAIN_GAP, C.CHAIN_BREAK, C.CONFLICTING_RECEIPTS,
                  C.SIGNATURE_INVALID, C.RECEIPT_TOO_LARGE), r32_chain_link),
 )
 

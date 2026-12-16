@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chain-break-v1.schema.json",
+  "title": "ZTIP chain break record, predicate v1",
+  "description": "An in-toto Statement v1, signed by the new plane acceptance key alone, restarting one repository chain when the key it was in is lost: it names the lost key and the new key, the seq of the first acceptance of the new chain, the line digest of the last acceptance the plane still holds for the repository and the reason. One line of the plane key history. Closed at every depth.",
+  "type": "object",
+  "required": ["_type", "subject", "predicateType", "predicate"],
+  "additionalProperties": false,
+  "properties": {
+    "_type": {"const": "https://in-toto.io/Statement/v1"},
+    "subject": {
+      "description": "Exactly one subject: the SHA-256 of the new key's bytes.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["digest"],
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "type": "object",
+            "required": ["sha256"],
+            "additionalProperties": false,
+            "properties": {"sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"}}
+          }
+        }
+      }
+    },
+    "predicateType": {"const": "https://zerotrustintelligence.io/ztip/chain-break/v1"},
+    "predicate": {"$ref": "#/$defs/chainBreak"}
+  },
+  "$defs": {
+    "key": {
+      "description": "One acceptance key: its id, which names its algorithm, and its bytes.",
+      "type": "object",
+      "required": ["keyId", "publicKey"],
+      "additionalProperties": false,
+      "properties": {
+        "keyId": {"$ref": "#/$defs/keyId"},
+        "publicKey": {
+          "description": "The key's bytes in the one form of its algorithm, standard base64 with padding: an Ed25519 key's raw 32 bytes, or a P-256 key's 91-byte SubjectPublicKeyInfo.",
+          "type": "string",
+          "minLength": 44,
+          "maxLength": 124,
+          "pattern": "^(?:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=|[A-Za-z0-9+/]{121}[AQgw]==)(?![\\s\\S])"
+        }
+      }
+    },
+    "keyId": {
+      "type": "string",
+      "minLength": 79,
+      "maxLength": 82,
+      "pattern": "^(?:ed25519|ecdsa-p256):SHA256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "chainBreak": {
+      "type": "object",
+      "required": ["plane", "repositoryId", "seq", "lastHeldDigest", "reason", "previousKey", "newKey"],
+      "additionalProperties": false,
+      "properties": {
+        "plane": {
+          "type": "object",
+          "required": ["id"],
+          "additionalProperties": false,
+          "properties": {"id": {"$ref": "common.schema.json#/$defs/planeId"}}
+        },
+        "repositoryId": {"$ref": "common.schema.json#/$defs/numericId"},
+        "seq": {"type": "integer", "minimum": 1},
+        "lastHeldDigest": {
+          "description": "The line digest of the last acceptance the plane still holds for the repository, never the genesis value.",
+          "type": "object",
+          "required": ["sha256"],
+          "additionalProperties": false,
+          "properties": {"sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"}}
+        },
+        "reason": {"enum": ["KEY_LOST", "KEY_COMPROMISED"]},
+        "previousKey": {"$ref": "#/$defs/key"},
+        "newKey": {"$ref": "#/$defs/key"}
+      }
+    }
+  }
+}

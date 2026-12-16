@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Mapping, Sequence
 
+from . import keyhistory
 from . import rules as R
 from .display import fold, show
 from .limits import (
@@ -185,7 +186,20 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
             if part.startswith(R.NOT_ANCHORED):
                 limits.append(f"{part}: give the anchoring receipts up to the acceptance the "
                               "key change's fork marker names")
+            elif part.startswith(R.BEFORE_BREAK):
+                limits.append(f"{part}; the receipts before a break are another chain, and "
+                              "anchoring stops at a break")
     link = R.chain_of(acceptance)
+    if key_history is not None and link is not None:
+        # acceptance-v1.md, AC-13: every break of a key history weighed, whatever the verdict.
+        weighed, problem = keyhistory.read(
+            key_history, pinned=anchors.plane_key, witness_key=anchors.witness_key,
+            plane_id=plane_id, repository_id=link[2])
+        if not problem:
+            for one in weighed.breaks():
+                limits.append(f"chain break at seq {one.seq} ({one.reason}): a new chain "
+                              "starts there under a key the verifier pins anew, and no path "
+                              "across it is continuous")
     if key_history is None:
         # Whatever the seq, the genesis included (verifier.md, --key-history).
         limits.append("key changes not followed: no key history was given, so the pinned key "

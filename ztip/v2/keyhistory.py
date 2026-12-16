@@ -21,6 +21,13 @@ same, whatever envelope bytes are around it (AC-6). Two entries from one old key
 content differs are a second handover wherever they sit: the history then makes no line, and
 the pinned key and every key the history names are taken as the plane's (AC-5), so the fork
 shows in R23 and R32 whatever key was pinned. A retired key never comes back (AC-4).
+
+A chain's current key is the key that last signed an acceptance in it or the key an entry
+handed it to (AC-10), so entries that hand an idle chain on sit at one seq, each naming the
+fork marker of the one before it. A break record (predicate
+``https://zerotrustintelligence.io/ztip/chain-break/v1``, AC-11 to AC-13), signed by its new
+key alone, restarts a chain whose current key is lost: it is one more change of the line, but
+the line is cut there, so the pinned key must be a key after the last break.
 """
 
 from __future__ import annotations
@@ -36,13 +43,17 @@ from .receipt import (ENVELOPE_MEMBERS, _members_problem, _signature_members_pro
                       decode_base64, encoding_problem, envelope_shape_problem,
                       non_ascii_name, read_payload)
 from .signatures import key_id, key_id_algorithm, signed_by
-from .statements import GENESIS_DIGEST, KEY_CHANGE_PREDICATE, PAYLOAD_TYPE, STATEMENT_TYPE
+from .statements import (CHAIN_BREAK_PREDICATE, GENESIS_DIGEST, KEY_CHANGE_PREDICATE,
+                         PAYLOAD_TYPE, STATEMENT_TYPE)
 
 
 @dataclass(frozen=True)
 class Change:
     """One verified key change: from ``seq`` on, ``new`` signs instead of ``old``; ``last``
-    is the line digest of the last acceptance ``old`` signed (the fork marker)."""
+    is the line digest of the last acceptance ``old`` signed (the fork marker). A break
+    record (``kind`` "break") is one too: ``old`` is the lost key, ``last`` the last
+    acceptance the plane still holds, ``reason`` why, and ``line`` its own line digest, which
+    the new chain's first acceptance names (AC-11)."""
 
     seq: int
     old: bytes
@@ -50,6 +61,9 @@ class Change:
     last: str
     content: str = ""
     number: int = 0
+    kind: str = "change"
+    reason: str = ""
+    line: str = ""
 
 
 @dataclass(frozen=True)
@@ -109,6 +123,35 @@ class KeyHistory:
     def markers(self) -> tuple[Change, ...]:
         """Every distinct entry the history holds, a second handover's included."""
         return self.entries
+
+    def breaks(self) -> tuple[Change, ...]:
+        """Every break record of the line, in order (none with a second handover)."""
+        return () if self.fork else tuple(c for c in self.changes if c.kind == "break")
+
+    def break_link(self, seq: Any) -> str | None:
+        """The line digest the acceptance at ``seq`` must name when a break sits at that seq
+        (the last break there, AC-13), else None."""
+        found = None
+        for change in self.breaks():
+            if change.seq == seq:
+                found = change.line
+        return found
+
+    def last_break_at_or_below(self, seq: Any) -> int | None:
+        """The seq of the last break at or below ``seq``, else None."""
+        if not isinstance(seq, int) or isinstance(seq, bool):
+            return None
+        seqs = [c.seq for c in self.breaks() if c.seq <= seq]
+        return max(seqs) if seqs else None
+
+    def break_above(self, seq: Any) -> Change | None:
+        """The first break above ``seq``: an acceptance below it is never anchored (AC-13)."""
+        if not isinstance(seq, int) or isinstance(seq, bool):
+            return None
+        for change in self.breaks():
+            if change.seq > seq:
+                return change
+        return None
 
 
 @dataclass(frozen=True)
@@ -190,19 +233,38 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
                               f"(entries {first.number} and {change.number}, at seq "
                               f"{first.seq} and {change.seq}): a second handover, a fork"), ""
     in_line = {entries[0].old} if entries else set()
+    after_break = set(in_line)           # the keys from the last break's new key on (AC-12)
+    held: dict[int, str] = {}            # the acceptance every event at a seq names (AC-12)
+    broke: dict[int, str] = {}           # the line digest of the last break at a seq
     for i, change in enumerate(entries):
         where = f"key history entry {change.number}"
         if i and change.old != entries[i - 1].new:
             return KeyHistory(pinned), (f"{where} hands over from another key than the new "
                                         "key of the entry before it")
-        if i and change.seq <= entries[i - 1].seq:
-            return KeyHistory(pinned), (f"{where} has a seq that is not above the entry "
-                                        "before it")
+        if i and change.seq < entries[i - 1].seq:
+            return KeyHistory(pinned), (f"{where} has a seq below the entry before it")
+        named = held.setdefault(change.seq, change.last)
+        if i and change.seq == entries[i - 1].seq:
+            # AC-10: the chain was idle, every event at one seq names the same acceptance;
+            # AC-12: an entry after a break at its seq names the last break there.
+            wanted = broke.get(change.seq, named) if change.kind == "change" else named
+            if change.last != wanted:
+                return KeyHistory(pinned), (f"{where} sits at the seq of the entry before it "
+                                            "and names another acceptance or break than it "
+                                            "(AC-10, AC-12)")
         if change.new in in_line:
             return KeyHistory(pinned), (f"{where} hands over to a key the line already "
                                         "holds: a retired key never comes back into force")
         in_line.add(change.new)
-    if entries and pinned not in in_line:
+        if change.kind == "break":
+            after_break = set()
+            broke[change.seq] = change.line
+        after_break.add(change.new)
+    if entries and pinned not in after_break:
+        if pinned in in_line:
+            return KeyHistory(pinned), ("the pinned key is a key before the key history's last "
+                                        "chain break: a key before a break never vouches for "
+                                        "one after it (AC-12)")
         return KeyHistory(pinned), ("the key history's line of keys does not hold the pinned "
                                     "key")
     return KeyHistory(pinned, tuple(entries), tuple(entries)), ""
@@ -248,11 +310,14 @@ def _entry(raw: bytes, witness_key: bytes | None, where: str
     statement, _, _, problem = read_payload(decode_base64(envelope.get("payload")))
     if problem:
         return None, None, f"{where} has a payload that {problem}"
-    if schema.validate("key-change", statement):
-        return None, None, f"{where} does not match the key-change schema"
-    if statement.get("_type") != STATEMENT_TYPE or \
-            statement.get("predicateType") != KEY_CHANGE_PREDICATE:
-        return None, None, f"{where} is not a key-change/v1 statement"
+    is_break = isinstance(statement, dict) and \
+        statement.get("predicateType") == CHAIN_BREAK_PREDICATE
+    kind = "chain-break" if is_break else "key-change"
+    if schema.validate(kind, statement):
+        return None, None, f"{where} does not match the {kind} schema"
+    if statement.get("_type") != STATEMENT_TYPE or statement.get("predicateType") != \
+            (CHAIN_BREAK_PREDICATE if is_break else KEY_CHANGE_PREDICATE):
+        return None, None, f"{where} is not a {kind}/v1 statement"
     p = statement["predicate"]
     old, why = _key(p["previousKey"], where, "an old key")
     if why:
@@ -266,10 +331,20 @@ def _entry(raw: bytes, witness_key: bytes | None, where: str
         return None, None, f"{where} names the old key as the new key"
     if statement["subject"][0]["digest"]["sha256"] != hashlib.sha256(new).hexdigest():
         return None, None, f"{where} has a subject that is not the new key's"
+    content = envelope["payloadType"] + "\x00" + envelope["payload"]
+    if is_break:
+        last = p["lastHeldDigest"]["sha256"]
+        if last == GENESIS_DIGEST:
+            return None, None, (f"{where} names the genesis value as the last acceptance the "
+                                "plane holds")
+        # AC-11: the new key alone signs a break; the lost key is never asked for or read.
+        if "new" not in signed_by(envelope, {"new": new}):
+            return None, None, f"{where} is a break record not signed by its new key"
+        return Change(p["seq"], old, new, last, content, kind="break", reason=p["reason"],
+                      line=hashlib.sha256(raw).hexdigest()), statement, ""
     last = p["lastAcceptanceDigest"]["sha256"]
     if last == GENESIS_DIGEST:
         return None, None, f"{where} names the genesis value as the old key's last acceptance"
     if signed_by(envelope, {"old": old, "new": new}) != ["old", "new"]:
         return None, None, f"{where} is not signed by both its old and its new key"
-    content = envelope["payloadType"] + "\x00" + envelope["payload"]
     return Change(p["seq"], old, new, last, content), statement, ""

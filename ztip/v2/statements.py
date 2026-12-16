@@ -56,6 +56,8 @@ CHAIN_EXTENSION = ZTIP_BASE + "chain"
 GENESIS_DIGEST = "0" * SHA256_HEX_LENGTH
 #: A key-change entry of the plane's key history (acceptance-v1.md, key changes).
 KEY_CHANGE_PREDICATE = ZTIP_BASE + "key-change/v1"
+#: A break record of the plane's key history (acceptance-v1.md, chain breaks).
+CHAIN_BREAK_PREDICATE = ZTIP_BASE + "chain-break/v1"
 
 #: Assurance levels, lowest first.
 EARLY_WARNING = "early-warning"

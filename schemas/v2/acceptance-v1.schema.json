@@ -16,6 +16,7 @@
       "enum": [
         "ACCEPTANCE_MISMATCH",
         "ACCEPTANCE_MISSING",
+        "CHAIN_BREAK",
         "CHAIN_GAP",
         "CHAIN_LINK_MISMATCH",
         "CHECK_DEFINITION_MISMATCH",
