@@ -213,7 +213,7 @@ exit code 0 means `ACCEPTED` and nothing else, ever.
 | 1 | `REFUSED` | a rule refused, or the issuer or the plane said `FAILED` |
 | 3 | `INCOMPLETE` | something the verdict needs was not checked: an input was not given, or a route this verifier cannot check yet |
 | 4 | `PARTIAL` | only the revocation list was left out or too old, the chain link was not checked (no previous receipt), or an acceptance signed by a retired key was not anchored (no anchoring path), one or more of these, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |
-| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. An implementation MAY treat a standard output that is the null device opened for reading and writing as a closed stream, and so give the internal-error exit there: some runtimes put exactly that on a closed descriptor, and the choice errs towards an internal error, never towards success. A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
+| 5 | internal error | the verifier failed and gave no verdict: standard output is exactly `INTERNAL ERROR` (or the JSON object `{"verdict": "INTERNAL_ERROR", "exitCode": 5, ...}`), with no traceback unless `--debug` was given. Also every output failure: when standard output cannot be written or flushed (a full device, a closed pipe, a closed or missing stream), whatever the verdict would have been, the exit is 5 and one line goes to standard error; never 0, and never the interpreter's own 120. A standard output that is the null device opened for reading and writing is a closed stream to every implementation, with the internal-error exit: some runtimes put exactly that on a closed descriptor, so no implementation can tell the two apart, and one behaviour for both errs towards an internal error, never towards success. To discard the report, open the null device for writing only (as a shell redirection does). A standard output that is closed or missing when the command starts gives the internal-error exit before any input is read, so it is never taken for bad input |
 | 6 | bad input | something the auditor supplied about themselves is wrong: a flag (unknown, abbreviated, repeated, malformed, missing), an argument before `--` that begins with `-` and is no flag, a path that is not a regular file, an anchor file that cannot be read, is over its cap, is not the key its id names, or holds a small-order key; also `-h`, `--help` and `--version`, which print and exit 6 |
 
 Exit 2 is never a verdict and never bad input: it is the status of a runtime that fails on
@@ -281,9 +281,9 @@ hash is accepted, and each key, key id and signature has exactly one form:
 | Key id | `ed25519:SHA256:` and the hex SHA-256 of the key's bytes | `ecdsa-p256:SHA256:` and the hex SHA-256 of the key's bytes |
 | The key's bytes (`publicKey`, base64 in the one form of RF-2) | the raw 32 bytes | the DER SubjectPublicKeyInfo of 91 bytes: `3059301306072a8648ce3d020106082a8648ce3d03010703420004` (hexadecimal: the algorithm `id-ecPublicKey`, the named curve `prime256v1`, a bit string of no unused bits holding an uncompressed point), then the point's x and y, each big-endian in 32 bytes |
 | A key file (VF-7) | a PEM `PUBLIC KEY` block of the SubjectPublicKeyInfo `302a300506032b6570032100` and the raw 32 bytes, or one line of base64 of the raw 32 bytes | a PEM `PUBLIC KEY` block of the 91 bytes, or one line of base64 of the 91 bytes |
-| A key that is refused | a small-order or non-canonical encoding (GK-2) | any other length or prefix (another algorithm, curve or parameters), a compressed point, the point at infinity, a coordinate at or above the field's prime, a point not on the curve |
-| A signature (`sig`) | exactly 64 bytes | the ASN.1 DER `SEQUENCE` of two `INTEGER` values r and s, as DSSE and Sigstore write it: every length in its shortest form, each integer positive and in its shortest form, nothing after the sequence; r and s each below n, the order of the curve's group, and s the smaller of s and n - s (low S); so at most 71 bytes |
-| A signature that never verifies | one of any other length, or one that the key does not verify | one in any other form: a high S (the malleable twin of a valid signature), a long-form or padded length, a padding byte before an integer that does not need it, a negative integer or none at all, a byte after the sequence; or one that the key does not verify |
+| A key that is refused | a small-order or non-canonical encoding (GK-2) | any other length or prefix (another algorithm, curve or parameters; a bit string with another tag or length, or with unused bits; the hybrid point forms), a compressed point, the point at infinity, either coordinate at or above the field's prime, a point not on the curve: so a valid point has exactly one encoding and one key id, as an Ed25519 key has |
+| A signature (`sig`) | exactly 64 bytes | the ASN.1 DER `SEQUENCE` of two `INTEGER` values r and s, as DSSE and Sigstore write it: every length in its shortest form, each integer positive and in its shortest form, nothing after the sequence; r and s each below n, the order of the curve's group, and s the smaller of s and n - s (low S: s is never above n - s); so at most 71 bytes |
+| A signature that never verifies | one of any other length, or one that the key does not verify | one in any other form: a high S (the malleable twin of a valid signature), a long-form or padded length, a length that counts more or fewer bytes than follow, a padding byte before an integer that does not need it, a negative integer, an integer of no bytes or none at all, a tag other than `SEQUENCE` and `INTEGER`, a byte after the sequence; or one that the key does not verify |
 
 Where a key is read, and what a key in no accepted form gives there:
 
@@ -295,15 +295,18 @@ Where a key is read, and what a key in no accepted form gives there:
 | a key-history entry's `previousKey` and `newKey` (R22.signature) | stage 5 | `KEY_INVALID`: the history cannot be used |
 | a signature, under the key of its line's role (R2, R3, R22.signature) | stage 5 | it does not verify: `SIGNATURE_INVALID` unless another signature of the line verifies |
 | the other key ids: `witness.keyId`, `revoked[].keyId` | stage 4 | the statement's schema: `STATEMENT_INVALID`, a revocation list `KEY_REVOKED` (R3) |
+| the witness line's `witness.keyId`, against the witness key the verifier is given (R31) | stage 6 | `WITNESS_MISMATCH` unless it is exactly that key's id, its algorithm included |
 
 - A verifier MUST accept a key of these two algorithms only, in its one form, and MUST refuse
   every other key wherever a key is read, with the answer the table above gives for that
   place. [VF-17]
 - The group of P-256 has prime order, so every point on the curve is in it, and checking the
   point is all a P-256 key needs. A verifier MUST check a P-256 key's point itself before any
-  library reads it: the uncompressed form (which has no encoding for the point at infinity),
-  both coordinates below the field's prime p, and the point on the curve (the curve's
-  equation holds modulo p). [VF-18]
+  library reads it: the whole prefix compared byte for byte (so the hybrid forms and every
+  other header are refused, even where a library would read them), the uncompressed form
+  (which has no encoding for the point at infinity), both coordinates below the field's
+  prime p (each checked, since a point with a small y can be written with y + p), and the
+  point on the curve (the curve's equation holds modulo p). [VF-18]
 - A verifier MUST check a P-256 signature's form itself, as the table gives it, before any
   library reads it, and MUST take a signature in any other form as one that does not verify;
   a signature of one algorithm checked under a key of the other never verifies. [VF-19]
@@ -316,9 +319,13 @@ Where a key is read, and what a key in no accepted form gives there:
 
 A key change may hand over from a key of one algorithm to a key of the other: each of its
 keys signs the entry in its own algorithm (AC-3), and nothing else about the chain
-changes. ECDSA signatures are not deterministic, so the plane may sign the same content twice
-in other bytes; links name exact bytes and forks name signed content (AC-2), so this changes
-no verdict. Vectors: every vector whose name holds `p256`.
+changes. An ECDSA signature made with a fresh random nonce differs each time, so the same
+content signed again is another line in other bytes. Forks name signed content (AC-2), so a
+second signature of the same acceptance is never a fork or a second handover. But links name
+exact bytes: a copy signed again is not the line a chain link, a fork marker or an anchoring
+path names, and a receipt that needs it there is refused `CHAIN_LINK_MISMATCH`. So a plane
+signs each acceptance and each key-change entry once and serves exactly those bytes (AC-9).
+Vectors: every vector whose name holds `p256`.
 
 ## What each route checks, and what it does not
 

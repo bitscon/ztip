@@ -7825,6 +7825,39 @@ def h_p256_enrollment(algorithm: str, raw_of, *, key_id=None, signer=None, route
 
 
 P256_SIGNATURE_FAULTS = S.P256_SIGNATURE_FAULTS
+#: The bad P-256 keys whose fault is in the point's form or value (VF-18), and the alias
+#: encodings: a valid point, or its bytes, under another form of 91 bytes.
+P256_POINT_FAULTS = ("off-curve", "coordinate-at-prime", "infinity", "compressed",
+                     "y-at-prime", "hybrid-06", "hybrid-07")
+P256_ALIASES = ("y-at-prime", "hybrid-06", "hybrid-07", "unused-bits", "bit-string-length",
+                "bit-string-tag", "algorithm-identifier-other")
+
+
+def h_p256_low_s_boundary(s: int):
+    """The P-256 plane-witnessed receipt whose acceptance is signed with S exactly ``s``,
+    under a plane key made for that acceptance (``S.p256_key_for``): the verifier pins that
+    key and is given a revocation list it signs. The acceptance's payload names no plane
+    key, so the key can be made after it."""
+    def build(fmt):
+        case = S.passing(P256_WITNESSED, fmt)
+        line = json.loads(S.assemble(case).split(b"\n")[-2])
+        message = S.pae(line["payloadType"], base64.b64decode(line["payload"]))
+        key, r = S.p256_key_for(message, S.P256_LOW_S_MAX, "P-256 low-S boundary nonce")
+
+        def edit(data: bytes) -> bytes:
+            doc = json.loads(data)
+            if S.pae(doc["payloadType"], base64.b64decode(doc["payload"])) != message:
+                raise SystemExit("the acceptance changed with its key")
+            doc["signatures"][0]["sig"] = S.b64(S.p256_der(r, s))
+            return S.compact(doc)
+        return {"case": case,
+                "receipt": S.assemble(case, signers={"acceptance": (key,)},
+                                      edit={"acceptance": edit}),
+                "files": {"key.pem": S.public_pem(key),
+                          "list": S.revocation_list(signer=key, subject_key=key)},
+                "args": {"--plane-key": "key.pem", "--plane-key-id": S.key_id(key),
+                         "--revocations": "list"}}
+    return build
 
 
 def _resigned(change):
@@ -8030,8 +8063,7 @@ def _p256_settled() -> dict:
         h_p256_key_file(lambda: S.b64(S.public(S.WITNESS_P256)).encode(), witness=True),
         "ACCEPTED", [], ["VF-7", "VF-17"])
     for name, (what, raw) in _bad_p256_keys().items():
-        proves = ["VF-7", "VF-17"] + (["VF-18"] if name in ("off-curve", "coordinate-at-prime",
-                                                             "infinity", "compressed") else [])
+        proves = ["VF-7", "VF-17"] + (["VF-18"] if name in P256_POINT_FAULTS else [])
         add(f"key-file-{name}",
             f"the plane's key file holding a PEM block of {what}, its id written from its "
             "bytes: no P-256 key in its one form, bad input (exit 6)",
@@ -8078,12 +8110,12 @@ def _p256_settled() -> dict:
 
     # The enrollment's key (R2, R5; VF-17, VF-18, VF-20).
     bad = _bad_p256_keys()
-    for name in ("off-curve", "coordinate-at-prime", "other-curve"):
+    for name in ("off-curve", "coordinate-at-prime", "other-curve") + P256_ALIASES:
         add(f"enrollment-{name}",
             f"the plane-signed enrollment names as its P-256 gate key {bad[name][0]}: "
             "KEY_INVALID at stage 5, the key never used",
             h_p256_enrollment("ecdsa-p256", lambda raw=bad[name][1]: raw), "REFUSED",
-            ["KEY_INVALID"], ["R2", "VF-17", "VF-18"])
+            ["KEY_INVALID"], ["R2", "VF-17"] + (["VF-18"] if name in P256_POINT_FAULTS else []))
     for name in ("compressed", "p384", "point-only"):
         add(f"enrollment-{name}",
             f"the enrollment names as its P-256 gate key {bad[name][0]}: not a key's bytes in "
@@ -8150,6 +8182,29 @@ def _p256_settled() -> dict:
     add("signature-longest-high-s",
         "the same signature with its S replaced by n - S: one byte longer than the longest one "
         "form, SIGNATURE_INVALID", h_p256_longest(True), *SIG, ["R2", "VF-19"])
+    # Low S at its boundary: the largest S of the one form, and the smallest one refused.
+    add("signature-low-s-boundary",
+        "the acceptance's P-256 signature has S = (n - 1) / 2, the largest low S, under a "
+        "plane key made for that acceptance (pinned, and signing the revocation list): "
+        "accepted", h_p256_low_s_boundary(S.P256_LOW_S_MAX), "ACCEPTED", [],
+        ["R22.signature", "VF-19"])
+    add("signature-high-s-boundary",
+        "the same acceptance signed with S = (n + 1) / 2, the smallest high S (the twin of "
+        "the S above, which the library verifies): SIGNATURE_INVALID",
+        h_p256_low_s_boundary(S.P256_N - S.P256_LOW_S_MAX), *SIG, ["R22.signature", "VF-19"])
+    add("signature-r-zero-length-beside-valid",
+        "the completion carries a P-256 signature whose r is an integer of no bytes (02 00) "
+        "and then the valid one: other signatures are ignored, accepted",
+        h_p256_signature("completion", P256_SIGNATURE_FAULTS["r-zero-length"][1],
+                         plus_valid=True), "ACCEPTED", [], ["R2", "RF-7", "VF-19"])
+    zero = P256_SIGNATURE_FAULTS["r-zero-length"][1]
+    for kind, route in (("enrollment", P256), ("acceptance", P256), ("witness", P256_WITNESSED),
+                        ("completion", P256_WITNESSED)):
+        add(f"signature-r-zero-length-{kind}"
+            f"{'-witnessed' if route != P256 and kind == 'completion' else ''}",
+            f"the {kind} line's P-256 signature with r an integer of no bytes (02 00): "
+            "SIGNATURE_INVALID, never an internal error", h_p256_signature(kind, zero, route=route),
+            *SIG, ["R2", "VF-19"])
     for name in ("high-s", "raw-r-s", "padded-integer"):
         add(f"signature-{name}-beside-valid",
             f"the completion carries the P-256 signature with "
@@ -8220,6 +8275,13 @@ def _p256_settled() -> dict:
             S.revocation_list(signer=S.PLANE_P256, subject_key=S.PLANE_P256).rstrip(b"\n"))
             + b"\n"),
         "REFUSED", ["KEY_REVOKED"], ["R3", "VF-19"])
+    add("revocations-r-zero-length",
+        "the P-256 plane's revocation list with its signature's r an integer of no bytes "
+        "(02 00): it does not verify, KEY_REVOKED",
+        h_p256_revocations(lambda: _resigned(P256_SIGNATURE_FAULTS["r-zero-length"][1])(
+            S.revocation_list(signer=S.PLANE_P256, subject_key=S.PLANE_P256).rstrip(b"\n"))
+            + b"\n"),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "VF-19"])
     add("revocations-key-id-old-form",
         "the list names a key in the id form without an algorithm: outside its schema, the "
         "list cannot be used, KEY_REVOKED",
@@ -8239,6 +8301,32 @@ def _p256_settled() -> dict:
         "the witness statement names its key in the id form without an algorithm: outside "
         "its schema, STATEMENT_INVALID", witness_id("SHA256:" + sha(S.WITNESS_P256)),
         "REFUSED", ["STATEMENT_INVALID"], ["R0", "VF-20"], one)
+
+    # The witness statement's witness.keyId is the id of the witness key that signs it (R31).
+    def witness_key_id(route, value_of):
+        def build(fmt):
+            case = S.passing(route, fmt)
+            case["witness"]["predicate"]["witness"]["keyId"] = value_of()
+            return {"case": case}
+        return build
+    for name, route, value_of, what in (
+            ("stranger", P256_WITNESSED, lambda: S.key_id(S.STRANGER_P256),
+             "the id of a P-256 key nothing names"),
+            ("plane-key", P256_WITNESSED, lambda: S.key_id(S.PLANE_P256),
+             "the id of the plane's acceptance key"),
+            ("other-algorithm", P256_WITNESSED,
+             lambda: "ed25519:SHA256:" + sha(S.WITNESS_P256),
+             "the witness key's digest under the ed25519: id"),
+            ("ed25519-stranger", "plane-witnessed", lambda: S.key_id(S.STRANGER),
+             "the id of an Ed25519 key nothing names, on the Ed25519 route"),
+            ("ed25519-under-p256-id", "plane-witnessed",
+             lambda: "ecdsa-p256:SHA256:" + sha(S.WITNESS),
+             "the Ed25519 witness key's digest under the ecdsa-p256: id")):
+        found[("p256-" if route == P256_WITNESSED else "") + f"witness-key-id-{name}"] = (
+            f"the witness line's witness.keyId is {what}, not the id of the witness key that "
+            "signs the line: WITNESS_MISMATCH at stage 6",
+            witness_key_id(route, value_of), "REFUSED", ["WITNESS_MISMATCH"], ["R31", "VF-20"],
+            both)
 
     # Key changes across algorithms (K4: AC-3, R22.signature, VF-17 to VF-20).
     pairs = (("ed25519-to-p256", S.PLANE, S.PLANE_P256, "level-1"),
@@ -8274,6 +8362,15 @@ def _p256_settled() -> dict:
                                                             sig_change={index: S.high_s})),
                route), "REFUSED", ["KEY_INVALID"], ["AC-3", "R22.signature", "VF-19"], one)
 
+    for index, who, (old, new, route) in ((1, "new", (S.PLANE, S.PLANE_P256, "level-1")),
+                                          (0, "old", (S.PLANE_P256, S.PLANE_NEXT, P256))):
+        add(f"key-change-{who}-key-r-zero-length",
+            f"the entry's signature by its {who} P-256 key with r an integer of no bytes "
+            "(02 00): that key does not sign it, KEY_INVALID",
+            ch(m_p256_change(1, old, new, entry=_p256_entry(
+                old, new, 1, sig_change={index: P256_SIGNATURE_FAULTS["r-zero-length"][1]})),
+               route), "REFUSED", ["KEY_INVALID"], ["AC-3", "R22.signature", "VF-19"], one)
+
     def keyed(which, raw_of, key_id_of):
         def edit(statement):
             raw = raw_of()
@@ -8302,6 +8399,24 @@ def _p256_settled() -> dict:
             ch(m_p256_change(1, old, new, entry=_p256_entry(
                 old, new, 1, edit=keyed(which, raw_of, id_of))), route),
             "REFUSED", ["KEY_INVALID"], ["R22.signature", "VF-17", "VF-20"], one)
+
+    # The same acceptance signed again with fresh randomness (AC-2, AC-9): other bytes, so
+    # no fork, but not the line a link names.
+    def resigned(e):
+        message = S.pae(e["payloadType"], base64.b64decode(e["payload"]))
+        e["signatures"][0]["sig"] = S.b64(S.p256_resign(S.PLANE_P256, message,
+                                                        "P-256 second signature nonce"))
+    add("chain-previous-resigned",
+        "P-256 level 1 at seq 1, its previous receipt's acceptance signed again by the same "
+        "key with another nonce (the same signed content, other bytes): not the line the "
+        "link names, CHAIN_LINK_MISMATCH",
+        ch(m_previous_rebytes(resigned), P256), "REFUSED", ["CHAIN_LINK_MISMATCH"],
+        ["R32", "AR-23", "AC-2"])
+    add("history-same-statement-resigned",
+        "P-256 level 1 at seq 1, another receipt holding this receipt's acceptance signed again "
+        "with another nonce: the same signed content counts once, no fork, accepted",
+        ch(m_others(lambda c: _rebytes_acceptance(S.assemble(c), resigned)), P256),
+        "ACCEPTED", [], ["R23", "AR-17", "AC-2"])
 
     # Anchoring across algorithms (AC-7): a retired key of one algorithm, the newest of the
     # other.

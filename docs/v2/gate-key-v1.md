@@ -65,8 +65,13 @@ its id is refused `KEY_INVALID` (R3); as a verifier's own trust-anchor file it i
 The vectors `refuse-key-invalid-*` enroll the identity point.
 
 What a verifier refuses of a P-256 key (a point that is not on the curve, among others) is
-in the [key algorithms](verifier.md#key-algorithms) table (VF-17, VF-18); the rest of this
-section is about Ed25519.
+in the [key algorithms](verifier.md#key-algorithms) table (VF-17, VF-18). A plane MUST NOT
+enroll a P-256 key that a verifier refuses there (an alias encoding of a valid point, such as
+the hybrid forms, another bit-string header or a coordinate written plus p, as much as a
+point off the curve), MUST take as the proof of possession of a P-256 key only a signature
+in its one form (VF-19, low S) that the key verifies over its challenge, never the high-S
+twin of one, and MUST sign every line it signs with a P-256 key in that form. [GK-6] The
+rest of this section is about Ed25519.
 
 A table cannot catch a mixed-order key: an honest key plus a small-order component, whose
 encoding is canonical and not one of the eight. So an enrolling plane MUST generate or accept

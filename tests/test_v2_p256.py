@@ -190,3 +190,28 @@ def test_trust_anchors_take_either_algorithm_and_refuse_a_bad_key(key):
     x, y = _xy(key)
     with pytest.raises(ValueError):
         TrustAnchors(plane_key=_spki(x, y + 1))
+
+
+# -- a plane signs each acceptance and key-change entry once (AC-9) ------------------------
+
+@pytest.mark.requirement("AC-9")
+def test_the_documents_ask_a_plane_to_sign_once_and_a_copy_signed_again_fails_a_link():
+    """The duty is a plane's storage, which no run of a verifier shows; what a copy signed
+    again gets is held by two vectors: no fork, but not the line a link names."""
+    from ztip.v2 import conformance
+
+    root = Path(__file__).resolve().parents[1]
+    text = " ".join((root / "docs" / "v2" / "acceptance-v1.md").read_text("utf-8").split())
+    assert "A plane MUST sign each acceptance and each key-change entry once" in text
+    algorithms = " ".join((root / "docs" / "v2" / "verifier.md").read_text("utf-8").split())
+    assert "changes no verdict" not in algorithms
+    vectors = {v["id"]: v for v in conformance.load_manifest(root / "vectors" / "v2")}
+    for fmt in ("sha1", "sha256"):
+        resigned = vectors[f"settled-p256-chain-previous-resigned-{fmt}"]["expect"]
+        assert (resigned["verdict"], resigned["codes"]) == ("REFUSED", ["CHAIN_LINK_MISMATCH"])
+        other = vectors[f"settled-p256-history-same-statement-resigned-{fmt}"]["expect"]
+        assert (other["verdict"], other["codes"]) == ("ACCEPTED", [])
+    # The test keys sign deterministically (RFC 6979, then low S): signed again, the same bytes.
+    message = b"ztip test only: signed twice"
+    assert S.sign(S.PLANE_P256, message) == S.sign(S.PLANE_P256, message)
+    assert S.p256_resign(S.PLANE_P256, message, "another nonce") != S.sign(S.PLANE_P256, message)

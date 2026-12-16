@@ -29,7 +29,11 @@ def request(argv: list[str], commands: tuple, faults: tuple):
 
 
 def secret(path: Path) -> bytes:
-    return bytes.fromhex(path.read_text("ascii").split()[-1])
+    """The test key in ``path``: its last word in hexadecimal, a P-256 scalar when the word
+    before it is ``ecdsa-p256``, else an Ed25519 seed."""
+    words = path.read_text("ascii").split()
+    raw = bytes.fromhex(words[-1])
+    return S.P256Secret(raw) if len(words) > 1 and words[-2] == "ecdsa-p256" else raw
 
 
 def statement_of(line: bytes) -> dict:

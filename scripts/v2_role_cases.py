@@ -21,6 +21,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "role-doubles"))
 import edwards  # noqa: E402
 
 ZTIP = S.ZTIP
+#: The shared key file of each plane acceptance key (vectors/v2/keys).
+PLANE_KEY_FILES = {S.PLANE: "keys/plane-acceptance.pem",
+                   S.PLANE_P256: "keys/plane-acceptance-p256.pem"}
 CHALLENGE = "ztip enrollment challenge: test only"
 LEVELS = {"early-warning": "ZTIP_COMPLETION_EARLY_WARNING", "level-1": "ZTIP_COMPLETION_LEVEL_1"}
 
@@ -30,7 +33,10 @@ def _json(doc) -> bytes:
 
 
 def _key_file(secret: bytes) -> bytes:
-    return ("TEST ONLY " + secret.hex() + "\n").encode()
+    """A test key as a request names it: its hexadecimal, after the word ``ecdsa-p256`` for a
+    P-256 scalar."""
+    kind = "ecdsa-p256 " if isinstance(secret, S.P256Secret) else ""
+    return ("TEST ONLY " + kind + secret.hex() + "\n").encode()
 
 
 def _lines(case: dict) -> tuple[bytes, bytes, bytes]:
@@ -72,8 +78,9 @@ def _accept_case(name, case, *, verdict, codes, requirements, used=(), revocatio
                  contracts=None, previous=None):
     enrollment, completion, acceptance_line = _lines(case)
     folder = f"roles/cases/{name}"
+    plane = S.case_key(case, "plane")
     files = {f"{folder}/receipt.intoto.jsonl": enrollment + b"\n" + completion + b"\n",
-             f"{folder}/plane.TEST-ONLY.key": _key_file(S.PLANE)}
+             f"{folder}/plane.TEST-ONLY.key": _key_file(plane)}
     listed = []
     for number, data, current in contracts or [(7, case["contracts"][0], True)]:
         files[f"{folder}/contract-{number}.json"] = data
@@ -85,13 +92,14 @@ def _accept_case(name, case, *, verdict, codes, requirements, used=(), revocatio
                           "used": list(used)},
                "revocations": "revocations.intoto.jsonl", "context": _context(case),
                "draft": _blank_decision(case["acceptance"]),
-               "signingKey": "plane.TEST-ONLY.key", "keyId": S.key_id(S.PLANE)}
-    args = {"--plane-id": S.PLANE_ID, "--plane-key": "keys/plane-acceptance.pem",
-            "--plane-key-id": S.key_id(S.PLANE), "--repository": S.REPO_NAME,
+               "signingKey": "plane.TEST-ONLY.key", "keyId": S.key_id(plane)}
+    args = {"--plane-id": S.PLANE_ID, "--plane-key": PLANE_KEY_FILES[plane],
+            "--plane-key-id": S.key_id(plane), "--repository": S.REPO_NAME,
             "--repository-uri": S.REPO_URI, "--repository-id": S.REPO_ID,
             "--contract": [f"{folder}/{c['file']}" for c in listed], "--tree": case["tree"],
             "--revocations": "revocations/current.intoto.jsonl", "--now": case["now"]}
-    files[f"{folder}/revocations.intoto.jsonl"] = revocations or S.revocation_list()
+    files[f"{folder}/revocations.intoto.jsonl"] = revocations or S.revocation_list(
+        signer=plane, subject_key=plane)
     args["--revocations"] = f"{folder}/revocations.intoto.jsonl"
     if previous is not None:
         # The draft carries the plane's chain link; the judge is given the receipt it names.
@@ -105,12 +113,13 @@ def _accept_case(name, case, *, verdict, codes, requirements, used=(), revocatio
     return entry, files
 
 
-def _enroll_case(name, public, proof, *, enrolled, requirements):
+def _enroll_case(name, public, proof, *, enrolled, requirements, algorithm="ed25519"):
     folder = f"roles/cases/{name}"
     draft = S.load("gate-key-level-1.json")
     draft["subject"] = [{"digest": {"sha256": hashlib.sha256(public).hexdigest()}}]
+    draft["predicate"]["key"]["algorithm"] = algorithm
     draft["predicate"]["key"]["publicKey"] = S.b64(public)
-    draft["predicate"]["key"]["keyId"] = "ed25519:SHA256:" + hashlib.sha256(public).hexdigest()
+    draft["predicate"]["key"]["keyId"] = f"{algorithm}:SHA256:" + hashlib.sha256(public).hexdigest()
     request = {"command": "enroll", "publicKey": S.b64(public), "challenge": CHALLENGE,
                "proof": None if proof is None else S.b64(proof), "draft": draft,
                "signingKey": "plane.TEST-ONLY.key", "keyId": S.key_id(S.PLANE)}
@@ -226,6 +235,29 @@ def build(level_overclaimed, completion_failed, nonce_expired, current_first):
                      requirements=["GK-4", "CF-4"]))
     add(_enroll_case("enroll-bad-proof", honest, S.sign(S.STRANGER, CHALLENGE.encode()),
                      enrolled=False, requirements=["GK-4", "CF-4"]))
+
+    # P-256 (GK-6): a gate key in its one form with a proof in its one form (low S) is
+    # enrolled; an alias encoding of a valid point, a point off the curve, no proof, a
+    # stranger's proof and the high-S twin of the honest proof are refused; and a plane
+    # whose acceptance key is P-256 signs in the one form.
+    gate = S.public(S.GATE_P256)
+    proof = S.sign(S.GATE_P256, CHALLENGE.encode())
+    bad = S.bad_p256_keys()
+    hybrid = "hybrid-07" if S.p256_xy(S.PLANE_P256)[1] & 1 else "hybrid-06"
+    for name, public, given, enrolled, shows in (
+            ("enroll-p256-valid", gate, proof, True, ["GK-6", "CF-4"]),
+            ("enroll-p256-no-proof", gate, None, False, ["GK-4", "GK-6", "CF-4"]),
+            ("enroll-p256-bad-proof", gate, S.sign(S.STRANGER_P256, CHALLENGE.encode()), False,
+             ["GK-4", "GK-6", "CF-4"]),
+            ("enroll-p256-high-s-proof", gate, S.high_s(proof), False, ["GK-6", "CF-4"]),
+            ("enroll-p256-off-curve", bad["off-curve"][1], proof, False, ["GK-6", "CF-4"]),
+            ("enroll-p256-hybrid", bad[hybrid][1],
+             S.sign(S.PLANE_P256, CHALLENGE.encode()), False, ["GK-6", "CF-4"]),
+            ("enroll-p256-y-at-prime", bad["y-at-prime"][1], proof, False, ["GK-6", "CF-4"])):
+        add(_enroll_case(name, public, given, enrolled=enrolled, requirements=shows,
+                         algorithm="ecdsa-p256"))
+    add(_accept_case("accept-p256-level-1-sha1", S.passing("p256-level-1", "sha1"),
+                     verdict="ACCEPTED", codes=[], requirements=["GK-6", "AR-2", "CF-4"]))
 
     add(_issue_case("sign-level-1-sha1", S.level1("sha1"), level="level-1", signs=True,
                     result="PASSED", verdict="ACCEPTED", codes=[], requirements=["R7", "CF-5"]))

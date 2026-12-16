@@ -683,7 +683,36 @@ def bad_p256_keys() -> dict:
         "trailing-byte": ("one more byte after the key", public(PLANE_P256) + b"\x00"),
         "point-only": ("the 65 bytes of the point alone, no SubjectPublicKeyInfo",
                        public(PLANE_P256)[26:]),
+        # Alias encodings: a valid point under another form, each of the 91 bytes.
+        "y-at-prime": ("the point with y = 1 written with y + p, a coordinate at or above the "
+                       "field's prime: the same point under another key id",
+                       p256_spki(P256_Y_ONE_X, 1 + P256_FIELD)),
+        "hybrid-06": ("the point in the hybrid form 06 (the form byte 06, x and y)",
+                      _prefix_byte(26, 0x06) + public(PLANE_P256)[27:]),
+        "hybrid-07": ("the point in the hybrid form 07 (the form byte 07, x and y)",
+                      _prefix_byte(26, 0x07) + public(PLANE_P256)[27:]),
+        "unused-bits": ("the bit string saying it has one unused bit (01 for 00)",
+                        _prefix_byte(25, 0x01) + public(PLANE_P256)[27:]),
+        "bit-string-length": ("the bit string's length one less (41 for 42)",
+                              _prefix_byte(24, 0x41) + public(PLANE_P256)[27:]),
+        "bit-string-tag": ("the point in an octet string (tag 04 for the bit string's 03)",
+                           _prefix_byte(23, 0x04) + public(PLANE_P256)[27:]),
+        "algorithm-identifier-other": ("the point under another algorithm identifier "
+                            "(1.2.840.10045.2.2 for id-ecPublicKey)",
+                            _prefix_byte(12, 0x02) + public(PLANE_P256)[27:]),
     }
+
+
+#: x of a point on P-256 whose y is 1 (TEST ONLY): y + p still fits in 32 bytes, so the
+#: point can be written with y at or above the field's prime. Checked where it is used.
+P256_Y_ONE_X = 0x8d0177ebab9c6e9e10db6dd095dbac0d6375e8a97b70f611875d877f0069d2c7
+
+
+def _prefix_byte(index: int, value: int) -> bytes:
+    """The P-256 key prefix with its byte at ``index`` replaced by ``value``."""
+    prefix = bytearray(P256_PREFIX)
+    prefix[index] = value
+    return bytes(prefix)
 
 
 def der_int(value: int, pad: bool = False) -> bytes:
@@ -727,4 +756,52 @@ P256_SIGNATURE_FAULTS = {
                           lambda d: d[:2] + b"\x03" + d[3:]),
     "byte-inside-sequence": ("one byte after s inside the sequence, its length counting it",
                              lambda d: b"\x30" + bytes([d[1] + 1]) + d[2:] + b"\x00"),
+    "r-zero-length": ("r as an integer of no bytes (02 00)",
+                      lambda d: der_sig(b"\x02\x00", der_int(p256_values(d)[1]))),
+    "s-zero-length": ("s as an integer of no bytes (02 00)",
+                      lambda d: der_sig(der_int(p256_values(d)[0]), b"\x02\x00")),
+    "sequence-tag-other": ("a SET (tag 31) in place of the SEQUENCE",
+                           lambda d: b"\x31" + d[1:]),
+    "sequence-length-long": ("the sequence's length one more than the bytes that follow",
+                             lambda d: b"\x30" + bytes([d[1] + 1]) + d[2:]),
+    "s-length-past-end": ("s's length one more than the bytes left in the sequence",
+                          lambda d: _s_length_past_end(d)),
+    "one-byte": ("the single byte 30, the start of a sequence and nothing else",
+                 lambda d: b"\x30"),
 }
+
+
+def _s_length_past_end(signature: bytes) -> bytes:
+    r, s = p256_values(signature)
+    s_part = der_int(s)
+    return der_sig(der_int(r), s_part[:1] + bytes([s_part[1] + 1]) + s_part[2:])
+
+
+def p256_resign(secret: P256Secret, message: bytes, label: str) -> bytes:
+    """TEST ONLY: a second valid P-256 signature of ``message`` by ``secret``, in its one form
+    (low S), made with a nonce drawn from ``label`` instead of the deterministic one: the
+    same signed content in other bytes, as a plane that signs again with fresh randomness
+    would give it."""
+    k = int.from_bytes(p256_secret(label), "big")
+    r = _p256(P256Secret(k.to_bytes(32, "big"))).public_key().public_numbers().x % P256_N
+    e = int.from_bytes(hashlib.sha256(message).digest(), "big")
+    s = pow(k, -1, P256_N) * (e + r * int.from_bytes(secret, "big")) % P256_N
+    return encode_dss_signature(r, min(s, P256_N - s))
+
+
+#: The largest S of the one form, (n - 1) / 2; (n + 1) / 2 is the smallest S it refuses.
+P256_LOW_S_MAX = (P256_N - 1) // 2
+
+
+def p256_key_for(message: bytes, s: int, label: str) -> tuple[P256Secret, int]:
+    """TEST ONLY: a P-256 secret, and the r of its signature of ``message`` whose S is
+    exactly ``s``. With the nonce k drawn from ``label``, R = kG and r its x; the key
+    d = r^-1 (s k - e) mod n makes (r, s) verify, since s^-1 (e + r d) = k. The key is
+    made for this one message: a test key like the others, never trusted."""
+    e = int.from_bytes(hashlib.sha256(message).digest(), "big")
+    k = int.from_bytes(p256_secret(label), "big")
+    r = _p256(P256Secret(k.to_bytes(32, "big"))).public_key().public_numbers().x % P256_N
+    d = pow(r, -1, P256_N) * (s * k - e) % P256_N
+    if not r or not d:
+        raise SystemExit("no key for this message and label")
+    return P256Secret(d.to_bytes(32, "big")), r

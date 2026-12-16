@@ -551,6 +551,170 @@
       }
     },
     {
+      "mode": "plane",
+      "name": "enroll-p256-valid",
+      "command": "enroll",
+      "requirements": [
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-valid/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": true,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-p256-no-proof",
+      "command": "enroll",
+      "requirements": [
+        "GK-4",
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-no-proof/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-p256-bad-proof",
+      "command": "enroll",
+      "requirements": [
+        "GK-4",
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-bad-proof/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-p256-high-s-proof",
+      "command": "enroll",
+      "requirements": [
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-high-s-proof/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAdXZhWuezIwswsfEkj6eNxBL68JobPXCA+0Wu0jFuvJTKtKa8xjWpKF/SY0Se4MZ/NZUunk7n3K5fy2SGgDdvA=="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-p256-off-curve",
+      "command": "enroll",
+      "requirements": [
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-off-curve/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5g=="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-p256-hybrid",
+      "command": "enroll",
+      "requirements": [
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-hybrid/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAHEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5Q=="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "enroll-p256-y-at-prime",
+      "command": "enroll",
+      "requirements": [
+        "GK-6",
+        "CF-4"
+      ],
+      "request": "roles/cases/enroll-p256-y-at-prime/request.json",
+      "args": {
+        "--plane-key": "keys/plane-acceptance.pem"
+      },
+      "expect": {
+        "enrolled": false,
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjQF366ucbp4Q223QldusDWN16Kl7cPYRh12HfwBp0sf/////AAAAAQAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAA=="
+      }
+    },
+    {
+      "mode": "plane",
+      "name": "accept-p256-level-1-sha1",
+      "command": "accept",
+      "requirements": [
+        "GK-6",
+        "AR-2",
+        "CF-4"
+      ],
+      "request": "roles/cases/accept-p256-level-1-sha1/request.json",
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "keys/plane-acceptance-p256.pem",
+        "--plane-key-id": "ecdsa-p256:SHA256:cc861baab8f75124703df1118cf9f1da74a11b4f6d41d1103692449bce1c60fc",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "roles/cases/accept-p256-level-1-sha1/contract-7.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--revocations": "roles/cases/accept-p256-level-1-sha1/revocations.intoto.jsonl",
+        "--now": "2026-12-03T19:00:00Z"
+      },
+      "expect": {
+        "acceptance": {
+          "verificationResult": "PASSED",
+          "verifiedLevels": [
+            "ZTIP_COMPLETION_LEVEL_1"
+          ],
+          "reasonCodes": [],
+          "currentContract": {
+            "number": 7,
+            "digest": {
+              "sha256": "02947b6f4d66942a40d6fcb3b0b9a8b391b3bf34e4b6cae1948b2b9fed80bc24"
+            }
+          }
+        },
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      }
+    },
+    {
       "mode": "issuer",
       "name": "sign-level-1-sha1",
       "command": "issue",

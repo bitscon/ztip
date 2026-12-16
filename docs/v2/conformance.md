@@ -300,8 +300,9 @@ ends its line with CR LF fails the case (faults `enroll-crlf`, `accept-crlf`, `i
 the test doubles).
 
 To be testable as a plane, an implementation MUST take the commands `accept` and
-`enroll` with `--request`, sign with the test key the request names, and answer as
-follows. [CF-4] For `accept` it prints one line, its signed acceptance: the request's draft
+`enroll` with `--request`, sign with the test key the request names (a file whose last word
+is the key in hexadecimal: an Ed25519 seed, or a P-256 scalar when the word before it is
+`ecdsa-p256`), and answer as follows. [CF-4] For `accept` it prints one line, its signed acceptance: the request's draft
 with `verificationResult`, `verifiedLevels`, the reason codes, the current contract and the
 digests of the lines it accepts filled in from the receipt lines, the contract versions
 (one marked current), its nonce records and the revocation list the request gives. The
@@ -317,7 +318,11 @@ exactly: the draft is the whole statement, so a plane that widens, adds to or ch
 anything it was asked to enroll (the posture, the issue date as much as the key or the
 window) fails `enroll-valid`. The cases enroll an honest key with a proof of possession, and offer
 a small-order key, a non-canonical encoding and a mixed-order key (GK-1, GK-3), and a key
-with no proof or a wrong one (GK-4); they ask it to accept passing receipts, receipts it
+with no proof or a wrong one (GK-4); with a P-256 key they enroll an honest key with its
+proof, and offer a point off the curve, the hybrid form of a valid point with its owner's
+proof, a point written with y + p, no proof, a stranger's proof and the high-S twin of the
+honest proof (GK-6); they ask it to accept passing receipts, one of them as a plane whose
+acceptance key is P-256 (GK-6), receipts it
 is to sign `FAILED` with the right codes (AR-2, AR-3), a nonce used twice and one expired,
 a revoked key, and a current contract that is not the last one listed (AR-10).
 

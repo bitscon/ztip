@@ -166,7 +166,7 @@ def test_a_non_normative_vector_cannot_prove_anything(tmp_path):
 def test_an_identifier_whose_only_proof_is_removed_is_found(tmp_path):
     def change(tests):
         path = tests / "test_v2_roles.py"
-        marker = '@pytest.mark.requirement("CF-4", "CF-5", "GK-1", "GK-3", "GK-4")\n'
+        marker = '@pytest.mark.requirement("CF-4", "CF-5", "GK-1", "GK-3", "GK-4", "GK-6")\n'
         assert marker in path.read_text()
         path.write_text(path.read_text().replace(marker, ""))
     problems = _problems(tmp_path, change_tests=change)

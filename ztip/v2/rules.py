@@ -2221,7 +2221,7 @@ def r30_signing_route(completion: Any, *, certificate: CertificateIdentity | Non
 
 def r31_witness(completion: Any, *, witness: Any = None,
                 completion_payload_digest: str | None = None, plane_id: str | None = None,
-                acceptance: Any = None) -> RuleResult:
+                acceptance: Any = None, witness_key: Any = None) -> RuleResult:
     """R31. On the plane-witnessed route, the witness line records that the expected
     plane checked a GitHub Actions token issued for exactly this completion.
 
@@ -2229,8 +2229,10 @@ def r31_witness(completion: Any, *, witness: Any = None,
     completion statement's exact payload bytes; the token issuer is GitHub
     Actions'; the witness is the expected plane; the plane witnessed it while the
     token was valid, after the completion was issued and no later than its
-    acceptance (five minutes of skew). The witness key's signature is R2's. Holds
-    trivially unless the completion is level 2 with a plane-witnessed binding.
+    acceptance (five minutes of skew); its ``witness.keyId`` is exactly the id of the
+    witness key the verifier is given (``witness_key``), its algorithm included. The
+    witness key's signature is R2's. Holds trivially unless the completion is level 2
+    with a plane-witnessed binding.
     """
     rule = "R31"
     if not _level_2(completion) or \
@@ -2251,6 +2253,8 @@ def r31_witness(completion: Any, *, witness: Any = None,
         problems.append("the token was not issued by GitHub Actions")
     if not isinstance(plane_id, str) or _get(w, "witness", "id") != plane_id:
         problems.append("the witness is not the expected plane")
+    if witness_key is not None and _get(w, "witness", "keyId") != signatures.key_id(witness_key):
+        problems.append("the witness line names another key than the witness key")
     witnessed = parse_time(_get(w, "witnessedOn"))
     issued_at, expires_at = (parse_time(_get(w, "token", k)) for k in ("issuedAt", "expiresAt"))
     issued_on = parse_time(_get(completion, "predicate", "issuedOn"))

@@ -55,6 +55,11 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+try:
+    import fcntl
+except ImportError:     # not a POSIX system: no descriptor flags to read
+    fcntl = None
+
 from . import identifiers
 from .certificates import trusted_root_problem
 from .display import show
@@ -520,7 +525,10 @@ def _silence(stream: Any) -> None:
 def _stdout_missing() -> bool:
     """Whether standard output is closed or missing before anything runs. It is an output
     failure whatever the verdict would have been (exit 5), even where nothing would be
-    written to it, as after bad input in text mode (verifier.md, exit codes)."""
+    written to it, as after bad input in text mode (verifier.md, exit codes). The null
+    device opened for reading and writing counts as closed: it is what some runtimes put
+    on a closed descriptor, so a verifier cannot tell the two apart, and every verifier
+    gives the same exit for both."""
     stream = sys.stdout
     if stream is None:
         return True
@@ -529,10 +537,22 @@ def _stdout_missing() -> bool:
     except Exception:   # not a real file (a test's stand-in): it is open
         return False
     try:
-        os.fstat(fd)
+        info = os.fstat(fd)
     except OSError:
         return True
-    return False
+    return _is_null_read_write(fd, info)
+
+
+def _is_null_read_write(fd: int, info: os.stat_result) -> bool:
+    """True when ``fd`` is the null device, opened for reading and writing."""
+    if fcntl is None or not stat.S_ISCHR(info.st_mode):
+        return False
+    try:
+        null = os.stat(os.devnull)
+        mode = fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE
+    except OSError:
+        return False
+    return stat.S_ISCHR(null.st_mode) and info.st_rdev == null.st_rdev and mode == os.O_RDWR
 
 
 def _output_failed(debug: bool) -> int:

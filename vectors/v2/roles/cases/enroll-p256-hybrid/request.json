@@ -1,0 +1,46 @@
+{
+  "challenge": "ztip enrollment challenge: test only",
+  "command": "enroll",
+  "draft": {
+    "_type": "https://in-toto.io/Statement/v1",
+    "predicate": {
+      "ceiling": "level-1",
+      "gate": {
+        "id": "gate-01"
+      },
+      "issuedOn": "2026-11-20T09:00:00Z",
+      "key": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "ecdsa-p256:SHA256:6ecb34ea19e3db60cce221ab238a889b2c936ac3f9927abc8309ecc1aacff897",
+        "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAHEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5Q=="
+      },
+      "plane": {
+        "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14"
+      },
+      "posture": {
+        "checkedOn": "2026-12-03T06:00:00Z",
+        "reportDigest": {
+          "sha256": "85aa7191e04c13bd5394473ec3b845f8c28ce0df6eeb1ee06b32b15f2044495f"
+        },
+        "result": "PASSED"
+      },
+      "repositories": [
+        "example-org/example-repo"
+      ],
+      "validFrom": "2026-11-20T09:00:00Z",
+      "validUntil": "2027-02-18T09:00:00Z"
+    },
+    "predicateType": "https://zerotrustintelligence.io/ztip/gate-key/v1",
+    "subject": [
+      {
+        "digest": {
+          "sha256": "6ecb34ea19e3db60cce221ab238a889b2c936ac3f9927abc8309ecc1aacff897"
+        }
+      }
+    ]
+  },
+  "keyId": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+  "proof": "MEUCIQC1E9lqXyJgmchZmwMMTR5/NYHysg6tIJbXgZJ6sUeD8AIgacF1JFJShDkJ11MhoU7z4SgpPEsEztAKKuCQ9s9QHZ4=",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAHEGQd/87yqP3cr4J+lTpRMACm8M8srbpBim5aljdsOX7tDaJvxB9sgVzPQYx3GyTVYtI1hMDIjDtNozdz0axR5Q==",
+  "signingKey": "plane.TEST-ONLY.key"
+}

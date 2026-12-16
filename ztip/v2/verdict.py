@@ -544,7 +544,9 @@ _APPLY = {
                                          contracts=c.contracts),
     "R31": lambda c: R.r31_witness(c.completion, witness=c.witness,
                                    completion_payload_digest=c.completion_payload_digest,
-                                   plane_id=c.inputs.plane_id, acceptance=c.acceptance),
+                                   plane_id=c.inputs.plane_id, acceptance=c.acceptance,
+                                   witness_key=c.inputs.anchors.witness_key
+                                   if isinstance(c.inputs.anchors, TrustAnchors) else None),
     "R32": lambda c: R.r32_chain_link(c.acceptance, previous=c.previous,
                                       previous_digest=c.previous_digest,
                                       previous_refused=c.previous_refused,

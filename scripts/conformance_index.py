@@ -1387,6 +1387,11 @@ NOT_TESTABLE = {
               "one"),
     "GK-5": ("a mixed-order key cannot be told from an honest one by any table, and the "
              "statement binds only a verifier whose library tests subgroup membership"),
+    "AC-9": ("a verifier sees only the bytes it is given: whether a plane kept the line it "
+             "signed or signed the same content again is its storage, which plane mode does "
+             "not run; what a copy signed again gets is held by the vectors "
+             "settled-p256-chain-previous-resigned-* (CHAIN_LINK_MISMATCH) and "
+             "settled-p256-history-same-statement-resigned-* (no fork)"),
 }
 
 

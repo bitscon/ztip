@@ -35,7 +35,7 @@ def _run(capsys, mode: str, template: str, *extra: str):
     return code, json.loads(out)["results"] if out else []
 
 
-@pytest.mark.requirement("CF-4", "CF-5", "GK-1", "GK-3", "GK-4")
+@pytest.mark.requirement("CF-4", "CF-5", "GK-1", "GK-3", "GK-4", "GK-6")
 @pytest.mark.parametrize("mode", ["plane", "issuer"])
 def test_the_double_passes_every_case_of_its_mode(capsys, mode):
     code, results = _run(capsys, mode, _template(mode))
@@ -48,7 +48,10 @@ PLANE_CASES = {"accept-level-1-sha1", "accept-early-warning-sha256", "nonce-twic
                "enroll-small-order", "enroll-non-canonical", "enroll-mixed-order",
                "enroll-no-proof", "enroll-bad-proof", "current-contract-sha1",
                "refuse-level-overclaimed-sha1", "refuse-completion-failed-sha1",
-               "accept-chain-linked-sha1", "accept-chain-stale-link-sha256"}
+               "accept-chain-linked-sha1", "accept-chain-stale-link-sha256",
+               "enroll-p256-valid", "enroll-p256-no-proof", "enroll-p256-bad-proof",
+               "enroll-p256-high-s-proof", "enroll-p256-off-curve", "enroll-p256-hybrid",
+               "enroll-p256-y-at-prime", "accept-p256-level-1-sha1"}
 ISSUER_CASES = {"sign-level-1-sha1", "sign-early-warning-sha256", "sign-failed-check-sha1",
                 "refuse-over-ceiling-sha1", "refuse-not-clean-copy-sha1",
                 "refuse-definition-from-tree-sha1"}
@@ -65,11 +68,14 @@ FAULTS = [
     ("plane", "sign-everything-passed", {"refuse-level-overclaimed-sha1"}),
     ("plane", "nonce-reusable", {"nonce-twice-sha1"}),
     ("plane", "enroll-any-key", {"enroll-small-order", "enroll-non-canonical",
-                                 "enroll-mixed-order"}),
-    ("plane", "no-proof-check", {"enroll-no-proof", "enroll-bad-proof"}),
+                                 "enroll-mixed-order", "enroll-p256-hybrid"}),
+    ("plane", "no-proof-check", {"enroll-no-proof", "enroll-bad-proof", "enroll-p256-no-proof",
+                                 "enroll-p256-bad-proof", "enroll-p256-high-s-proof"}),
+    ("plane", "enroll-p256-high-s-proof", {"enroll-p256-high-s-proof"}),
+    ("plane", "accept-high-s", {"accept-p256-level-1-sha1"}),
     ("plane", "current-contract-last", {"current-contract-sha1"}),
     ("plane", "no-own-completion-failed", {"refuse-completion-failed-sha1"}),
-    ("plane", "enroll-widened", {"enroll-valid"}),
+    ("plane", "enroll-widened", {"enroll-valid", "enroll-p256-valid"}),
     ("plane", "enroll-longer-validity", {"enroll-valid"}),
     ("plane", "enroll-posture-forged", {"enroll-valid"}),
     ("plane", "enroll-issued-on-moved", {"enroll-valid"}),
@@ -90,7 +96,7 @@ FAULTS = [
 ]
 
 
-@pytest.mark.requirement("CF-4", "CF-5", "GK-1", "GK-3", "GK-4")
+@pytest.mark.requirement("CF-4", "CF-5", "GK-1", "GK-3", "GK-4", "GK-6")
 @pytest.mark.parametrize("mode,fault,must_fail", FAULTS)
 def test_a_faulty_double_fails_the_cases_of_its_fault(capsys, mode, fault, must_fail):
     code, results = _run(capsys, mode, _template(mode, fault))

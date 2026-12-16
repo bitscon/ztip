@@ -4,6 +4,7 @@ clock at the last second the command accepts, and a standard output closed at st
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -41,3 +42,28 @@ def test_a_standard_output_closed_at_start_is_exit_5_before_any_input_is_read(ar
     done = subprocess.run(["sh", "-c", 'exec "$@" >&-', "sh", *_command(*args)],
                           cwd=REPO_ROOT, capture_output=True, timeout=120)
     assert done.returncode == 5, done.stderr[-300:]
+
+
+def _passing_args() -> list[str]:
+    vector = next(v for v in conformance.load_manifest(VECTORS)
+                  if v["id"] == "pass-level-1-sha1")
+    return conformance.vector_args(vector, VECTORS)
+
+
+@pytest.mark.requirement("VF-2")
+def test_the_null_device_opened_for_reading_and_writing_is_a_closed_standard_output():
+    """Some runtimes put exactly this on a closed descriptor, so every verifier takes it as
+    closed: exit 5 on a passing receipt, never 0."""
+    with open(os.devnull, "r+b") as null:
+        done = subprocess.run(_command(*_passing_args()), cwd=REPO_ROOT, stdout=null,
+                              stderr=subprocess.PIPE, timeout=120)
+    assert done.returncode == 5, done.stderr[-300:]
+
+
+@pytest.mark.requirement("VF-2")
+def test_the_null_device_opened_for_writing_only_takes_the_report():
+    """Write-only, as a shell redirection opens it: the verdict's exit code."""
+    with open(os.devnull, "wb") as null:
+        done = subprocess.run(_command(*_passing_args()), cwd=REPO_ROOT, stdout=null,
+                              stderr=subprocess.PIPE, timeout=120)
+    assert done.returncode == 0, done.stderr[-300:]

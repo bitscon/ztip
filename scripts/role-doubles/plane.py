@@ -7,8 +7,10 @@ faulty plane; `--fault NAME` makes it break one duty on purpose.
 
 accept: it decides with this repository's verifier and its own nonce records and
 prints its signed acceptance line. enroll: it refuses a non-canonical, small-order
-or mixed-order key and a key without a valid proof of possession, and prints the
-signed enrollment line otherwise. It signs with the published test key it is given.
+or mixed-order Ed25519 key, a P-256 key in no accepted form, and a key without a valid
+proof of possession (for a P-256 key, a signature in its one form with a low S), and
+prints the signed enrollment line otherwise. It signs with the published test key it is
+given, Ed25519 or P-256 (low S).
 """
 from __future__ import annotations
 
@@ -24,13 +26,15 @@ from pathlib import Path
 
 import common as C
 import edwards
+import p256
 
 FAULTS = ("sign-everything-passed", "nonce-reusable", "enroll-any-key", "no-proof-check",
           "current-contract-last", "no-own-completion-failed", "enroll-widened",
           "enroll-longer-validity", "enroll-posture-forged", "enroll-issued-on-moved",
           "enroll-extra-envelope-member", "enroll-second-bad-signature",
           "enroll-lookalike-member", "enroll-crlf", "accept-crlf", "enroll-no-lf",
-          "accept-no-lf", "accept-genesis-always")
+          "accept-no-lf", "accept-genesis-always", "enroll-p256-high-s-proof",
+          "accept-high-s")
 LEVELS = {"early-warning": "ZTIP_COMPLETION_EARLY_WARNING",
           "level-1": "ZTIP_COMPLETION_LEVEL_1"}
 
@@ -101,23 +105,45 @@ def accept(request: dict, base: Path, fault: str | None) -> int:
         # It ignores its draft's chain link and signs the genesis link every time.
         p[C.ZTIP + "chain"]["seq"] = 0
         p[C.ZTIP + "chain"]["previousDigest"] = {"sha256": "0" * 64}
+    line = C.signed_line(acceptance, key)
+    if fault == "accept-high-s" and isinstance(key, C.S.P256Secret):
+        # It signs with the malleable twin of its P-256 signature, which no verifier reads.
+        doc = json.loads(line)
+        doc["signatures"][0]["sig"] = C.S.b64(C.S.high_s(base64.b64decode(
+            doc["signatures"][0]["sig"])))
+        line = json.dumps(doc, separators=(",", ":"))
     # accept-crlf: the line ends with CR LF, so its bytes are not the line a receipt holds;
     # accept-no-lf: the line has no LF at its end.
-    print(C.signed_line(acceptance, key),
+    print(line,
           end={"accept-crlf": "\r\n", "accept-no-lf": ""}.get(fault, "\n"))
     return 0
 
 
+def _key_ok(algorithm: str, public: bytes) -> bool:
+    if algorithm == "ecdsa-p256":
+        return p256.is_valid_key(public)
+    return edwards.is_canonical(public) and not edwards.is_small_order(public) \
+        and edwards.in_prime_subgroup(public)
+
+
+def _proof_ok(algorithm: str, public: bytes, proof: bytes, challenge: bytes,
+              fault: str | None) -> bool:
+    if algorithm == "ecdsa-p256":
+        return p256.verify(public, proof, challenge, any_s=fault == "enroll-p256-high-s-proof")
+    return edwards.verify(public, proof, challenge)
+
+
 def enroll(request: dict, base: Path, fault: str | None) -> int:
     public = base64.b64decode(request["publicKey"])
-    if fault != "enroll-any-key" and (not edwards.is_canonical(public)
-                                      or edwards.is_small_order(public)
-                                      or not edwards.in_prime_subgroup(public)):
+    algorithm = request["draft"]["predicate"]["key"]["algorithm"]
+    if algorithm not in ("ed25519", "ecdsa-p256"):
+        return C.refuse("KEY_INVALID")
+    if fault != "enroll-any-key" and not _key_ok(algorithm, public):
         return C.refuse("KEY_INVALID")
     if fault != "no-proof-check":
         proof = request["proof"]
-        if proof is None or not edwards.verify(public, base64.b64decode(proof),
-                                               request["challenge"].encode()):
+        if proof is None or not _proof_ok(algorithm, public, base64.b64decode(proof),
+                                          request["challenge"].encode(), fault):
             return C.refuse("PROOF_OF_POSSESSION_MISSING")
     draft = copy.deepcopy(request["draft"])
     if fault == "enroll-widened":

@@ -75,6 +75,23 @@ def _both(name: str) -> tuple:
     return (f"settled-{name}-sha1", f"settled-{name}-sha256")
 
 
+def _p256_key_proofs(name: str) -> tuple:
+    """The one-line key file and the enrollment vectors of a bad P-256 key."""
+    return (f"settled-p256-key-file-raw-line-{name}-sha1",) + _both(f"p256-enrollment-{name}")
+
+
+def _p256_prefix_unread(name: str, what: str, start: int, stop: int, faults: tuple,
+                        shows: tuple) -> "Mutant":
+    """A mutant that leaves the bytes ``start`` to ``stop`` of a P-256 key's prefix out of
+    the comparison."""
+    keep = (f"bytes(raw[:{start}]) + bytes(raw[{stop}:len(prefix)]) "
+            f"!= prefix[:{start}] + prefix[{stop}:]")
+    return Mutant(name, what, "ztip/v2/keys.py",
+                  "            or bytes(raw[:len(prefix)]) != prefix or",
+                  f"            or {keep} or",
+                  sum((_p256_key_proofs(fault) for fault in faults), ()), shows)
+
+
 def _refuse(code: str) -> tuple:
     return (f"refuse-{code}-sha1", f"refuse-{code}-sha256")
 
@@ -1060,6 +1077,103 @@ FURTHER = (
            ("pass-p256-level-1-sha1", "pass-p256-level-1-sha256",
             "settled-p256-gate-ed25519-plane-sha1", "settled-p256-plane-ed25519-gate-sha1"),
            ("VF-17", "VF-19")),
+    # Each check of a P-256 key's form held alone: an alias encoding of a valid point is
+    # refused as Ed25519's are (VF-17, VF-18).
+    Mutant("p256-y-at-prime-read",
+           "a P-256 key whose y is at or above the field prime is read (x still checked)",
+           "ztip/v2/keys.py",
+           "    if x >= P256_P or y >= P256_P:",
+           "    if x >= P256_P:",
+           _both("p256-key-file-y-at-prime") + _p256_key_proofs("y-at-prime"),
+           ("VF-17", "VF-18")),
+    Mutant("p256-x-at-prime-read",
+           "a P-256 key whose x is at or above the field prime is read (y still checked)",
+           "ztip/v2/keys.py",
+           "    if x >= P256_P or y >= P256_P:",
+           "    if y >= P256_P:",
+           _both("p256-key-file-coordinate-at-prime")
+           + ("settled-p256-enrollment-coordinate-at-prime-sha1",), ("VF-17", "VF-18")),
+    # The PEM block reader compares the whole prefix again before the key is read, so the
+    # prefix mutants below are killed by the one-line key files and the enrollment.
+    _p256_prefix_unread("p256-bit-string-header-unread",
+                        "the last four bytes of a P-256 key's prefix (the bit string's tag, "
+                        "length and unused bits, and the point's form byte) are not compared",
+                        23, 27, ("hybrid-06", "unused-bits"), ("VF-17",)),
+    _p256_prefix_unread("p256-point-form-unread",
+                        "a P-256 key's point-form byte is not compared: the hybrid forms 06 "
+                        "and 07 are read", 26, 27, ("hybrid-06", "hybrid-07"), ("VF-17", "VF-18")),
+    _p256_prefix_unread("p256-unused-bits-unread",
+                        "a P-256 key's bit string may say it has unused bits", 25, 26,
+                        ("unused-bits",), ("VF-17",)),
+    _p256_prefix_unread("p256-bit-string-length-unread",
+                        "a P-256 key's bit string length is not compared", 24, 25,
+                        ("bit-string-length",), ("VF-17",)),
+    _p256_prefix_unread("p256-bit-string-tag-unread",
+                        "a P-256 key's bit string tag is not compared", 23, 24,
+                        ("bit-string-tag",), ("VF-17",)),
+    _p256_prefix_unread("p256-algorithm-identifier-unread",
+                        "a P-256 key's algorithm identifier (id-ecPublicKey) is not compared",
+                        6, 13, ("algorithm-identifier-other",), ("VF-17",)),
+    # Each check of a P-256 signature's form held alone (VF-19).
+    Mutant("p256-zero-length-integer-read",
+           "a P-256 signature integer of no bytes (02 00) is not refused by the form check",
+           "ztip/v2/keys.py",
+           "        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or rest[1] == 0 \\",
+           "        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 \\",
+           _both("p256-signature-r-zero-length") + _both("p256-signature-s-zero-length")
+           + _both("p256-signature-r-zero-length-acceptance")
+           + _both("p256-signature-r-zero-length-beside-valid"), ("VF-19",)),
+    Mutant("p256-sequence-tag-unread",
+           "a P-256 signature's outer tag is not compared: a SET is read as the SEQUENCE",
+           "ztip/v2/keys.py",
+           "    if sig[0] != 0x30 or sig[1] >= 0x80 or sig[1] != len(sig) - 2:\n        return None\n"
+           "    rest, values = sig[2:], []",
+           "    if sig[1] >= 0x80 or sig[1] != len(sig) - 2:\n        return None\n"
+           "    rest, values = sig[2:], []",
+           _both("p256-signature-sequence-tag-other"), ("VF-19",)),
+    Mutant("p256-sequence-length-short-read",
+           "a P-256 signature whose sequence length counts more bytes than follow is read",
+           "ztip/v2/keys.py",
+           "    if sig[0] != 0x30 or sig[1] >= 0x80 or sig[1] != len(sig) - 2:\n        return None\n"
+           "    rest, values = sig[2:], []",
+           "    if sig[0] != 0x30 or sig[1] >= 0x80 or sig[1] < len(sig) - 2:\n        return None\n"
+           "    rest, values = sig[2:], []",
+           _both("p256-signature-sequence-length-long"), ("VF-19",)),
+    Mutant("p256-integer-length-past-end-read",
+           "a P-256 signature integer whose length runs past the sequence is read",
+           "ztip/v2/keys.py",
+           "                or len(rest) < 2 + rest[1]:",
+           "                or False:",
+           _both("p256-signature-s-length-past-end"), ("VF-19",)),
+    Mutant("p256-short-signature-read",
+           "a P-256 signature of fewer than two bytes reaches the reading",
+           "ztip/v2/keys.py",
+           "or len(sig) > longest or len(sig) < 2:",
+           "or len(sig) > longest or not sig:",
+           _both("p256-signature-one-byte"), ("VF-19",)),
+    Mutant("p256-low-s-boundary-high",
+           "low S off by one: s = (n + 1) / 2 is counted as low, so the twin at that one value "
+           "verifies",
+           "ztip/v2/keys.py",
+           "    if not (0 < r < P256_N and 0 < s < P256_N) or s > P256_N - s:",
+           "    if not (0 < r < P256_N and 0 < s < P256_N) or s - 1 > P256_N - s:",
+           _both("p256-signature-high-s-boundary"), ("VF-19",)),
+    Mutant("p256-low-s-boundary-low",
+           "low S off by one: s = (n - 1) / 2, the largest low S, is counted as high",
+           "ztip/v2/keys.py",
+           "    if not (0 < r < P256_N and 0 < s < P256_N) or s > P256_N - s:",
+           "    if not (0 < r < P256_N and 0 < s < P256_N) or s >= P256_N - s - 1:",
+           _both("p256-signature-low-s-boundary"), ("VF-19",)),
+    # The witness line names the witness key that signs it (R31).
+    Mutant("witness-line-key-id-unchecked",
+           "the witness line's witness.keyId is not compared with the witness key's id",
+           "ztip/v2/rules.py",
+           "    if witness_key is not None and _get(w, \"witness\", \"keyId\") "
+           "!= signatures.key_id(witness_key):",
+           "    if False:",
+           _both("p256-witness-key-id-stranger") + _both("p256-witness-key-id-plane-key")
+           + _both("p256-witness-key-id-other-algorithm") + _both("witness-key-id-ed25519-stranger")
+           + _both("witness-key-id-ed25519-under-p256-id"), ("R31",)),
     # The anchoring of what a retired key signed (AC-4 to AC-8, AR-25, AR-26).
     Mutant("anchoring-path-unchecked",
            "an acceptance signed by a retired key counts without its anchoring path",
