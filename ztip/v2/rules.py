@@ -351,23 +351,27 @@ def role_keys(receipt: Any, anchors: Any) -> dict[str, bytes | None]:
     line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
     if line is not None and _plane_signer(line.envelope, anchors, "enrollment") is not None:
         raw = _b64_std(_get(line.statement, "predicate", "key", "publicKey"))
-        if raw is not None and len(raw) == signatures.PUBLIC_KEY_BYTES \
+        if raw is not None \
+                and signatures.is_key_of(_get(line.statement, "predicate", "key", "algorithm"),
+                                         raw) \
                 and raw not in (anchors.plane_key, anchors.witness_key) \
-                and raw not in plane_keys(anchors, "enrollment") \
-                and not signatures.is_unsafe_key(raw):
+                and raw not in plane_keys(anchors, "enrollment"):
             keys["gate"] = raw
     return keys
 
 
 def _unsafe_gate_key(receipt: Any, anchors: Any) -> bool:
-    """True when the plane-signed enrollment names a small-order or non-canonical
-    gate key (``ztip.v2.keys``): refused ``KEY_INVALID``, never used."""
+    """True when the plane-signed enrollment names a gate key that is not a key of the
+    algorithm its ``key.algorithm`` names, in its one form: a small-order or
+    non-canonical Ed25519 key (``ztip.v2.keys``), a P-256 point not on the curve, a key
+    of the other algorithm (VF-17, VF-20): refused ``KEY_INVALID``, never used."""
     line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
     if line is None or not isinstance(anchors, TrustAnchors) or \
             _plane_signer(line.envelope, anchors, "enrollment") is None:
         return False
-    return signatures.is_unsafe_key(_b64_std(_get(line.statement, "predicate", "key",
-                                                  "publicKey")))
+    key = _get(line.statement, "predicate", "key")
+    raw = _b64_std(_get(key, "publicKey"))
+    return raw is not None and not signatures.is_key_of(_get(key, "algorithm"), raw)
 
 
 def _signed_line(envelope: Any, role: str, keys: Mapping[str, Any], kind: str) -> str | None:
@@ -456,8 +460,8 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
                 continue
             if _unsafe_gate_key(receipt, anchors):
                 codes.add(C.KEY_INVALID)
-                problems.append("completion: the enrollment names a small-order or "
-                                "non-canonical gate key, which is never used")
+                problems.append("completion: the enrollment names a gate key that is no key "
+                                "of its algorithm in its one form, which is never used")
                 continue
             problems.append("completion: no gate key, because the enrollment line is not "
                             "signed by the plane's acceptance key or names one of the "
@@ -666,7 +670,7 @@ def r5_subjects(completion: Any, *, enrollment: Any = None,
     must agree, and neither wins over the other. Other digest algorithms beside
     ``gitTree`` are ignored, as in-toto requires. The acceptance names one tree of
     the same format; the enrollment's subject is the SHA-256 of its own public
-    key, and its ``keyId`` is that digest.
+    key's bytes, and its ``keyId`` is its ``key.algorithm``, ``:SHA256:`` and that digest.
     """
     rule = "R5"
     problems = []
@@ -702,8 +706,9 @@ def _enrollment_subject_problems(enrollment: Any) -> list[str]:
     raw = _b64_std(_get(enrollment, "predicate", "key", "publicKey"))
     if raw is None or hashlib.sha256(raw).hexdigest() != digest:
         return ["enrollment subject is not the SHA-256 of its public key"]
-    if _get(enrollment, "predicate", "key", "keyId") != "SHA256:" + digest:
-        return ["enrollment keyId is not SHA256:<subject digest>"]
+    algorithm = _get(enrollment, "predicate", "key", "algorithm")
+    if _get(enrollment, "predicate", "key", "keyId") != f"{algorithm}:SHA256:{digest}":
+        return ["enrollment keyId is not its algorithm, :SHA256: and the subject digest"]
     return []
 
 

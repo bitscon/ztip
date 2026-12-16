@@ -110,7 +110,7 @@ def _enroll_case(name, public, proof, *, enrolled, requirements):
     draft = S.load("gate-key-level-1.json")
     draft["subject"] = [{"digest": {"sha256": hashlib.sha256(public).hexdigest()}}]
     draft["predicate"]["key"]["publicKey"] = S.b64(public)
-    draft["predicate"]["key"]["keyId"] = "SHA256:" + hashlib.sha256(public).hexdigest()
+    draft["predicate"]["key"]["keyId"] = "ed25519:SHA256:" + hashlib.sha256(public).hexdigest()
     request = {"command": "enroll", "publicKey": S.b64(public), "challenge": CHALLENGE,
                "proof": None if proof is None else S.b64(proof), "draft": draft,
                "signingKey": "plane.TEST-ONLY.key", "keyId": S.key_id(S.PLANE)}

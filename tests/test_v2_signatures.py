@@ -79,10 +79,11 @@ def test_anything_else_is_not_a_key(data):
 def test_a_pem_key_of_another_type_is_refused():
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
-    pem = ec.derive_private_key(7, ec.SECP256R1()).public_key().public_bytes(
-        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
-    with pytest.raises(signatures.KeyFormatError, match="not an Ed25519"):
-        signatures.load_public_key(pem)
+    for curve in (ec.SECP384R1(), ec.SECP256K1()):
+        pem = ec.derive_private_key(7, curve).public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        with pytest.raises(signatures.KeyFormatError):
+            signatures.load_public_key(pem)
 
 
 def test_trust_anchors_keep_the_roles_apart():
@@ -119,7 +120,7 @@ def test_a_garbage_signature_beside_a_good_one_is_ignored():
 def test_the_keyid_decides_nothing():
     keys = {"gate": S.public(S.GATE)}
     # A wrong key id on a good signature still verifies...
-    assert signatures.signed_by(_envelope(S.GATE, keyids=["SHA256:" + "0" * 64]), keys) == \
+    assert signatures.signed_by(_envelope(S.GATE, keyids=["ed25519:SHA256:" + "0" * 64]), keys) == \
         ["gate"]
     # ...and a key id naming the trusted key does not make a stranger's signature good.
     assert signatures.signed_by(_envelope(S.STRANGER, keyids=[S.key_id(S.GATE)]), keys) == []
@@ -487,7 +488,7 @@ def test_the_worked_revocation_list_reads_and_revokes_its_key():
 def test_a_revocation_list_at_its_cap_is_read_quickly_and_one_more_is_refused():
     import time
     from ztip.v2.limits import MAX_REVOKED_KEYS, MAX_REVOCATION_BYTES
-    ids = ["SHA256:%064x" % i for i in range(MAX_REVOKED_KEYS + 1)]
+    ids = ["ed25519:SHA256:%064x" % i for i in range(MAX_REVOKED_KEYS + 1)]
     entries = tuple((i, "2026-11-01T00:00:00Z", "retired") for i in ids)
     at_cap = S.revocation_list(revoked=entries[:MAX_REVOKED_KEYS])
     assert len(at_cap) <= MAX_REVOCATION_BYTES

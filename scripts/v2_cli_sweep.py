@@ -37,8 +37,11 @@ MALFORMED = {
     "--plane-id": ["urn:uuid:6F1C2A9E-3B7D-4E55-9A01-2C8D5E7F9B14",
                    "6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
                    "urn:uuid:{6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14}"],
-    "--plane-key-id": ["sha256:" + "0" * 64, "SHA256:" + "0" * 63, "SHA256:" + "A" * 64],
-    "--witness-key-id": ["sha256:" + "0" * 64, "SHA256:" + "0" * 65],
+    "--plane-key-id": ["sha256:" + "0" * 64, "ed25519:SHA256:" + "0" * 63,
+                       "ed25519:SHA256:" + "A" * 64, "SHA256:" + "0" * 64,
+                       "ecdsa-p384:SHA256:" + "0" * 64],
+    "--witness-key-id": ["sha256:" + "0" * 64, "ecdsa-p256:SHA256:" + "0" * 65,
+                         "SHA256:" + "0" * 64],
     "--repository": ["example-org", "/example-repo", "example-org/", "a/b/c",
                      "example-org/example-repo\t", "example org/example-repo",
                      "example-org/example-repo.git", "-x/y", "\u00e9/x"],
@@ -223,7 +226,7 @@ def cases(manifest: list[dict], folder: Path, work: Path):
         yield case("witness-key-both-missing",
                    _argv(receipt, _without(pairs, "--witness-key", "--witness-key-id")))
         yield case("witness-key-other-id", _argv(receipt, _set(
-            pairs, "--witness-key-id", "SHA256:" + "0" * 64)))
+            pairs, "--witness-key-id", "ed25519:SHA256:" + "0" * 64)))
         yield case("revocations-other-routes-receipt",
                    _argv(receipt, _set(pairs, "--revocations", receipts[others[0]])))
         # Contracts.

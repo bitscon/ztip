@@ -30,12 +30,12 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from . import jsonio, schema
-from .keys import UNSAFE_KEY_REASON, is_unsafe_key
+from .keys import UNSAFE_KEY_REASON, is_key_of, is_unsafe_key
 from .limits import MAX_KEY_CHANGES, MAX_KEY_HISTORY_BYTES
 from .receipt import (ENVELOPE_MEMBERS, _members_problem, _signature_members_problem,
                       decode_base64, encoding_problem, envelope_shape_problem,
                       non_ascii_name, read_payload)
-from .signatures import key_id, signed_by
+from .signatures import key_id, key_id_algorithm, signed_by
 from .statements import GENESIS_DIGEST, KEY_CHANGE_PREDICATE, PAYLOAD_TYPE, STATEMENT_TYPE
 
 
@@ -210,10 +210,13 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
 
 def _key(member: Any, where: str, which: str) -> tuple[bytes | None, str]:
     raw = decode_base64(member["publicKey"])
-    if raw is None or len(raw) != 32:
-        return None, f"{where} names {which} that is not 32 bytes of standard base64"
+    if raw is None:
+        return None, f"{where} names {which} that is not standard base64"
     if is_unsafe_key(raw):
         return None, f"{where} names as {which} {UNSAFE_KEY_REASON}"
+    if not is_key_of(key_id_algorithm(member["keyId"]), raw):
+        return None, (f"{where} names {which} that is no key of the algorithm its id names, "
+                      "in its one form (VF-17, VF-20)")
     if member["keyId"] != key_id(raw):
         return None, f"{where} names {which} whose key id is not its own"
     return raw, ""

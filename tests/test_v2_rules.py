@@ -362,7 +362,7 @@ def test_r5_an_enrollment_whose_subject_is_not_its_key_is_refused(completion, en
 
 @pytest.mark.requirement("R5")
 def test_r5_an_enrollment_whose_key_id_is_not_its_key_is_refused(completion, enrollment):
-    enrollment["predicate"]["key"]["keyId"] = "SHA256:" + "0" * 64
+    enrollment["predicate"]["key"]["keyId"] = "ed25519:SHA256:" + "0" * 64
     refused_with(rules.r5_subjects(completion, enrollment=enrollment), "SUBJECT_INVALID")
 
 

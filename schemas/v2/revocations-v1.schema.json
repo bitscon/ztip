@@ -46,9 +46,9 @@
             "properties": {
               "keyId": {
                 "type": "string",
-                "minLength": 71,
-                "maxLength": 71,
-                "pattern": "^SHA256:[0-9a-f]{64}(?![\\s\\S])"
+                "minLength": 79,
+                "maxLength": 82,
+                "pattern": "^(?:ed25519|ecdsa-p256):SHA256:[0-9a-f]{64}(?![\\s\\S])"
               },
               "revokedOn": {"$ref": "common.schema.json#/$defs/timestamp"},
               "reason": {"enum": ["compromised", "retired", "superseded", "other"]}

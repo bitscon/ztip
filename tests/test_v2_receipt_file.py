@@ -171,7 +171,7 @@ def test_every_digest_in_the_worked_receipts_is_recomputed(case):
     assert e["posture"]["reportDigest"]["sha256"] == _material("posture-report.json")
     public = base64.b64decode(e["key"]["publicKey"])
     assert enrollment["subject"][0]["digest"]["sha256"] == sha256(public)
-    assert e["key"]["keyId"] == "SHA256:" + sha256(public)
+    assert e["key"]["keyId"] == "ed25519:SHA256:" + sha256(public)
 
 
 def test_no_sha256_value_in_the_examples_is_unaccounted_for():

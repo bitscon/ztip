@@ -576,7 +576,7 @@ def test_runs_of_two_or_more_spaces_are_shown(value, shown):
 
 
 @pytest.mark.parametrize("value", ["x" * 1000, " " * 1000, "\x1b" * 1000, "\U0001f600" * 300,
-                                   "ab" * 32, "a" * 65, "SHA256:" + "f" * 64])
+                                   "ab" * 32, "a" * 65, "ecdsa-p256:SHA256:" + "f" * 64])
 def test_every_value_is_cut_well_under_a_terminal_row(value):
     shown = display.show(value)
     assert len(shown) <= display.MAX_SHOWN <= 64

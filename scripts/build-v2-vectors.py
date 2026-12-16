@@ -57,9 +57,19 @@ OTHER_TREE_LABEL = "a tree that is not the subject"
 SHARED = {
     "keys/plane-acceptance.pem": S.public_pem(S.PLANE),
     "keys/witness.pem": S.public_pem(S.WITNESS),
+    "keys/plane-acceptance-p256.pem": S.public_pem(S.PLANE_P256),
+    "keys/witness-p256.pem": S.public_pem(S.WITNESS_P256),
     "trust/public-good-trusted-root.json": S.trusted_root("public-good"),
     "revocations/current.intoto.jsonl": S.revocation_list(),
+    "revocations/current-p256.intoto.jsonl": S.revocation_list(signer=S.PLANE_P256,
+                                                               subject_key=S.PLANE_P256),
 }
+#: The shared key file of each plane key, and the shared revocation list each plane key signs.
+KEY_FILES = {S.PLANE: "keys/plane-acceptance.pem", S.WITNESS: "keys/witness.pem",
+             S.PLANE_P256: "keys/plane-acceptance-p256.pem",
+             S.WITNESS_P256: "keys/witness-p256.pem"}
+REVOCATION_FILES = {S.PLANE: "revocations/current.intoto.jsonl",
+                    S.PLANE_P256: "revocations/current-p256.intoto.jsonl"}
 
 
 def contract_name(data: bytes) -> str:
@@ -250,7 +260,7 @@ def v_key_invalid(fmt):
     identity = bytes([1]) + bytes(31)   # the small-order identity point's encoding
     key = case["enrollment"]["predicate"]["key"]
     key["publicKey"] = base64.b64encode(identity).decode()
-    key["keyId"] = "SHA256:" + hashlib.sha256(identity).hexdigest()
+    key["keyId"] = "ed25519:SHA256:" + hashlib.sha256(identity).hexdigest()
     case["enrollment"]["subject"][0]["digest"]["sha256"] = hashlib.sha256(identity).hexdigest()
     return {"case": case,
             "receipt": S.assemble(case, signers={"completion": (S.SMALL_ORDER_SIGNER,)})}
@@ -401,7 +411,7 @@ def v_statement_invalid(fmt):
 
 def v_subject_invalid(fmt):
     case = S.level1(fmt)
-    case["enrollment"]["predicate"]["key"]["keyId"] = "SHA256:" + "0" * 64
+    case["enrollment"]["predicate"]["key"]["keyId"] = "ed25519:SHA256:" + "0" * 64
     return {"case": case}
 
 
@@ -684,9 +694,9 @@ def h_line_escape_kept(fmt):
     case = S.level1(fmt)
 
     def escape(line: bytes) -> bytes:
-        if line.count(b'"keyid":"SHA256:') != 1:
+        if line.count(b'"keyid":"ed25519:SHA256:') != 1:
             raise SystemExit("the completion line has no single keyid to escape")
-        return line.replace(b'"keyid":"SHA256:', b'"keyid":"SHA256\\u003a')
+        return line.replace(b'"keyid":"ed25519:SHA256:', b'"keyid":"ed25519:SHA256\\u003a')
     return {"case": case, "receipt": S.assemble(case, edit={"completion": escape})}
 
 
@@ -7764,6 +7774,553 @@ STAGE_NAMES = {1: "bytes and encoding", 2: "envelope and carrier shape", 3: "typ
                7: "the verdict rules"}
 
 
+
+# -- ECDSA P-256 keys (VF-17 to VF-20): both algorithms, the one form of each ---------------
+
+P256 = "p256-level-1"
+P256_WITNESSED = "p256-plane-witnessed"
+P256_PREFIX = S.P256_PREFIX
+P256_FIELD = S.P256_FIELD
+P256_B = S.P256_B
+_p256_spki = S.p256_spki
+_p256_xy = S.p256_xy
+_p256_low_x_point = S.p256_low_x_point
+_pem = S.pem
+_bad_p256_keys = S.bad_p256_keys
+_der_int = S.der_int
+_der_sig = S.der_sig
+
+
+def h_p256_key_file(data_of, *, key_id=None, witness: bool = False):
+    """The passing P-256 receipt, judged with the plane's (or witness's) key file holding
+    ``data_of()``, under the key id ``key_id`` (default: the real key's)."""
+    def build(fmt):
+        case = S.passing(P256_WITNESSED if witness else P256, fmt)
+        flag = "--witness-key" if witness else "--plane-key"
+        real = S.WITNESS_P256 if witness else S.PLANE_P256
+        args = {flag: "key.pem", flag + "-id": key_id or S.key_id(real)}
+        return {"case": case, "files": {"key.pem": data_of()}, "args": args}
+    return build
+
+
+def _with_enrollment_key(case: dict, algorithm: str, raw: bytes, key_id: str | None = None):
+    key = case["enrollment"]["predicate"]["key"]
+    digest = hashlib.sha256(raw).hexdigest()
+    key.update(algorithm=algorithm, publicKey=base64.b64encode(raw).decode(),
+               keyId=key_id or f"{algorithm}:SHA256:{digest}")
+    case["enrollment"]["subject"] = [{"digest": {"sha256": digest}}]
+
+
+def h_p256_enrollment(algorithm: str, raw_of, *, key_id=None, signer=None, route=P256):
+    """The passing P-256 level-1 receipt whose enrollment names ``raw_of()`` as a key of
+    ``algorithm`` (its id ``key_id`` when given, else written from it), the completion
+    signed by ``signer`` (default the P-256 gate key)."""
+    def build(fmt):
+        case = S.passing(route, fmt)
+        raw = raw_of()
+        _with_enrollment_key(case, algorithm, raw, key_id(raw) if callable(key_id) else key_id)
+        signers = {"completion": (signer or S.case_key(case, "gate"),)}
+        return {"case": case, "receipt": S.assemble(case, signers=signers)}
+    return build
+
+
+P256_SIGNATURE_FAULTS = S.P256_SIGNATURE_FAULTS
+
+
+def _resigned(change):
+    """An ``assemble`` edit changing every signature of a line by ``change(der)``."""
+    def edit(line: bytes) -> bytes:
+        doc = json.loads(line)
+        for entry in doc["signatures"]:
+            entry["sig"] = S.b64(change(base64.b64decode(entry["sig"])))
+        return S.compact(doc)
+    return edit
+
+
+def _plus_valid(change):
+    """An ``assemble`` edit: the line's signature changed by ``change`` first, then the
+    valid one again beside it."""
+    def edit(line: bytes) -> bytes:
+        doc = json.loads(line)
+        valid = doc["signatures"][0]
+        doc["signatures"] = [dict(valid, sig=S.b64(change(base64.b64decode(valid["sig"])))),
+                             valid]
+        return S.compact(doc)
+    return edit
+
+
+def h_p256_signature(kind: str, change, *, route=P256, plus_valid: bool = False):
+    """The passing P-256 receipt with every signature of its ``kind`` line changed (the
+    completion's signed by a gate key whose signature is one byte under the longest)."""
+    def build(fmt):
+        case = _short_case(fmt) if (kind, route) == ("completion", P256) \
+            else S.passing(route, fmt)
+        edit = _plus_valid(change) if plus_valid else _resigned(change)
+        return {"case": case, "receipt": S.assemble(case, edit={kind: edit})}
+    return build
+
+
+def _completion_signature(case: dict) -> bytes:
+    line = S.assemble(case).split(b"\n")[1]
+    return base64.b64decode(json.loads(line)["signatures"][0]["sig"])
+
+
+def _negative_r_case(fmt: str) -> dict:
+    """The first P-256 gate key (by label) whose deterministic signature on this receipt's
+    completion has an r with its top bit set and an s of 32 bytes: so that r written without
+    its zero byte reads as a negative integer, and the signature is the longest one form,
+    P256_SIGNATURE_MAX_BYTES."""
+    for n in range(256):
+        gate = S.p256_secret(f"P-256 gate key {n}")
+        case = S.use_keys(S.passing(P256, fmt), gate=gate)
+        sig = _completion_signature(case)
+        if S.p256_values(sig)[0] >> 255 and len(sig) == LIMITS.P256_SIGNATURE_MAX_BYTES:
+            return case
+    raise SystemExit("no gate key gives a high r")
+
+
+def _short_case(fmt: str) -> dict:
+    """The first P-256 gate key (by label) whose signature on this receipt's completion
+    is one byte shorter than the longest one form (an r with its top bit clear): so that a
+    fault adding one byte is refused by the check it breaks, not by the length."""
+    for n in range(256):
+        gate = S.p256_secret(f"P-256 gate key {n}")
+        case = S.use_keys(S.passing(P256, fmt), gate=gate)
+        if len(_completion_signature(case)) == LIMITS.P256_SIGNATURE_MAX_BYTES - 1:
+            return case
+    raise SystemExit("no gate key gives a short signature")
+
+
+def h_p256_longest(high_s: bool):
+    """The P-256 receipt whose completion signature is the longest one form; with
+    ``high_s``, its high-S twin, one byte longer."""
+    def build(fmt):
+        case = _negative_r_case(fmt)
+        if not high_s:
+            return {"case": case}
+        return {"case": case,
+                "receipt": S.assemble(case, edit={"completion": _resigned(S.high_s)})}
+    return build
+
+
+def h_p256_negative_r(fmt):
+    case = _negative_r_case(fmt)
+
+    def strip(d: bytes) -> bytes:
+        r, s = S.p256_values(d)
+        return _der_sig(b"\x02\x20" + r.to_bytes(32, "big"), _der_int(s))
+    return {"case": case, "receipt": S.assemble(case, edit={"completion": _resigned(strip)})}
+
+
+def h_p256_revocations(make_list, route=P256):
+    """The passing P-256 receipt judged with the revocation list ``make_list()``."""
+    def build(fmt):
+        return {"case": S.passing(route, fmt), "files": {"list": make_list()},
+                "args": {"--revocations": "list"}}
+    return build
+
+
+def _p256_entry(old, new, seq, *, edit=None, sig_change=None, last=None):
+    """A key-change entry from ``old`` to ``new`` at ``seq``; ``sig_change`` maps the index
+    of a signature (0 the old key's, 1 the new key's) to a change of its bytes."""
+    def make():
+        line = S.key_change(old, new, seq, edit=edit, last=last)
+        if not sig_change:
+            return line
+        doc = json.loads(line)
+        for index, change in sig_change.items():
+            sig = doc["signatures"][index]
+            sig["sig"] = S.b64(change(base64.b64decode(sig["sig"])))
+        return S.compact(doc) + b"\n"
+    return make
+
+
+def _by_key(key):
+    return {"enrollment": (key,), "acceptance": (key,)}
+
+
+def m_p256_change(own_seq: int, old, new, *, entry=None, pinned=None, route_old=True):
+    """This receipt at ``own_seq`` signed by ``new``, its previous receipt by ``old``, the
+    key history ``entry`` (default: the honest change from ``old`` to ``new`` at
+    ``own_seq``), the revocation list by ``new``, the verifier pinning ``pinned``
+    (default ``new``)."""
+    return m_key_change(
+        own_seq, lambda: history(entry or _p256_entry(old, new, own_seq)),
+        signers=_by_key(new), previous_signers=_by_key(old),
+        revocations=lambda: S.revocation_list(signer=new, subject_key=new),
+        pinned=pinned or new)
+
+
+def _mixed_chain(case: dict, k0, k1, top: int = ROT_TOP) -> list:
+    """The honest chain of seqs 0 to ``top``: ``k0`` signs below ROT_AT, ``k1`` from it."""
+    chain, link = [], None
+    for seq in range(top + 1):
+        one = copy.deepcopy(case)
+        one["acceptance"]["predicate"]["timeVerified"] = _rot_when(case, seq)
+        S.set_chain(one, seq, link)
+        data = S.assemble(one, signers=_by_key(k0 if seq < ROT_AT else k1))
+        chain.append(data)
+        link = S.acceptance_digest(data)
+    return chain
+
+
+def m_p256_anchored(seq: int, k0, k1, *, anchors=True):
+    """This receipt at ``seq`` below the change, signed by the retired ``k0``; the history's
+    one change hands over to ``k1`` at ROT_AT, the verifier pins ``k1``, and with
+    ``anchors`` the anchoring path (the seqs above up to ROT_AT - 1) is given."""
+    def make(case):
+        chain = _mixed_chain(case, k0, k1)
+        files = {"history": S.key_change(k0, k1, ROT_AT,
+                                         last=S.acceptance_digest(chain[ROT_AT - 1])),
+                 "list": S.revocation_list(signer=k1, subject_key=k1), "pin": S.public_pem(k1)}
+        args = {"--key-history": "history", "--revocations": "list", "--plane-key": "pin",
+                "--plane-key-id": S.key_id(k1)}
+        if seq > 0:
+            files["previous"], args["--previous-receipt"] = chain[seq - 1], "previous"
+        if anchors:
+            path = list(range(seq + 1, ROT_AT))
+            for n, one in enumerate(path):
+                files[f"anchor-{n}"] = chain[one]
+            args["--anchor-receipt"] = [f"anchor-{n}" for n in range(len(path))]
+        out = {"files": files, "args": args, "receipt": lambda c: chain[seq]}
+        if not anchors:
+            out["limits"] = [NOT_ANCHORED_LIMIT]
+        return out
+    return make
+
+
+def _p256_settled() -> dict:
+    found = {}
+    both = {}
+    one = {"formats": ("sha1",)}
+
+    def add(name, description, builder, verdict, codes, proves, options=both):
+        found[f"p256-{name}"] = (description, builder, verdict, codes, proves, options)
+
+    SIG = ("REFUSED", ["SIGNATURE_INVALID"])
+    # Keys of both algorithms side by side, each role picking its own (VF-17).
+    add("gate-ed25519-plane",
+        "level 1: a P-256 gate key enrolled by an Ed25519 plane acceptance key: accepted",
+        lambda fmt: {"case": S.use_keys(S.passing("level-1", fmt), gate=S.GATE_P256)},
+        "ACCEPTED", [], ["VF-17", "VF-19", "VF-20"])
+    add("plane-ed25519-gate",
+        "level 1: an Ed25519 gate key enrolled by a P-256 plane acceptance key: accepted",
+        lambda fmt: {"case": S.use_keys(S.passing(P256, fmt), gate=S.GATE)},
+        "ACCEPTED", [], ["VF-17", "VF-19", "VF-20"])
+    add("witness-ed25519-plane",
+        "plane-witnessed: a P-256 witness key beside an Ed25519 acceptance key: accepted",
+        lambda fmt: {"case": S.use_keys(S.passing("plane-witnessed", fmt),
+                                        witness=S.WITNESS_P256)},
+        "ACCEPTED", [], ["VF-17", "VF-19", "VF-20"])
+    add("early-warning",
+        "early warning with a P-256 gate key and plane key: accepted",
+        lambda fmt: {"case": S.use_keys(S.passing("early-warning", fmt), gate=S.GATE_P256,
+                                        plane=S.PLANE_P256)},
+        "ACCEPTED", [], ["VF-17", "VF-19"])
+
+    # The key files (VF-7, VF-17, VF-18, VF-20): read in both forms, every other refused.
+    add("key-file-pem-read", "the P-256 plane key as a PEM block: read",
+        h_p256_key_file(lambda: S.public_pem(S.PLANE_P256)), "ACCEPTED", [], ["VF-7", "VF-17"])
+    add("key-file-raw-line-read",
+        "the P-256 plane key as one line of base64 of its 91 bytes: read",
+        h_p256_key_file(lambda: S.b64(S.public(S.PLANE_P256)).encode() + b"\n"), "ACCEPTED",
+        [], ["VF-7", "VF-17"])
+    add("witness-key-file-raw-line-read",
+        "the P-256 witness key as one line of base64 of its 91 bytes: read",
+        h_p256_key_file(lambda: S.b64(S.public(S.WITNESS_P256)).encode(), witness=True),
+        "ACCEPTED", [], ["VF-7", "VF-17"])
+    for name, (what, raw) in _bad_p256_keys().items():
+        proves = ["VF-7", "VF-17"] + (["VF-18"] if name in ("off-curve", "coordinate-at-prime",
+                                                             "infinity", "compressed") else [])
+        add(f"key-file-{name}",
+            f"the plane's key file holding a PEM block of {what}, its id written from its "
+            "bytes: no P-256 key in its one form, bad input (exit 6)",
+            h_p256_key_file(lambda raw=raw: _pem(raw),
+                            key_id="ecdsa-p256:SHA256:" + hashlib.sha256(raw).hexdigest()),
+            "BAD_INPUT", [], proves)
+        add(f"key-file-raw-line-{name}",
+            f"the plane's key file holding one line of base64 of {what}: bad input (exit 6)",
+            h_p256_key_file(lambda raw=raw: S.b64(raw).encode(),
+                            key_id="ecdsa-p256:SHA256:" + hashlib.sha256(raw).hexdigest()),
+            "BAD_INPUT", [], proves, one)
+    add("witness-key-file-off-curve",
+        "the witness key file holding a P-256 point moved off the curve: bad input (exit 6)",
+        h_p256_key_file(lambda: _pem(_bad_p256_keys()["off-curve"][1]), witness=True,
+                        key_id="ecdsa-p256:SHA256:" + hashlib.sha256(
+                            _bad_p256_keys()["off-curve"][1]).hexdigest()),
+        "BAD_INPUT", [], ["VF-7", "VF-17", "VF-18"])
+    sha = lambda secret: hashlib.sha256(S.public(secret)).hexdigest()  # noqa: E731
+    add("key-file-under-ed25519-id",
+        "the P-256 plane key file pinned under ed25519: and its digest: a key under the other "
+        "algorithm's id is bad input (exit 6)",
+        h_p256_key_file(lambda: S.public_pem(S.PLANE_P256),
+                        key_id="ed25519:SHA256:" + sha(S.PLANE_P256)),
+        "BAD_INPUT", [], ["VF-20"])
+    add("ed25519-key-file-under-p256-id",
+        "the Ed25519 plane key file pinned under ecdsa-p256: and its digest: bad input (exit 6)",
+        lambda fmt: {"case": S.passing("level-1", fmt),
+                     "args": {"--plane-key-id": "ecdsa-p256:SHA256:" + sha(S.PLANE)}},
+        "BAD_INPUT", [], ["VF-20"])
+    add("witness-key-file-under-ed25519-id",
+        "the P-256 witness key file pinned under ed25519: and its digest: bad input (exit 6)",
+        h_p256_key_file(lambda: S.public_pem(S.WITNESS_P256), witness=True,
+                        key_id="ed25519:SHA256:" + sha(S.WITNESS_P256)),
+        "BAD_INPUT", [], ["VF-20"])
+    for name, value in (("old-form", "SHA256:" + sha(S.PLANE)),
+                        ("other-algorithm", "ecdsa-p384:SHA256:" + sha(S.PLANE)),
+                        ("upper-case-algorithm", "ED25519:SHA256:" + sha(S.PLANE))):
+        add(f"key-id-{name}",
+            f"--plane-key-id {value[:24]}...: a key id names one of the two algorithms in its "
+            "one form, so bad input (exit 6)",
+            lambda fmt, value=value: {"case": S.passing("level-1", fmt),
+                                      "args": {"--plane-key-id": value}},
+            "BAD_INPUT", [], ["VF-20"], one)
+
+    # The enrollment's key (R2, R5; VF-17, VF-18, VF-20).
+    bad = _bad_p256_keys()
+    for name in ("off-curve", "coordinate-at-prime", "other-curve"):
+        add(f"enrollment-{name}",
+            f"the plane-signed enrollment names as its P-256 gate key {bad[name][0]}: "
+            "KEY_INVALID at stage 5, the key never used",
+            h_p256_enrollment("ecdsa-p256", lambda raw=bad[name][1]: raw), "REFUSED",
+            ["KEY_INVALID"], ["R2", "VF-17", "VF-18"])
+    for name in ("compressed", "p384", "point-only"):
+        add(f"enrollment-{name}",
+            f"the enrollment names as its P-256 gate key {bad[name][0]}: not a key's bytes in "
+            "the schema's lengths, STATEMENT_INVALID at stage 4",
+            h_p256_enrollment("ecdsa-p256", lambda raw=bad[name][1]: raw), "REFUSED",
+            ["STATEMENT_INVALID"], ["R0", "VF-17"], one)
+    add("enrollment-p256-key-as-ed25519",
+        "the enrollment says ed25519 and names a valid P-256 key, its id ed25519: and its "
+        "digest: no key of its algorithm, KEY_INVALID",
+        h_p256_enrollment("ed25519", lambda: S.public(S.GATE_P256)), "REFUSED", ["KEY_INVALID"],
+        ["R2", "VF-17", "VF-20"])
+    add("enrollment-ed25519-key-as-p256",
+        "the enrollment says ecdsa-p256 and names a valid Ed25519 key, its id ecdsa-p256: and "
+        "its digest: no key of its algorithm, KEY_INVALID",
+        h_p256_enrollment("ecdsa-p256", lambda: S.public(S.GATE), signer=S.GATE), "REFUSED",
+        ["KEY_INVALID"], ["R2", "VF-17", "VF-20"])
+    add("enrollment-key-id-other-algorithm",
+        "the enrollment names a P-256 gate key under the id ed25519: and its digest: the id "
+        "is not its algorithm's, SUBJECT_INVALID at stage 4",
+        h_p256_enrollment("ecdsa-p256", lambda: S.public(S.GATE_P256),
+                          key_id=lambda raw: "ed25519:SHA256:" + hashlib.sha256(raw).hexdigest()),
+        "REFUSED", ["SUBJECT_INVALID"], ["R5", "VF-20"])
+    add("enrollment-ed25519-key-id-other-algorithm",
+        "the enrollment names an Ed25519 gate key under the id ecdsa-p256: and its digest: "
+        "SUBJECT_INVALID at stage 4",
+        h_p256_enrollment("ed25519", lambda: S.public(S.GATE), signer=S.GATE,
+                          key_id=lambda raw: "ecdsa-p256:SHA256:" + hashlib.sha256(raw).hexdigest(),
+                          route="level-1"),
+        "REFUSED", ["SUBJECT_INVALID"], ["R5", "VF-20"])
+    add("enrollment-key-id-old-form",
+        "the enrollment's keyId in the form without an algorithm (SHA256: and the digest): "
+        "outside its schema, STATEMENT_INVALID",
+        h_p256_enrollment("ecdsa-p256", lambda: S.public(S.GATE_P256),
+                          key_id=lambda raw: "SHA256:" + hashlib.sha256(raw).hexdigest()),
+        "REFUSED", ["STATEMENT_INVALID"], ["R0", "VF-20"], one)
+    add("enrollment-algorithm-other",
+        "the enrollment's key.algorithm is ecdsa-p384: outside its schema, STATEMENT_INVALID",
+        h_p256_enrollment("ecdsa-p384", lambda: S.public(S.GATE_P256)), "REFUSED",
+        ["STATEMENT_INVALID"], ["R0", "VF-17"], one)
+    add("enrollment-signed-by-ed25519-gate",
+        "the enrollment names the P-256 gate key and the Ed25519 gate key signs the "
+        "completion: no signature by the enrolled key, SIGNATURE_INVALID",
+        h_p256_enrollment("ecdsa-p256", lambda: S.public(S.GATE_P256), signer=S.GATE),
+        *SIG, ["R2", "VF-19"])
+    add("enrollment-ed25519-signed-by-p256-gate",
+        "the enrollment names the Ed25519 gate key and the P-256 gate key signs the "
+        "completion: SIGNATURE_INVALID",
+        h_p256_enrollment("ed25519", lambda: S.public(S.GATE), signer=S.GATE_P256),
+        *SIG, ["R2", "VF-19"])
+
+    # Signatures in their one form (VF-19), on every line a P-256 key signs.
+    for name, (what, change) in P256_SIGNATURE_FAULTS.items():
+        add(f"signature-{name}",
+            f"the completion's P-256 signature with {what}: it does not verify, "
+            "SIGNATURE_INVALID", h_p256_signature("completion", change), *SIG, ["R2", "VF-19"])
+    add("signature-negative-r",
+        "the completion's P-256 signature with an r whose top bit is set written without the "
+        "zero byte it needs: a negative integer, SIGNATURE_INVALID",
+        h_p256_negative_r, *SIG, ["R2", "VF-19"])
+    add("signature-longest",
+        "the completion's P-256 signature is the longest one form, an r that needs its zero "
+        "byte and an s of 32 bytes (P256_SIGNATURE_MAX_BYTES): accepted",
+        h_p256_longest(False), "ACCEPTED", [], ["R2", "VF-19"])
+    add("signature-longest-high-s",
+        "the same signature with its S replaced by n - S: one byte longer than the longest one "
+        "form, SIGNATURE_INVALID", h_p256_longest(True), *SIG, ["R2", "VF-19"])
+    for name in ("high-s", "raw-r-s", "padded-integer"):
+        add(f"signature-{name}-beside-valid",
+            f"the completion carries the P-256 signature with "
+            f"{P256_SIGNATURE_FAULTS[name][0]} and then the valid one: other signatures are "
+            "ignored, accepted",
+            h_p256_signature("completion", P256_SIGNATURE_FAULTS[name][1], plus_valid=True),
+            "ACCEPTED", [], ["R2", "RF-7", "VF-19"], one)
+    for kind, route in (("enrollment", P256), ("acceptance", P256), ("witness", P256_WITNESSED),
+                        ("completion", P256_WITNESSED)):
+        add(f"signature-high-s-{kind}{'-witnessed' if route != P256 and kind == 'completion' else ''}",
+            f"the {kind} line's P-256 signature with its S replaced by n - S: "
+            "SIGNATURE_INVALID", h_p256_signature(kind, S.high_s, route=route), *SIG,
+            ["R2", "VF-19"])
+    add("signature-ed25519-on-p256-line",
+        "the P-256 plane's acceptance line signed by the Ed25519 plane key instead: a key of "
+        "the other algorithm, SIGNATURE_INVALID",
+        lambda fmt: {"case": S.passing(P256, fmt),
+                     "receipt": S.assemble(S.passing(P256, fmt),
+                                           signers={"acceptance": (S.PLANE,)})},
+        *SIG, ["R2", "R22.signature", "VF-19"])
+    add("signature-stranger",
+        "the completion signed by a P-256 key nothing enrolled: SIGNATURE_INVALID",
+        lambda fmt: {"case": S.passing(P256, fmt),
+                     "receipt": S.assemble(S.passing(P256, fmt),
+                                           signers={"completion": (S.STRANGER_P256,)})},
+        *SIG, ["R2"])
+
+    # Revocation (R3) under a P-256 plane key, naming P-256 keys.
+    add("revoked-gate",
+        "the P-256 plane's list revokes the P-256 gate key before timeVerified: KEY_REVOKED",
+        h_p256_revocations(lambda: S.revocation_list(
+            signer=S.PLANE_P256, subject_key=S.PLANE_P256,
+            revoked=((S.GATE_P256, "2026-12-01T00:00:00Z", "compromised"),))),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "VF-20"])
+    add("revoked-witness",
+        "the P-256 plane's list revokes the P-256 witness key before timeVerified: KEY_REVOKED",
+        h_p256_revocations(lambda: S.revocation_list(
+            signer=S.PLANE_P256, subject_key=S.PLANE_P256,
+            revoked=((S.WITNESS_P256, "2026-12-01T00:00:00Z", "compromised"),)),
+            route=P256_WITNESSED),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "VF-20"])
+    add("revoked-other-key",
+        "the P-256 plane's list revokes another P-256 key and the Ed25519 gate key's digest "
+        "under the P-256 id: neither is this gate key, accepted",
+        h_p256_revocations(lambda: S.revocation_list(
+            signer=S.PLANE_P256, subject_key=S.PLANE_P256,
+            revoked=((S.STRANGER_P256, "2026-12-01T00:00:00Z", "compromised"),
+                     ("ecdsa-p256:SHA256:" + sha(S.GATE_P256)[::-1], "2026-12-01T00:00:00Z",
+                      "other")))),
+        "ACCEPTED", [], ["R3", "VF-20"])
+    add("revoked-gate-under-ed25519-id",
+        "the list names the P-256 gate key's digest under ed25519:: not this key's id, so "
+        "nothing is revoked, accepted",
+        h_p256_revocations(lambda: S.revocation_list(
+            signer=S.PLANE_P256, subject_key=S.PLANE_P256,
+            revoked=(("ed25519:SHA256:" + sha(S.GATE_P256), "2026-12-01T00:00:00Z",
+                      "compromised"),))),
+        "ACCEPTED", [], ["R3", "VF-20"])
+    add("revocations-signed-by-ed25519",
+        "the P-256 plane's revocation list signed by the Ed25519 plane key: signed by no key "
+        "of the line, the list cannot be used, KEY_REVOKED",
+        h_p256_revocations(lambda: S.revocation_list(signer=S.PLANE, subject_key=S.PLANE_P256)),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "VF-19"])
+    add("revocations-high-s",
+        "the P-256 plane's revocation list with its signature's S replaced by n - S: it does "
+        "not verify, KEY_REVOKED",
+        h_p256_revocations(lambda: _resigned(S.high_s)(
+            S.revocation_list(signer=S.PLANE_P256, subject_key=S.PLANE_P256).rstrip(b"\n"))
+            + b"\n"),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "VF-19"])
+    add("revocations-key-id-old-form",
+        "the list names a key in the id form without an algorithm: outside its schema, the "
+        "list cannot be used, KEY_REVOKED",
+        h_p256_revocations(lambda: S.revocation_list(
+            signer=S.PLANE_P256, subject_key=S.PLANE_P256,
+            revoked=(("SHA256:" + sha(S.STRANGER_P256), "2026-12-01T00:00:00Z", "other"),))),
+        "REFUSED", ["KEY_REVOKED"], ["R3", "VF-20"], one)
+
+    # The witness statement names the witness key by an id of either algorithm.
+    def witness_id(value):
+        def build(fmt):
+            case = S.passing(P256_WITNESSED, fmt)
+            case["witness"]["predicate"]["witness"]["keyId"] = value
+            return {"case": case}
+        return build
+    add("witness-key-id-old-form",
+        "the witness statement names its key in the id form without an algorithm: outside "
+        "its schema, STATEMENT_INVALID", witness_id("SHA256:" + sha(S.WITNESS_P256)),
+        "REFUSED", ["STATEMENT_INVALID"], ["R0", "VF-20"], one)
+
+    # Key changes across algorithms (K4: AC-3, R22.signature, VF-17 to VF-20).
+    pairs = (("ed25519-to-p256", S.PLANE, S.PLANE_P256, "level-1"),
+             ("p256-to-ed25519", S.PLANE_P256, S.PLANE_NEXT, P256),
+             ("p256-to-p256", S.PLANE_P256, S.PLANE_P256_NEXT, P256))
+    for name, old, new, route in pairs:
+        add(f"key-change-{name}",
+            f"level 1 at seq 1 signed by the new key, the history handing over {name} at seq 1, "
+            "each key signing the entry in its own algorithm: accepted",
+            ch(m_p256_change(1, old, new), route), "ACCEPTED", [],
+            ["AC-3", "R22.signature", "VF-17", "VF-19"], one)
+        add(f"key-change-{name}-pinned-old",
+            "the same, the verifier pinning the old key and walking the history forwards: "
+            "accepted",
+            ch(m_p256_change(1, old, new, pinned=old), route), "ACCEPTED", [],
+            ["AC-3", "AC-5", "R22.signature", "VF-17"], one)
+        add(f"key-change-{name}-new-unsigned",
+            f"the {name} entry signed by its old key alone: KEY_INVALID",
+            ch(m_p256_change(1, old, new, entry=lambda o=old, n=new: S.key_change(
+                o, n, 1, signers=(o,))), route), "REFUSED", ["KEY_INVALID"],
+            ["AC-3", "R22.signature"], one)
+        add(f"key-change-{name}-old-unsigned",
+            f"the {name} entry signed by its new key alone: KEY_INVALID",
+            ch(m_p256_change(1, old, new, entry=lambda o=old, n=new: S.key_change(
+                o, n, 1, signers=(n,))), route), "REFUSED", ["KEY_INVALID"],
+            ["AC-3", "R22.signature"], one)
+    for index, who, (old, new, route) in ((1, "new", (S.PLANE, S.PLANE_P256, "level-1")),
+                                          (0, "old", (S.PLANE_P256, S.PLANE_NEXT, P256))):
+        add(f"key-change-{who}-key-high-s",
+            f"the entry's signature by its {who} P-256 key with its S replaced by n - S: "
+            "that key does not sign it, KEY_INVALID",
+            ch(m_p256_change(1, old, new, entry=_p256_entry(old, new, 1,
+                                                            sig_change={index: S.high_s})),
+               route), "REFUSED", ["KEY_INVALID"], ["AC-3", "R22.signature", "VF-19"], one)
+
+    def keyed(which, raw_of, key_id_of):
+        def edit(statement):
+            raw = raw_of()
+            statement["predicate"][which].update(publicKey=S.b64(raw), keyId=key_id_of(raw))
+            if which == "newKey":
+                statement["subject"] = [{"digest": {"sha256": hashlib.sha256(raw).hexdigest()}}]
+        return edit
+    as_ed = lambda raw: "ed25519:SHA256:" + hashlib.sha256(raw).hexdigest()  # noqa: E731
+    as_p256 = lambda raw: "ecdsa-p256:SHA256:" + hashlib.sha256(raw).hexdigest()  # noqa: E731
+    for name, which, raw_of, id_of, old, new, route in (
+            ("new-key-under-ed25519-id", "newKey", lambda: S.public(S.PLANE_P256), as_ed,
+             S.PLANE, S.PLANE_P256, "level-1"),
+            ("old-key-under-ed25519-id", "previousKey", lambda: S.public(S.PLANE_P256), as_ed,
+             S.PLANE_P256, S.PLANE_NEXT, P256),
+            ("new-key-ed25519-under-p256-id", "newKey", lambda: S.public(S.PLANE_NEXT), as_p256,
+             S.PLANE_P256, S.PLANE_NEXT, P256),
+            ("new-key-off-curve", "newKey", lambda: bad["off-curve"][1], as_p256,
+             S.PLANE, S.PLANE_P256, "level-1"),
+            ("new-key-other-curve", "newKey", lambda: bad["other-curve"][1], as_p256,
+             S.PLANE, S.PLANE_P256, "level-1"),
+            ("new-key-coordinate-at-prime", "newKey", lambda: bad["coordinate-at-prime"][1],
+             as_p256, S.PLANE, S.PLANE_P256, "level-1")):
+        add(f"key-change-{name}",
+            f"the key history's entry names as its {which} a key under the other algorithm's "
+            "id or no key in its one form: the history cannot be used, KEY_INVALID",
+            ch(m_p256_change(1, old, new, entry=_p256_entry(
+                old, new, 1, edit=keyed(which, raw_of, id_of))), route),
+            "REFUSED", ["KEY_INVALID"], ["R22.signature", "VF-17", "VF-20"], one)
+
+    # Anchoring across algorithms (AC-7): a retired key of one algorithm, the newest of the
+    # other.
+    for name, k0, k1 in (("ed25519-retired", S.PLANE, S.PLANE_P256),
+                         ("p256-retired", S.PLANE_P256, S.PLANE_NEXT)):
+        add(f"anchored-{name}",
+            f"seq 1 signed by the retired key ({name}), the history handing over to the other "
+            "algorithm at seq 4, the newest key pinned, the anchoring path given: accepted",
+            ch(m_p256_anchored(1, k0, k1)), "ACCEPTED", [], ["AC-7", "AR-26", "VF-17"], one)
+        add(f"anchored-{name}-no-path",
+            "the same without the anchoring path: not anchored, PARTIAL",
+            ch(m_p256_anchored(1, k0, k1, anchors=False)), "PARTIAL", [],
+            ["AC-7", "AR-20", "VF-17"], one)
+    return found
+
+
+SETTLED.update(_p256_settled())
+
+
 PASSES = {
     "early-warning": "early warning, gate key in the developer's account",
     "level-1": "level 1, separate-account gate key",
@@ -7771,6 +8328,10 @@ PASSES = {
     "public-good": "level 2, public-good route (needs the optional Sigstore library)",
     "github": "level 2, GitHub's own instance: INCOMPLETE, needs the timestamp-capable helper "
               "(its signed timestamp's signature is not checked)",
+    "p256-level-1": "level 1 with ECDSA P-256 keys: the gate key and the plane's acceptance "
+                    "key (VF-17 to VF-20)",
+    "p256-plane-witnessed": "level 2, plane-witnessed route, with ECDSA P-256 keys: the "
+                            "plane's acceptance and witness keys (VF-17 to VF-20)",
 }
 
 
@@ -7800,6 +8361,8 @@ PASS_RULES = {
     "plane-witnessed": _LEVEL_2_RULES + ["R3", "R31"],
     "public-good": _LEVEL_2_RULES + ["VF-8"],
     "github": ["VF-8", "VF-12"],
+    "p256-level-1": _ENROLLED_RULES + ["VF-17", "VF-18", "VF-19", "VF-20"],
+    "p256-plane-witnessed": _LEVEL_2_RULES + ["R3", "R31", "VF-17", "VF-18", "VF-19", "VF-20"],
 }
 #: More that a vector proves, by its name without the tree size.
 ALSO_PROVES = {
@@ -7847,20 +8410,21 @@ def base_args(case: dict, files: dict) -> dict:
         name = contract_name(data)
         files[name] = data
         contracts.append(name)
+    plane, witness = S.case_key(case, "plane"), S.case_key(case, "witness")
     return {
         "--plane-id": S.PLANE_ID,
-        "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": S.key_id(S.PLANE),
+        "--plane-key": KEY_FILES[plane],
+        "--plane-key-id": S.key_id(plane),
         "--repository": S.REPO_NAME,
         "--repository-uri": S.REPO_URI,
         "--repository-id": S.REPO_ID,
         "--contract": contracts,
         "--tree": case["tree"],
-        "--witness-key": "keys/witness.pem",
-        "--witness-key-id": S.key_id(S.WITNESS),
+        "--witness-key": KEY_FILES[witness],
+        "--witness-key-id": S.key_id(witness),
         "--sigstore-root": "trust/public-good-trusted-root.json",
         "--sigstore-test-instance": True,
-        "--revocations": "revocations/current.intoto.jsonl",
+        "--revocations": REVOCATION_FILES[plane],
         "--now": case["now"],
     }
 

@@ -49,7 +49,8 @@ import v2_test_signing as S
 
 #: The passing cases the sweep starts from, by the pass vector whose arguments it uses.
 ROUTES = {"level-1": "pass-level-1-sha1", "plane-witnessed": "pass-plane-witnessed-sha1",
-          "public-good": "pass-public-good-sha1"}
+          "public-good": "pass-public-good-sha1", "p256-level-1": "pass-p256-level-1-sha1",
+          "p256-plane-witnessed": "pass-p256-plane-witnessed-sha1"}
 KINDS = ("enrollment", "completion", "witness", "acceptance")
 _GONE = object()
 _SNAKE = object()
@@ -581,10 +582,11 @@ def _links(route: str, base: dict) -> list[tuple[str, str, Callable[[dict], None
     return found
 
 
+@functools.lru_cache(maxsize=None)
 def _signer(route: str, kind: str) -> bytes:
-    if kind == "completion":
-        return S.GATE
-    return S.WITNESS if kind == "witness" else S.PLANE
+    """The key of ``kind``'s role on ``route``'s passing case (P-256 on a p256 route)."""
+    role = "gate" if kind == "completion" else ("witness" if kind == "witness" else "plane")
+    return S.case_key(S.passing(route, "sha1"), role)
 
 
 def _resign(route: str, kind: str, changes: list) -> Callable[[bytes], bytes]:
@@ -666,12 +668,13 @@ def key_history_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
     entries, its base64, its signatures, and the file's line endings. Each case:
     ``{"id", "receipt", "args", "files"}``."""
     case = S.passing(route, fmt)
+    pinned = S.case_key(case, "plane")   # on a p256 route the change hands over to Ed25519
     previous = S.chained(case, 1)
     data = S.assemble(case, signers={"acceptance": (S.PLANE_NEXT,)})
     last = S.acceptance_digest(previous)
 
     def entry(edit=None) -> bytes:
-        return S.key_change(S.PLANE, S.PLANE_NEXT, 1, last=last, edit=edit)
+        return S.key_change(pinned, S.PLANE_NEXT, 1, last=last, edit=edit)
 
     def made(name: str, history: bytes) -> dict:
         return {"id": f"{route}/key-history/{name}", "receipt": data, "args": [],
@@ -735,8 +738,123 @@ def key_history_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
         yield made(f"file/{name}", history)
 
 
+# -- P-256 keys and signatures (VF-17 to VF-20) ------------------------------------------------
+
+def _role(kind: str) -> str:
+    return {"completion": "gate", "witness": "witness"}.get(kind, "plane")
+
+
+def _p256_resigned(change) -> Callable[[bytes], bytes]:
+    def edit(line: bytes) -> bytes:
+        doc = json.loads(line)
+        for entry in doc["signatures"]:
+            entry["sig"] = S.b64(change(base64.b64decode(entry["sig"])))
+        return S.compact(doc)
+    return edit
+
+
+def _p256_beside_valid(change) -> Callable[[bytes], bytes]:
+    def edit(line: bytes) -> bytes:
+        doc = json.loads(line)
+        valid = doc["signatures"][0]
+        doc["signatures"] = [dict(valid, sig=S.b64(change(base64.b64decode(valid["sig"])))),
+                             valid]
+        return S.compact(doc)
+    return edit
+
+
+def _name_raw(case: dict, algorithm: str, raw: bytes, key_id: str | None = None) -> None:
+    key = case["enrollment"]["predicate"]["key"]
+    digest = S.sha256(raw)
+    key.update(algorithm=algorithm, publicKey=S.b64(raw),
+               keyId=key_id or f"{algorithm}:SHA256:{digest}")
+    case["enrollment"]["subject"] = [{"digest": {"sha256": digest}}]
+
+
+def p256_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
+    """On a route signed by P-256 keys: every line a P-256 key signs with its signatures in
+    each form that is not the one form (alone, and beside the valid one) and signed by the
+    Ed25519 key of its role instead; the enrollment naming each bad P-256 key, a key of
+    one algorithm under the other's name or id; the witness line naming its key under the
+    other algorithm's id; and the plane's and the witness's key files holding each bad key
+    in both forms, or the real key under the other algorithm's id. Each case:
+    ``{"id", "receipt", "args", "set"}`` (``set``: flags whose value the case replaces,
+    bytes for a file's content)."""
+    if not route.startswith("p256-"):
+        return
+    base = S.passing(route, fmt)
+    passing = S.assemble(base)
+    ed25519 = {"gate": S.GATE, "plane": S.PLANE, "witness": S.WITNESS}
+
+    def made(name: str, data: bytes, set_: dict | None = None) -> dict:
+        return {"id": f"{route}/p256/{name}", "receipt": data, "args": [], "set": set_ or {}}
+
+    for kind in KINDS:
+        if base.get(kind) is None or S.algorithm(S.case_key(base, _role(kind))) != "ecdsa-p256":
+            continue
+        for name, (_what, change) in S.P256_SIGNATURE_FAULTS.items():
+            yield made(f"{kind}/signature/{name}",
+                       S.assemble(base, edit={kind: _p256_resigned(change)}))
+            yield made(f"{kind}/signature/{name}/beside-valid",
+                       S.assemble(base, edit={kind: _p256_beside_valid(change)}))
+        yield made(f"{kind}/signed-by-ed25519-key",
+                   S.assemble(base, signers={kind: (ed25519[_role(kind)],)}))
+        yield made(f"{kind}/signed-by-p256-stranger",
+                   S.assemble(base, signers={kind: (S.STRANGER_P256,)}))
+    bad = S.bad_p256_keys()
+    gate = S.case_key(base, "gate")
+    if base.get("enrollment") is not None:
+        for name, (_what, raw) in bad.items():
+            case = copy.deepcopy(base)
+            _name_raw(case, "ecdsa-p256", raw)
+            yield made(f"enrollment/key/{name}", S.assemble(case))
+        for name, algorithm, raw, prefix in (
+                ("p256-key-as-ed25519", "ed25519", S.public(S.GATE_P256), "ed25519"),
+                ("ed25519-key-as-p256", "ecdsa-p256", S.public(S.GATE), "ecdsa-p256"),
+                ("p256-key-ed25519-id", "ecdsa-p256", S.public(S.GATE_P256), "ed25519"),
+                ("ed25519-key-p256-id", "ed25519", S.public(S.GATE), "ecdsa-p256"),
+                ("p256-key-old-id", "ecdsa-p256", S.public(S.GATE_P256), "")):
+            case = copy.deepcopy(base)
+            key_id = (f"{prefix}:" if prefix else "") + "SHA256:" + S.sha256(raw)
+            _name_raw(case, algorithm, raw, key_id)
+            signer = S.GATE_P256 if raw == S.public(S.GATE_P256) else S.GATE
+            yield made(f"enrollment/key/{name}",
+                       S.assemble(case, signers={"completion": (signer,)}))
+        if gate == S.GATE_P256:
+            case = copy.deepcopy(base)
+            yield made("enrollment/gate-signs-with-ed25519",
+                       S.assemble(case, signers={"completion": (S.GATE,)}))
+    if base.get("witness") is not None:
+        witness = S.case_key(base, "witness")
+        for prefix in ("ed25519", "ecdsa-p256", ""):
+            case = copy.deepcopy(base)
+            key_id = (f"{prefix}:" if prefix else "") + "SHA256:" + S.sha256(S.public(witness))
+            if key_id == S.key_id(witness):
+                continue
+            case["witness"]["predicate"]["witness"]["keyId"] = key_id
+            yield made(f"witness/key-id/{prefix or 'old-form'}", S.assemble(case))
+    roles = [("plane", "--plane-key")] + (
+        [("witness", "--witness-key")] if base.get("witness") is not None else [])
+    for role, flag in roles:
+        key = S.case_key(base, role)
+        if S.algorithm(key) != "ecdsa-p256":
+            continue
+        for name, (_what, raw) in bad.items():
+            key_id = "ecdsa-p256:SHA256:" + S.sha256(raw)
+            yield made(f"{role}-key-file/pem/{name}", passing,
+                       {flag: S.pem(raw), flag + "-id": key_id})
+            yield made(f"{role}-key-file/raw-line/{name}", passing,
+                       {flag: S.b64(raw).encode() + b"\n", flag + "-id": key_id})
+        for prefix in ("ed25519", "ecdsa-p384", "ECDSA-P256", ""):
+            key_id = (f"{prefix}:" if prefix else "") + "SHA256:" + S.sha256(S.public(key))
+            yield made(f"{role}-key-file/id/{prefix or 'old-form'}", passing,
+                       {flag: S.public_pem(key), flag + "-id": key_id})
+        yield made(f"{role}-key-file/raw-line", passing,
+                   {flag: S.b64(S.public(key)).encode() + b"\n"})
+
+
 __all__ = ["ROUTES", "KINDS", "STRING_FAULTS", "MEMBER_FAULTS", "BASE64_FAULTS",
            "INTEGER_FAULTS",
            "KEYID_FAULTS", "LINE_FAULTS", "cases", "bundle_cases", "row_cases", "root_cases",
-           "pairs", "receipt", "link_cases", "chain_cases", "key_history_cases",
+           "pairs", "receipt", "link_cases", "chain_cases", "key_history_cases", "p256_cases",
            "standard_base64"]

@@ -2,7 +2,7 @@
 
 Status: ZTIP 2.0 development draft. Code: [`ztip/v2/command.py`](../../ztip/v2/command.py)
 (the command), [`ztip/v2/verify.py`](../../ztip/v2/verify.py) (the report),
-[`ztip/v2/signatures.py`](../../ztip/v2/signatures.py) (Ed25519 over DSSE),
+[`ztip/v2/signatures.py`](../../ztip/v2/signatures.py) (Ed25519 and ECDSA P-256 over DSSE),
 [`ztip/v2/certificates.py`](../../ztip/v2/certificates.py) (level 2 certificate routes),
 [`ztip/v2/revocations.py`](../../ztip/v2/revocations.py) (the revocation list),
 [`ztip/v2/display.py`](../../ztip/v2/display.py) (the one output function),
@@ -25,7 +25,7 @@ Install it from the public package index pinned by hash, never from the party be
 |---|---|---|
 | `RECEIPT` | yes | The receipt file, `receipt-<tree>.intoto.jsonl`. Read up to its size cap plus one byte; a larger file is refused with `RECEIPT_TOO_LARGE`, never read whole. |
 | `--plane-id` | yes | The plane the verifier trusts: `urn:uuid:` and a UUID in lower-case hexadecimal with its hyphens, exactly as the plane writes it. Any other value (another letter case, braces, white space, the bare UUID) is bad input (exit 6), never compared and never a refusal. Vector `settled-plane-id-upper-case-*`. |
-| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the raw 32 bytes) and its id `SHA256:<hex>`, written down apart from the plane at install. A file that is not that key stops the command (exit 6). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the raw 32 bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 6). [VF-7] The raw key's one line is base64 in the one form of RF-2: the unused bits of its last character are zero, as in the PEM block. The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to an Ed25519 SubjectPublicKeyInfo: the bytes `302a300506032b6570032100` (hexadecimal), then the bytes of the raw 32 public key. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 6), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
+| `--plane-key`, `--plane-key-id` | yes | The plane's acceptance public key (PEM `PUBLIC KEY`, or base64 of the key's bytes) and its id, `ed25519:SHA256:<hex>` or `ecdsa-p256:SHA256:<hex>` ([key algorithms](#key-algorithms)), written down apart from the plane at install. A file that is not that key, its algorithm included, stops the command (exit 6). A key file MUST hold exactly one key: one PEM `PUBLIC KEY` block, or one line of base64 of the key's bytes, with nothing before or after it but white space, which here means space, tab, CR and LF only (a no-break space, U+0085 or any other Unicode space is text); its lines end in LF or CR LF, never CR alone; a second PEM block, the same block twice, any other character before or after it, or CR-only line ends is bad input (exit 6). [VF-7] The raw key's one line is base64 in the one form of RF-2: the unused bits of its last character are zero, as in the PEM block. The PEM block is exactly the line `-----BEGIN PUBLIC KEY-----`, then the key in base64 (the one form of RF-2) in lines of 64 characters, the last one 64 or fewer, then the line `-----END PUBLIC KEY-----`, every line before that last one ending in LF or CR LF: no empty line, no header line, no white space inside or at the end of a line of the block. The base64 decodes to the SubjectPublicKeyInfo of a key of one of the two algorithms, in the one form the [key algorithms](#key-algorithms) table gives. A block in any other form (an empty line after the first line or before the last, a header such as `Proc-Type`, a space or tab inside the base64, a base64 line of another length) is bad input (exit 6), checked by the verifier itself before any library reads the key. Vectors `settled-key-file-*`. |
 | `--repository`, `--repository-uri`, `--repository-id` | name and address yes; id at level 2 | The repository being judged. Below level 2 the id is optional: without it the contract's repository id is not compared, and the report says the repository was not checked by its numeric id (`repository not checked by its numeric id` in `limits`). At level 2 a missing id is refused (`REPOSITORY_MISMATCH`). An id that is given is compared at every level. Vectors `settled-level-1-no-repository-id-*` (whose `limits` line the conformance runner checks), `settled-level-1-wrong-repository-id-*` and `settled-level-2-no-repository-id-*`. |
 | `--contract FILE` | no, repeatable | Contract versions, the exact bytes the plane serves. Which one is current comes from the plane's signed acceptance. Every contract text given is judged, not only the one the receipt names: one for another repository is refused (R7), one not in its form is refused (R0). |
 | `--tree HEX` | no | The tree being judged, computed from your own clone (`git rev-parse <commit>^{tree}`). Without it R6 is not checked. The command never runs git. |
@@ -238,8 +238,10 @@ code. `-h`, `--help` and `--version` print plain text to standard output even un
 
 ## Signatures and roles
 
-Every signature ZTIP defines is Ed25519 over DSSE's pre-authentication encoding, verified
-with the `cryptography` package. A line is valid for its role when at least one of its
+Every signature ZTIP defines is made over DSSE's pre-authentication encoding by a key of
+one of the two [key algorithms](#key-algorithms), and is verified with the `cryptography`
+package once the verifier has checked the key's and the signature's form itself. A line is
+valid for its role when at least one of its
 signatures verifies under the role's key; other signatures are ignored; the `keyid` is
 never read. Which key may sign which line:
 
@@ -264,6 +266,59 @@ names one by its id is refused `KEY_INVALID` (R3). With such a key enrolled, the
 made of the identity point and 32 zero bytes verifies for any message, and the Ed25519
 library accepts the key, so a verifier refuses it and an issuer never enrolls one
 ([gate key](gate-key-v1.md#keys-never-to-be-enrolled), GK-1 and GK-2).
+
+## Key algorithms
+
+Every key the protocol names (the gate key, the plane's acceptance and witness keys, the keys
+of a key history and the signer of a revocation list) is an Ed25519 key or an ECDSA key on the
+curve P-256 with SHA-256, and whoever makes the key picks which. No other algorithm, curve or
+hash is accepted, and each key, key id and signature has exactly one form:
+
+| | Ed25519 | ECDSA P-256 with SHA-256 |
+|---|---|---|
+| Standard | RFC 8032, pure Ed25519 | FIPS 186-5 ECDSA on the curve P-256 (`prime256v1`), over the SHA-256 of the pre-authentication encoding |
+| `key.algorithm` (the enrollment) | `ed25519` | `ecdsa-p256` |
+| Key id | `ed25519:SHA256:` and the hex SHA-256 of the key's bytes | `ecdsa-p256:SHA256:` and the hex SHA-256 of the key's bytes |
+| The key's bytes (`publicKey`, base64 in the one form of RF-2) | the raw 32 bytes | the DER SubjectPublicKeyInfo of 91 bytes: `3059301306072a8648ce3d020106082a8648ce3d03010703420004` (hexadecimal: the algorithm `id-ecPublicKey`, the named curve `prime256v1`, a bit string of no unused bits holding an uncompressed point), then the point's x and y, each big-endian in 32 bytes |
+| A key file (VF-7) | a PEM `PUBLIC KEY` block of the SubjectPublicKeyInfo `302a300506032b6570032100` and the raw 32 bytes, or one line of base64 of the raw 32 bytes | a PEM `PUBLIC KEY` block of the 91 bytes, or one line of base64 of the 91 bytes |
+| A key that is refused | a small-order or non-canonical encoding (GK-2) | any other length or prefix (another algorithm, curve or parameters), a compressed point, the point at infinity, a coordinate at or above the field's prime, a point not on the curve |
+| A signature (`sig`) | exactly 64 bytes | the ASN.1 DER `SEQUENCE` of two `INTEGER` values r and s, as DSSE and Sigstore write it: every length in its shortest form, each integer positive and in its shortest form, nothing after the sequence; r and s each below n, the order of the curve's group, and s the smaller of s and n - s (low S); so at most 71 bytes |
+| A signature that never verifies | one of any other length, or one that the key does not verify | one in any other form: a high S (the malleable twin of a valid signature), a long-form or padded length, a padding byte before an integer that does not need it, a negative integer or none at all, a byte after the sequence; or one that the key does not verify |
+
+Where a key is read, and what a key in no accepted form gives there:
+
+| Where | Stage | A key in no accepted form, or a key under the other algorithm's id |
+|---|---|---|
+| `--plane-key` and `--witness-key`, with their ids | before stage 1 | bad input (exit 6) |
+| the enrollment's `keyId` and subject (R5) | stage 4 | `SUBJECT_INVALID` |
+| the enrollment's key, as the gate key (R2) | stage 5 | `KEY_INVALID`, and the key is never used |
+| a key-history entry's `previousKey` and `newKey` (R22.signature) | stage 5 | `KEY_INVALID`: the history cannot be used |
+| a signature, under the key of its line's role (R2, R3, R22.signature) | stage 5 | it does not verify: `SIGNATURE_INVALID` unless another signature of the line verifies |
+| the other key ids: `witness.keyId`, `revoked[].keyId` | stage 4 | the statement's schema: `STATEMENT_INVALID`, a revocation list `KEY_REVOKED` (R3) |
+
+- A verifier MUST accept a key of these two algorithms only, in its one form, and MUST refuse
+  every other key wherever a key is read, with the answer the table above gives for that
+  place. [VF-17]
+- The group of P-256 has prime order, so every point on the curve is in it, and checking the
+  point is all a P-256 key needs. A verifier MUST check a P-256 key's point itself before any
+  library reads it: the uncompressed form (which has no encoding for the point at infinity),
+  both coordinates below the field's prime p, and the point on the curve (the curve's
+  equation holds modulo p). [VF-18]
+- A verifier MUST check a P-256 signature's form itself, as the table gives it, before any
+  library reads it, and MUST take a signature in any other form as one that does not verify;
+  a signature of one algorithm checked under a key of the other never verifies. [VF-19]
+- A key id names its algorithm, so a key of one algorithm and a key of the other are never
+  taken for each other. A verifier MUST refuse a key presented under the other algorithm's
+  id: a key file whose key is not the one `--plane-key-id` or `--witness-key-id` names, its
+  algorithm included, is bad input; an enrollment whose `keyId` is not its `key.algorithm`,
+  `:SHA256:` and its subject digest is `SUBJECT_INVALID` (R5); a key-history key that is not
+  a key of the algorithm its id names makes the history unusable (`KEY_INVALID`). [VF-20]
+
+A key change may hand over from a key of one algorithm to a key of the other: each of its
+keys signs the entry in its own algorithm (AC-3), and nothing else about the chain
+changes. ECDSA signatures are not deterministic, so the plane may sign the same content twice
+in other bytes; links name exact bytes and forks name signed content (AC-2), so this changes
+no verdict. Vectors: every vector whose name holds `p256`.
 
 ## What each route checks, and what it does not
 
@@ -607,6 +662,8 @@ when a row is added, removed or reworded, or a vector moves to another row, here
 | the trusted root's entries | `--sigstore-root` | each a pinned entry, its window inside the pinned one (VF-9) | `settled-trust-root-second-authority-end-earlier-read` | `settled-trust-root-not-pinned-beside`, `settled-trust-root-widened-authority`, `settled-trust-root-second-authority-issuing-only`, `settled-trust-root-timestamp-authority-not-pinned` |
 | the trusted root's windows | `--sigstore-root` | each entry used only within its `validFor` (VF-6) | `settled-trust-root-window-authority-start-not-before`, `settled-trust-root-window-log-key-end-integrated` | `settled-trust-root-window-authority-start-not-before-plus-1`, `settled-trust-root-window-ct-log-end-integrated-minus-1`, `settled-trust-root-retired-ct-log` |
 | a key file | `--plane-key`, `--witness-key` | VF-7's one form: a PEM block or one line of base64, each in RF-2's one form | `settled-key-file-raw-line-read`, `settled-key-file-crlf-read` | `settled-key-file-raw-pad-bits`, `settled-key-file-pem-pad-bits`, `settled-key-file-pem-split-lines` |
+| a P-256 key file | `--plane-key`, `--witness-key` | the 91-byte SubjectPublicKeyInfo of a point on the curve (VF-17, VF-18) | `settled-p256-key-file-pem-read`, `settled-p256-key-file-raw-line-read` | `settled-p256-key-file-compressed`, `settled-p256-key-file-off-curve`, `settled-p256-key-file-coordinate-at-prime`, `settled-p256-key-file-p384` |
+| a P-256 signature | every line a P-256 key signs | canonical DER, low S (VF-19) | `pass-p256-level-1` | `settled-p256-signature-high-s`, `settled-p256-signature-long-form-length`, `settled-p256-signature-padded-integer`, `settled-p256-signature-trailing-byte` |
 
 
 ## Known limits
@@ -630,7 +687,8 @@ when a row is added, removed or reworded, or a vector moves to another row, here
   ([gate key](gate-key-v1.md#keys-never-to-be-enrolled)): an enrolling plane generates or
   accepts only keys in the prime-order subgroup and requires proof of possession at
   enrollment (GK-3, GK-4). This verifier does not do what GK-5 recommends to a verifier that
-  can test subgroup membership: refuse a mixed-order key.
+  can test subgroup membership: refuse a mixed-order key. A P-256 key has no such gap: its
+  group has prime order, and the verifier checks its point (VF-18).
 - A terminal narrower than 80 columns wraps rows of the text report; the verdict is still
   the exit code or `verdict` in the JSON, never a search of the text.
 - An older or newer major version of the optional Sigstore library is reported by its

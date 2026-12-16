@@ -942,6 +942,124 @@ BREAKAGES = (
 
 #: One breakage for each other identifier marked "shown by vectors".
 FURTHER = (
+    # ECDSA P-256 keys beside Ed25519 (VF-17 to VF-20): each check of the one form.
+    Mutant("p256-point-off-curve-read",
+           "a P-256 key whose point is not on the curve is read as a key",
+           "ztip/v2/keys.py",
+           "    if (y * y - (x * x * x - 3 * x + P256_B)) % P256_P != 0:\n        return None\n",
+           "",
+           _both("p256-key-file-off-curve") + ("settled-p256-enrollment-off-curve-sha1",),
+           ("VF-17", "VF-18")),
+    Mutant("p256-coordinate-at-prime-read",
+           "a P-256 coordinate at or above the field prime is read",
+           "ztip/v2/keys.py",
+           "    if x >= P256_P or y >= P256_P:\n        return None\n",
+           "",
+           _both("p256-key-file-coordinate-at-prime")
+           + ("settled-p256-enrollment-coordinate-at-prime-sha1",), ("VF-17", "VF-18")),
+    Mutant("p256-curve-identifier-unread",
+           "a P-256 key's curve identifier is not compared: another curve's name is taken",
+           "ztip/v2/keys.py",
+           "            or bytes(raw[:len(prefix)]) != prefix or",
+           "            or bytes(raw[:13]) != prefix[:13] or",
+           ("settled-p256-key-file-raw-line-other-curve-sha1",
+            "settled-p256-enrollment-other-curve-sha1"),
+           ("VF-17",)),
+    Mutant("p256-high-s-read",
+           "a P-256 signature with a high S (the malleable twin) verifies",
+           "ztip/v2/keys.py",
+           "    if not (0 < r < P256_N and 0 < s < P256_N) or s > P256_N - s:",
+           "    if not (0 < r < P256_N and 0 < s < P256_N):",
+           _both("p256-signature-high-s"),
+           ("VF-19",)),
+    Mutant("p256-long-form-length-read",
+           "a P-256 signature whose sequence length is in long form is read",
+           "ztip/v2/keys.py",
+           "    if sig[0] != 0x30 or sig[1] >= 0x80 or sig[1] != len(sig) - 2:",
+           "    if sig[1:2] == b\"\\x81\":\n        sig = sig[:1] + sig[2:]\n"
+           "    if sig[0] != 0x30 or sig[1] >= 0x80 or sig[1] != len(sig) - 2:",
+           _both("p256-signature-long-form-length"), ("VF-19",)),
+    Mutant("p256-trailing-bytes-ignored",
+           "bytes after a P-256 signature's sequence are ignored",
+           "ztip/v2/keys.py",
+           "    if sig[0] != 0x30 or sig[1] >= 0x80 or sig[1] != len(sig) - 2:\n        return None\n"
+           "    rest, values = sig[2:], []",
+           "    if sig[0] != 0x30 or sig[1] >= 0x80 or sig[1] > len(sig) - 2:\n        return None\n"
+           "    rest, values = sig[2:2 + sig[1]], []",
+           _both("p256-signature-trailing-byte"), ("VF-19",)),
+    Mutant("p256-byte-inside-sequence-ignored",
+           "a byte after s inside a P-256 signature's sequence is ignored",
+           "ztip/v2/keys.py",
+           "    if rest:\n        return None\n    r, s = values",
+           "    r, s = values",
+           _both("p256-signature-byte-inside-sequence"), ("VF-19",)),
+    Mutant("p256-padded-integer-read",
+           "a P-256 signature integer with a zero byte it does not need is read",
+           "ztip/v2/keys.py",
+           "        if body[0] == 0 and (len(body) == 1 or not body[1] & 0x80):  # zero, or padded",
+           "        if body[0] == 0 and len(body) == 1:  # zero, or padded",
+           _both("p256-signature-padded-integer") + _both("p256-signature-padded-s"),
+           ("VF-19",)),
+    Mutant("p256-negative-integer-read",
+           "a P-256 signature integer with its top bit set (a negative integer) is read as "
+           "positive",
+           "ztip/v2/keys.py",
+           "        if body[0] & 0x80:      # negative\n            return None\n",
+           "",
+           _both("p256-signature-negative-r"), ("VF-19",)),
+    Mutant("p256-integer-tag-unread",
+           "a P-256 signature's integers are read whatever their tag",
+           "ztip/v2/keys.py",
+           "        if len(rest) < 2 or rest[0] != 0x02 or rest[1] >= 0x80 or rest[1] == 0 \\",
+           "        if len(rest) < 2 or rest[1] >= 0x80 or rest[1] == 0 \\",
+           _both("p256-signature-integer-tag-other"), ("VF-19",)),
+    Mutant("gate-key-algorithm-unread",
+           "the enrollment's gate key is checked to be a key of either algorithm, not of the "
+           "one its key.algorithm names (R2)",
+           "ztip/v2/rules.py",
+           "    return raw is not None and not signatures.is_key_of(_get(key, \"algorithm\"), raw)",
+           "    return raw is not None and not (signatures.is_key_of(\"ed25519\", raw)\n"
+           "                                    or signatures.is_key_of(\"ecdsa-p256\", raw))",
+           _both("p256-enrollment-p256-key-as-ed25519")
+           + _both("p256-enrollment-ed25519-key-as-p256"), ("R2", "VF-17", "VF-20")),
+    Mutant("enrollment-key-id-algorithm-unread",
+           "the enrollment's keyId is compared without its algorithm (R5)",
+           "ztip/v2/rules.py",
+           "    if _get(enrollment, \"predicate\", \"key\", \"keyId\") != f\"{algorithm}:SHA256:{digest}\":",
+           "    if str(_get(enrollment, \"predicate\", \"key\", \"keyId\")).split(\":\", 1)[-1] \\\n"
+           "            != f\"SHA256:{digest}\":",
+           _both("p256-enrollment-key-id-other-algorithm")
+           + _both("p256-enrollment-ed25519-key-id-other-algorithm"), ("R5", "VF-20")),
+    Mutant("pinned-key-id-algorithm-unread",
+           "a pinned key id is compared with the key file without its algorithm",
+           "ztip/v2/command.py",
+           "    if key_id(raw) != pinned:",
+           "    if key_id(raw).split(\":\", 1)[1] != pinned.split(\":\", 1)[1]:",
+           _both("p256-key-file-under-ed25519-id") + _both("p256-witness-key-file-under-ed25519-id")
+           + _both("p256-ed25519-key-file-under-p256-id"), ("VF-20",)),
+    Mutant("key-history-id-algorithm-unread",
+           "a key-history entry's key is checked to be a key of either algorithm, and its id "
+           "compared without its algorithm",
+           "ztip/v2/keyhistory.py",
+           "    if not is_key_of(key_id_algorithm(member[\"keyId\"]), raw):",
+           "    if not (is_key_of(\"ed25519\", raw) or is_key_of(\"ecdsa-p256\", raw)):\n"
+           "        return None, \"no key\"\n"
+           "    if member[\"keyId\"].split(\":\", 1)[1] != key_id(raw).split(\":\", 1)[1]:\n"
+           "        return None, \"not its id\"\n"
+           "    return raw, \"\"\n"
+           "    if False:",
+           ("settled-p256-key-change-new-key-under-ed25519-id-sha1",
+            "settled-p256-key-change-old-key-under-ed25519-id-sha1",
+            "settled-p256-key-change-new-key-ed25519-under-p256-id-sha1"),
+           ("R22.signature", "VF-20")),
+    Mutant("p256-key-read-as-ed25519",
+           "a signature under a P-256 key is checked as an Ed25519 signature",
+           "ztip/v2/signatures.py",
+           "    values = p256_signature(signature) if algorithm == P256 else None",
+           "    values = None",
+           ("pass-p256-level-1-sha1", "pass-p256-level-1-sha256",
+            "settled-p256-gate-ed25519-plane-sha1", "settled-p256-plane-ed25519-gate-sha1"),
+           ("VF-17", "VF-19")),
     # The anchoring of what a retired key signed (AC-4 to AC-8, AR-25, AR-26).
     Mutant("anchoring-path-unchecked",
            "an acceptance signed by a retired key counts without its anchoring path",
@@ -2522,7 +2640,7 @@ def _proved(ids, manifest: dict) -> tuple:
 #: vector under the limit through.
 _LEAST = ("MIN_REVOCATION_MAX_AGE_DAYS", "NOW_FIRST_YEAR", "ROOT_YEAR_FIRST")
 #: Limits that are an exact size: one more or one less refuses the passing vector.
-_EXACT = ("PUBLIC_KEY_BYTES", "SIGNATURE_BYTES")
+_EXACT = ("PUBLIC_KEY_BYTES", "SIGNATURE_BYTES", "P256_PUBLIC_KEY_BYTES", "P256_COORDINATE_BYTES")
 
 
 def _limit_mutants() -> tuple:
@@ -2597,8 +2715,11 @@ EQUIVALENT_REASONS = {
     "code": "the code holds the same count again from its own constant",
     "form": "the value's form cannot write one past the limit",
     "schema": "the schema holds the same bound again",
+    "low-s": "a P-256 signature one byte longer than the longest one form has an S of 33 "
+             "bytes, a high S, or a byte the form refuses: the reading refuses it either way",
 }
 EQUIVALENT = {
+    "limit-p256-signature-max-bytes-plus-one": "low-s",
     "schema-common-git-object-hex-maxlength-plus-one": "pattern",
     "schema-common-git-object-hex-minlength-minus-one": "pattern",
     "schema-common-nonce-maxlength-plus-one": "pattern",

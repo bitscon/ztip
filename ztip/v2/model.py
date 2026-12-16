@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping, NamedTuple
 
 from . import jsonio, schema
-from .keys import UNSAFE_KEY_REASON, is_unsafe_key
+from .keys import INVALID_KEY_REASON, UNSAFE_KEY_REASON, algorithm_of, is_unsafe_key
 from .limits import DEFAULT_NONCE_LIFETIME_MINUTES, MAX_CONTRACT_BYTES
 from .statements import (
     DEFAULT_REQUIRED_LEVEL,
@@ -336,16 +336,18 @@ class ContractHistory:
 class TrustAnchors:
     """What a verifier trusts, obtained apart from the plane being audited.
 
-    ``plane_key`` is the raw 32-byte Ed25519 public key of the plane's acceptance
-    key: it signs enrollments, acceptances and revocation lists. ``witness_key`` is
+    ``plane_key`` is the bytes of the plane's acceptance key (an Ed25519 key's raw 32
+    bytes or a P-256 key's 91-byte SubjectPublicKeyInfo, VF-17): it signs enrollments, acceptances and revocation lists. ``witness_key`` is
     the plane's level-2 witness key (the ``plane-witnessed`` route), when the
     verifier has it. ``sigstore_roots`` maps a certificate route (``public-good``)
     to the exact bytes of its Sigstore trusted root. A verifier pins each key by
-    its id (``SHA256:<hex>``), written down outside the plane at install; the
+    its id (``ed25519:SHA256:<hex>`` or ``ecdsa-p256:SHA256:<hex>``), written down
+    outside the plane at install; the
     command checks a key file against that id before it builds this.
 
     The roles are kept apart: the witness key is never the acceptance key. A
-    small-order or non-canonical key is refused (:mod:`ztip.v2.keys`).
+    small-order or non-canonical Ed25519 key, or a P-256 key off its curve or in any
+    other form, is refused (:mod:`ztip.v2.keys`).
     """
 
     plane_key: bytes
@@ -360,10 +362,12 @@ class TrustAnchors:
 
     def __post_init__(self) -> None:
         for name, key in (("plane_key", self.plane_key), ("witness_key", self.witness_key)):
-            if key is not None and not (isinstance(key, bytes) and len(key) == 32):
-                raise ValueError(f"{name} must be the raw 32 bytes of an Ed25519 public key")
+            if key is not None and not isinstance(key, bytes):
+                raise ValueError(f"{name} must be the bytes of an Ed25519 or P-256 public key")
             if is_unsafe_key(key):
                 raise ValueError(f"{name} is {UNSAFE_KEY_REASON}: refused")
+            if key is not None and algorithm_of(key) is None:
+                raise ValueError(f"{name} is {INVALID_KEY_REASON}: refused")
         if self.plane_key is None:
             raise ValueError("the plane's acceptance key is required")
         if self.witness_key is not None and self.witness_key == self.plane_key:

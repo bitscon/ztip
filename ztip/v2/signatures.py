@@ -1,17 +1,18 @@
-"""Ed25519 signatures over the DSSE pre-authentication encoding.
+"""Ed25519 and ECDSA P-256 signatures over the DSSE pre-authentication encoding.
 
-Every signature ZTIP itself defines is Ed25519 (RFC 8032) over DSSE's
-pre-authentication encoding (PAE) of the envelope's payload type and the
-payload's exact bytes: the gate key's at early warning and level 1, and the
-plane's acceptance and level-2 witness keys' everywhere. Verification uses the
-``cryptography`` package (OpenSSL's Ed25519), the package's one runtime
-dependency for signatures; nothing here signs.
+Every signature ZTIP itself defines is made over DSSE's pre-authentication encoding
+(PAE) of the envelope's payload type and the payload's exact bytes, by a key of one of
+two algorithms (docs/v2/verifier.md, "Key algorithms"): Ed25519 (RFC 8032) or ECDSA on
+the curve P-256 with SHA-256. Verification uses the ``cryptography`` package, the
+package's one runtime dependency for signatures, once the key's and the signature's
+form have been checked here (:mod:`ztip.v2.keys`); nothing here signs.
 
-A public key is the raw 32 bytes RFC 8032 defines. A small-order or
-non-canonical key (:mod:`ztip.v2.keys`) is never loaded and never verifies
-anything: with one, a trivial signature would verify for any message. A key's id is
-``SHA256:<hex of the SHA-256 of those bytes>``, the form the gate-key enrollment
-and the witness statement use. A ``keyid`` in an envelope is never used to pick
+A key is its bytes in the one form of its algorithm: an Ed25519 key's raw 32 bytes, a
+P-256 key's 91-byte SubjectPublicKeyInfo. A small-order or non-canonical Ed25519 key,
+and a P-256 key whose point is not on the curve, is never loaded and never verifies
+anything. A key's id names its algorithm: ``ed25519:SHA256:<hex>`` or
+``ecdsa-p256:SHA256:<hex>``, the hex SHA-256 of the key's bytes, the form the gate-key
+enrollment, the key history and the witness statement use. A ``keyid`` in an envelope is never used to pick
 or skip a key (DSSE says it must not be used for security decisions): every
 signature entry is tried against every key trusted for the line's role, at most
 ``MAX_SIGNATURES`` entries per line.
@@ -29,25 +30,35 @@ import re
 from typing import Any, Iterable, Mapping
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 from .keys import (
+    ALGORITHMS,
+    ED25519,
+    P256,
     NON_CANONICAL_ENCODINGS,
     SMALL_ORDER_ENCODINGS,
     UNSAFE_KEY_IDS,
     UNSAFE_KEY_REASON,
     UNSAFE_KEYS,
+    algorithm_of,
+    is_key_of,
     is_unsafe_key,
+    p256_point,
+    p256_signature,
 )
-from .limits import (IDENTIFIERS, MAX_KEY_FILE_BYTES, MAX_SIGNATURES, PUBLIC_KEY_BYTES,
-                     SHA256_HEX_LENGTH, SIGNATURE_BYTES)
+from .limits import (IDENTIFIERS, MAX_KEY_FILE_BYTES, MAX_SIGNATURES, P256_PUBLIC_KEY_BYTES,
+                     PUBLIC_KEY_BYTES, SHA256_HEX_LENGTH, SIGNATURE_BYTES)
 from .receipt import decode_base64
 
-_FINGERPRINT = re.compile(r"SHA256:[0-9a-f]{%d}" % SHA256_HEX_LENGTH)
+_FINGERPRINT = re.compile(r"(?:ed25519|ecdsa-p256):SHA256:[0-9a-f]{%d}" % SHA256_HEX_LENGTH)
 
 
 class KeyFormatError(ValueError):
-    """A key file is not one Ed25519 public key."""
+    """A key file is not one Ed25519 or P-256 public key in its one form."""
 
 
 def pae(payload_type: str, payload: bytes) -> bytes:
@@ -58,8 +69,16 @@ def pae(payload_type: str, payload: bytes) -> bytes:
 
 
 def key_id(raw: bytes) -> str:
-    """``SHA256:<hex>`` of a raw public key."""
-    return "SHA256:" + hashlib.sha256(raw).hexdigest()
+    """The key id of a key's bytes: its algorithm, ``:SHA256:`` and the hex SHA-256 of
+    the bytes (VF-20). Bytes of an Ed25519 key's length are named as Ed25519, any others
+    as P-256: only a key already in its form is ever named."""
+    algorithm = ED25519 if len(raw) == PUBLIC_KEY_BYTES else P256
+    return f"{algorithm}:SHA256:" + hashlib.sha256(raw).hexdigest()
+
+
+def key_id_algorithm(value: Any) -> str | None:
+    """The algorithm a key id names, or None when ``value`` is no key id."""
+    return value.split(":", 1)[0] if is_key_id(value) else None
 
 
 def is_key_id(value: Any) -> bool:
@@ -72,13 +91,16 @@ _PEM_BLOCK = re.compile(rb"-----BEGIN PUBLIC KEY-----\r?\n((?:[A-Za-z0-9+/=]+\r?
                         rb"-----END PUBLIC KEY-----")
 #: The DER an Ed25519 SubjectPublicKeyInfo begins with, before its 32-byte key.
 ED25519_SPKI_PREFIX = bytes.fromhex(IDENTIFIERS["ED25519_SPKI_PREFIX"])
+#: The DER a P-256 SubjectPublicKeyInfo begins with, before the point's coordinates.
+P256_SPKI_PREFIX = bytes.fromhex(IDENTIFIERS["P256_SPKI_PREFIX"])
 
 
 def _pem_block_key(text: bytes) -> bytes:
-    """The raw key of a PEM ``PUBLIC KEY`` block in the one form VF-7 gives, read by this
+    """The key of a PEM ``PUBLIC KEY`` block in the one form VF-7 gives, read by this
     module itself: base64 lines of 64 characters, the last one 64 or fewer, no empty line,
     header or white space inside, decoding to the 44 bytes of an Ed25519
-    SubjectPublicKeyInfo. Raises :class:`KeyFormatError` for anything else."""
+    SubjectPublicKeyInfo (the raw key is returned) or the 91 bytes of a P-256 one (returned
+    whole). Raises :class:`KeyFormatError` for anything else."""
     found = _PEM_BLOCK.fullmatch(text)
     if found is None:
         raise KeyFormatError("a key file holds exactly one PEM PUBLIC KEY block in its one form "
@@ -93,20 +115,24 @@ def _pem_block_key(text: bytes) -> bytes:
         raise KeyFormatError("the PEM block's base64 is not in its one form (VF-7)") from exc
     if base64.b64encode(der) != joined:
         raise KeyFormatError("the PEM block's base64 is not in its one form (VF-7)")
+    if len(der) == P256_PUBLIC_KEY_BYTES and der.startswith(P256_SPKI_PREFIX):
+        return der
     if len(der) != len(ED25519_SPKI_PREFIX) + PUBLIC_KEY_BYTES \
             or not der.startswith(ED25519_SPKI_PREFIX):
-        raise KeyFormatError("the PEM public key is not an Ed25519 key (VF-7)")
+        raise KeyFormatError("the PEM public key is no Ed25519 or P-256 key in its one form "
+                             "(VF-7, VF-17)")
     return der[len(ED25519_SPKI_PREFIX):]
 
 
 def load_public_key(data: bytes) -> bytes:
-    """The raw 32-byte Ed25519 public key in a key file.
+    """The key in a key file, as its bytes (an Ed25519 key's raw 32 bytes, a P-256 key's
+    91-byte SubjectPublicKeyInfo).
 
     Two forms are read: a PEM ``PUBLIC KEY`` block (SubjectPublicKeyInfo, as
-    ``openssl pkey -pubout`` writes it) holding an Ed25519 key, or one line of
-    standard base64 of the raw 32 bytes (the form the enrollment's
-    ``key.publicKey`` uses). Raises :class:`KeyFormatError` for anything else,
-    and for a small-order or non-canonical key.
+    ``openssl pkey -pubout`` writes it), or one line of standard base64 of the key's
+    bytes (the form the enrollment's ``key.publicKey`` uses). Raises
+    :class:`KeyFormatError` for anything else, for a small-order or non-canonical Ed25519
+    key and for a P-256 key whose point is not on the curve (VF-17, VF-18).
     """
     if not isinstance(data, (bytes, bytearray)):
         raise KeyFormatError("a key file is bytes")
@@ -123,30 +149,50 @@ def load_public_key(data: bytes) -> bytes:
         try:
             raw = base64.b64decode(text, validate=True)
         except (binascii.Error, ValueError) as exc:
-            raise KeyFormatError("neither a PEM public key nor base64 of 32 bytes") from exc
-        if len(raw) != PUBLIC_KEY_BYTES:
-            raise KeyFormatError(f"base64 of {len(raw)} bytes, not {PUBLIC_KEY_BYTES}")
+            raise KeyFormatError("neither a PEM public key nor base64 of a key's bytes") \
+                from exc
+        if len(raw) not in (PUBLIC_KEY_BYTES, P256_PUBLIC_KEY_BYTES):
+            raise KeyFormatError(f"base64 of {len(raw)} bytes, not {PUBLIC_KEY_BYTES} or "
+                                 f"{P256_PUBLIC_KEY_BYTES}")
         if base64.b64encode(raw) != text:
             raise KeyFormatError("the raw key's base64 is not in its one form (VF-7)")
     if is_unsafe_key(raw):
         raise KeyFormatError(f"{UNSAFE_KEY_REASON}: refused")
+    if algorithm_of(raw) is None:
+        raise KeyFormatError("not a P-256 key in its one form, or its point is not on the "
+                             "curve: refused (VF-17, VF-18)")
     return raw
 
 
 def verify(raw_key: Any, signature: Any, message: bytes) -> bool:
-    """True when ``signature`` is a valid Ed25519 signature of ``message`` under the
-    raw public key. False for anything that is not, including keys and
-    signatures of the wrong length or type."""
-    if not (isinstance(raw_key, bytes) and len(raw_key) == PUBLIC_KEY_BYTES
-            and isinstance(signature, bytes) and len(signature) == SIGNATURE_BYTES):
+    """True when ``signature`` is a valid signature of ``message`` under the key, in the
+    one form of the key's algorithm (VF-19): an Ed25519 signature of exactly 64 bytes, or
+    a P-256 signature in its one DER form with a low S, checked here before the library
+    reads it. False for anything that is not, including keys in no accepted form and a
+    signature of one algorithm under a key of the other."""
+    if not isinstance(raw_key, bytes) or not isinstance(signature, bytes):
         return False
-    if is_unsafe_key(raw_key):
-        return False
-    try:
-        Ed25519PublicKey.from_public_bytes(raw_key).verify(signature, message)
-    except (InvalidSignature, ValueError):
-        return False
-    return True
+    algorithm = algorithm_of(raw_key)
+    if algorithm == ED25519:
+        if len(signature) != SIGNATURE_BYTES:
+            return False
+        try:
+            Ed25519PublicKey.from_public_bytes(raw_key).verify(signature, message)
+        except (InvalidSignature, ValueError):
+            return False
+        return True
+    values = p256_signature(signature) if algorithm == P256 else None
+    if values is not None:
+        # The library is given the one form written again from the values read here, so
+        # that no check of the form is left to it (VF-19).
+        try:
+            ec.EllipticCurvePublicKey.from_encoded_point(
+                ec.SECP256R1(), raw_key[len(P256_SPKI_PREFIX) - 1:]).verify(
+                    encode_dss_signature(*values), message, ec.ECDSA(hashes.SHA256()))
+        except (InvalidSignature, ValueError):
+            return False
+        return True
+    return False
 
 
 def envelope_message(envelope: Any) -> bytes | None:
@@ -194,7 +240,9 @@ def distinct(keys: Iterable[Any]) -> bool:
     return len(seen) == len(set(seen))
 
 
-__all__ = ["pae", "key_id", "is_key_id", "load_public_key", "verify", "envelope_message",
+__all__ = ["pae", "key_id", "key_id_algorithm", "is_key_id", "load_public_key", "verify",
+           "envelope_message", "ALGORITHMS", "ED25519", "P256", "algorithm_of", "is_key_of",
+           "p256_point", "p256_signature",
            "signatures_of", "signed_by", "distinct", "KeyFormatError", "is_unsafe_key",
            "SMALL_ORDER_ENCODINGS", "NON_CANONICAL_ENCODINGS", "UNSAFE_KEYS", "UNSAFE_KEY_IDS",
            "UNSAFE_KEY_REASON", "PUBLIC_KEY_BYTES", "SIGNATURE_BYTES"]

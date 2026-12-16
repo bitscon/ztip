@@ -34,9 +34,11 @@ def _differential():
 #: Cases of the sweep, by route and statement kind. A change here is a change of the sweep.
 #: A case whose receipt is byte for byte the passing one changes nothing and is left out.
 CASES = {
-    "level-1": {"enrollment": 239, "completion": 510, "acceptance": 375},
+    "level-1": {"enrollment": 240, "completion": 510, "acceptance": 375},
     "plane-witnessed": {"completion": 516, "witness": 243, "acceptance": 381},
     "public-good": {"completion": 516, "acceptance": 346, "bundle": 394, "root": 25},
+    "p256-level-1": {"enrollment": 240, "completion": 510, "acceptance": 375},
+    "p256-plane-witnessed": {"completion": 516, "witness": 243, "acceptance": 381},
 }
 
 #: Cases of two faults at once, for each route, in the comparison.
@@ -57,6 +59,33 @@ def test_the_sweep_covers_every_field_of_every_statement():
                 assert any(i.endswith(f"/{fault}") for i in ids), (kind, fault)
             for fault in W.MEMBER_FAULTS:
                 assert any(i.endswith(f"/{fault}") for i in ids), (kind, fault)
+
+
+@pytest.mark.requirement("VF-17")
+@pytest.mark.requirement("VF-19")
+def test_the_sweep_gives_every_p256_line_key_and_key_file_each_fault():
+    """On the P-256 routes: every line a P-256 key signs, with its signature in every form
+    that is not the one form (alone and beside the valid one) and signed by the Ed25519 key
+    of its role; every bad key in the enrollment and in both key-file forms; and the ids of
+    the other algorithm (VF-17 to VF-20)."""
+    for route in ("p256-level-1", "p256-plane-witnessed"):
+        ids = {c["id"] for c in W.p256_cases(route)}
+        signed = ("enrollment", "completion", "acceptance") if route == "p256-level-1" \
+            else ("enrollment", "witness", "acceptance")
+        for kind in signed:
+            if route == "p256-plane-witnessed" and kind == "enrollment":
+                continue
+            assert f"{route}/p256/{kind}/signed-by-ed25519-key" in ids, (route, kind)
+            for fault in W.S.P256_SIGNATURE_FAULTS:
+                assert f"{route}/p256/{kind}/signature/{fault}" in ids, (route, kind, fault)
+                assert f"{route}/p256/{kind}/signature/{fault}/beside-valid" in ids
+        for bad in W.S.bad_p256_keys():
+            assert f"{route}/p256/plane-key-file/pem/{bad}" in ids
+            assert f"{route}/p256/plane-key-file/raw-line/{bad}" in ids
+            if route == "p256-level-1":
+                assert f"{route}/p256/enrollment/key/{bad}" in ids
+        assert f"{route}/p256/plane-key-file/id/ed25519" in ids
+    assert not list(W.p256_cases("level-1"))
 
 
 def test_the_sweep_changes_every_value_of_the_bundle():

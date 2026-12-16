@@ -39,7 +39,7 @@ statement's exact payload bytes (the bytes inside the completion's envelope, not
 |---|---|---|
 | `witness` | yes | Who witnessed. |
 | `witness.id` | yes | The plane id, `urn:uuid:...`: the plane the verifier trusts (R31). |
-| `witness.keyId` | yes | `SHA256:<hex>` of the plane's level-2 witness public key, which signs this line and the completion line. A verifier is given that key apart from the plane, like the acceptance key; whether it signed is the signature verifier's job (R2). |
+| `witness.keyId` | yes | The id of the plane's level-2 witness public key ([key algorithms](verifier.md#key-algorithms)), which signs this line and the completion line. A verifier is given that key apart from the plane, like the acceptance key; whether it signed is the signature verifier's job (R2). |
 | `token` | yes | The GitHub sign-in token the plane checked. The token itself is not kept in the receipt. |
 | `token.issuer` | yes | `https://token.actions.githubusercontent.com` (R31). |
 | `token.audience` | yes | `sha256:` and the SHA-256 of the completion statement's exact payload bytes: the token was issued for exactly this statement (R31). |

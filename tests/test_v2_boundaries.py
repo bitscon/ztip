@@ -123,6 +123,15 @@ def test_each_generated_vector_sits_where_it_says(spec):
     assert measured == spec.size, (spec.id, measured, spec.size)
 
 
+@pytest.mark.parametrize("spec", [s for s in SPECS if s.place.slug in B.AT_VECTOR
+                                  and s.side == "at"], ids=lambda s: s.id)
+def test_a_bound_only_a_p256_key_reaches_is_held_by_its_vector(spec):
+    docs = _documents(BY_ID[spec.id])
+    measured = B.measure(spec.place, docs, docs.get("contract"), docs.get("revocations"))
+    assert measured == spec.size, (spec.id, measured, spec.size)
+    assert BY_ID[spec.id]["expect"]["verdict"] == "ACCEPTED"
+
+
 # -- numbers inside patterns ---------------------------------------------------------------------
 
 import ast  # noqa: E402
@@ -139,6 +148,8 @@ FIXED_QUANTIFIERS = {
     "{12}": "the last group of a UUID",
     "{0,2}": "the padding of base64",
     "{42}": "base64 of a fixed 32 bytes: 42 characters, then the last character's form",
+    "{121}": "base64 of a fixed 91 bytes (a P-256 key): 121 characters, then the last "
+             "character's form and its padding",
 }
 
 

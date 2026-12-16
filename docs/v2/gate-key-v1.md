@@ -8,8 +8,9 @@ Status: ZTIP 2.0 development draft.
 ## Purpose
 
 The enrollment statement is line 1 of a receipt at `early-warning` and `level-1`. The plane
-signs it with its acceptance key. It binds a gate's Ed25519 public key to the repositories
-that gate may issue completions for, and to the highest level it may claim, so that the
+signs it with its acceptance key. It binds a gate's public key (Ed25519 or ECDSA P-256, the
+gate's choice: [key algorithms](verifier.md#key-algorithms)) to the repositories that gate
+may issue completions for, and to the highest level it may claim, so that the
 gate can choose neither for itself. A verifier takes the gate's public key from this line,
 trusting it because the plane signed it. At `level-2` there is no line 1: the platform
 certificate does this job.
@@ -20,8 +21,8 @@ plane needs no certificate authority.
 
 ## Subject
 
-Exactly one subject: `{"digest": {"sha256": "<hex>"}}`, the SHA-256 of the raw 32-byte
-public key; R5 refuses any other than the SHA-256 of `key.publicKey`. Other digest algorithms
+Exactly one subject: `{"digest": {"sha256": "<hex>"}}`, the SHA-256 of the key's bytes
+(`key.publicKey` decoded); R5 refuses any other than the SHA-256 of `key.publicKey`. Other digest algorithms
 beside `sha256` are ignored.
 
 ## Fields
@@ -31,9 +32,9 @@ beside `sha256` are ignored.
 | `gate` | yes | The gate this key belongs to. |
 | `gate.id` | yes | The gate id, restricted characters ([identifiers](identifiers.md)). R7 refuses a completion whose `issuer.id` is not `zti-gate:` followed by this id. |
 | `key` | yes | The public key. |
-| `key.algorithm` | yes | `ed25519`. |
-| `key.publicKey` | yes | The raw 32-byte public key, standard base64 with padding. Never a small-order or non-canonical encoding (below). |
-| `key.keyId` | yes | `SHA256:<hex>`, the subject digest, the same form as the evidence-pack fingerprint. A `keyid` in a DSSE envelope only narrows the search for a key; it never decides. |
+| `key.algorithm` | yes | `ed25519` or `ecdsa-p256` ([key algorithms](verifier.md#key-algorithms)). |
+| `key.publicKey` | yes | The key's bytes in the one form its algorithm takes (an Ed25519 key's raw bytes, a P-256 key's SubjectPublicKeyInfo), standard base64 with padding. Never a key the [key algorithms](verifier.md#key-algorithms) table refuses (below): R2 refuses it `KEY_INVALID`. |
+| `key.keyId` | yes | `key.algorithm`, `:SHA256:` and the subject digest (`ed25519:SHA256:<hex>` or `ecdsa-p256:SHA256:<hex>`): the id names the key's algorithm (VF-20). A `keyid` in a DSSE envelope only narrows the search for a key; it never decides. |
 | `repositories` | yes | The repository names this key may issue completions for, restricted characters. R7 refuses a completion whose `repository.name` is not one of them. |
 | `ceiling` | yes | `early-warning` or `level-1`: the highest level a completion signed by this key may claim (R8). An enrolled key never reaches `level-2`. |
 | `posture` | with ceiling `level-1` | The result of the separate-account check the plane relied on. |
@@ -62,6 +63,10 @@ sources) and enumerates every non-canonical one. A plane-signed enrollment that 
 is refused `KEY_INVALID` (R2) and the key is never used; a revocation list that names one by
 its id is refused `KEY_INVALID` (R3); as a verifier's own trust-anchor file it is bad input.
 The vectors `refuse-key-invalid-*` enroll the identity point.
+
+What a verifier refuses of a P-256 key (a point that is not on the curve, among others) is
+in the [key algorithms](verifier.md#key-algorithms) table (VF-17, VF-18); the rest of this
+section is about Ed25519.
 
 A table cannot catch a mixed-order key: an honest key plus a small-order component, whose
 encoding is canonical and not one of the eight. So an enrolling plane MUST generate or accept

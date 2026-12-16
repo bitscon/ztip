@@ -13,7 +13,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -55,7 +55,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -98,7 +98,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -142,7 +142,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -188,7 +188,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -234,7 +234,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -280,7 +280,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -326,7 +326,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -372,7 +372,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -418,7 +418,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -572,7 +572,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -606,7 +606,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",
@@ -642,7 +642,7 @@
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
         "--plane-key": "keys/plane-acceptance.pem",
-        "--plane-key-id": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+        "--plane-key-id": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
         "--repository": "example-org/example-repo",
         "--repository-uri": "https://github.com/example-org/example-repo",
         "--repository-id": "100001",

@@ -51,19 +51,19 @@
           "type": "object",
           "required": ["algorithm", "publicKey", "keyId"],
           "properties": {
-            "algorithm": {"const": "ed25519"},
+            "algorithm": {"enum": ["ed25519", "ecdsa-p256"]},
             "publicKey": {
-              "description": "The raw 32-byte public key, standard base64 with padding.",
+              "description": "The key's bytes in the one form of its algorithm, standard base64 with padding: an Ed25519 key's raw 32 bytes, or a P-256 key's 91-byte SubjectPublicKeyInfo.",
               "type": "string",
               "minLength": 44,
-              "maxLength": 44,
-              "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![\\s\\S])"
+              "maxLength": 124,
+              "pattern": "^(?:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=|[A-Za-z0-9+/]{121}[AQgw]==)(?![\\s\\S])"
             },
             "keyId": {
               "type": "string",
-              "minLength": 71,
-              "maxLength": 71,
-              "pattern": "^SHA256:[0-9a-f]{64}(?![\\s\\S])"
+              "minLength": 79,
+              "maxLength": 82,
+              "pattern": "^(?:ed25519|ecdsa-p256):SHA256:[0-9a-f]{64}(?![\\s\\S])"
             }
           }
         },

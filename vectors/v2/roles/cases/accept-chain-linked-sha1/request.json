@@ -20,7 +20,7 @@
     "predicate": {
       "https://zerotrustintelligence.io/ztip/chain": {
         "previousDigest": {
-          "sha256": "c338226ac987747e495fe8828ef8ace49280d738a834a5c2481e26766a3a3372"
+          "sha256": "7d44ba5b30c6142b435f2a4d1523a8b1b31d010cfe9869b4e5c3dc81dd50ce33"
         },
         "repositoryId": "100001",
         "seq": 1
@@ -71,7 +71,7 @@
       }
     ]
   },
-  "keyId": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+  "keyId": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
   "nonces": {
     "issued": [
       {

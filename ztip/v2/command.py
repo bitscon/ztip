@@ -1,10 +1,10 @@
 """``ztip verify-receipt``: verify a ZTIP 2.0 receipt offline.
 
     ztip verify-receipt RECEIPT --plane-id URN \\
-        --plane-key FILE --plane-key-id SHA256:<hex> \\
+        --plane-key FILE --plane-key-id ALGORITHM:SHA256:<hex> \\
         --repository NAME --repository-uri URI [--repository-id ID] \\
         [--contract FILE ...] [--tree HEX] [--commit HEX] \\
-        [--witness-key FILE --witness-key-id SHA256:<hex>] \\
+        [--witness-key FILE --witness-key-id ALGORITHM:SHA256:<hex>] \\
         [--sigstore-root FILE] [--sigstore-test-instance] [--revocations FILE] [--revocation-max-age DAYS] \\
         [--check-output ID=FILE ...] [--other-receipt FILE ...] \\
         [--previous-receipt FILE] [--key-history FILE] [--anchor-receipt FILE ...] \\
@@ -189,7 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
                                                      "(urn:uuid:...)", **once)
     p.add_argument("--plane-key", required=True, metavar="FILE",
                    help="the plane's acceptance public key (PEM, or base64 of 32 bytes)", **once)
-    p.add_argument("--plane-key-id", required=True, metavar="SHA256:HEX",
+    p.add_argument("--plane-key-id", required=True, metavar="ALGORITHM:SHA256:HEX",
                    help="the acceptance key's id, written down apart from the plane", **once)
     p.add_argument("--repository", required=True, metavar="NAME",
                    help="the repository being judged, owner/name", **once)
@@ -206,7 +206,7 @@ def build_parser() -> argparse.ArgumentParser:
                                                    "the tree being judged (optional)", **once)
     p.add_argument("--witness-key", metavar="FILE",
                    help="the plane's level-2 witness public key (plane-witnessed route)", **once)
-    p.add_argument("--witness-key-id", metavar="SHA256:HEX",
+    p.add_argument("--witness-key-id", metavar="ALGORITHM:SHA256:HEX",
                    help="the witness key's id, written down apart from the plane", **once)
     p.add_argument("--sigstore-root", metavar="FILE",
                    help="the public-good Sigstore trusted root (trusted_root.json), fetched on "
@@ -294,7 +294,8 @@ def _read(path: str, cap: int, what: str, *, over_cap_ok: bool = False) -> bytes
 
 def _key(path: str, pinned: str | None, what: str) -> bytes:
     if not is_key_id(pinned):
-        raise BadInput(f"the {what} id must be SHA256: and 64 lowercase hex characters")
+        raise BadInput(f"the {what} id must be ed25519:SHA256: or ecdsa-p256:SHA256: and "
+                       "64 lowercase hex characters")
     try:
         raw = load_public_key(_read(path, MAX_KEY_FILE_BYTES, f"{what} file"))
     except KeyFormatError as exc:

@@ -445,7 +445,7 @@ def _items(place: Place, case: dict, doc: Any, items: list, n: int, args: dict) 
             new = ([r for r in ("github", "plane-witnessed", "public-good") if r not in out]
                    + out)[0]
         elif key == ("revocations", "predicate/revoked"):
-            new = {"keyId": "SHA256:" + S.sha256(f"revoked key {i}".encode()),
+            new = {"keyId": "ed25519:SHA256:" + S.sha256(f"revoked key {i}".encode()),
                    "revokedOn": "2026-12-01T00:00:00Z", "reason": "retired"}
         else:
             new = copy.deepcopy(base[0]) if base else None
@@ -497,7 +497,7 @@ def revocation_statement() -> dict:
             "subject": [{"digest": {"sha256": S.sha256(S.public(S.PLANE))}}],
             "predicateType": ZTIP + "revocations/v1",
             "predicate": {"plane": {"id": S.PLANE_ID}, "issuedOn": S.REVOCATIONS_ISSUED_ON,
-                          "revoked": [{"keyId": "SHA256:" + S.sha256(b"a retired key"),
+                          "revoked": [{"keyId": "ed25519:SHA256:" + S.sha256(b"a retired key"),
                                        "revokedOn": "2026-12-01T00:00:00Z",
                                        "reason": "retired"}]}}
 
@@ -783,6 +783,15 @@ SHADOWED = {
         "attempt, far longer",
 }
 
+#: Places whose bound only a P-256 key reaches (its 91-byte key, its 82-character id): the
+#: vector at the bound is one written for the P-256 keys, a key in its form.
+AT_VECTOR = {
+    "enrollment-predicate-key-public-key-max-length": "pass-p256-level-1",
+    "enrollment-predicate-key-key-id-max-length": "pass-p256-level-1",
+    "witness-predicate-witness-key-id-max-length": "pass-p256-plane-witnessed",
+    "revocations-predicate-revoked-item-key-id-max-length": "settled-p256-revoked-other-key",
+}
+
 #: Places shown at their bound on another route than :func:`_route` gives.
 ROUTE_AT = {"acceptance-predicate-input-attestations-min-items": "public-good"}
 
@@ -808,6 +817,10 @@ def schema_specs() -> list[Spec]:
             fmt = _format(place, side)
             verdict, codes = expected(place, side, size)
             route = ROUTE_AT.get(place.slug, _route(place)) if side == "at" else _route(place)
+            if side == "at" and place.slug in AT_VECTOR:
+                specs.append(Spec(f"{AT_VECTOR[place.slug]}-{fmt}", place, side, size, route,
+                                  fmt, "ACCEPTED", [], "", shadowed=False, existing=True))
+                continue
             if side == "at" and place.slug in SHADOWED:
                 specs.append(Spec(f"pass-{route}-{fmt}", place, side, size, route, fmt,
                                   "ACCEPTED", [], SHADOWED[place.slug], shadowed=True))
@@ -980,13 +993,24 @@ CODE_LIMITS: dict[str, dict] = {
     "NUMERIC_ID_MAX_DIGITS": {"sites": [], "pairs": [
         ("limit-contract-repository-id-max-length-at",
          "settled-limit-cli-repository-id-over")]},
-    "PUBLIC_KEY_BYTES": {"sites": ["rules.py:role_keys", "signatures.py:_pem_block_key",
-                                   "signatures.py:load_public_key", "signatures.py:verify"],
+    "PUBLIC_KEY_BYTES": {"sites": ["keys.py:algorithm_of", "signatures.py:_pem_block_key",
+                                   "signatures.py:key_id", "signatures.py:load_public_key"],
                          "pairs": [("pass-level-1", "settled-limit-public-key-bytes-key-file-under"),
                                    ("pass-level-1", "settled-limit-public-key-bytes-key-file-over")]},
     "SIGNATURE_BYTES": {"sites": ["signatures.py:verify"],
                         "pairs": [("pass-level-1", "settled-limit-signature-bytes-under"),
                                   ("pass-level-1", "settled-limit-signature-bytes-over")]},
+    "P256_PUBLIC_KEY_BYTES": {"sites": ["keys.py:_p256_sizes", "signatures.py:_pem_block_key",
+                                        "signatures.py:load_public_key"],
+                              "pairs": [("pass-p256-level-1", "settled-p256-key-file-trailing-byte"),
+                                        ("pass-p256-level-1", "settled-p256-key-file-point-only")]},
+    "P256_COORDINATE_BYTES": {"sites": ["keys.py:_p256_sizes"],
+                              "pairs": [("pass-p256-level-1", "settled-p256-key-file-trailing-byte"),
+                                        ("pass-p256-level-1",
+                                         "settled-p256-key-file-coordinate-at-prime")]},
+    "P256_SIGNATURE_MAX_BYTES": {"sites": ["keys.py:_p256_sizes"],
+                                 "pairs": [("settled-p256-signature-longest",
+                                            "settled-p256-signature-longest-high-s")]},
     # Numbers that were written inside patterns and code.
     "GEN_TIME_FRACTION_MAX_DIGITS": {"sites": [], "pairs": [
         ("settled-limit-gen-time-fraction-max-digits-at",

@@ -11,7 +11,7 @@
       "issuedOn": "2026-11-20T09:00:00Z",
       "key": {
         "algorithm": "ed25519",
-        "keyId": "SHA256:ebcaabd64b0947b64d68135119c54f2d3466bd7ed11257b3a3059689ae2dbd91",
+        "keyId": "ed25519:SHA256:ebcaabd64b0947b64d68135119c54f2d3466bd7ed11257b3a3059689ae2dbd91",
         "publicKey": "7v///////////////////////////////////////38="
       },
       "plane": {
@@ -39,7 +39,7 @@
       }
     ]
   },
-  "keyId": "SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
+  "keyId": "ed25519:SHA256:39f713d0a644253f04529421b9f51b9b08979d08295959c4f3990ee617f5139f",
   "proof": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
   "publicKey": "7v///////////////////////////////////////38=",
   "signingKey": "plane.TEST-ONLY.key"

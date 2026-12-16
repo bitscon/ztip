@@ -27,14 +27,14 @@
       {
         "name": "completion",
         "digest": {
-          "sha256": "974fbcd4815b6ba8488575db598f2d4125eb9ee3e1a75856b5623abf1568a1a9"
+          "sha256": "1bd90f79e3947d0eaf6776ff91087ba0fc16783972bd6c3260a29bb8dd8e3d5d"
         },
         "uri": "https://plane.example/receipts/8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a/completion"
       },
       {
         "name": "witness",
         "digest": {
-          "sha256": "837c6973ca08d8eba56c504efa506456d6946e15ad3f91b743b83086a7e2f876"
+          "sha256": "c05b6225ad73c79674ea22370e0b458b9357b5e1b0bf51da7960358bc45aae39"
         },
         "uri": "https://plane.example/receipts/8c2d5b1a4e6f0c3d9b7a2e5f1c4d6a8b0c2e3f5a/witness"
       }

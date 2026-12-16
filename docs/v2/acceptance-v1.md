@@ -131,7 +131,8 @@ each change is signed by the key it retires and by the key it brings in, so the 
 be walked from any key in it, and a leaked old key alone cannot hand the chain to a key of
 its own choosing for a verifier that pinned a newer key.
 
-- A plane MUST sign each key-change entry with both the old key and the new key, and MUST
+- A plane MUST sign each key-change entry with both the old key and the new key, each in its
+  own algorithm (a change may hand over from an Ed25519 key to a P-256 key or back), and MUST
   name in it the seq from which the new key signs, above the genesis seq, and, as
   `lastAcceptanceDigest`, the line digest of the last acceptance the old key signed (the
   acceptance at the seq before the entry's), which is never the genesis value; a verifier MUST NOT use an entry that a
@@ -225,15 +226,15 @@ every depth.
 
 | Field | Required | ZTIP value |
 |---|---|---|
-| `subject` | yes | Exactly one subject, `{"digest": {"sha256": ...}}`: the SHA-256 of the new key's raw 32 bytes. |
+| `subject` | yes | Exactly one subject, `{"digest": {"sha256": ...}}`: the SHA-256 of the new key's bytes. |
 | `predicate.plane.id` | yes | The plane id, `urn:uuid:...`: the plane the verifier trusts. |
 | `predicate.repositoryId` | yes | The repository whose chain changes key: its numeric id, as in the chain block. |
 | `predicate.seq` | yes | The old key's retirement seq: the first seq of that chain the new key signs (AC-3, AC-4). |
 | `predicate.lastAcceptanceDigest` | yes | `{"sha256": ...}`, closed: the fork marker (AC-3). |
-| `predicate.previousKey.keyId` | yes | The old key's id, `SHA256:` and the hex SHA-256 of its raw 32 bytes. |
-| `predicate.previousKey.publicKey` | yes | The old key's raw 32 bytes, standard base64 with padding. |
+| `predicate.previousKey.keyId` | yes | The old key's id: its algorithm, `:SHA256:` and the hex SHA-256 of its bytes ([key algorithms](verifier.md#key-algorithms)). The key is read in the algorithm its id names. |
+| `predicate.previousKey.publicKey` | yes | The old key's bytes in the one form its algorithm takes, standard base64 with padding. |
 | `predicate.newKey.keyId` | yes | The new key's id, in the same form. |
-| `predicate.newKey.publicKey` | yes | The new key's raw 32 bytes, standard base64 with padding. |
+| `predicate.newKey.publicKey` | yes | The new key's bytes in the one form its algorithm takes, standard base64 with padding. |
 
 Wherever a screen shows a `ZTIP_COMPLETION_EARLY_WARNING` summary, it says
 "Early warning: not proof".

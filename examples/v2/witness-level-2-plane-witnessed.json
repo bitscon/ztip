@@ -11,7 +11,7 @@
   "predicate": {
     "witness": {
       "id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
-      "keyId": "SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e"
+      "keyId": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e"
     },
     "token": {
       "issuer": "https://token.actions.githubusercontent.com",

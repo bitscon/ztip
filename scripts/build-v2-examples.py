@@ -171,7 +171,8 @@ def pae(payload_type: str, payload: bytes) -> bytes:
 
 
 def key_id(public: bytes) -> str:
-    return "SHA256:" + hashlib.sha256(public).hexdigest()
+    """The id of an Ed25519 key, which names its algorithm (VF-20)."""
+    return "ed25519:SHA256:" + hashlib.sha256(public).hexdigest()
 
 
 def envelope(payload: bytes, secret: bytes, *, with_keyid: bool = True) -> dict:

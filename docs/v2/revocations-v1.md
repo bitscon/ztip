@@ -22,8 +22,8 @@ R3 reads it: a key revoked at or before the plane's `timeVerified` is `KEY_REVOK
 
 ## Subject
 
-Exactly one subject: `{"digest": {"sha256": "<hex>"}}`, the SHA-256 of the raw 32-byte
-Ed25519 acceptance public key of the plane that issued the list.
+Exactly one subject: `{"digest": {"sha256": "<hex>"}}`, the SHA-256 of the bytes of the
+acceptance key of the plane that issued the list ([key algorithms](verifier.md#key-algorithms)).
 
 ## Fields
 
@@ -33,7 +33,7 @@ Ed25519 acceptance public key of the plane that issued the list.
 | `plane.id` | yes | The plane that issued the list: the plane the verifier trusts, or R3 refuses the list. |
 | `issuedOn` | yes | When the plane issued the list, on its own clock. A list issued before an acceptance's `timeVerified` cannot speak for that moment: R3 is then not checked. A list dated later than the verifier's clock plus five minutes is refused (`TIME_INVALID`), and one older than the maximum age at the verifier's clock is not counted (below). |
 | `revoked` | yes | Every key the plane has revoked, each once, at most 4096. |
-| `revoked[].keyId` | yes | `SHA256:<hex>` of the revoked key's raw public key, as the enrollment and the witness statement name keys. Never the id of a small-order or non-canonical key ([gate key](gate-key-v1.md#keys-never-to-be-enrolled)): a list that names one is refused `KEY_INVALID`. |
+| `revoked[].keyId` | yes | The revoked key's id, `ed25519:SHA256:<hex>` or `ecdsa-p256:SHA256:<hex>` ([key algorithms](verifier.md#key-algorithms)), as the enrollment and the witness statement name keys. Never the id of a small-order or non-canonical key ([gate key](gate-key-v1.md#keys-never-to-be-enrolled)): a list that names one is refused `KEY_INVALID`. |
 | `revoked[].revokedOn` | yes | From when the key no longer counts, no later than `issuedOn`. A plane that learns a key was compromised earlier writes the time of the compromise, so that receipts accepted after it stop counting. |
 | `revoked[].reason` | yes | `compromised`, `retired`, `superseded` or `other`. Informational: every reason revokes. |
 

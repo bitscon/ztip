@@ -106,7 +106,8 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
             planned.append((case["id"], argv))
         # link faults not linked again, every kind of chain link, and key-history faults
         for number, case in enumerate(list(W.link_cases(route)) + list(W.chain_cases(route))
-                                      + list(W.key_history_cases(route))):
+                                      + list(W.key_history_cases(route))
+                                      + list(W.p256_cases(route))):
             path = work / f"{route}-link-{number}.intoto.jsonl"
             path.write_bytes(case["receipt"])
             argv = [str(path)] + text_args(vector, VECTORS)[1:] + ["--json"] + case["args"]
@@ -114,6 +115,15 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
                 extra = work / f"{route}-link-{number}{flag}"
                 extra.write_bytes(data)
                 argv += [flag, str(extra)]
+            for flag, value in case.get("set", {}).items():   # a value the case replaces
+                if isinstance(value, bytes):
+                    extra = work / f"{route}-link-{number}{flag}"
+                    extra.write_bytes(value)
+                    value = str(extra)
+                if flag in argv:
+                    argv[argv.index(flag) + 1] = value
+                else:
+                    argv += [flag, value]
             planned.append((case["id"], argv))
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         theirs = list(pool.map(lambda item: other(checker, item[1]), planned))

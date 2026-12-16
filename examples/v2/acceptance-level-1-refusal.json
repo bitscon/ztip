@@ -27,14 +27,14 @@
       {
         "name": "enrollment",
         "digest": {
-          "sha256": "bbb70e346c1171d3434dfe4762a4bd1ece4b57c9526ce4464932d87acc1e931a"
+          "sha256": "2b32ccd4d4bb59504958f1b6c6dc7d546e3dc79364b608f79fcbf695134a82e7"
         },
         "uri": "https://plane.example/receipts/5c30a8704c24ff843918d5405d7c3bf0c1d0818e/enrollment"
       },
       {
         "name": "completion",
         "digest": {
-          "sha256": "ddd9f8ff38191eacf56cda952a8e45e5e18b1fe17c82597e1858c4113cc462b7"
+          "sha256": "858a7a8019753914998eac4e9dd63bde14aaf4af9e20ce5be9d0be18f651e3b4"
         },
         "uri": "https://plane.example/receipts/5c30a8704c24ff843918d5405d7c3bf0c1d0818e/completion"
       }

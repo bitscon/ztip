@@ -136,6 +136,8 @@ def test_refused_exits_1(tmp_path):
     ("missing receipt", {"receipt": "/nonexistent/receipt.jsonl"}),
     ("key id is another key's", {"--plane-key-id": S.key_id(S.STRANGER)}),
     ("key id malformed", {"--plane-key-id": "SHA256:abc"}),
+    ("key id without its algorithm", {"--plane-key-id": "SHA256:" + "0" * 64}),
+    ("key id of another algorithm", {"--plane-key-id": "ecdsa-p384:SHA256:" + "0" * 64}),
     ("key file is not a key", {"--plane-key": "README"}),
     ("tree malformed", {"--tree": "xyz"}),
     ("tree uppercase", {"--tree": "1813BE90555EBCE12F8C98E4D189F43FB0FDD99D"}),

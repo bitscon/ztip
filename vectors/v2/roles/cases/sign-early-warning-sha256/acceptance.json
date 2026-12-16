@@ -24,14 +24,14 @@
     "inputAttestations": [
       {
         "digest": {
-          "sha256": "bbb70e346c1171d3434dfe4762a4bd1ece4b57c9526ce4464932d87acc1e931a"
+          "sha256": "2b32ccd4d4bb59504958f1b6c6dc7d546e3dc79364b608f79fcbf695134a82e7"
         },
         "name": "enrollment",
         "uri": "https://plane.example/receipts/694086a8413365cb1cda4d8d2c4aab48a31c11e202738dd58e5a74118ea77941/enrollment"
       },
       {
         "digest": {
-          "sha256": "993f5e26a2c93695712b0558678fd711d5e2ec18ca53fc8f059f596e0ffa3f5e"
+          "sha256": "9550ac6958a47de8f68a29dfe7dce05540e5df3c71768909c0d73d46ff113879"
         },
         "name": "completion",
         "uri": "https://plane.example/receipts/694086a8413365cb1cda4d8d2c4aab48a31c11e202738dd58e5a74118ea77941/completion"

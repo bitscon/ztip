@@ -386,8 +386,9 @@ MUST NOT use the `keyid` to decide anything, and MUST try every signature entry,
 entry is never read either, and a verifier MUST remove it before a Sigstore library reads
 the bundle, so that no library chooses a key or refuses by it. [RF-7] Vector
 `settled-bundle-keyid-other-*`. Every signature ZTIP itself defines is
-Ed25519 over the pre-authentication encoding; which key may sign which line is in the
-[verifier](verifier.md#signatures-and-roles).
+made over the pre-authentication encoding by an Ed25519 or an ECDSA P-256 key, each
+signature in the one form of [key algorithms](verifier.md#key-algorithms); which key may sign
+which line is in the [verifier](verifier.md#signatures-and-roles).
 
 ## The contract text
 
