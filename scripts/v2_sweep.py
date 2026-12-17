@@ -739,14 +739,17 @@ def key_history_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
 
 
 def chain_break_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
-    """``route``'s passing receipt at seq 1, the first acceptance after a chain break: the
-    plane lost the key that signed seq 0 (a stand-in key), and a break record signed by the
-    pinned key alone restarts the chain at seq 1, naming that seq-0 acceptance as the last it
+    """``route``'s passing receipt at era 1 seq 0, the first acceptance after a chain break:
+    the plane lost the key that signed era 0 seq 0 (a stand-in key), and a break record
+    signed by the pinned key alone ends era 0 at seq 1, naming that acceptance as the last it
     holds; the receipt names the record's line digest. The record changed once (each value of
     its statement, signed again by the new key; each member of its envelope and signature
     entries; its base64; its signatures; the file's line endings), the receipt naming the
-    changed record, and the paths across the break: the seq-0 receipt given as the previous
-    receipt, and the receipt naming it instead of the break. Each case:
+    changed record, and the paths across the break: the era 0 receipt given as the previous
+    receipt, and the receipt naming it instead of the break. Then the eras (AC-11 to AC-13):
+    era 1 seq 1 linked to era 1 seq 0, an acceptance in an era above the line's last, and
+    an era 0 acceptance after the break; and breaks that do not count (AC-14): one signed by
+    no key the pinned key reaches, and one after the pinned key. Each case:
     ``{"id", "receipt", "args", "files"}``."""
     case = S.passing(route, fmt)
     pinned = S.case_key(case, "plane")
@@ -757,9 +760,9 @@ def chain_break_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
     def record(edit=None) -> bytes:
         return S.chain_break(lost, pinned, 1, last=last, edit=edit)
 
-    def receipt_naming(digest: str) -> bytes:
+    def receipt_naming(digest: str, era: int = 1, seq: int = 0) -> bytes:
         one = copy.deepcopy(case)
-        S.set_chain(one, 1, digest)
+        S.set_chain(one, seq, digest, era=era)
         return S.assemble(one)
 
     def made(name: str, history: bytes, *, names: bytes | None = None,
@@ -772,6 +775,39 @@ def chain_break_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
     yield made("previous-across", record(), files={"--previous-receipt": held})
     yield {"id": f"{route}/chain-break/link-held", "receipt": receipt_naming(last), "args": [],
            "files": {"--key-history": record()}}
+    # The eras (AC-11 to AC-13).
+    first_line = record().split(b"\n")[0]
+    first = copy.deepcopy(case)
+    first["acceptance"]["predicate"]["timeVerified"] = "2026-01-01T00:00:00Z"
+    S.set_chain(first, 0, S.sha256(first_line), era=1)
+    first_data = S.assemble(first)
+    for name, era, seq, previous, files in (
+            ("era/second-linked", 1, 1, S.acceptance_digest(first_data),
+             {"--previous-receipt": first_data}),
+            ("era/second-no-previous", 1, 1, S.acceptance_digest(first_data), {}),
+            ("era/second-gap", 1, 2, S.acceptance_digest(first_data),
+             {"--previous-receipt": first_data}),
+            ("era/above-line", 2, 0, S.sha256(first_line), {}),
+            ("era/old-after-break", 0, 1, last, {"--previous-receipt": held}),
+            ("era/old-at-break", 0, 1, last, {}),
+            ("era/previous-later-era", 0, 1, last, {"--previous-receipt": first_data}),
+            ("era/genesis-later-era", 1, 0, "0" * 64, {})):
+        yield {"id": f"{route}/chain-break/{name}", "args": [],
+               "receipt": receipt_naming(previous, era, seq),
+               "files": {"--key-history": record(), **files}}
+    # Breaks that do not count (AC-14).
+    for name, history in (
+            ("untrusted/not-the-pinned", S.chain_break(lost, S.STRANGER, 1, last=last)),
+            ("untrusted/after-pinned", record() + S.chain_break(
+                pinned, S.STRANGER, 1, last=S.acceptance_digest(first_data), era=1)),
+            ("untrusted/after-pinned-at-zero", record() + S.chain_break(
+                pinned, S.STRANGER, 0, last=S.sha256(first_line), era=1)),
+            ("untrusted/second-trusted-era", record() + S.chain_break(
+                pinned, S.STRANGER, 1, last=S.acceptance_digest(first_data), era=1,
+                signers=(pinned,)))):
+        yield {"id": f"{route}/chain-break/{name}", "args": [],
+               "receipt": receipt_naming(S.sha256(record().split(b"\n")[0])),
+               "files": {"--key-history": history}}
     statement = json.loads(base64.b64decode(json.loads(record())["payload"]))
 
     def value(path: tuple, new: Any):

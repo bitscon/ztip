@@ -348,7 +348,7 @@ def _key_history(inputs: Inputs, acceptance: Any
                  ) -> tuple[keyhistory.KeyHistory | None, str, Any]:
     """The key history (the pinned key alone when none was given or it cannot be used),
     why it cannot be used, and the trust anchors with the key in force at this
-    acceptance's seq (a seq that does not read: the pinned key)."""
+    acceptance's position (a chain that does not read: the pinned key)."""
     if not isinstance(inputs.anchors, TrustAnchors):
         return None, "", inputs.anchors
     pinned = inputs.anchors.plane_key
@@ -361,9 +361,13 @@ def _key_history(inputs: Inputs, acceptance: Any
         history, problem = keyhistory.read(
             inputs.key_history, pinned=pinned, witness_key=inputs.anchors.witness_key,
             plane_id=inputs.plane_id, repository_id=link[2] if link else None)
-    seq = link[0] if link else None
-    line = keyhistory.plane_line(history, seq)
-    anchors = replace(inputs.anchors, plane_key=line.acceptance[0], plane_line=line)
+    at = link[0] if link else None
+    line = keyhistory.plane_line(history, at)
+    # Where no key is in force (AC-12), no key is taken at this acceptance's position: the
+    # plane key named stays the newest, and R22.signature refuses the line.
+    anchors = replace(inputs.anchors,
+                      plane_key=line.acceptance[0] if line.acceptance else history.newest(),
+                      plane_line=line)
     return history, problem, anchors
 
 
@@ -516,7 +520,8 @@ _APPLY = {
     "R22.signature": lambda c: R.r22_acceptance_signature(
         acceptance_envelope=(c.receipt.line("acceptance").envelope
                              if c.receipt.line("acceptance") else None),
-        anchors=c.anchors, receipt=c.receipt, key_history_problem=c.key_history_problem),
+        anchors=c.anchors, receipt=c.receipt, key_history_problem=c.key_history_problem,
+        key_history_untrusted=getattr(c.history, "untrusted", "") or ""),
     "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.other_acceptances,
                                            refused_others=c.refused_others,
                                            now=c.inputs.now,

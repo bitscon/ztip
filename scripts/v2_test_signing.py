@@ -551,17 +551,24 @@ CHAIN = ZTIP + "chain"
 
 
 def set_chain(case: dict, seq: int, previous: str | None = None,
-              repository_id: str = REPO_ID) -> None:
-    """Give ``case``'s acceptance the chain link ``seq``, ``previous`` (the genesis at 0,
-    else a fixed stand-in digest unless given) and ``repository_id``."""
+              repository_id: str = REPO_ID, era: int = 0) -> None:
+    """Give ``case``'s acceptance the chain link ``era`` and ``seq``, ``previous`` (the
+    genesis at era 0 seq 0, else a fixed stand-in digest unless given) and
+    ``repository_id``."""
     if previous is None:
-        previous = GENESIS if seq == 0 else sha256(b"ztip test only: a previous acceptance")
+        previous = GENESIS if (era, seq) == (0, 0) else \
+            sha256(b"ztip test only: a previous acceptance")
     case["acceptance"]["predicate"][CHAIN] = {
-        "seq": seq, "previousDigest": {"sha256": previous}, "repositoryId": repository_id}
+        "era": era, "seq": seq, "previousDigest": {"sha256": previous},
+        "repositoryId": repository_id}
 
 
 def chain_seq(case: dict) -> int:
     return case["acceptance"]["predicate"][CHAIN]["seq"]
+
+
+def chain_era(case: dict) -> int:
+    return case["acceptance"]["predicate"][CHAIN]["era"]
 
 
 def chain_link(receipt: bytes) -> str:
@@ -605,10 +612,10 @@ def last_digest(seq: int) -> str:
 def key_change(old: bytes, new: bytes, seq: int, *, plane_id: str = PLANE_ID,
                repository_id: str = REPO_ID, signer: bytes | None = None,
                signers: tuple | None = None, last: str | None = None,
-               edit=None) -> bytes:
+               edit=None, era: int = 0) -> bytes:
     """One key-change entry line (with its LF): ``old`` hands the chain over to ``new``
-    from ``seq``, naming ``last`` (default :func:`last_digest`) as the line digest of the
-    last acceptance ``old`` signed. Signed by both ``old`` and ``new`` unless ``signers``
+    from ``seq`` of era ``era``, naming ``last`` (default :func:`last_digest`) as the line
+    digest of the last acceptance ``old`` signed. Signed by both ``old`` and ``new`` unless ``signers``
     names the keys (or ``signer`` the one key) that sign it. ``edit`` may change the
     statement before it is signed."""
     raw = public(new)
@@ -619,6 +626,7 @@ def key_change(old: bytes, new: bytes, seq: int, *, plane_id: str = PLANE_ID,
         "predicate": {
             "plane": {"id": plane_id},
             "repositoryId": repository_id,
+            "era": era,
             "seq": seq,
             "lastAcceptanceDigest": {"sha256": last or last_digest(seq)},
             "previousKey": {"keyId": key_id(old), "publicKey": b64(public(old))},
@@ -639,10 +647,12 @@ BREAK_REASONS = ("KEY_LOST", "KEY_COMPROMISED")
 
 def chain_break(old: bytes, new: bytes, seq: int, *, last: str, reason: str = "KEY_LOST",
                 plane_id: str = PLANE_ID, repository_id: str = REPO_ID,
-                signers: tuple | None = None, edit=None) -> bytes:
+                signers: tuple | None = None, edit=None, era: int = 0) -> bytes:
     """One break record line (with its LF): the chain whose current key ``old`` is lost
-    restarts at ``seq`` under ``new``, naming ``last`` as the line digest of the last
-    acceptance the plane still holds and ``reason``. Signed by ``new`` alone unless
+    ends era ``era`` at ``seq`` (the first seq of it the plane does not hold) and starts
+    the next era under ``new``, naming ``last`` as the line digest of the last acceptance
+    the plane still holds in the era (or at seq 0 the break that started it) and
+    ``reason``. Signed by ``new`` alone unless
     ``signers`` names the keys that sign it. ``edit`` may change the statement before it is
     signed."""
     raw = public(new)
@@ -653,6 +663,7 @@ def chain_break(old: bytes, new: bytes, seq: int, *, last: str, reason: str = "K
         "predicate": {
             "plane": {"id": plane_id},
             "repositoryId": repository_id,
+            "era": era,
             "seq": seq,
             "lastHeldDigest": {"sha256": last},
             "reason": reason,

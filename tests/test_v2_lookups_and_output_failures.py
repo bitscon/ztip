@@ -200,38 +200,45 @@ REVIEWED = {
         'key bytes the reader decoded and checked itself, in a set of such bytes',
     ('keyhistory.py', '_read', 'in_line.add(change.new)'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'pinned in in_line'):
-        "the caller's pinned key bytes, among key bytes the reader decoded itself",
-    ('keyhistory.py', '_read', 'pinned not in after_break'):
-        "the caller's pinned key bytes, among key bytes the reader decoded itself",
-    ('keyhistory.py', '_read', 'after_break.add(change.new)'):
-        'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'held.setdefault(change.seq, change.last)'):
-        'a seq the reader matched against the schema as an integer, in a dict of such seqs',
-    ('keyhistory.py', '_read', 'broke.get(change.seq, named)'):
-        'a seq the reader matched against the schema as an integer, in a dict of such seqs',
-    ('keyhistory.py', '_read', 'broke[change.seq]'):
-        'a seq the reader matched against the schema as an integer, in a dict of such seqs',
-    ('rules.py', 'history_fork', 'change.seq in broken'):
-        'a seq the key history reader matched against the schema as an integer, among such seqs',
     ('rules.py', 'role_keys', "raw not in plane_keys(anchors, 'enrollment')"):
         "key bytes decoded and checked as 32 bytes, among the key bytes of the plane's line",
     ('rules.py', 'r32_chain_link', 'known.setdefault(prior.seq, prior.identity())'):
-        'a chain seq chain_of read and checked as an int before it is held',
+        'a chain position chain_of read and checked as two ints before it is held',
     ('rules.py', 'r32_chain_link', 'known.setdefault(one.seq, one.identity())'):
-        'a chain seq chain_of read and checked as an int before it is held',
-    ('rules.py', 'anchoring', 'by_seq.setdefault(one.seq, [])'):
-        'a chain seq chain_of read and checked as an int before it is held',
+        'a chain position chain_of read and checked as two ints before it is held',
     ('rules.py', 'anchoring', 'by_seq.get(at - 1, [])'):
         'an int one below a held chain seq, which chain_of checked as an int',
     ('rules.py', 'anchoring', 'by_seq[at]'):
         'a held chain seq, which chain_of checked as an int, from the keys of the same dict',
     ('rules.py', 'anchoring', 'by_seq.get(crossed.seq - 1, [])'):
         'an int one below a key change seq, which the key history reader checked as an int',
-    ('rules.py', 'anchoring', 'history.changes[-1]'):
-        'the last of a non-empty tuple of key changes, the empty one returned before',
     ('rules.py', 'seq_fork', 'first.setdefault(one.seq, one)'):
-        'a chain seq chain_of read and checked as an int before it is held',
+        'a chain position chain_of read and checked as two ints before it is held',
+    ('keyhistory.py', '_read', 'c not in dropped'):
+        'a change the reader built, among the changes it built and set aside',
+    ('keyhistory.py', '_read',
+     'named.setdefault(change.at, starts.get(era, change.last) if change.seq == 0 else '
+     'change.last)'):
+        'a position of two ints the reader matched against the schema, in a dict of such',
+    ('keyhistory.py', '_read', 'starts.get(era, change.last)'):
+        'an era the reader counts itself from 0, in a dict of such eras',
+    ('keyhistory.py', '_read', 'starts[era]'):
+        'an era the reader counts itself from 0, in a dict of such eras',
+    ('keyhistory.py', '_read', 'pinned not in in_line'):
+        "the caller's pinned key bytes, among key bytes the reader decoded itself",
+    ('rules.py', 'anchoring', 'by_seq.setdefault(one.seq[1], [])'):
+        'the seq of a chain position chain_of read and checked as an int before it is held',
+    ('rules.py', 'anchoring', 'crossings[-1]'):
+        'the last of a non-empty list of key changes, the empty one returned before',
+    ('verify.py', 'verify_receipt', 'held.get((one.era, one.seq - 1), set())'):
+        'a position of two ints the key history reader matched against the schema',
+    ('verify.py', 'verify_receipt', 'one.last in there'):
+        'a line digest the key history reader matched against the schema, among line '
+        'digests the package computed',
+    ('verify.py', '_held_lines.keep', 'held.setdefault(link[0], set())'):
+        'a chain position chain_of read and checked as two ints before it is held',
+    ('verify.py', '_held_lines.keep', 'held.setdefault(link[0], set()).add(digest)'):
+        'a chain position chain_of read and checked as two ints before it is held',
     ('leaf.py', '_extensions', 'FULCIO[name] in FULCIO_OLDER'):
         "an int from the package's own table, tested against a range of ints",
     ('conformance.py', '_listing', 'found[os.path.relpath(path, folder)]'):

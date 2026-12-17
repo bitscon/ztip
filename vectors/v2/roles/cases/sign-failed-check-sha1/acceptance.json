@@ -2,6 +2,7 @@
   "_type": "https://in-toto.io/Statement/v1",
   "predicate": {
     "https://zerotrustintelligence.io/ztip/chain": {
+      "era": 0,
       "previousDigest": {
         "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
       },

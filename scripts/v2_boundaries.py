@@ -535,7 +535,8 @@ def set_size(place: Place, case: dict, args: dict, holder: dict, n: int, side: s
         node, last = _parent(doc, steps)
         if _chain_branch(place):
             # the chain's second branch: a seq above 0 with a previousDigest that is not the
-            # genesis value; at 0 (one under) no branch holds
+            # genesis value, or its third: an era above 0 with one; at 0 (one under) no
+            # branch holds
             node[last] = n
             node["previousDigest"] = {"sha256": S.sha256(b"ztip test only: a previous "
                                                          b"acceptance")}
@@ -843,9 +844,11 @@ PAST_CODES = {"enrollment": ["STATEMENT_INVALID"], "completion": ["STATEMENT_INV
 
 
 def _chain_branch(place: Place) -> bool:
-    """The seq of the acceptance chain's branch above the genesis."""
-    return place.kind == "acceptance" and "anyOf1" in place.path and \
-        place.path[-1:] == ("seq",) and ZTIP + "chain" in place.path
+    """The seq of the acceptance chain's branch above seq 0, or the era of its branch of a
+    later era: the branches that are not the genesis."""
+    return place.kind == "acceptance" and ZTIP + "chain" in place.path and (
+        ("anyOf1" in place.path and place.path[-1:] == ("seq",))
+        or ("anyOf2" in place.path and place.path[-1:] == ("era",)))
 
 
 def expected(place: Place, side: str, size: int) -> tuple[str, list]:
@@ -853,7 +856,8 @@ def expected(place: Place, side: str, size: int) -> tuple[str, list]:
     if side != "at":
         return "REFUSED", PAST_CODES[place.kind]
     if _chain_branch(place):
-        # a seq above 0 without the previous receipt: the link is not checked (AR-20)
+        # a seq above 0 without the previous receipt, or seq 0 of a later era without the
+        # break record that started it: the link is not checked (AR-20)
         return "PARTIAL", []
     if (place.kind, place.path[1:2]) == ("completion", ("reasonCodes",)):
         # a completion that lists reason codes failed: refused, and R21 takes the gate at its
@@ -1023,7 +1027,8 @@ CODE_LIMITS: dict[str, dict] = {
                               "pairs": _pairs("max-key-history-bytes")},
     "MAX_KEY_CHANGES": {"sites": ["keyhistory.py:_read"], "pairs": _pairs("max-key-changes")},
     # The chain (C1): seq 0 is the genesis, and holds without a previous receipt.
-    "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:r32_chain_link"], "pairs": [
+    "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:era_start_fault",
+                             "rules.py:r32_chain_link"], "pairs": [
         ("settled-chain-genesis-accepted", "settled-chain-link-not-checked"),
         ("settled-chain-genesis-accepted", "settled-chain-seq-negative")]},
 }

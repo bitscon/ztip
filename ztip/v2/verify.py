@@ -178,7 +178,8 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
     if r32.status == R.NOT_CHECKED and r32.needs == R.NEEDS_PREVIOUS_RECEIPT:
         link = R.chain_of(acceptance)
         limits.append(f"link not checked: no previous receipt was given, so the chain link of "
-                      f"seq {link[0] if link else '?'} to the repository's previous acceptance "
+                      f"{R.where(link[0]) if link else 'seq ?'} to the repository's previous "
+                      "acceptance "
                       "was not compared, and acceptances taken out of the chain would not show")
     if r32.status == R.NOT_CHECKED:
         # acceptance-v1.md, AC-7: an acceptance signed by a retired key without its path.
@@ -196,10 +197,19 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
             key_history, pinned=anchors.plane_key, witness_key=anchors.witness_key,
             plane_id=plane_id, repository_id=link[2])
         if not problem:
+            held = _held_lines(parsed, link[2], weighed, previous_receipt, anchor_receipts,
+                               other_receipts)
             for one in weighed.breaks():
-                limits.append(f"chain break at seq {one.seq} ({one.reason}): a new chain "
-                              "starts there under a key the verifier pins anew, and no path "
-                              "across it is continuous")
+                # AC-15: the last acceptance the break says the plane holds in the era it
+                # ends, compared with the one the verifier holds there, when it holds one.
+                there = held.get((one.era, one.seq - 1), set()) if one.seq > 0 else set()
+                compared = "" if not there else (
+                    ", last held acceptance held" if one.last in there
+                    else ", last held acceptance not the one held")
+                limits.append(f"chain break at era {one.era} seq {one.seq} ({one.reason})"
+                              f"{compared}: a new chain starts at era {one.era + 1} seq 0 "
+                              "under a key the verifier pins anew, and no path across it is "
+                              "continuous")
     if key_history is None:
         # Whatever the seq, the genesis included (verifier.md, --key-history).
         limits.append("key changes not followed: no key history was given, so the pinned key "
@@ -432,5 +442,32 @@ __all__ = ["Report", "verify_receipt", "acceptances_of", "as_json", "as_text", "
 
 
 def _seq_text(link) -> str:
-    """This acceptance's seq, for the report, or what stands in for it."""
-    return f"this acceptance is seq {link[0]}" if link is not None else "no acceptance was read"
+    """This acceptance's position, for the report, or what stands in for it."""
+    return f"this acceptance is {R.where(link[0])}" if link is not None \
+        else "no acceptance was read"
+
+
+def _held_lines(parsed: Any, repository: Any, history: keyhistory.KeyHistory,
+                previous_receipt: bytes | None, anchor_receipts: Sequence[bytes],
+                other_receipts: Sequence[bytes]) -> dict[tuple[int, int], set[str]]:
+    """AC-15: the acceptances the verifier holds as lines for the repository, by chain
+    position: this receipt's, and of the previous, anchoring and other receipts those whose
+    acceptance line the key in force at its position signs."""
+    from .verdict import _acceptance_of
+    held: dict[tuple[int, int], set[str]] = {}
+
+    def keep(statement: Any, digest: str | None) -> None:
+        link = R.chain_of(statement)
+        if link is not None and digest is not None and link[2] == repository:
+            held.setdefault(link[0], set()).add(digest)
+
+    line = parsed.line("acceptance")
+    if line is not None:
+        keep(line.statement, line.digest)
+    files = ([previous_receipt] if previous_receipt is not None else []) \
+        + list(anchor_receipts or ()) + list(other_receipts or ())
+    for data in files:
+        statement, digest, refused, _ = _acceptance_of(data, "a receipt", history)
+        if refused is None:
+            keep(statement, digest)
+    return held

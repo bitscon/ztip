@@ -53,6 +53,7 @@
       }
     },
     "https://zerotrustintelligence.io/ztip/chain": {
+      "era": 0,
       "seq": 0,
       "previousDigest": {
         "sha256": "0000000000000000000000000000000000000000000000000000000000000000"

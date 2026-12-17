@@ -454,8 +454,9 @@ GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
 SIGNER = "https://github.com/example-org/build-workflows/.github/workflows/level2.yml@refs/tags/v1"
 SIGNER_DIGEST = "3f2a9c0b5d7e1f4a6c8b0d2e4f6a8c0b1d3e5f7a"
 REPO_ID, OWNER_ID = "100001", "200002"
-#: Each example acceptance is the first its repository's chain holds: seq 0, the genesis.
-GENESIS_LINK = {"seq": 0, "previousDigest": {"sha256": "0" * 64}, "repositoryId": REPO_ID}
+#: Each example acceptance is the first its repository's chain holds: era 0, seq 0, the genesis.
+GENESIS_LINK = {"era": 0, "seq": 0, "previousDigest": {"sha256": "0" * 64},
+                "repositoryId": REPO_ID}
 TOKEN_FILE = "level-2-token-plane-witnessed.txt"
 LEVEL2_MATERIAL = {
     TOKEN_FILE: (b"TEST ONLY: stands in for the GitHub Actions sign-in token the plane checked "

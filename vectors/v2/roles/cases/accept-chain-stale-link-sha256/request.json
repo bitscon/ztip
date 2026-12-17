@@ -19,6 +19,7 @@
     "_type": "https://in-toto.io/Statement/v1",
     "predicate": {
       "https://zerotrustintelligence.io/ztip/chain": {
+        "era": 0,
         "previousDigest": {
           "sha256": "b21b94d928f482b49e4f15f7f58db5a436797da592b3c592d11c3fde65f7dc2c"
         },

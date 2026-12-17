@@ -450,7 +450,12 @@ def v_chain_gap(fmt):
 
 
 def v_chain_break(fmt):
-    return ch(m_scn(BRK, BREAK_AT, previous=BREAK_AT - 1))(fmt)
+    return ch(m_scn(BRK, E1, previous=(0, BREAK_AT - 1)))(fmt)
+
+
+def v_chain_break_untrusted(fmt):
+    return ch(m_scn(BRK + [brk(K1, KS, 0, era=1)], E1, previous=False, pinned=K1,
+                    rlist=K1))(fmt)
 
 
 def v_chain_link_mismatch(fmt):
@@ -465,8 +470,11 @@ REFUSALS = {
                   v_chain_gap),
     "CHAIN_LINK_MISMATCH": ("R32", "level-1 at seq 1, its link names another acceptance than "
                             "the previous receipt's", v_chain_link_mismatch),
-    "CHAIN_BREAK": ("R32", "level-1 at seq 5, the first acceptance after a chain break, the "
-                    "receipt at seq 4 given as its previous receipt", v_chain_break),
+    "CHAIN_BREAK": ("R32", "level-1 at era 1 seq 0, the first acceptance after a chain break, "
+                    "the receipt at era 0 seq 4 given as its previous receipt", v_chain_break),
+    "CHAIN_BREAK_UNTRUSTED": ("R22.signature", "level-1 at era 1 seq 0, the key history "
+                              "holding a break after the pinned key, signed by a stranger's key "
+                              "alone", v_chain_break_untrusted),
     "ACCEPTANCE_MISSING": ("R22", "the acceptance line is missing", v_acceptance_missing),
     "CHECK_DEFINITION_MISMATCH": ("R13", "a check's definition digest is not the contract's",
                                   v_check_definition_mismatch),
@@ -6515,6 +6523,33 @@ def _chain_settled() -> dict:
         ch(m_chain_edit(lambda b: b.update(seq=1, previousDigest={"sha256": "A" * 64}))),
         "REFUSED", ["STATEMENT_INVALID"], ["R0"])
 
+    # AC-1: every acceptance carries its era; the genesis value is at era 0 seq 0 only.
+    add("chain-era-missing",
+        "level-1, the chain block without its era: STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.pop("era"))), "REFUSED", ["STATEMENT_INVALID"],
+        ["R0", "AC-1"], {})
+    add("chain-era-negative",
+        "level-1, chain era -1: STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(era=-1))), "REFUSED", ["STATEMENT_INVALID"],
+        ["R0", "AC-1"])
+    add("chain-era-text",
+        "level-1, chain era the text \"0\": exact types, STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(era="0"))), "REFUSED", ["STATEMENT_INVALID"],
+        ["R0", "AC-1"])
+    add("chain-era-false",
+        "level-1, chain era false: exact types, STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(era=False))), "REFUSED", ["STATEMENT_INVALID"],
+        ["R0", "AC-1"])
+    add("chain-era-later-genesis",
+        "level-1 at era 1 seq 0 with the genesis value as previousDigest: only era 0 seq 0 has "
+        "it, STATEMENT_INVALID",
+        ch(m_chain_edit(lambda b: b.update(era=1))), "REFUSED", ["STATEMENT_INVALID"],
+        ["R0", "AC-1"], {})
+    add("chain-era-later-no-history",
+        "level-1 at era 1 seq 0 naming a break record, no key history: the link of a later "
+        "era's first acceptance is not checked without the break, partial",
+        ch(m_chain_edit(lambda b: b.update(era=1, previousDigest={"sha256": "1" * 64}))),
+        "PARTIAL", [], ["R32", "AR-20", "AR-27", "AC-1"], {})
     # R22: the chain's repository is the judged repository's id.
     add("chain-repository-id-mismatch",
         "level-1, the chain's repositoryId is 100002 and --repository-id is 100001: "
@@ -6655,12 +6690,22 @@ def _chain_settled() -> dict:
                          lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, edit=_kc_edit(
                              ("predicate", "note"), "x"))),
         "seq-zero": ("an entry at seq 0", lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 0)),
+        "era-without-break": ("an entry carrying era 1 with no break before it",
+                              lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, era=1)),
+        "era-missing": ("an entry without its era",
+                        lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, edit=lambda st:
+                                             st["predicate"].pop("era"))),
+        "era-negative": ("an entry carrying era -1",
+                         lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, era=-1)),
+        "era-text": ("an entry carrying era as the text \"0\"",
+                     lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1, era="0")),
         "no-final-lf": ("an entry without its LF",
                         lambda: S.key_change(S.PLANE, S.PLANE_NEXT, 1)[:-1]),
     }
     more = {"old-key-only": ["AC-3"], "new-key-only": ["AC-3"], "marker-genesis": ["AC-3"],
             "marker-missing": ["AC-3"], "unsigned": ["AC-3"], "previous-key-other": ["AC-5"],
-            "line-broken": ["AC-5"], "seq-below": ["AC-10"]}
+            "line-broken": ["AC-5"], "seq-below": ["AC-10"], "era-without-break": ["AC-10"],
+            "era-missing": ["AC-3"], "era-negative": ["AC-3"], "era-text": ["AC-3"]}
     for name, (what, make) in bad.items():
         add(f"key-history-{name}",
             f"level-1 at seq 1 signed by the next key, the key history holding {what}: the "
@@ -7485,98 +7530,147 @@ def _chain_settled() -> dict:
 SETTLED.update(_chain_settled())
 
 
-# -- A chain idle across key changes (AC-10) and chain breaks (AC-11 to AC-13) ----------------
+# -- A chain idle across key changes (AC-10), chain eras and breaks (AC-11 to AC-15) ----------
 
 K3 = S.PLANE_FOURTH
 KS = S.STRANGER
 #: The idle chain: K0 signs seqs 0 to 3, the chain is idle while the keys change at seq 4.
 IDLE_AT = 4
 IDLE_KEYS = (K0, K1, K2, K3)
-#: The break chain: K0 signs seqs 0 to 4, the plane loses K0, and the chain restarts at seq 5.
+#: The break chain: K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record ends
+#: era 0 at seq 5; era 1 starts from seq 0 under the break's new key.
 BREAK_AT = 5
 BEFORE_BREAK_LIMIT = "signed before a chain break, not anchored across it"
 _STAND_IN = S.sha256(b"ztip test only: an acceptance the plane never signed")
 
 
-def _break_limit(seq: int, reason: str = "KEY_LOST") -> str:
-    return f"chain break at seq {seq} ({reason})"
+def _break_limit(seq: int, reason: str = "KEY_LOST", era: int = 0, held=None) -> str:
+    """The head of a break's limit line (AC-13), with AC-15's comparison when ``held`` is
+    True (the last held acceptance is the one held) or False (it is not)."""
+    head = f"chain break at era {era} seq {seq} ({reason})"
+    if held is None:
+        return head
+    return head + (", last held acceptance held" if held else
+                   ", last held acceptance not the one held")
 
 
-def change(old, new, seq, **more) -> dict:
-    return {"kind": "change", "old": old, "new": new, "seq": seq, **more}
+def _pos(at) -> tuple:
+    """A chain position: ``(era, seq)``, or a bare seq of era 0."""
+    return at if isinstance(at, tuple) else (0, at)
 
 
-def brk(old, new, seq, reason="KEY_LOST", **more) -> dict:
-    return {"kind": "break", "old": old, "new": new, "seq": seq, "reason": reason, **more}
+def change(old, new, seq, era=0, **more) -> dict:
+    return {"kind": "change", "old": old, "new": new, "seq": seq, "era": era, **more}
 
 
-def _scenario(case: dict, events: list, top: int, *, signer_at: dict | None = None,
-              link_at: dict | None = None) -> tuple[list, list]:
-    """The honest chain of seqs 0 to ``top`` for ``case``'s tree under ``events`` (key-change
-    entries and break records, in file order), and the history's lines in that order. The
-    acceptance at a seq is signed by the new key of the last event at or below it (K0 below
-    every event), unless ``signer_at`` names another; it links to the acceptance below, or to
-    the last break record at its seq, unless ``link_at`` gives a function of (chain, lines).
-    An event's fork marker or last held acceptance is the honest one unless it names
-    ``last`` (a digest, or a function of the chain); an entry after a break at its seq names
-    that break's line digest. ``signers`` and ``edit`` of an event are passed on."""
+def brk(old, new, seq, reason="KEY_LOST", era=0, **more) -> dict:
+    return {"kind": "break", "old": old, "new": new, "seq": seq, "era": era,
+            "reason": reason, **more}
+
+
+def _start(ev: dict) -> tuple:
+    """The position from which an event's new key signs: an entry's own, a break's next era
+    from seq 0."""
+    return (ev["era"] + 1, 0) if ev["kind"] == "break" else (ev["era"], ev["seq"])
+
+
+def _ordinal(events: list, at: tuple) -> int:
+    """How many acceptances of the honest chain come before ``at``: each era a break ended
+    counts its seqs below the break."""
+    count = at[1]
+    for era in range(at[0]):
+        ends = [ev["seq"] for ev in events if ev["kind"] == "break" and ev["era"] == era]
+        count += ends[0] if ends else 0
+    return count
+
+
+def _scenario(case: dict, events: list, top, *, signer_at: dict | None = None,
+              link_at: dict | None = None) -> tuple[dict, list]:
+    """The honest chain up to position ``top`` for ``case``'s tree under ``events`` (key-change
+    entries and break records, in file order), by position, and the history's lines in that
+    order. An era a break ends holds the seqs below the break's; the next era starts from seq
+    0. The acceptance at a position is signed by the new key of the last event whose new key
+    signs from it or below (K0 below every event), unless ``signer_at`` names another; it links
+    to the acceptance one seq below in its era, at seq 0 of a later era to the break that
+    started it, unless ``link_at`` gives a function of (chain, lines). An event's fork marker
+    or last held acceptance is the honest one unless it names ``last`` (a digest, or a
+    function of (chain, lines)). ``signers`` and ``edit`` of an event are passed on."""
+    top = _pos(top)
+    signer_at = {_pos(k): v for k, v in (signer_at or {}).items()}
+    link_at = {_pos(k): v for k, v in (link_at or {}).items()}
     lines: list = [None] * len(events)
-    chain: list = []
-    for seq in range(top + 1):
-        held = S.acceptance_digest(chain[seq - 1]) if seq else None
-        target = held
-        for i, ev in enumerate(events):
-            if ev["seq"] != seq:
-                continue
-            last = ev.get("last")
-            if callable(last):
-                last = last(chain)
-            more = {k: ev[k] for k in ("signers", "edit") if k in ev}
-            if ev["kind"] == "change":
-                lines[i] = S.key_change(ev["old"], ev["new"], seq, last=last or target, **more)
-            else:
-                lines[i] = S.chain_break(ev["old"], ev["new"], seq, last=last or held,
-                                         reason=ev["reason"], **more)
-                target = S.line_digest(lines[i])
-        key = K0
-        for ev in events:
-            if ev["seq"] <= seq:
-                key = ev["new"]
-        key = (signer_at or {}).get(seq, key)
-        one = copy.deepcopy(case)
-        one["acceptance"]["predicate"]["timeVerified"] = _rot_when(case, seq)
-        link = (link_at or {}).get(seq)
-        S.set_chain(one, seq, link(chain, lines) if link else (target if seq else None))
-        chain.append(S.assemble(one, signers=_by(key)))
+    chain: dict = {}
+    starts: dict = {0: None}             # the line digest an era's seq 0 names (era 0: genesis)
+    for era in range(top[0] + 1):
+        ends = [ev["seq"] for ev in events if ev["kind"] == "break" and ev["era"] == era]
+        last_seq = top[1] if era == top[0] else (ends[0] - 1 if ends else -1)
+        for seq in range(last_seq + 2):
+            held = S.acceptance_digest(chain[(era, seq - 1)]) if seq else starts.get(era)
+            for i, ev in enumerate(events):
+                if lines[i] is not None or ev["era"] != era or ev["seq"] != seq:
+                    continue
+                last = ev.get("last")
+                if callable(last):
+                    last = last(chain, lines)
+                more = {k: ev[k] for k in ("signers", "edit") if k in ev}
+                if ev["kind"] == "change":
+                    lines[i] = S.key_change(ev["old"], ev["new"], seq, era=era,
+                                            last=last or held or _STAND_IN, **more)
+                else:
+                    lines[i] = S.chain_break(ev["old"], ev["new"], seq, era=era,
+                                             last=last or held or _STAND_IN,
+                                             reason=ev["reason"], **more)
+                    starts.setdefault(era + 1, S.line_digest(lines[i]))
+            if seq > last_seq:
+                break
+            at = (era, seq)
+            key = K0
+            for ev in events:
+                if _start(ev) <= at:
+                    key = ev["new"]
+            key = signer_at.get(at, key)
+            one = copy.deepcopy(case)
+            one["acceptance"]["predicate"]["timeVerified"] = _rot_when(case,
+                                                                      _ordinal(events, at))
+            link = link_at.get(at)
+            S.set_chain(one, seq, link(chain, lines) if link else held, era=era)
+            chain[at] = S.assemble(one, signers=_by(key))
     for i, ev in enumerate(events):       # an event above the top: never signed for
         if lines[i] is None:
             maker = S.key_change if ev["kind"] == "change" else S.chain_break
             extra = {"reason": ev["reason"]} if ev["kind"] == "break" else {}
-            lines[i] = maker(ev["old"], ev["new"], ev["seq"], last=ev.get("last") or _STAND_IN,
-                             **extra)
+            more = {k: ev[k] for k in ("signers", "edit") if k in ev}
+            last = ev.get("last")
+            if callable(last):
+                last = last(chain, lines)
+            lines[i] = maker(ev["old"], ev["new"], ev["seq"], era=ev["era"],
+                             last=last or _STAND_IN, **extra, **more)
     return chain, lines
 
 
-def m_scn(events: list, seq: int, *, top: int | None = None, own=None, previous=True,
-          anchors=(), others=(), rlist="newest", pinned="newest", history=True, limits=(),
-          signer_at=None, link_at=None):
-    """This receipt at ``seq`` of :func:`_scenario`'s chain: ``own`` a function of (chain,
-    case) for another one; ``previous`` True (the one below), False, a seq or a function;
-    ``anchors`` and ``others`` seqs or functions; ``rlist`` and ``pinned`` "newest" (the new
-    key of the last event), a key, or None (no list; the plane's first key pinned);
-    ``history`` True (the events' lines), False (none) or a function of (lines, chain)."""
+def m_scn(events: list, at, *, top=None, own=None, previous=True, anchors=(), others=(),
+          rlist="newest", pinned="newest", history=True, limits=(), signer_at=None,
+          link_at=None):
+    """This receipt at position ``at`` (``(era, seq)`` or a seq of era 0) of
+    :func:`_scenario`'s chain: ``own`` a function of (chain, case) for another one;
+    ``previous`` True (the one below in its era, none at seq 0), False, a position or a
+    function; ``anchors`` and ``others`` positions or functions; ``rlist`` and ``pinned``
+    "newest" (the new key of the last event), a key, or None (no list; the plane's first key
+    pinned); ``history`` True (the events' lines), False (none) or a function of
+    (lines, chain)."""
+    at = _pos(at)
     newest = events[-1]["new"] if events else K0
 
     def item(given, chain, case):
-        return given(chain, case) if callable(given) else chain[given]
+        return given(chain, case) if callable(given) else chain[_pos(given)]
 
     def make(case):
-        chain, lines = _scenario(case, events, max(seq, top or seq), signer_at=signer_at,
-                                 link_at=link_at)
-        mine = own(chain, case) if own is not None else chain[seq]
+        chain, lines = _scenario(case, events, max(at, _pos(top)) if top is not None else at,
+                                 signer_at=signer_at, link_at=link_at)
+        mine = own(chain, case) if own is not None else chain[at]
         files, args = {}, {}
-        if previous is True and seq > 0:
-            files["previous"] = chain[seq - 1]
+        if previous is True and at[1] > 0:
+            files["previous"] = chain[(at[0], at[1] - 1)]
         elif previous is not True and previous is not False:
             files["previous"] = item(previous, chain, case)
         if "previous" in files:
@@ -7608,23 +7702,49 @@ def m_scn(events: list, seq: int, *, top: int | None = None, own=None, previous=
     return make
 
 
-def _signed_by(key, seq, link=None):
-    """Another acceptance at ``seq``, five seconds after the honest one, signed by ``key``,
-    linked to ``link(chain)`` (default: the honest acceptance one seq below)."""
+def _signed_by(key, at, link=None, events=(), result=None):
+    """Another acceptance at position ``at``, five seconds after the honest one there, signed
+    by ``key``, linked to ``link(chain)`` (default: the honest acceptance one seq below in its
+    era); ``result`` FAILED makes it a failed acceptance."""
+    at = _pos(at)
+
     def make(chain, case):
         one = copy.deepcopy(case)
-        one["acceptance"]["predicate"]["timeVerified"] = _rot_when(case, seq, 5)
-        S.set_chain(one, seq, link(chain) if link else S.acceptance_digest(chain[seq - 1]))
+        one["acceptance"]["predicate"]["timeVerified"] = _rot_when(
+            case, _ordinal(list(events), at), 5)
+        S.set_chain(one, at[1], link(chain) if link else
+                    S.acceptance_digest(chain[(at[0], at[1] - 1)]), era=at[0])
+        if result == "FAILED":
+            acceptance_failed(one, "RESULTS_CONTRADICT_STATUS")
         return S.assemble(one, signers=_by(key))
     return make
 
 
 def idle(n: int) -> list:
-    """K0 signs seqs 0 to 3; the chain is handed on ``n`` times at seq 4, from key to key."""
+    """K0 signs seqs 0 to 3; the chain is idle while it is handed on ``n`` times at seq 4."""
     return [change(IDLE_KEYS[i], IDLE_KEYS[i + 1], IDLE_AT) for i in range(n)]
 
 
 BRK = [brk(K0, K1, BREAK_AT)]
+#: Era 1's first acceptance, the next and the one after.
+E1, E1B, E1C = (1, 0), (1, 1), (1, 2)
+#: The idle-then-lost chain of review 26: K0 signs seqs 0 to 3, hands the idle chain to K1 at
+#: seq 4, K1 is lost before it signs, and a break to K2 ends era 0 at seq 4.
+LOST_IDLE = [change(K0, K1, IDLE_AT), brk(K1, K2, IDLE_AT)]
+
+
+def _kc_drop(path):
+    def edit(statement):
+        node = statement
+        for key in path[:-1]:
+            node = node[key]
+        del node[path[-1]]
+    return edit
+
+
+def _held(at):
+    """The honest acceptance at position ``at``, as a function of (chain, lines)."""
+    return lambda chain, lines: S.acceptance_digest(chain[_pos(at)])
 
 
 def _break_settled() -> dict:
@@ -7704,117 +7824,171 @@ def _break_settled() -> dict:
             ch(m_scn(never, IDLE_AT)), "REFUSED", ["KEY_INVALID"],
             ["R22.signature", "AC-5", "AC-10"])
 
-    # Owner decision 37 is written as AC-11 to AC-13 and AR-27: a lost key and a chain break.
-    lost = ("K0 signs seqs 0 to 4, the plane loses K0, and a break record signed by K1 alone "
-            "restarts the chain at seq 5 (KEY_LOST, naming the real seq 4); K1 signs from seq 5, "
-            "the verifier pinning K1")
+    # A key the plane hands on unused, which did sign: its acceptance is signed by a key in
+    # force at no position, whatever input it comes through (stated limit, AC-10).
+    handed = _signed_by(K1, IDLE_AT, events=idle(2))
+    for where, given in (("other", {"others": (handed,)}),
+                         ("previous", {"previous": handed})):
+        add(f"idle-2-handed-key-signed-{where}",
+            "K0 signs seqs 0 to 3 and the idle chain is handed on twice at seq 4 (K0 to K1, K1 "
+            "to K2); K1 did sign a seq 4 all the same, given as the " + where + " receipt of "
+            "the real seq 5 signed by K2: the history says K1 signed nothing, so its "
+            "acceptance is signed by a key in force at no seq, SIGNATURE_INVALID, never a fork",
+            ch(m_scn(idle(2), IDLE_AT + 1, **given)), "REFUSED", ["SIGNATURE_INVALID"],
+            ["R23", "R32", "AR-13", "AR-21", "AC-10"])
+
+    # Owner decision 37, with B1: a break ends an era, and the next era starts from seq 0.
+    lost = ("K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record signed by "
+            "K1 alone ends era 0 at seq 5 (KEY_LOST, naming the real seq 4); K1 signs era 1 "
+            "from seq 0, the verifier pinning K1")
     limit = _break_limit(BREAK_AT)
     add("break-first-new",
-        f"{lost}: the real seq 5, which names the break, no previous receipt: the new chain's "
-        "first link holds, accepted, the break shown",
-        ch(m_scn(BRK, BREAK_AT, previous=False, limits=(limit,))), "ACCEPTED", [],
-        ["R32", "AR-27", "AC-11", "AC-12", "AC-13"], {})
+        f"{lost}: era 1 seq 0, which names the break, no previous receipt: the new era's first "
+        "link holds, accepted, the break shown",
+        ch(m_scn(BRK, E1, previous=False, limits=(limit,))), "ACCEPTED", [],
+        ["R32", "AR-27", "AC-1", "AC-11", "AC-12", "AC-13", "AC-14"], {})
+    add("break-other-names-its-break",
+        f"{lost}: era 1 seq 1 with its previous receipt, and era 1 seq 0, which names the "
+        "break, as another receipt: accepted",
+        ch(m_scn(BRK, E1B, others=(E1,), limits=(limit,))), "ACCEPTED", [],
+        ["R23", "AR-28", "AC-13"], {})
     add("break-second-new",
-        f"{lost}: the real seq 6 with the real seq 5 as its previous receipt: accepted",
-        ch(m_scn(BRK, 6, limits=(limit,))), "ACCEPTED", [], ["R32", "AR-27", "AC-13"], {})
+        f"{lost}: era 1 seq 1 with era 1 seq 0 as its previous receipt: accepted",
+        ch(m_scn(BRK, E1B, limits=(limit,))), "ACCEPTED", [],
+        ["R32", "AR-27", "AC-1", "AC-13", "AC-14"], {})
     add("break-second-new-no-previous",
-        f"{lost}: the real seq 6 without its previous receipt: link not checked, partial",
-        ch(m_scn(BRK, 6, previous=False, limits=("link not checked", limit))), "PARTIAL", [],
+        f"{lost}: era 1 seq 1 without its previous receipt: link not checked, partial",
+        ch(m_scn(BRK, E1B, previous=False, limits=("link not checked", limit))), "PARTIAL", [],
         ["R32", "AR-20", "AC-13"])
     add("break-old-chain-last",
-        f"{lost}: the real seq 4, signed by K0, with its previous receipt: before the break, "
-        "never anchored across it, partial",
-        ch(m_scn(BRK, BREAK_AT - 1, top=6, limits=(BEFORE_BREAK_LIMIT, limit))), "PARTIAL",
-        [], ["R32", "AR-20", "AR-26", "AC-13"], {})
+        f"{lost}: the real era 0 seq 4, signed by K0, with its previous receipt: before the "
+        "break, never anchored across it, partial; it is the break's last held acceptance, "
+        "and the report says so",
+        ch(m_scn(BRK, BREAK_AT - 1, top=E1B,
+                 limits=(BEFORE_BREAK_LIMIT, _break_limit(BREAK_AT, held=True)))), "PARTIAL",
+        [], ["R32", "AR-20", "AR-26", "AC-13", "AC-15"], {})
     add("break-old-chain-anchors-given",
-        f"{lost}: the real seq 3 with the real seqs 4, 5 and 6 as anchoring receipts: "
+        f"{lost}: era 0 seq 3 with era 0 seq 4 and era 1 seqs 0 and 1 as anchoring receipts: "
         "anchoring stops at a break, partial",
-        ch(m_scn(BRK, 3, top=6, anchors=(4, 5, 6), limits=(BEFORE_BREAK_LIMIT,))), "PARTIAL",
-        [], ["R32", "AR-26", "AC-13"], {})
+        ch(m_scn(BRK, 3, top=E1B, anchors=(4, E1, E1B),
+                 limits=(BEFORE_BREAK_LIMIT, _break_limit(BREAK_AT, held=True)))), "PARTIAL",
+        [], ["R32", "AR-26", "AC-13", "AC-15"], {})
     add("break-compromised",
-        "as a lost key, but the break's reason KEY_COMPROMISED: the real seq 5 accepted, the "
+        "as a lost key, but the break's reason KEY_COMPROMISED: era 1 seq 0 accepted, the "
         "break shown with its reason",
-        ch(m_scn([brk(K0, K1, BREAK_AT, "KEY_COMPROMISED")], BREAK_AT, previous=False,
+        ch(m_scn([brk(K0, K1, BREAK_AT, "KEY_COMPROMISED")], E1, previous=False,
                  limits=(_break_limit(BREAK_AT, "KEY_COMPROMISED"),))), "ACCEPTED", [],
         ["AC-11", "AC-13"])
     add("break-signed-by-both",
         f"{lost}, the break record also signed by the lost K0: other signatures are ignored, "
         "accepted",
-        ch(m_scn([brk(K0, K1, BREAK_AT, signers=(K1, K0))], BREAK_AT, previous=False,
+        ch(m_scn([brk(K0, K1, BREAK_AT, signers=(K1, K0))], E1, previous=False,
                  limits=(limit,))), "ACCEPTED", [], ["AC-11"])
     after = [change(K0, K1, 3), brk(K1, K2, BREAK_AT)]
     add("break-after-change",
-        "K0 hands over to K1 at seq 3, K1 signs seqs 3 and 4, the plane loses K1 and breaks "
-        "the chain to K2 at seq 5: the real seq 5 accepted",
-        ch(m_scn(after, BREAK_AT, previous=False, limits=(limit,))), "ACCEPTED", [],
+        "K0 hands over to K1 at seq 3, K1 signs seqs 3 and 4, the plane loses K1 and a break "
+        "to K2 ends era 0 at seq 5: era 1 seq 0 accepted",
+        ch(m_scn(after, E1, previous=False, limits=(limit,))), "ACCEPTED", [],
         ["AC-12", "AC-13"], {})
     add("break-after-change-old-middle",
-        "as break-after-change: the real seq 3, signed by K1 before the break: partial",
-        ch(m_scn(after, 3, top=BREAK_AT, limits=(BEFORE_BREAK_LIMIT, limit))), "PARTIAL", [],
+        "as break-after-change: the real era 0 seq 3, signed by K1 before the break: partial",
+        ch(m_scn(after, 3, top=E1, limits=(BEFORE_BREAK_LIMIT, limit))), "PARTIAL", [],
         ["AR-20", "AC-12", "AC-13"])
-    then_idle = [brk(K0, K1, BREAK_AT), change(K1, K2, BREAK_AT)]
+    then_idle = [brk(K0, K1, BREAK_AT), change(K1, K2, 0, era=1)]
     for name, pin in (("", "newest"), ("-pinned-k1", K1)):
         add(f"break-then-idle-change{name}",
-            f"{lost}, and K1 hands the idle chain on to K2 at seq 5, its fork marker the break "
-            f"record's line digest, the verifier pinning {'K2' if pin == 'newest' else 'K1'}: "
-            "the real seq 5, signed by K2 and naming the break, accepted",
-            ch(m_scn(then_idle, BREAK_AT, previous=False, pinned=pin, limits=(limit,))),
+            f"{lost}, and K1 hands the idle chain on to K2 at era 1 seq 0, its fork marker the "
+            f"break record's line digest, the verifier pinning "
+            f"{'K2' if pin == 'newest' else 'K1'}: era 1 seq 0, signed by K2 and naming the "
+            "break, accepted",
+            ch(m_scn(then_idle, E1, previous=False, pinned=pin, limits=(limit,))),
             "ACCEPTED", [], ["AC-10", "AC-12", "AC-13"], {} if not name else one)
-    marker_old = [brk(K0, K1, BREAK_AT), change(K1, K2, BREAK_AT, last=lambda c: S.acceptance_digest(c[BREAK_AT - 1]))]
+    marker_old = [brk(K0, K1, BREAK_AT), change(K1, K2, 0, era=1, last=_held(4))]
     add("break-then-idle-change-marker-not-break",
-        f"{lost}, and K1 hands the idle chain on to K2 at seq 5 naming the real seq 4 as its "
-        "fork marker instead of the break: the history cannot be used, KEY_INVALID",
-        ch(m_scn(marker_old, BREAK_AT, previous=False)), "REFUSED", ["KEY_INVALID"],
-        ["R22.signature", "AC-10", "AC-12"])
-    then = [brk(K0, K1, BREAK_AT), change(K1, K2, 7)]
+        f"{lost}, and K1 hands the idle chain on to K2 at era 1 seq 0 naming the real era 0 "
+        "seq 4 as its fork marker instead of the break: the history cannot be used, "
+        "KEY_INVALID",
+        ch(m_scn(marker_old, E1, previous=False)), "REFUSED", ["KEY_INVALID"],
+        ["R22.signature", "AR-24", "AC-10", "AC-12"])
+    add("break-then-idle-change-links-old",
+        f"{lost}, and K1 hands the idle chain on to K2 at era 1 seq 0 naming the break; era 1 "
+        "seq 0, signed by K2, names the real era 0 seq 4 instead of the break: a path across "
+        "the break, CHAIN_BREAK, never a fork against the change's marker",
+        ch(m_scn(then_idle, E1, previous=False,
+                 link_at={E1: lambda chain, lines: S.acceptance_digest(chain[(0, 4)])})),
+        "REFUSED", ["CHAIN_BREAK"], ["R32", "AR-24", "AR-27", "AC-13"])
+    then = [brk(K0, K1, BREAK_AT), change(K1, K2, 2, era=1)]
     add("break-then-change",
-        f"{lost}; K1 signs seqs 5 and 6 and hands over to K2 at seq 7: the real seq 7 accepted",
-        ch(m_scn(then, 7, limits=(limit,))), "ACCEPTED", [], ["AC-12", "AC-13"])
+        f"{lost}; K1 signs era 1 seqs 0 and 1 and hands over to K2 at era 1 seq 2: era 1 seq 2 "
+        "accepted", ch(m_scn(then, E1C, limits=(limit,))), "ACCEPTED", [],
+        ["AC-12", "AC-13"])
     add("break-then-change-anchored",
-        f"{lost}; K1 signs seqs 5 and 6 and hands over to K2 at seq 7: the real seq 5, signed by "
-        "the retired K1, with the real seq 6 as anchoring receipt: anchored within the new "
-        "chain, accepted",
-        ch(m_scn(then, BREAK_AT, top=7, previous=False, anchors=(6,), limits=(limit,))),
+        f"{lost}; K1 signs era 1 seqs 0 and 1 and hands over to K2 at era 1 seq 2: era 1 seq 0, "
+        "signed by the retired K1, with era 1 seq 1 as anchoring receipt: anchored within its "
+        "era, accepted",
+        ch(m_scn(then, E1, top=E1C, previous=False, anchors=(E1B,), limits=(limit,))),
         "ACCEPTED", [], ["AR-26", "AC-7", "AC-13"])
     add("break-then-change-not-anchored",
         "as break-then-change-anchored, without the anchoring receipt: partial",
-        ch(m_scn(then, BREAK_AT, top=7, previous=False,
+        ch(m_scn(then, E1, top=E1C, previous=False,
                  limits=(NOT_ANCHORED_LIMIT, limit))), "PARTIAL", [], ["AR-26", "AC-13"])
-    two = [brk(K0, K1, BREAK_AT), brk(K1, K2, 7)]
+    two = [brk(K0, K1, BREAK_AT), brk(K1, K2, 2, era=1)]
     add("two-breaks",
-        f"{lost}; K1 signs seqs 5 and 6, the plane loses K1 too and breaks again to K2 at seq "
-        "7: the real seq 7 accepted, both breaks shown",
-        ch(m_scn(two, 7, previous=False, limits=(limit, _break_limit(7)))), "ACCEPTED", [],
-        ["R32", "AR-27", "AC-11", "AC-12", "AC-13"], {})
+        f"{lost}; K1 signs era 1 seqs 0 and 1, the plane loses K1 too and a break to K2 ends "
+        "era 1 at seq 2: era 2 seq 0 accepted, both breaks shown",
+        ch(m_scn(two, (2, 0), previous=False,
+                 limits=(limit, _break_limit(2, era=1))))
+        , "ACCEPTED", [], ["R32", "AR-27", "AC-11", "AC-12", "AC-13"], {})
     add("two-breaks-middle-chain",
-        "as two-breaks: the real seq 6, signed by K1 between the breaks, with its previous "
-        "receipt: before a break, partial",
-        ch(m_scn(two, 6, top=7, limits=(BEFORE_BREAK_LIMIT,))), "PARTIAL", [],
-        ["AR-20", "AC-13"])
-    same = [brk(K0, K1, BREAK_AT), brk(K1, K2, BREAK_AT)]
-    add("two-breaks-same-seq",
-        f"{lost}; K1 is lost too before it signs, and a second break to K2 at seq 5 names the "
-        "same last acceptance: the real seq 5, signed by K2 and naming the second break, "
-        "accepted", ch(m_scn(same, BREAK_AT, previous=False, limits=(limit,))), "ACCEPTED",
-        [], ["AC-12", "AC-13"], {})
-    add("two-breaks-same-seq-links-first",
-        "as two-breaks-same-seq, but seq 5 names the first break: CHAIN_BREAK",
-        ch(m_scn(same, BREAK_AT, previous=False,
-                 link_at={BREAK_AT: lambda chain, lines: S.line_digest(lines[0])})),
+        "as two-breaks: era 1 seq 1, signed by K1 between the breaks, with its previous "
+        "receipt: before a break, partial, and the last acceptance the second break holds",
+        ch(m_scn(two, E1B, top=(2, 0),
+                 limits=(BEFORE_BREAK_LIMIT, _break_limit(2, era=1, held=True)))), "PARTIAL",
+        [], ["AR-20", "AC-13", "AC-15"])
+    empty = [brk(K0, K1, BREAK_AT), brk(K1, K2, 0, era=1)]
+    add("two-breaks-empty-era",
+        f"{lost}; K1 is lost too before it signs, and a second break to K2 ends era 1 at seq "
+        "0, naming the first break as its last held line: era 2 seq 0, signed by K2 and "
+        "naming the second break, accepted",
+        ch(m_scn(empty, (2, 0), previous=False, limits=(limit, _break_limit(0, era=1)))),
+        "ACCEPTED", [], ["R32", "AR-27", "AC-11", "AC-12", "AC-13"], {})
+    add("two-breaks-empty-era-links-first",
+        "as two-breaks-empty-era, but era 2 seq 0 names the first break: CHAIN_BREAK",
+        ch(m_scn(empty, (2, 0), previous=False,
+                 link_at={(2, 0): lambda chain, lines: S.line_digest(lines[0])})),
         "REFUSED", ["CHAIN_BREAK"], ["R32", "AR-27", "AC-13"], {})
+    add("two-breaks-empty-era-k1-signs",
+        "as two-breaks-empty-era, but K1 signs era 1 seq 0 all the same: K1 is in force at no "
+        "position, SIGNATURE_INVALID",
+        ch(m_scn(empty, E1, previous=False, signer_at={E1: K1})), "REFUSED",
+        ["SIGNATURE_INVALID"], ["R22.signature", "AC-12"])
     add("break-no-history",
-        f"{lost}, but no key history given: the real seq 5 pinned to K1 is a link not checked, "
+        f"{lost}, but no key history given: era 1 seq 0 pinned to K1 is a link not checked, "
         "partial; the break does not show",
-        ch(m_scn(BRK, BREAK_AT, previous=False, history=False,
+        ch(m_scn(BRK, E1, previous=False, history=False,
                  limits=("link not checked", "key changes not followed"))), "PARTIAL", [],
-        ["R32", "AR-20"])
+        ["R32", "AR-20", "AR-27"])
     add("break-last-held-other-not-fork",
-        f"{lost}, but the break naming another acceptance as the last held; the real seq 5 "
-        "with the real seq 4 as another receipt: not by itself a fork, accepted",
-        ch(m_scn([brk(K0, K1, BREAK_AT, last=_STAND_IN)], BREAK_AT, previous=False,
-                 others=(BREAK_AT - 1,), limits=(limit,))), "ACCEPTED", [], ["R23", "AC-13"])
+        f"{lost}, but the break naming another acceptance as the last held; era 1 seq 0 with "
+        "the real era 0 seq 4 as another receipt: not by itself a fork, accepted, and the "
+        "report says the acceptance held is not the last held one",
+        ch(m_scn([brk(K0, K1, BREAK_AT, last=_STAND_IN)], E1, previous=False,
+                 others=(BREAK_AT - 1,), limits=(_break_limit(BREAK_AT, held=False),))),
+        "ACCEPTED", [], ["R23", "AC-13", "AC-15"], {})
+    add("break-last-held-other-held",
+        f"{lost}; era 1 seq 0 with the real era 0 seq 4 as another receipt: accepted, and the "
+        "report says the acceptance held is the last held one",
+        ch(m_scn(BRK, E1, previous=False, others=(BREAK_AT - 1,),
+                 limits=(_break_limit(BREAK_AT, held=True),))),
+        "ACCEPTED", [], ["R23", "AC-13", "AC-15"], {})
+    add("break-last-held-judged-not-held",
+        f"{lost}, but the break naming another acceptance as the last held: the real era 0 seq "
+        "4 with its previous receipt, partial, and the report says it is not the last held one",
+        ch(m_scn([brk(K0, K1, BREAK_AT, last=_STAND_IN)], BREAK_AT - 1, top=E1,
+                 limits=(BEFORE_BREAK_LIMIT, _break_limit(BREAK_AT, held=False)))),
+        "PARTIAL", [], ["AR-20", "AC-15"], {})
 
-    # Refused: a break record that cannot be used, and a path across a break.
+    # Refused: a break record that cannot be used.
     for name, events, why in (
             ("unsigned-stranger", [brk(K0, K1, BREAK_AT, signers=(KS,))],
              "signed by a stranger's key alone"),
@@ -7825,7 +7999,7 @@ def _break_settled() -> dict:
             ("reason-lower-case", [brk(K0, K1, BREAK_AT, "key_lost")],
              "whose reason is a listed one in lower case"),
             ("seq-genesis", [brk(K0, K1, BREAK_AT, edit=_kc_edit(("predicate", "seq"), 0))],
-             "at the genesis seq"),
+             "at seq 0 of era 0"),
             ("last-genesis", [brk(K0, K1, BREAK_AT, last=S.GENESIS)],
              "naming the genesis value as the last held acceptance"),
             ("previous-key-stranger", [change(K0, K1, 3), brk(KS, K2, BREAK_AT)],
@@ -7847,65 +8021,232 @@ def _break_settled() -> dict:
                 ("subject",), [{"digest": {"sha256": _STAND_IN}}]))],
              "whose subject is not its new key's"),
             ("extra-member", [brk(K0, K1, BREAK_AT, edit=_kc_edit(
-                ("predicate", "note"), "x"))], "with a member its schema does not name")):
+                ("predicate", "note"), "x"))], "with a member its schema does not name"),
+            ("era-skips", [brk(K0, K1, BREAK_AT, edit=_kc_edit(("predicate", "era"), 1))],
+             "carrying era 1 while the line is in era 0"),
+            ("era-missing", [brk(K0, K1, BREAK_AT, edit=_kc_drop(("predicate", "era")))],
+             "without its era"),
+            ("era-negative", [brk(K0, K1, BREAK_AT, edit=_kc_edit(("predicate", "era"), -1))],
+             "with era -1"),
+            ("then-entry-old-era", [brk(K0, K1, BREAK_AT), change(K1, K2, 2)],
+             "followed by an entry from K1 still in era 0")):
         add(f"break-{name}",
             f"{lost}, but the break record {why}: the history cannot be used, KEY_INVALID",
-            ch(m_scn(events, BREAK_AT, previous=False)), "REFUSED", ["KEY_INVALID"],
+            ch(m_scn(events, E1, previous=False)), "REFUSED", ["KEY_INVALID"],
             ["R22.signature", "AC-11", "AC-12"]
-            + (["AC-10"] if name in ("seq-below", "same-seq-other-last") else []))
-    add("break-forged-appended",
-        f"{lost}, and a break from K1 to a stranger's key at seq 6, signed by that key alone, "
-        "appended, no revocation list: the pinned K1 is before the last break, KEY_INVALID",
-        ch(m_scn(BRK + [brk(K1, KS, 6)], BREAK_AT, previous=False, pinned=K1, rlist=None)),
-        "REFUSED",
-        ["KEY_INVALID"], ["R22.signature", "AC-12"], {})
-    add("break-pinned-old",
-        f"{lost}, but the verifier pinning the lost K0, no revocation list: the real seq 4 "
-        "with its previous receipt; a key before a break never vouches for one after it, "
-        "KEY_INVALID",
-        ch(m_scn(BRK, BREAK_AT - 1, top=BREAK_AT, pinned=K0, rlist=None)), "REFUSED",
-        ["KEY_INVALID"],
-        ["R22.signature", "AC-12"], {})
+            + (["AC-10"] if name in ("seq-below", "same-seq-other-last", "era-skips",
+                                     "then-entry-old-era") else []))
     add("break-old-list",
         f"{lost}, the revocation list signed by the lost K0: a retired key never signs a "
         "current list, KEY_INVALID",
-        ch(m_scn(BRK, BREAK_AT, previous=False, rlist=K0)), "REFUSED", ["KEY_INVALID"],
+        ch(m_scn(BRK, E1, previous=False, rlist=K0)), "REFUSED", ["KEY_INVALID"],
         ["R3", "AC-4", "AC-12"])
+
+    # Every era is a chain of its own (AC-13, AR-27, AR-28).
+    across = lambda chain, lines: S.acceptance_digest(chain[(0, 4)])  # noqa: E731
     add("break-new-chain-links-old",
-        f"{lost}, but seq 5 names the real seq 4 instead of the break: CHAIN_BREAK",
-        ch(m_scn(BRK, BREAK_AT, previous=False,
-                 link_at={BREAK_AT: lambda chain, lines: S.acceptance_digest(chain[4])})),
+        f"{lost}, but era 1 seq 0 names the real era 0 seq 4 instead of the break: CHAIN_BREAK",
+        ch(m_scn(BRK, E1, previous=False, link_at={E1: across})),
         "REFUSED", ["CHAIN_BREAK"], ["R32", "AR-27", "AC-13"], {})
     add("break-new-chain-links-old-with-previous",
-        f"{lost}, but seq 5 names the real seq 4, given as its previous receipt: a path across "
-        "the break, CHAIN_BREAK",
-        ch(m_scn(BRK, BREAK_AT,
-                 link_at={BREAK_AT: lambda chain, lines: S.acceptance_digest(chain[4])})),
+        f"{lost}, but era 1 seq 0 names the real era 0 seq 4, given as its previous receipt: a "
+        "path across the break, CHAIN_BREAK",
+        ch(m_scn(BRK, E1, previous=(0, 4), link_at={E1: across})),
         "REFUSED", ["CHAIN_BREAK"], ["R32", "AR-27", "AC-13"])
     add("break-previous-across",
-        f"{lost}: the real seq 5 with the real seq 4 as its previous receipt: CHAIN_BREAK",
-        ch(m_scn(BRK, BREAK_AT, previous=BREAK_AT - 1)), "REFUSED", ["CHAIN_BREAK"],
+        f"{lost}: era 1 seq 0 with the real era 0 seq 4 as its previous receipt: CHAIN_BREAK",
+        ch(m_scn(BRK, E1, previous=(0, 4))), "REFUSED", ["CHAIN_BREAK"],
         ["R32", "AR-27", "AC-13"], {})
     add("break-previous-across-gap",
-        f"{lost}: the real seq 6 with the real seq 4 as its previous receipt: CHAIN_BREAK",
-        ch(m_scn(BRK, 6, previous=BREAK_AT - 1)), "REFUSED", ["CHAIN_BREAK"],
+        f"{lost}: era 1 seq 1 with the real era 0 seq 4 as its previous receipt: CHAIN_BREAK",
+        ch(m_scn(BRK, E1B, previous=(0, 4))), "REFUSED", ["CHAIN_BREAK"],
         ["R32", "AR-27", "AC-13"])
+    crossing = lambda chain, case: chain[E1]  # noqa: E731
+    for where, given, codes, rules in (
+            ("previous", {"previous": crossing}, ["CHAIN_BREAK"], ["R32", "AR-27"]),
+            ("anchor", {"anchors": (crossing,)}, ["CHAIN_BREAK"], ["R32", "AR-27"]),
+            ("other", {"others": (crossing,)}, ["CHAIN_BREAK"], ["R23", "AR-28"])):
+        add(f"break-crossing-{where}",
+            f"{lost}, but era 1 seq 0 names the real era 0 seq 4 instead of the break; era 1 "
+            f"seq 1, naming it, judged with it as the {where} receipt: an acceptance held at an "
+            "era's seq 0 that does not name its break crosses it, CHAIN_BREAK",
+            ch(m_scn(BRK, E1B, link_at={E1: across}, **{"previous": False, **given})),
+            "REFUSED",
+            codes, rules + ["AC-13"], {})
     add("break-old-key-above",
-        f"{lost}, and seq 5 signed by the lost K0, linked to the real seq 4: SIGNATURE_INVALID",
-        ch(m_scn(BRK, BREAK_AT, previous=False, signer_at={BREAK_AT: K0},
-                 link_at={BREAK_AT: lambda chain, lines: S.acceptance_digest(chain[4])})),
-        "REFUSED", ["SIGNATURE_INVALID"], ["R22.signature", "AC-12"], {})
-    add("break-and-change-from-one-key",
-        f"{lost}, and an entry from K0 to a stranger's key at seq 5 signed by both: two "
-        "handovers from K0, a fork, CONFLICTING_RECEIPTS",
-        ch(m_scn(BRK + [change(K0, KS, BREAK_AT)], BREAK_AT, previous=False, pinned=K1,
-                 rlist=K1, signer_at={BREAK_AT: K1})),
-        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AC-12"])
+        f"{lost}, and era 0 seq 5 signed by the lost K0, linked to the real seq 4: the break "
+        "ends K0's force at seq 5, SIGNATURE_INVALID",
+        ch(m_scn(BRK, BREAK_AT - 1, top=E1, previous=False,
+                 own=_signed_by(K0, BREAK_AT, events=BRK))),
+        "REFUSED", ["SIGNATURE_INVALID"], ["R22.signature", "AC-12", "AC-15"], {})
     add("break-lost-key-continues-other",
-        f"{lost}: the real seq 6, and as another receipt seq 5 signed by the lost K0, linked to "
-        "the real seq 4: not signed by the key in force, SIGNATURE_INVALID",
-        ch(m_scn(BRK, 6, others=(_signed_by(K0, BREAK_AT),))), "REFUSED",
+        f"{lost}: era 1 seq 1, and as another receipt era 0 seq 5 signed by the lost K0, "
+        "linked to the real seq 4: not signed by a key in force, SIGNATURE_INVALID",
+        ch(m_scn(BRK, E1B, others=(_signed_by(K0, BREAK_AT, events=BRK),))), "REFUSED",
         ["SIGNATURE_INVALID"], ["R23", "AR-13", "AC-12"])
+    add("break-era-above-line",
+        f"{lost}: an acceptance at era 2 seq 0 signed by K1, an era the history does not "
+        "reach: signed by no key in force, SIGNATURE_INVALID",
+        ch(m_scn(BRK, E1, previous=False,
+                 own=_signed_by(K1, (2, 0), events=BRK, link=lambda c: _STAND_IN))),
+        "REFUSED", ["SIGNATURE_INVALID"], ["R22.signature", "AC-12"], {})
+    add("era-above-empty-history",
+        "level-1, an empty key history and an acceptance at era 1 seq 0 signed by the pinned "
+        "key: no break holds era 1, signed by no key in force, SIGNATURE_INVALID",
+        ch(m_scn([], 3, previous=False, history=lambda lines, chain: b"",
+                 own=_signed_by(K0, E1, link=lambda c: _STAND_IN))),
+        "REFUSED", ["SIGNATURE_INVALID"], ["R22.signature", "AC-12"])
+    add("break-same-seq-other-era-not-fork",
+        f"{lost}: era 1 seq 4, and the real era 0 seq 4 as another receipt: one seq in two "
+        "eras is no fork, accepted",
+        ch(m_scn(BRK, (1, 4), others=((0, 4),), limits=(limit,))), "ACCEPTED", [],
+        ["R23", "AC-1", "AC-13"], {})
+    add("break-order-era-before-seq",
+        f"{lost}: era 0 seq 3 with its previous receipt, and as another receipt era 1 seq 0 for "
+        "the same tree, FAILED: the newer by era decides, TREE_DECIDED_FAILED",
+        ch(m_scn(BRK, 3, top=E1, others=(_signed_by(
+            K1, E1, events=BRK, result="FAILED", link=lambda c: S.chain_link(c[E1])),))),
+        "REFUSED", ["TREE_DECIDED_FAILED"], ["R23", "AR-17", "AC-1"], {})
+
+    add("chain-previous-other-era",
+        "level-1 at era 1 seq 1 with the acceptance at era 0 seq 0 as its previous receipt, "
+        "named by its link, no key history: a previous receipt in another era is never a "
+        "link, CHAIN_BREAK",
+        ch(m_scn([], 1, history=False, previous=0,
+                 own=_signed_by(K0, (1, 1), link=lambda c: S.acceptance_digest(c[(0, 0)])))),
+        "REFUSED", ["CHAIN_BREAK"], ["R32", "AR-27", "AC-1", "AC-13"], {})
+    add("chain-previous-later-era",
+        "level-1 at era 0 seq 1 with an acceptance at era 1 seq 0 as its previous receipt, no "
+        "key history: a previous receipt in another era is never a link, CHAIN_BREAK",
+        ch(m_scn([], 1, history=False,
+                 previous=_signed_by(K0, (1, 0), link=lambda c: "1" * 64))),
+        "REFUSED", ["CHAIN_BREAK"], ["R32", "AR-27", "AC-1"])
+
+    # Review 26, finding 1: idle, then lost at the same seq (AC-10 with AC-11 to AC-13).
+    lost_idle = ("K0 signs seqs 0 to 3, hands the idle chain to K1 at seq 4, K1 is lost before "
+                 "it signs, and a break to K2 ends era 0 at seq 4 naming the real seq 3, as the "
+                 "entry does; K2 signs era 1 from seq 0, the verifier pinning K2")
+    lost_limit = _break_limit(IDLE_AT)
+    add("idle-then-lost-first-new",
+        f"{lost_idle}: era 1 seq 0, naming the break, no previous receipt: accepted",
+        ch(m_scn(LOST_IDLE, E1, previous=False, limits=(lost_limit,))), "ACCEPTED", [],
+        ["R32", "AR-24", "AR-27", "AC-1", "AC-10", "AC-11", "AC-13"], {})
+    add("idle-then-lost-second-new",
+        f"{lost_idle}: era 1 seq 1 with era 1 seq 0 as its previous receipt: accepted",
+        ch(m_scn(LOST_IDLE, E1B, limits=(lost_limit,))), "ACCEPTED", [],
+        ["R32", "AR-24", "AC-1", "AC-13"], {})
+    add("idle-then-lost-third-with-other",
+        f"{lost_idle}: era 1 seq 2 with era 1 seq 1 as its previous receipt and era 1 seq 0 as "
+        "another receipt: accepted",
+        ch(m_scn(LOST_IDLE, E1C, others=(E1,), limits=(lost_limit,))), "ACCEPTED", [],
+        ["R23", "R32", "AR-24", "AC-1"], {})
+    add("idle-then-lost-compromised",
+        f"{lost_idle}, the reason KEY_COMPROMISED: era 1 seq 0 accepted",
+        ch(m_scn([change(K0, K1, IDLE_AT), brk(K1, K2, IDLE_AT, "KEY_COMPROMISED")], E1,
+                 previous=False, limits=(_break_limit(IDLE_AT, "KEY_COMPROMISED"),))),
+        "ACCEPTED", [], ["AC-11", "AC-13"], {})
+    add("idle-two-then-lost",
+        "K0 signs seqs 0 to 3, hands the idle chain on twice at seq 4 (K0 to K1, K1 to K2), K2 "
+        "is lost before it signs, and a break to K3 ends era 0 at seq 4: era 1 seq 0 signed by "
+        "K3, accepted",
+        ch(m_scn([change(K0, K1, IDLE_AT), change(K1, K2, IDLE_AT), brk(K2, K3, IDLE_AT)], E1,
+                 previous=False, limits=(lost_limit,))), "ACCEPTED", [],
+        ["AC-10", "AC-11", "AC-13"], {})
+    add("idle-then-lost-then-idle",
+        f"{lost_idle}, and K2 hands the idle era 1 to K3 at its seq 0, naming the break: era 1 "
+        "seq 0 signed by K3, accepted",
+        ch(m_scn(LOST_IDLE + [change(K2, K3, 0, era=1)], E1, previous=False,
+                 limits=(lost_limit,))), "ACCEPTED", [], ["AC-10", "AC-12", "AC-13"], {})
+    add("idle-then-lost-links-marker",
+        f"{lost_idle}, but era 1 seq 0 names the real seq 3, the entry's marker, instead of the "
+        "break: CHAIN_BREAK",
+        ch(m_scn(LOST_IDLE, E1, previous=False,
+                 link_at={E1: lambda chain, lines: S.acceptance_digest(chain[(0, 3)])})),
+        "REFUSED", ["CHAIN_BREAK"], ["R32", "AR-27", "AC-13"], {})
+    add("idle-then-lost-handed-key-signs",
+        f"{lost_idle}, but K1 signs era 0 seq 4 all the same: in force at no seq, "
+        "SIGNATURE_INVALID",
+        ch(m_scn(LOST_IDLE, 3, top=E1, previous=False,
+                 own=_signed_by(K1, IDLE_AT, events=LOST_IDLE))),
+        "REFUSED", ["SIGNATURE_INVALID"], ["R22.signature", "AC-10", "AC-12"], {})
+    add("idle-then-lost-old-last",
+        f"{lost_idle}: the real seq 3 with its previous receipt: before the break, partial, and "
+        "the break's last held acceptance",
+        ch(m_scn(LOST_IDLE, 3, top=E1,
+                 limits=(BEFORE_BREAK_LIMIT, _break_limit(IDLE_AT, held=True)))), "PARTIAL",
+        [], ["AR-20", "AC-13", "AC-15"], {})
+
+    # Review 26, finding 2, ruling B2: a break counts only through the pinned key (AC-14).
+    untrusted = "CHAIN_BREAK_UNTRUSTED"
+    for name, events, at, top, pin, why in (
+            ("after-handover", [change(K0, K1, IDLE_AT), brk(K0, KS, 6)], 6, None, K1,
+             "K0 hands over to K1 at seq 4 (honest) and a stranger writes a break from K0 to "
+             "its own key at seq 6, signed by that key alone; the real seq 6 signed by K1"),
+            ("same-seq-as-handover", [change(K0, K1, IDLE_AT), brk(K0, KS, IDLE_AT)], 6, None,
+             K1, "K0 hands over to K1 at seq 4 (honest) and a stranger writes a break from K0 "
+             "to its own key at seq 4; the real seq 6 signed by K1"),
+            ("beside-honest-break", BRK + [brk(K0, KS, BREAK_AT)], E1, None, K1,
+             f"{lost}, and a stranger writes a second break from K0 to its own key at seq 5; "
+             "era 1 seq 0 signed by K1"),
+            ("not-the-pinned", [change(K0, K1, 3), brk(K0, K2, BREAK_AT)], BREAK_AT, None, K1,
+             "K0 hands over to K1 at seq 3 and a break from K0 to K2, a key the verifier did "
+             "not pin, sits at seq 5; seq 5 signed by K1"),
+            ("out-of-line", BRK + [brk(K1, KS, 7)], E1, None, K1,
+             f"{lost}, and a break from K1 to a stranger's key that does not fit the line (it "
+             "ends era 0 at seq 7, and the line is in era 1 there), signed by that key alone; "
+             "era 1 seq 0 signed by K1: nothing of the untrusted break is read, so the rest of "
+             "the history holds"),
+            ("appended", BRK + [brk(K1, KS, 0, era=1)], E1, None, K1,
+             f"{lost}, and a break from K1 to a stranger's key ending era 1 at seq 0, signed by "
+             "that key alone, appended; era 1 seq 0 signed by K1"),
+            ("pinned-old", BRK, 4, E1, K0,
+             f"{lost}, but the verifier pinning the lost K0: the real era 0 seq 4 with its "
+             "previous receipt")):
+        add({"appended": "break-forged-appended",
+             "pinned-old": "break-pinned-old"}.get(name, f"break-untrusted-{name}"),
+            f"{why}, the verifier pinning {'K0' if pin is K0 else 'K1'}: the break is after the "
+            "pinned key, signed by no key it reaches, so it is untrusted, never weighed for a "
+            f"fork, {untrusted}",
+            ch(m_scn(events, at, top=top, previous=pin is K0, pinned=pin, rlist=pin,
+                     signer_at={at: pin})),
+            "REFUSED", [untrusted], ["R22.signature", "AC-14"],
+            {} if name in ("after-handover", "appended", "pinned-old") else one)
+    add("break-and-change-from-one-key",
+        f"{lost}, and an entry from K0 to a stranger's key at seq 5 signed by both, the verifier "
+        "pinning K1, so the break counts: two handovers from K0, a fork, CONFLICTING_RECEIPTS",
+        ch(m_scn(BRK + [change(K0, KS, BREAK_AT)], E1, previous=False, pinned=K1,
+                 rlist=K1, signer_at={E1: K1})),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AC-12", "AC-14"])
+    add("break-trusted-second-handover",
+        "K0 hands over to K1 at seq 3 and a break from K0 to K2 sits at seq 5, the verifier "
+        "pinning K2, so the break counts: two handovers from K0, a fork the pinned key signed, "
+        "CONFLICTING_RECEIPTS",
+        ch(m_scn([change(K0, K1, 3), brk(K0, K2, BREAK_AT)], E1, previous=False, pinned=K2,
+                 rlist=K2)),
+        "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AC-14"], {})
+    add("break-untrusted-then-change",
+        f"{lost}, then a break from K1 to a stranger's key ending era 1 at seq 0 and an entry "
+        "from that key to K3, the verifier pinning K1: the break is untrusted and the entry "
+        f"after it hands over from a key the line does not hold, {untrusted} and KEY_INVALID",
+        ch(m_scn(BRK + [brk(K1, KS, 0, era=1), change(KS, K3, 0, era=2)], E1, previous=False,
+                 pinned=K1, rlist=K1)),
+        "REFUSED", sorted([untrusted, "KEY_INVALID"]), ["R22.signature", "AC-14", "AC-5"])
+    add("break-untrusted-pinned-not-in-history",
+        f"{lost}, the verifier pinning K2, a key the history does not name: no record hands "
+        "the chain to the pinned key, so the break is untrusted and read as absent; the rest "
+        "of the history is empty, so its line is the pinned key alone, in era 0 only, and era "
+        f"1 seq 0, signed by K2, is signed by no key in force: {untrusted} and "
+        "SIGNATURE_INVALID",
+        ch(m_scn(BRK, E1, previous=False, pinned=K2, rlist=K2, signer_at={E1: K2})),
+        "REFUSED", sorted([untrusted, "SIGNATURE_INVALID"]), ["R22.signature", "AC-12", "AC-14"])
+    add("break-untrusted-unreadable",
+        f"{lost}, and a break from K1 to a stranger's key ending era 1 at seq 0, signed by K1 "
+        "instead of its new key, the verifier pinning K1: the record does not verify by "
+        "itself, so the history cannot be used before any break is judged untrusted, "
+        "KEY_INVALID alone",
+        ch(m_scn(BRK + [brk(K1, KS, 0, era=1, signers=(K1,))], E1, previous=False,
+                 pinned=K1, rlist=K1)),
+        "REFUSED", ["KEY_INVALID"], ["R22.signature", "AC-11", "AC-14"])
     return found
 
 

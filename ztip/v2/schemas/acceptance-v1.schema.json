@@ -17,6 +17,7 @@
         "ACCEPTANCE_MISMATCH",
         "ACCEPTANCE_MISSING",
         "CHAIN_BREAK",
+        "CHAIN_BREAK_UNTRUSTED",
         "CHAIN_GAP",
         "CHAIN_LINK_MISMATCH",
         "CHECK_DEFINITION_MISMATCH",
@@ -77,11 +78,12 @@
       }
     },
     "chain": {
-      "description": "The link to the previous acceptance of the same repository: its place in the repository's chain (0 for the genesis), the line digest of the acceptance before it (the genesis value, 64 zeros, at 0 and only there), and the repository's numeric id. Closed.",
+      "description": "The link to the previous acceptance of the same repository: its era (0 until the chain first breaks, then one more at each chain break), its place in that era (0 for the era's first acceptance), the line digest of the acceptance before it in the era, or at seq 0 of a later era of the break record that started it (the genesis value, 64 zeros, at era 0 seq 0 and only there), and the repository's numeric id. Closed.",
       "type": "object",
-      "required": ["seq", "previousDigest", "repositoryId"],
+      "required": ["era", "seq", "previousDigest", "repositoryId"],
       "additionalProperties": false,
       "properties": {
+        "era": {"type": "integer", "minimum": 0},
         "seq": {"type": "integer", "minimum": 0},
         "previousDigest": {
           "type": "object",
@@ -92,9 +94,11 @@
         "repositoryId": {"$ref": "common.schema.json#/$defs/numericId"}
       },
       "anyOf": [
-        {"properties": {"seq": {"const": 0},
+        {"properties": {"era": {"const": 0}, "seq": {"const": 0},
                         "previousDigest": {"properties": {"sha256": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}}}},
         {"properties": {"seq": {"minimum": 1},
+                        "previousDigest": {"properties": {"sha256": {"not": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}}}}},
+        {"properties": {"era": {"minimum": 1},
                         "previousDigest": {"properties": {"sha256": {"not": {"const": "0000000000000000000000000000000000000000000000000000000000000000"}}}}}}
       ]
     },

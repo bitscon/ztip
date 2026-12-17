@@ -1489,7 +1489,8 @@ def _verdict_problems(p: Any, a: Any) -> list[str]:
 def r22_acceptance_signature(*, acceptance_envelope: Any = None,
                              anchors: TrustAnchors | None = None,
                              receipt: Receipt | None = None,
-                             key_history_problem: str = "") -> RuleResult:
+                             key_history_problem: str = "",
+                             key_history_untrusted: str = "") -> RuleResult:
     """R22, signature half. The acceptance line is signed by the plane acceptance key in
     force at its seq.
 
@@ -1498,17 +1499,26 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
     acceptance's seq). A valid signature by any other role (the gate key, the witness key)
     is refused. ``key_history_problem`` is why a key history given could not be used: it is
     refused ``KEY_INVALID``, and the pinned key alone is then in force.
+    ``key_history_untrusted`` is why the history holds a chain break after the pinned key
+    (AC-14): such a break is read as absent, and refused ``CHAIN_BREAK_UNTRUSTED``.
     """
     rule = "R22.signature"
     if not isinstance(anchors, TrustAnchors):
         return _refuse(rule, [C.SIGNATURE_INVALID], "no trusted plane acceptance key was given")
-    if key_history_problem:
-        codes = [C.KEY_INVALID]
-        if acceptance_envelope is not None and _signed_line(
+    if key_history_problem or key_history_untrusted:
+        codes = [C.CHAIN_BREAK_UNTRUSTED] if key_history_untrusted else []
+        if key_history_problem:
+            codes.append(C.KEY_INVALID)
+            unsigned = acceptance_envelope is not None and _signed_line(
                 acceptance_envelope, "plane",
-                role_keys(receipt, anchors) or {"plane": anchors.plane_key}, "acceptance"):
+                role_keys(receipt, anchors) or {"plane": anchors.plane_key}, "acceptance")
+        else:
+            unsigned = acceptance_envelope is not None and \
+                _plane_signer(acceptance_envelope, anchors, "acceptance") is None
+        if unsigned:
             codes.append(C.SIGNATURE_INVALID)
-        return _refuse(rule, codes, key_history_problem)
+        return _refuse(rule, codes, "; ".join(
+            why for why in (key_history_problem, key_history_untrusted) if why))
     if acceptance_envelope is None:
         return _not_checked(rule, "no acceptance line to verify (R22 refuses its absence)")
     signer = _plane_signer(acceptance_envelope, anchors, "acceptance")
@@ -1602,6 +1612,12 @@ def r23_receipt_history(acceptance: Any, *, others: Iterable[Any] | None = None,
                            "an acceptance for another tree or repository was given")
         entries.append((link[0], when, verdict))
         held.append(Held(link[0], link[1], digest, acc, content))
+    # AR-28: another receipt's acceptance at seq 0 of a later era that does not name the
+    # break that started the era crosses it (AC-13).
+    for one in held[1:]:
+        crossing = era_start_fault(one, history)
+        if crossing:
+            return _refuse(rule, [C.CHAIN_BREAK], "another receipt's acceptance: " + crossing)
     # The previous receipt's and the anchoring receipts' acceptances for this tree and
     # repository decide too, whatever input they arrived through (AR-17).
     before = chain_of(previous) if previous is not None else None
@@ -1665,7 +1681,7 @@ class Held:
     """An acceptance the verifier holds for the repository: its chain seq and link, its line
     digest (None for a statement given without its bytes) and the statement."""
 
-    seq: int
+    seq: tuple[int, int]
     link: str
     digest: str | None
     statement: Any
@@ -1687,12 +1703,19 @@ def seq_fork(held: Iterable[Held], history: Any = None) -> str:
     for one in held:
         other = first.setdefault(one.seq, one)
         if other.identity() != one.identity():
-            return (f"two different acceptances, each signed by the plane, carry the chain seq "
-                    f"{one.seq}: a fork{retired_note(one.seq, history)}")
+            return (f"two different acceptances, each signed by the plane, sit at the chain "
+                    f"position {where(one.seq)}: a fork{retired_note(one.seq, history)}")
     return ""
 
 
-def retired_note(seq: int, history: Any) -> str:
+def where(at: Any) -> str:
+    """A chain position as text: ``era E seq S``."""
+    if isinstance(at, tuple) and len(at) == 2:
+        return f"era {at[0]} seq {at[1]}"
+    return f"seq {at}"
+
+
+def retired_note(seq: Any, history: Any) -> str:
     """AC-2: when a retired key of the line signs at ``seq``, a fork there may be the plane's
     or a forgery made with that key once it leaked; the reason says so."""
     if history is None or getattr(history, "fork", "") or not history.changes:
@@ -1725,14 +1748,14 @@ def history_fork(held: Iterable[Held], history: Any) -> str:
     if fork:
         return fork
     held = list(held)
-    broken = {c.seq for c in history.markers() if getattr(c, "kind", "change") == "break"}
     for change in history.markers():
-        # At a break's seq the acceptance names the break, never a marker (AC-13, AR-27).
-        if getattr(change, "kind", "change") == "break" or change.seq in broken:
+        # At seq 0 of a later era the acceptance names the era's break, never a marker
+        # (AR-24, AC-13, AR-27); a break is never a marker.
+        if getattr(change, "kind", "change") == "break" or change.seq == 0:
             continue
         for one in held:
-            if one.seq == change.seq and one.link != change.last:
-                return (f"the acceptance held at seq {one.seq} links to another acceptance "
+            if one.seq == change.at and one.link != change.last:
+                return (f"the acceptance held at {where(one.seq)} links to another acceptance "
                         "than the key change there names as the old key's last: a fork")
     return ""
 
@@ -1741,26 +1764,29 @@ _SHA256_HEX = re.compile(r"[0-9a-f]{%d}" % SHA256_HEX_LENGTH)
 _NUMERIC_ID = re.compile(r"[0-9]{1,%d}" % NUMERIC_ID_MAX_DIGITS)
 
 
-def chain_of(acceptance: Any) -> tuple[int, str, str] | None:
-    """``(seq, previousDigest, repositoryId)`` of an acceptance's chain block when it reads
-    (closed, each member of its type and form, the genesis value exactly at seq 0 and only
-    there), else None."""
+def chain_of(acceptance: Any) -> tuple[tuple[int, int], str, str] | None:
+    """``((era, seq), previousDigest, repositoryId)`` of an acceptance's chain block when it
+    reads (closed, each member of its type and form, the genesis value exactly at era 0 seq
+    0 and only there), else None. ``(era, seq)`` is its position (AC-1)."""
     block = _get(acceptance, "predicate", CHAIN_EXTENSION)
-    if not isinstance(block, Mapping) or set(block) != {"seq", "previousDigest",
+    if not isinstance(block, Mapping) or set(block) != {"era", "seq", "previousDigest",
                                                         "repositoryId"}:
         return None
     seq, previous, repository = block["seq"], block["previousDigest"], block["repositoryId"]
+    era = block["era"]
     if not isinstance(seq, int) or isinstance(seq, bool) or seq < GENESIS_SEQ:
+        return None
+    if not isinstance(era, int) or isinstance(era, bool) or era < 0:
         return None
     if not isinstance(previous, Mapping) or set(previous) != {"sha256"}:
         return None
     digest = previous["sha256"]
     if not isinstance(digest, str) or not _SHA256_HEX.fullmatch(digest) \
-            or (digest == GENESIS_DIGEST) != (seq == GENESIS_SEQ):
+            or (digest == GENESIS_DIGEST) != ((era, seq) == (0, GENESIS_SEQ)):
         return None
     if not isinstance(repository, str) or not _NUMERIC_ID.fullmatch(repository):
         return None
-    return seq, digest, repository
+    return (era, seq), digest, repository
 
 
 def same_statement_key(statement: Any) -> str:
@@ -1822,32 +1848,36 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
         return _refuse(rule, [C.CONFLICTING_RECEIPTS], fork)
     if given and previous_refused is not None:
         return _refuse(rule, [previous_refused[0]], previous_refused[1])
-    # AR-27: the chain before a break and the chain after it are two chains.
-    breaking = chain_break_fault(seq, previous_digest_named, prior, history)
+    # AR-27: every era is a chain of its own.
+    breaking = chain_break_fault(own, prior, [one for _, one in path], history)
     if breaking:
         return _refuse(rule, [C.CHAIN_BREAK], breaking)
-    restart = history.break_link(seq) if history is not None else None
+    era, number = seq
+    restart = history.era_break(era) if history is not None and number == GENESIS_SEQ \
+        and not getattr(history, "fork", "") else None
     not_checked: list[str] = []
     linked = ""
     if not given:
         if restart is not None:
-            linked = f"the first acceptance after the chain break at seq {seq}: it names the break"
-        elif seq != GENESIS_SEQ:
-            not_checked.append(f"{LINK_NOT_CHECKED}: seq {seq} without the previous receipt")
+            linked = f"the first acceptance of era {era}: it names the break that started it"
+        elif seq != (0, GENESIS_SEQ):
+            not_checked.append(f"{LINK_NOT_CHECKED}: {where(seq)} without the "
+                               + ("break record that started its era" if number == GENESIS_SEQ
+                                  else "previous receipt"))
     elif before is None or before[2] != repository or before[0] >= seq:
         if before is not None and before[2] == repository and before[0] == seq:
             fork = seq_fork(held, history)
             if fork:
                 return _refuse(rule, [C.CONFLICTING_RECEIPTS],
                                f"the previous receipt's acceptance is another acceptance at "
-                               f"this seq {seq}: {fork}")
+                               f"this position, {where(seq)}: {fork}")
         return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
                        "the previous receipt's acceptance has no chain that reads, is for "
                        "another repository, or is not below this acceptance's seq")
-    elif seq - before[0] > 1:
+    elif number - before[0][1] > 1:
         return _refuse(rule, [C.CHAIN_GAP],
-                       f"the previous receipt's acceptance is seq {before[0]}, more than one "
-                       f"below {seq}")
+                       f"the previous receipt's acceptance is {where(before[0])}, more than "
+                       f"one below {where(seq)}")
     elif previous_digest != previous_digest_named:
         return _refuse(rule, [C.CHAIN_LINK_MISMATCH],
                        "the previous receipt's acceptance line is not the one this link names: "
@@ -1855,7 +1885,7 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
                        "previous receipt is not the plane's exact bytes (an unsigned member "
                        "changed or a signature added changes the line digest)")
     else:
-        linked = f"linked to seq {before[0]}"
+        linked = f"linked to {where(before[0])}"
     # AR-25: an anchoring receipt that is another acceptance (by signed content) at a seq
     # already held: this acceptance's, the previous receipt's or another anchoring receipt's.
     known = {own.seq: own.identity()}
@@ -1866,8 +1896,8 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
         if other != one.identity():
             faults.append((C.CONFLICTING_RECEIPTS,
                            f"anchoring receipt {number} is another "
-                           f"acceptance at the chain seq {one.seq} than one already held "
-                           f"there: a fork{retired_note(one.seq, history)}"))
+                           f"acceptance at the chain position {where(one.seq)} than one "
+                           f"already held there: a fork{retired_note(one.seq, history)}"))
     if faults:
         return _refuse(rule, [code for code, _ in faults], "; ".join(why for _, why in faults[:4]))
     refusal, missing = anchoring(own, [one for _, one in path], history)
@@ -1881,70 +1911,91 @@ def r32_chain_link(acceptance: Any, *, previous: Any = None,
         return RuleResult(rule, NOT_CHECKED, (), "; ".join(not_checked), needs)
     if linked:
         return _ok(rule, linked)
-    return _ok(rule, "the genesis: seq 0 has no previous acceptance")
+    return _ok(rule, "the genesis: era 0 seq 0 has no previous acceptance")
 
 
-def chain_break_fault(seq: int, link: str, prior: Held | None, history: Any) -> str:
-    """AR-27: why a link would cross a chain break, or ``""``: an acceptance at a break's
-    seq that does not name the last break record there, or a previous receipt below the last
-    break at or below this acceptance's seq (AC-13)."""
-    if history is None or getattr(history, "fork", ""):
+def era_start_fault(one: Held, history: Any) -> str:
+    """AR-27, AR-28: why an acceptance held at seq 0 of a later era crosses the break that
+    started the era (it does not name that break record's line), or ``""``; nothing without
+    a key history whose line holds the break."""
+    if history is None or getattr(history, "fork", "") or one.seq[1] != GENESIS_SEQ:
         return ""
-    restart = history.break_link(seq)
-    if restart is not None and link != restart:
-        return (f"the acceptance at seq {seq}, where the chain restarts after a break, does "
-                "not name the break record: a path across a break is never continuous")
-    floor = history.last_break_at_or_below(seq)
-    if prior is not None and floor is not None and prior.seq < floor:
-        return (f"the previous receipt's acceptance is seq {prior.seq}, below the chain break "
-                f"at seq {floor}: a path across a break is never continuous")
+    started = history.era_break(one.seq[0])
+    if started is None or one.link == started.line:
+        return ""
+    return (f"the acceptance at {where(one.seq)}, where era {one.seq[0]} starts after a chain "
+            "break, does not name the break record: a path across a break is never "
+            "continuous")
+
+
+def chain_break_fault(own: Held, prior: Held | None, path: Iterable[Held], history: Any
+                      ) -> str:
+    """AR-27: why a link would cross a chain break, or ``""``: this acceptance, the previous
+    receipt's or an anchoring receipt's at seq 0 of a later era that does not name the break
+    that started it, or a previous receipt in another era than this acceptance (AC-13)."""
+    for which, one in [("this acceptance", own), ("the previous receipt's acceptance", prior)] \
+            + [("an anchoring receipt's acceptance", one) for one in path]:
+        if one is None:
+            continue
+        crossing = era_start_fault(one, history)
+        if crossing:
+            return f"{which}: {crossing}"
+    if prior is not None and prior.seq[0] != own.seq[0]:
+        return (f"the previous receipt's acceptance is at {where(prior.seq)}, in another era "
+                f"than this one at {where(own.seq)}: a path across a break is never "
+                "continuous")
     return ""
 
 
 def anchoring(own: Held, path: Iterable[Held], history: Any) -> tuple[str, str]:
     """AR-26: when ``own``'s key in force is a retired key of the line, its anchoring path
-    (AC-7), transitive: across every later key change up to the seq before the last one's,
-    whose fork marker the newest key signs. ``(why a link of the path does not hold, why the
-    path is not whole)``, both ``""`` when it is anchored or needs no anchoring. Only the
-    links whose two ends are held are checked, so the work is bounded by the receipts given,
-    never by the seqs."""
+    (AC-7), transitive: across every later key change of its era up to the seq before the
+    last one's, whose fork marker the newest key signs. ``(why a link of the path does not
+    hold, why the path is not whole)``, both ``""`` when it is anchored or needs no
+    anchoring. An acceptance in an era before the line's last is never anchored (AC-13).
+    Only the links whose two ends are held are checked, so the work is bounded by the
+    receipts given, never by the seqs."""
     if history is None or getattr(history, "fork", "") or not history.changes:
         return "", ""
     key = history.key_at(own.seq)
-    if key == history.newest():
+    if key is None or key == history.newest():
         return "", ""
-    above = history.break_above(own.seq)
-    if above is not None:
+    era, mine = own.seq
+    if era < history.last_era():
         # AC-13: anchoring stops at a break; the receipts given are weighed, never a path.
-        return "", (f"{BEFORE_BREAK}: seq {own.seq} is below the chain break at seq "
-                    f"{above.seq}")
-    change = history.changes[-1]
-    by_seq: dict[int, list[Held]] = {own.seq: [own]}
+        ended = history.ending_break(era)
+        return "", (f"{BEFORE_BREAK}: {where(own.seq)} is before the chain break at "
+                    f"{where(ended.at) if ended is not None else 'its era'}")
+    crossings = [c for c in history.changes if c.kind == "change" and c.era == era]
+    if not crossings:
+        return "", ""
+    change = crossings[-1]
+    by_seq: dict[int, list[Held]] = {mine: [own]}
     for one in path:
-        if own.seq < one.seq < change.seq:
-            by_seq.setdefault(one.seq, []).append(one)
+        if one.seq[0] == era and mine < one.seq[1] < change.seq:
+            by_seq.setdefault(one.seq[1], []).append(one)
     for at in sorted(by_seq):
-        if at == own.seq:
+        if at == mine:
             continue
         lower = by_seq.get(at - 1, [])
         if lower and not any(h.digest is not None and h.digest == by_seq[at][0].link
                              for h in lower):
-            return (f"the anchoring path does not hold: the acceptance at seq {at} does not "
-                    f"link to the one held at seq {at - 1} (the link names another acceptance, "
-                    "or not the plane's exact bytes)"), ""
-    for crossed in history.changes:
-        if crossed.seq <= own.seq:
+            return (f"the anchoring path does not hold: the acceptance at era {era} seq {at} "
+                    f"does not link to the one held at seq {at - 1} (the link names another "
+                    "acceptance, or not the plane's exact bytes)"), ""
+    for crossed in crossings:
+        if crossed.seq <= mine:
             continue
         top = by_seq.get(crossed.seq - 1, [])
         if top and not any(h.digest is not None and h.digest == crossed.last for h in top):
-            return (f"the anchoring path does not hold: the acceptance held at seq "
+            return (f"the anchoring path does not hold: the acceptance held at era {era} seq "
                     f"{crossed.seq - 1} is not the one the key change at seq {crossed.seq} "
                     "names as the old key's last (another acceptance, or not the plane's "
                     "exact bytes)"), ""
-    if len(by_seq) - 1 != change.seq - 1 - own.seq:
-        return "", (f"{NOT_ANCHORED}: seq {own.seq} is signed by a retired key, and the "
-                    f"acceptances from seq {own.seq + 1} to seq {change.seq - 1}, the one "
-                    "the last key change names, were not all given")
+    if len(by_seq) - 1 != change.seq - 1 - mine:
+        return "", (f"{NOT_ANCHORED}: {where(own.seq)} is signed by a retired key, and the "
+                    f"acceptances from seq {mine + 1} to seq {change.seq - 1} of era {era}, "
+                    "the one the last key change names, were not all given")
     return "", ""
 
 
@@ -2343,10 +2394,11 @@ RULES: tuple[Rule, ...] = (
     Rule("R21", (C.ENFORCEMENT_EVIDENCE_MISSING, C.ENFORCEMENT_NOT_CONTINUOUS),
          r21_enforcement),
     Rule("R22", (C.ACCEPTANCE_MISSING, C.ACCEPTANCE_MISMATCH), r22_acceptance),
-    Rule("R22.signature", (C.SIGNATURE_INVALID, C.KEY_INVALID), r22_acceptance_signature,
+    Rule("R22.signature", (C.SIGNATURE_INVALID, C.KEY_INVALID, C.CHAIN_BREAK_UNTRUSTED),
+         r22_acceptance_signature,
          True),
     Rule("R23", (C.CONFLICTING_RECEIPTS, C.TREE_DECIDED_FAILED, C.SIGNATURE_INVALID,
-                 C.RECEIPT_TOO_LARGE, C.TIME_INVALID), r23_receipt_history),
+                 C.RECEIPT_TOO_LARGE, C.TIME_INVALID, C.CHAIN_BREAK), r23_receipt_history),
     Rule("R24", (C.LEGACY_UNSIGNED,), r24_legacy_receipt),
     Rule("R25", (C.EVIDENCE_DIGEST_MISMATCH,), r25_check_outputs),
     Rule("R26", (C.SIGNER_NOT_ALLOWED,), r26_signer),

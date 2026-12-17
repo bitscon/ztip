@@ -34,11 +34,11 @@ def _differential():
 #: Cases of the sweep, by route and statement kind. A change here is a change of the sweep.
 #: A case whose receipt is byte for byte the passing one changes nothing and is left out.
 CASES = {
-    "level-1": {"enrollment": 240, "completion": 510, "acceptance": 375},
-    "plane-witnessed": {"completion": 516, "witness": 243, "acceptance": 381},
-    "public-good": {"completion": 516, "acceptance": 346, "bundle": 394, "root": 25},
-    "p256-level-1": {"enrollment": 240, "completion": 510, "acceptance": 375},
-    "p256-plane-witnessed": {"completion": 516, "witness": 243, "acceptance": 381},
+    "level-1": {"enrollment": 240, "completion": 510, "acceptance": 380},
+    "plane-witnessed": {"completion": 516, "witness": 243, "acceptance": 386},
+    "public-good": {"completion": 516, "acceptance": 351, "bundle": 394, "root": 25},
+    "p256-level-1": {"enrollment": 240, "completion": 510, "acceptance": 380},
+    "p256-plane-witnessed": {"completion": 516, "witness": 243, "acceptance": 386},
 }
 
 #: Cases of two faults at once, for each route, in the comparison.

@@ -11,7 +11,8 @@ by the verifier at ``PATH`` (run as a separate process, like the conformance run
 runs one), both with the arguments of the pass vector the case was built from. Each
 route also gives its stale links, its chain links, its key-history cases (one entry of
 a key history changed once, ``v2_sweep.key_history_cases``) and its chain-break cases (the
-first acceptance after a chain break, the break record changed once and the paths across it,
+first acceptance of the era a chain break starts, the break record changed once, the paths
+across it, acceptances of the eras around it, and breaks that do not count,
 ``v2_sweep.chain_break_cases``). With
 ``--pairs N`` each route also gives N cases of two faults at once, which is where the
 order of the stages shows. Any difference in verdict, reason codes or exit code is a

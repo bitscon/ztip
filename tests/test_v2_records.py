@@ -67,8 +67,8 @@ def test_the_records_hold_the_documents_as_they_are():
 #: Rows and plain sentences that name a code, a flag, a field, a rule or a stage, edited: each
 #: passed the check before these records held them, and fails it now.
 RESTATEMENT_EDITS = {
-    "key-change seq row": ("acceptance-v1.md", "the first seq of that chain the new key signs",
-                           "the last seq of that chain the old key signs"),
+    "key-change seq row": ("acceptance-v1.md", "the first seq of the era the new key signs",
+                           "the last seq of the era the old key signs"),
     "anchoring row reading": ("verifier.md", "Each is read as another receipt is (AR-19, AR-25)",
                               "Each is read as another receipt is (AR-19)"),
     "anchoring row verdict": ("verifier.md", "is AR-20's and AR-26's", "is AR-26's"),

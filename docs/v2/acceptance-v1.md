@@ -57,9 +57,10 @@ The same single `gitTree` subject as the completion.
 | `https://zerotrustintelligence.io/ztip/session.id` | yes, in the block | The session id; equal to the completion's `enforcement.session`. |
 | `https://zerotrustintelligence.io/ztip/session.startedOn` | yes, in the block | When the plane minted the session, on its clock. Offline, R21 refuses an enforcement block that does not cover from here. |
 | `https://zerotrustintelligence.io/ztip/chain` | yes | The link to the previous acceptance the plane signed for the same repository ([the chain](#the-chain)). Closed: these members and no other. |
-| `https://zerotrustintelligence.io/ztip/chain.seq` | yes, in the block | This acceptance's place in the repository's chain: 0 for the first (the genesis), then one more for each acceptance the plane signs for the repository. An integer, never negative. |
-| `https://zerotrustintelligence.io/ztip/chain.previousDigest` | yes, in the block | `{"sha256": ...}`, closed: the line digest of the repository's previous acceptance (seq one less), the SHA-256 of its exact envelope bytes without the LF, signatures included, as `inputAttestations[].digest` names a line. At seq 0 it is the genesis value, 64 hex digits that are all `0`, and at any other seq it is not. |
-| `https://zerotrustintelligence.io/ztip/chain.previousDigest.sha256` | yes, in the block | That digest in lowercase hex: the genesis value at the genesis seq and only there. |
+| `https://zerotrustintelligence.io/ztip/chain.era` | yes, in the block | This acceptance's era of the repository's chain: 0 until the chain first breaks, then one more for each chain break ([chain breaks](#chain-breaks)). An integer, never negative. |
+| `https://zerotrustintelligence.io/ztip/chain.seq` | yes, in the block | This acceptance's place in its era of the repository's chain: 0 for the era's first acceptance (in era 0, the genesis), then one more for each acceptance the plane signs for the repository in that era. An integer, never negative. |
+| `https://zerotrustintelligence.io/ztip/chain.previousDigest` | yes, in the block | `{"sha256": ...}`, closed: the line digest of the repository's previous acceptance in the same era (seq one less), the SHA-256 of its exact envelope bytes without the LF, signatures included, as `inputAttestations[].digest` names a line. At seq 0 of era 0 it is the genesis value, 64 hex digits that are all `0`; at seq 0 of a later era it is the line digest of the break record that started the era (AC-11); at any other place it is not the genesis value. |
+| `https://zerotrustintelligence.io/ztip/chain.previousDigest.sha256` | yes, in the block | That digest in lowercase hex: the genesis value at the genesis (era 0, seq 0) and only there. |
 | `https://zerotrustintelligence.io/ztip/chain.repositoryId` | yes, in the block | The repository's numeric id, the contract's `repository.id` ([contract terms](contract-terms-v1.md)), at every level. |
 
 The extension fields are named by URI, as the SLSA verification summary allows. Unknown
@@ -71,11 +72,20 @@ Each acceptance carries the link to the previous acceptance the plane signed for
 repository (`https://zerotrustintelligence.io/ztip/chain`), so the order of a repository's
 acceptances, and that none was taken out, can be checked offline from the receipts alone.
 
-- One plane signs a repository's chain. A plane MUST number a repository's acceptances
-  from seq 0 up, one more for each in the order it signs them, no number skipped or used
-  twice, MUST write into each the line digest of the one before (the SHA-256 of its exact
-  envelope bytes without the LF, signatures included), and MUST write the genesis value, 64
-  hex digits that are all `0`, at the genesis seq and at no other seq. [AC-1]
+- One plane signs a repository's chain. An acceptance's place in the chain, its position, is
+  the pair of its era and its seq, and positions are ordered by era, then by seq. Wherever
+  these documents compare seqs (an order, a fork at one seq, a link one seq below, the seq
+  of a key change or a break), they compare positions, and two positions in different eras
+  are never one seq apart: an acceptance in one era is never a link, an anchor or a fork
+  against an acceptance in another era. A plane MUST number a repository's acceptances by
+  era and seq: era 0 until the chain first breaks and one more at each chain break ([chain
+  breaks](#chain-breaks)), and in each era from seq 0 up, one more for each in the order it
+  signs them, no number skipped or used twice; MUST write into each acceptance above an
+  era's seq 0 the line digest of the one before it in that era (the SHA-256 of its exact
+  envelope bytes without the LF, signatures included) and into the first acceptance of a
+  later era the line digest of the break record that started it (AC-11); and MUST write the
+  genesis value, 64 hex digits that are all `0`, at the genesis, era 0 seq 0, and at no
+  other place. [AC-1]
 - A link and a fork each have their own test of when acceptance lines are the same
   acceptance. A link names exact bytes: a chain link (`previousDigest`), a key change's fork marker
   and an anchoring path hold only for the line whose exact envelope bytes, signatures
@@ -84,7 +94,7 @@ acceptances, and that none was taken out, can be checked offline from the receip
   never the line a link names. A fork is signed content: acceptance lines, each with a valid
   signature by the plane's acceptance key in force at its seq, are the same acceptance when
   their payload type and payload bytes are the same, whatever envelope bytes are around them,
-  and lines at one seq are a fork only when that signed content differs. A verifier MUST
+  and lines at one position are a fork only when that signed content differs. A verifier MUST
   use the first test for every link (R32, a fork marker, an anchoring path) and the second
   wherever acceptances are counted or weighed for a fork (R23, R32), so that one given twice
   counts once in any envelope, and nobody without the plane's key can make a fork out of an
@@ -110,13 +120,13 @@ acceptances, and that none was taken out, can be checked offline from the receip
   not name, is refused at stage 4 (`STATEMENT_INVALID`, R0). Absence never means the
   genesis: an acceptance without the block is refused, never taken as the first.
 - The chain order is the order of a repository's acceptances: R23 decides which acceptance
-  for a tree is the newest by `seq`, never by `timeVerified`. R32 checks the link against the
-  previous receipt when the verifier is given it, and R22 compares `repositoryId` with the
-  judged repository's id.
+  for a tree is the newest by its position (`era`, then `seq`), never by `timeVerified`. R32
+  checks the link against the previous receipt when the verifier is given it, and R22
+  compares `repositoryId` with the judged repository's id.
 - After a key change the plane signs from the seq the change names with its new key. A key
   history lets a verifier follow the chain across the change offline, from any key it pinned
-  ([key changes](#key-changes)). After a chain break the plane signs a new chain, which no
-  path joins to the one before it ([chain breaks](#chain-breaks)).
+  ([key changes](#key-changes)). After a chain break the plane signs a new era of the chain
+  from seq 0, which no path joins to the era before it ([chain breaks](#chain-breaks)).
 
 ### Why a hash chain
 
@@ -148,10 +158,12 @@ its own choosing for a verifier that pinned a newer key.
 
 - A plane MUST sign each key-change entry with both the old key and the new key, each in its
   own algorithm (a change may hand over from an Ed25519 key to a P-256 key or back), and MUST
-  name in it the seq from which the new key signs, above the genesis seq, and, as
+  name in it the era of the chain it changes the key of and the seq in that era from which
+  the new key signs, above the genesis seq in era 0 (in a later era seq 0 too), and, as
   `lastAcceptanceDigest`, the line digest of the last acceptance the old key signed (the
-  acceptance at the seq before the entry's; AC-10 and AC-12 say what an entry at the seq of
-  the entry or break before it names), which is never the genesis value; a verifier MUST NOT
+  acceptance at the seq before the entry's in its era; AC-10 says what an entry at the
+  position of the entry before it names, and AC-12 what one at seq 0 of a later era names),
+  which is never the genesis value; a verifier MUST NOT
   use an entry that a signature by either key does not verify, and a history holding one
   cannot be used
   (`KEY_INVALID`). [AC-3]
@@ -161,9 +173,10 @@ its own choosing for a verifier that pinned a newer key.
   enrollment has none either: a list signed by a retired key of the line is refused
   (`KEY_INVALID`, R3), since a retired key never signs a current list, and an enrollment
   signed by a retired key counts only when anchored (AC-8). A verifier MUST judge an
-  acceptance at the entry's seq or above under the new key and one below it under the old
-  key, the retired key signing at or above its retirement seq being `SIGNATURE_INVALID` (R2,
-  R22.signature), MUST judge an acceptance whose seq does not read under the newest key of
+  acceptance at the entry's position or above under the new key and one below it under the
+  old key, the retired key signing at or above its retirement position being
+  `SIGNATURE_INVALID` (R2, R22.signature), MUST judge an acceptance whose position does not
+  read under the newest key of
   the line alone (the step that reads its chain then refuses it, AR-15, AR-22, AR-25), MUST
   judge a revocation list under the newest key of the line alone, and
   MUST take an enrollment as signed by the plane only when a key of the line signs it.
@@ -178,7 +191,7 @@ its own choosing for a verifier that pinned a newer key.
   or retired. A verifier MAY pin any key of the history, the newest included, and MUST then
   walk the history from it (backwards to older keys through each entry's signature by its new
   key, forwards through each entry's signature by its old key), where each entry's old key
-  MUST be the new key of the entry before it, at its seq or above it (AC-10), and a history
+  MUST be the new key of the entry before it, at its position or above it (AC-10), and a history
   that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used
   (`KEY_INVALID`); with a second handover it MUST instead take a line signed by the pinned key
   or by any key the history names as signed by the plane's acceptance key wherever a rule
@@ -186,10 +199,12 @@ its own choosing for a verifier that pinned a newer key.
   whatever key was pinned and wherever the entries sit. [AC-5]
 - Entries that hand over from the same old key with different signed content (payload type
   and payload bytes, as for an acceptance, AC-2) are a second handover, wherever they sit in
-  the file and whatever their seqs: a fork, and neither entry is in force (the same signed
-  content counts once, in any envelope). An acceptance the verifier holds at an entry's seq
-  whose `previousDigest` is not the entry's `lastAcceptanceDigest` is a fork as well, since
-  the plane signed both. An acceptance at the seq before an entry's whose line digest is not
+  the file and whatever their positions: a fork, and neither entry is in force (the same
+  signed content counts once, in any envelope). An acceptance the verifier holds at an
+  entry's position, above seq 0, whose `previousDigest` is not the entry's
+  `lastAcceptanceDigest` is a fork as well, since the plane signed both (at seq 0 of a later
+  era the acceptance names the era's break, AC-13). An acceptance at the seq before an
+  entry's whose line digest is not
   the entry's marker is not by itself a fork, since its envelope may have been written again:
   it is not the acceptance the marker names, and a link or an anchoring path that needs it
   refuses it (AC-7, R32). A verifier MUST check each entry of a second handover as any entry
@@ -198,15 +213,17 @@ its own choosing for a verifier that pinned a newer key.
   key-change entry in that chain handed it to, whichever is later, and the next key change
   comes from that key: a plane MUST sign each key-change entry of a chain with the chain's
   current key as its old key, so that a chain idle across any number of key changes is handed
-  on from key to key without anyone keeping a retired private key; a plane MUST give an entry
-  the seq of the entry before it only when the key it hands over from signed no acceptance in
-  the chain, and MUST then name the fork marker of the entry before it, since the last
-  acceptance signed is the same one; and a verifier MUST take an entry at the seq of the entry
-  before it, whose old key is that entry's new key and whose fork marker is that entry's, as
-  the next change of the line, so that a key handed the chain and handed it on at one seq is
-  in force at no seq, and MUST hold a history holding an entry at a seq below the entry
-  before it, or at its seq with another fork marker, as one that cannot be used
-  (`KEY_INVALID`). [AC-10]
+  on from key to key without anyone keeping a retired private key; a plane MUST give each
+  entry and break record the era of the line where it sits (0 until the history's first
+  break, then one more after each break), MUST give an entry the position of the entry
+  before it only when the key it hands over from signed no acceptance in the chain, and MUST
+  then name the fork marker of the entry before it, since the last acceptance signed is the
+  same one; and a verifier MUST take an entry at the position of the entry before it, whose
+  old key is that entry's new key and whose fork marker is that entry's, as the next change
+  of the line, so that a key handed the chain and handed it on at one position is in force
+  at no position, and MUST hold a history holding an entry or break whose era is not the
+  line's era where it sits, or at a position below the entry before it, or at its position
+  with another fork marker, as one that cannot be used (`KEY_INVALID`). [AC-10]
 
 ### Anchoring what a retired key signed
 
@@ -221,10 +238,11 @@ This is the consistency proof of a transparency log carried up to its newest sig
 kept to one writer: the cost is that a verifier of an old receipt needs its stretch of the
 chain, up to the last key change.
 
-- An acceptance whose key in force at its seq is a retired key of the line (any key but the
-  newest) counts only when it is anchored to the newest key, across every key change above
-  it, through its anchoring path: the repository's acceptances at every seq from the one
-  above it up to the seq before the last change's (the change whose new key is the newest
+- An acceptance whose key in force at its position is a retired key of the line (any key but
+  the newest) counts only when it is anchored to the newest key, across every key change
+  above it, through its anchoring path, which runs within one era: the repository's
+  acceptances at every seq of its era from the one above it up to the seq before the last
+  change's (the change whose new key is the newest
   key), the last change's own seq never part of it (`--anchor-receipt`), each signed by the plane's
   acceptance key in force at its seq, each one's `previousDigest` the line digest of the one
   below it (this acceptance's for the first), the line digest of the one at the seq before
@@ -261,7 +279,8 @@ every depth.
 | `subject` | yes | Exactly one subject, `{"digest": {"sha256": ...}}`: the SHA-256 of the new key's bytes. |
 | `predicate.plane.id` | yes | The plane id, `urn:uuid:...`: the plane the verifier trusts. |
 | `predicate.repositoryId` | yes | The repository whose chain changes key: its numeric id, as in the chain block. |
-| `predicate.seq` | yes | The old key's retirement seq: the first seq of that chain the new key signs (AC-3, AC-4). |
+| `predicate.era` | yes | The era of that chain the entry changes the key of: the line's era where the entry sits, 0 until the history's first break, then one more after each break (AC-10). An integer, never negative. |
+| `predicate.seq` | yes | The old key's retirement seq in that era: the first seq of the era the new key signs, above 0 in era 0, and from seq 0 up in a later era (AC-3, AC-4). |
 | `predicate.lastAcceptanceDigest` | yes | `{"sha256": ...}`, closed: the fork marker (AC-3). |
 | `predicate.previousKey.keyId` | yes | The old key's id: its algorithm, `:SHA256:` and the hex SHA-256 of its bytes ([key algorithms](verifier.md#key-algorithms)). The key is read in the algorithm its id names. |
 | `predicate.previousKey.publicKey` | yes | The old key's bytes in the one form its algorithm takes, standard base64 with padding. |
@@ -272,54 +291,87 @@ every depth.
 
 A key change needs the old key's signature (AC-3). When the plane has lost the acceptance key
 a repository's chain is in (the private key is gone, or it may be in other hands and the plane
-will not sign with it again), nothing can sign that handover, and the plane restarts the
-chain instead. A chain break is its own statement, a break record, signed by the new key
-alone: it names the repository, the lost key, the new key, the seq the new chain starts at,
-the line digest of the last acceptance the plane still holds for the repository, and the
-reason. It sits in the repository's key history, in its place among the key-change entries,
-and reaches the verifier through `--key-history`; no other input carries it. Nothing before
-a break vouches for what comes after it, so a break is never a link: the new key is trusted
-only because the verifier pins it, or a key after it, written down apart from the plane, as
-at install.
+will not sign with it again), nothing can sign that handover, and the plane breaks the chain
+instead: it ends the chain's era and starts the next one, from seq 0, under a new key. A chain
+break is its own statement, a break record, signed by the new key alone: it names the
+repository, the lost key, the new key, the era it ends and the seq in that era where the
+plane stops holding acceptances, the line digest of the last acceptance the plane still holds
+there, and the reason. It sits in the repository's key history, in its place among the
+key-change entries, and reaches the verifier through `--key-history`; no other input carries
+it. Nothing before a break vouches for what comes after it, so a break is never a link: the
+new key is trusted only because the verifier pins it, or a key after it, written down apart
+from the plane, as at install, and a break counts only through that pinned key (AC-14).
 
 - A plane that cannot sign a key change for a chain because the chain's current key (AC-10)
   is lost MUST instead sign a break record with the new key, naming as its previous key that
-  current key, as its seq the seq of the new chain's first acceptance, one above the last
-  acceptance it still holds for the repository and above the genesis seq, as
-  `lastHeldDigest` that acceptance's line digest, never the genesis value, and its reason from
-  the closed list of the field table below; it MUST NOT sign with the lost key again, and
-  MUST give the new chain's first acceptance the break's seq and, as its `previousDigest`,
-  the break record's line digest (the SHA-256 of its exact envelope bytes without the LF,
-  signatures included), so that the new chain names the exact break it starts from; and a
-  verifier MUST NOT use a break record that a signature by its new key does not verify, MUST
-  NOT ask for or read a signature by its previous key, and MUST hold a history holding a
-  record it cannot use as one that cannot be used (`KEY_INVALID`). [AC-11]
+  current key; as its era the era it ends, the line's era where it sits; as its seq the first
+  seq of that era the plane does not hold, one above the last acceptance it still holds in
+  that era, or 0 when it holds none there (only in a later era than 0); as `lastHeldDigest`
+  the line digest of that last acceptance, or, at seq 0, the line digest of the break record
+  that started the era, never the genesis value; and its reason from the closed list of the
+  field table below; it MUST NOT sign with the lost key again, and MUST start the next era,
+  the break's era plus one, with the new key from seq 0, giving that era's first acceptance,
+  as its `previousDigest`, the break record's line digest (the SHA-256 of its exact envelope
+  bytes without the LF, signatures included), so that the new era names the exact break it
+  starts from; and a verifier MUST NOT use a break record that a signature by its new key does
+  not verify, MUST NOT ask for or read a signature by its previous key, and MUST hold a
+  history holding a record it cannot use as one that cannot be used (`KEY_INVALID`). [AC-11]
 - A key history holding breaks is one line of keys in which a break hands the chain on as an
-  entry does: its previous key is the new key of the entry or break before it, at its seq or
-  above it (AC-10), and a break from one key beside an entry, or another break, from the same
-  key with other signed content is a second handover (AC-6). Every entry and every break at
-  one seq name the same acceptance, as fork marker or as `lastHeldDigest`, except that an
-  entry after a break at its seq names, as its fork marker, the line digest of the last break
-  before it at that seq, the line the new chain's first acceptance links to. The line is cut
-  at every break: a verifier MUST take the pinned key as a key from the last break's new key
-  on, since a key before a break never vouches for one after it, MUST judge an acceptance at
-  a break's seq or above under the keys from that break on, as AC-4 judges one after a
-  change, and MUST hold a history that does not hold this way, or whose pinned key is a key
-  before its last break, as one that cannot be used (`KEY_INVALID`). [AC-12]
-- An acceptance held at the seq before a break whose line digest is not the break's
-  `lastHeldDigest` is not by itself a fork, for the reason AC-6 gives, and no path crosses a
-  break, so nothing needs it. A verifier MUST hold the chain before a break and the chain
-  after it as two chains: an
-  acceptance at a break's seq whose `previousDigest` is not the line digest of the last break
-  record at that seq, and a previous receipt whose seq is below the last break at or below
-  this acceptance's seq, are `CHAIN_BREAK` (R32, AR-27), never a link, while the acceptance
-  at a break's seq that names that break holds its link without a previous receipt, as the
-  genesis does; anchoring stops at a break, so an acceptance below a break is never anchored,
+  entry does: its previous key is the new key of the entry or break before it, at that
+  record's position or above it in its era (AC-10), and a break from one key beside an entry,
+  or another break, from the same key with other signed content is a second handover (AC-6).
+  Every entry and every break at one position name the same acceptance, as fork marker or as
+  `lastHeldDigest`, and an entry or break at seq 0 of a later era names the line digest of
+  the break record that started the era. Without a key history, or with one that cannot be
+  used, the pinned key is taken as in force at every position (AC-5). A break's new key is in force from seq 0 of the era
+  the break starts, and every key of the era a break ends is in force there only below the
+  break's seq: a verifier MUST judge an acceptance under the key in force at its position
+  (AC-4), MUST take an acceptance at a seq at or above a break's in the era that break ends,
+  or in an era the line does not reach, as signed by no key in force (`SIGNATURE_INVALID`,
+  R2, R22.signature), and MUST hold a history that does not hold this way as one that cannot
+  be used (`KEY_INVALID`). [AC-12]
+- A verifier MUST hold every era as a chain of its own: an acceptance at seq 0 of a later era
+  whose `previousDigest` is not the line digest of the break record that started the era,
+  wherever the verifier holds it (this receipt's, the previous receipt's, an anchoring
+  receipt's or another receipt's), and a previous receipt in another era than this
+  acceptance, are `CHAIN_BREAK` (R32, R23, AR-27, AR-28), never a link, while the first
+  acceptance of a later era that names its break holds its link without a previous receipt,
+  as the genesis does; an anchoring receipt in another era is no part of any path; anchoring
+  stops at a break, so an acceptance in an era before the line's last era is never anchored,
   whatever anchoring receipts are given (they are weighed for a fork and for the tree's
   decision alone, AR-17, AR-25), and the verdict on it is at most partial, with `signed
   before a chain break, not anchored across it` in the report's limits (AR-20); and whenever
-  it weighs a key history holding a break, it MUST list `chain break at seq N (REASON)` in
-  the report's limits for each break, whatever the verdict. [AC-13]
+  it weighs a key history holding a break that counts (AC-14), it MUST list `chain
+  break at era E seq S (REASON)` in the report's limits for each such break, whatever the
+  verdict; a history that makes no line of keys (one that cannot be used, or one holding a
+  second handover) lists no break, and an untrusted break is never listed (its code says
+  it). [AC-13]
+- A break record is signed by its new key alone, which can be anybody's key, so a break counts
+  only through the key the verifier pinned: a break counts (as a break, as a step of the line
+  of keys, as one side of a second handover, or as anything else) only when its new key is
+  the pinned key or a key anchored to it through the history, that is a key the line reaches
+  walking back from the pinned key, each entry vouched for by its new key's signature and
+  each break by its new key's; every break that sits after the record handing the chain to
+  the pinned key (every break of the history, when no record hands the chain to the pinned
+  key: when the pinned key is its oldest key, or no key of it at all) is untrusted, and a
+  history whose records do not each read and verify by themselves (AC-11) cannot be used
+  before any break of it is judged untrusted. A verifier MUST NOT weigh an untrusted break for anything, a fork included,
+  MUST read the rest of the history without it, and MUST refuse it with its own code,
+  `CHAIN_BREAK_UNTRUSTED` (R22.signature, stage 5), never `CONFLICTING_RECEIPTS`: so nobody
+  without a key of the plane can make fork evidence out of a break, and a verifier that
+  pinned a key before a break the plane did make is told to pin the break's new key,
+  written down apart from the plane. [AC-14]
+- A break's last held acceptance is the plane's word, signed by the break's new key, of where
+  the era the break ends stops: the keys of that era are in force there only below the
+  break's seq (AC-12), so an acceptance of that era at or above it is refused, one the plane
+  signed and then lost included. A verifier MUST compare `lastHeldDigest` with the
+  acceptance it holds at the seq before the break's in the era the break ends, when it holds
+  that acceptance as a line (this receipt's, the previous receipt's, an anchoring receipt's
+  or another receipt's; when it holds more than one there, any of them), and MUST then begin that break's limit line with `chain break at
+  era E seq S (REASON), last held acceptance held` when its line digest is
+  `lastHeldDigest`, or with `chain break at era E seq S (REASON), last held acceptance not
+  the one held` when it is not; one that is not is not by itself a fork, for the reason AC-6
+  gives, and since no path crosses a break it changes no verdict. [AC-15]
 
 A break record is one line of the key history file, in the envelope that file's entries take,
 with payload type `application/vnd.in-toto+json` and a statement whose predicate type is
@@ -332,8 +384,9 @@ at every depth.
 | `subject` | yes | Exactly one subject, `{"digest": {"sha256": ...}}`: the SHA-256 of the new key's bytes. |
 | `predicate.plane.id` | yes | The plane id, `urn:uuid:...`: the plane the verifier trusts. |
 | `predicate.repositoryId` | yes | The repository whose chain restarts: its numeric id, as in the chain block. |
-| `predicate.seq` | yes | The seq of the new chain's first acceptance: one above the last acceptance the plane still holds, above the genesis seq (AC-11). |
-| `predicate.lastHeldDigest` | yes | `{"sha256": ...}`, closed: the line digest of the last acceptance the plane still holds for the repository, never the genesis value (AC-11). |
+| `predicate.era` | yes | The era the break ends: the line's era where it sits (AC-10). The next era, this one plus one, starts from seq 0 under the new key (AC-11). An integer, never negative. |
+| `predicate.seq` | yes | The first seq of that era the plane does not hold: one above the last acceptance it still holds in the era, or 0 when it holds none there, which only a later era than 0 may (AC-11). The era's keys are in force below it only (AC-12, AC-15). |
+| `predicate.lastHeldDigest` | yes | `{"sha256": ...}`, closed: the line digest of the last acceptance the plane still holds in that era, or at seq 0 the line digest of the break record that started the era; never the genesis value (AC-11). Compared with the acceptance the verifier holds there (AC-15). |
 | `predicate.reason` | yes | Exactly `KEY_LOST` (the private key is gone) or `KEY_COMPROMISED` (it may be in other hands, and the plane will not sign with it again); any other value is refused, never read as absent. |
 | `predicate.previousKey.keyId` | yes | The lost key's id: its algorithm, `:SHA256:` and the hex SHA-256 of its bytes ([key algorithms](verifier.md#key-algorithms)). It names the key; it never signs. |
 | `predicate.previousKey.publicKey` | yes | The lost key's bytes in the one form its algorithm takes, standard base64 with padding. |

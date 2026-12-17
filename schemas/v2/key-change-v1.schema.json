@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "key-change-v1.schema.json",
   "title": "ZTIP key-change entry, predicate v1",
-  "description": "An in-toto Statement v1, signed by both the plane acceptance key it retires and the key it brings in, naming both keys, the first seq of one repository chain the new key signs and the line digest of the last acceptance the old key signed. One line of the plane key history. Closed at every depth.",
+  "description": "An in-toto Statement v1, signed by both the plane acceptance key it retires and the key it brings in, naming both keys, the era of one repository chain and the first seq of that era the new key signs, and the line digest of the last acceptance the old key signed. One line of the plane key history. Closed at every depth.",
   "type": "object",
   "required": ["_type", "subject", "predicateType", "predicate"],
   "additionalProperties": false,
@@ -55,7 +55,8 @@
     },
     "keyChange": {
       "type": "object",
-      "required": ["plane", "repositoryId", "seq", "lastAcceptanceDigest", "previousKey", "newKey"],
+      "required": ["plane", "repositoryId", "era", "seq", "lastAcceptanceDigest", "previousKey", "newKey"],
+      "anyOf": [{"properties": {"seq": {"minimum": 1}}}, {"properties": {"era": {"minimum": 1}}}],
       "additionalProperties": false,
       "properties": {
         "plane": {
@@ -65,7 +66,8 @@
           "properties": {"id": {"$ref": "common.schema.json#/$defs/planeId"}}
         },
         "repositoryId": {"$ref": "common.schema.json#/$defs/numericId"},
-        "seq": {"type": "integer", "minimum": 1},
+        "era": {"type": "integer", "minimum": 0},
+        "seq": {"type": "integer", "minimum": 0},
         "lastAcceptanceDigest": {
           "description": "The fork marker: the line digest of the last acceptance the old key signed, never the genesis value.",
           "type": "object",
