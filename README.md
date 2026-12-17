@@ -2,6 +2,9 @@
   <img src="docs/assets/ztip-banner.svg" alt="ZTIP — Zero Trust Intelligence Protocol. The open protocol for governed agent transactions. Code freedom, Verified." width="100%" />
 </p>
 
+> **ZTIP 2.0 draft (this branch).** This branch holds the draft of ZTIP 2.0: signed receipts, the receipt chain, key rotation, and Ed25519 or ECDSA P-256 keys, with two independent conformance checkers. It is a working draft for review, not a release. ZTI Core does not speak 2.0 yet, and the published specification remains 1.0-draft on the `main` branch and in the IETF individual draft until a 2.0 release is announced. Receipts in the 2.0 format are not compatible with 1.0.
+
+
 <p align="center">
   <a href="https://github.com/bitscon/ztip/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/bitscon/ztip/validate.yml?branch=main&label=ci" alt="CI" /></a>
   <a href="https://pypi.org/project/ztip/"><img src="https://img.shields.io/pypi/v/ztip?color=f97316" alt="PyPI" /></a>
