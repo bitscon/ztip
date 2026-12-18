@@ -993,3 +993,70 @@ __all__ = ["ROUTES", "KINDS", "STRING_FAULTS", "MEMBER_FAULTS", "BASE64_FAULTS",
            "pairs", "receipt", "link_cases", "chain_cases", "key_history_cases",
            "chain_break_cases", "p256_cases",
            "standard_base64"]
+
+
+#: The small histories of :func:`history_order_cases`, by name: each a list of records,
+#: ``(kind, old, new, era, seq, extra)`` with keys named "A", "M", "L" (plane keys the
+#: verifier did not pin), "P" (the pinned key), "S" (a stranger's Ed25519 key) and "T" (a
+#: stranger's P-256 key). "H" is the honest break from L to P at seq 3 that the receipt, at
+#: era 1 seq 0, names; "H2" the same break signed again by P and L (another envelope).
+HISTORY_ORDER_BASES = {
+    "honest": ["A>M@1", "M>L@2", "H"],
+    "idle-same-seq": ["A>M@2", "M>L@2", "H"],
+    "forged-before": ["A>M@1", "M>L@2", "H", "brk A>S@1"],
+    "forged-same-old": ["A>L@2", "H", "brk L>S@3"],
+    "forged-p256": ["A>L@2", "H", "brk A>T@2"],
+    "forged-from-pinned": ["A>L@2", "H", "brk P>S@1.0"],
+    "trusted-fork": ["A>L@2", "H", "L>M@3"],
+    "trusted-fork-and-forged": ["A>L@2", "H", "L>M@3", "brk A>S@2"],
+    "copies": ["A>L@2", "H", "H2"],
+    "copies-second-named": ["A>L@2", "H", "H2", "name H2"],
+    "broken": ["A>L@2", "S>M@2", "H"],
+    "loop-beside": ["A>M@1", "M>A@2", "H"],
+}
+
+
+def history_order_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
+    """``route``'s passing receipt at era 1 seq 0, signed by the pinned key P, with each small
+    history of :data:`HISTORY_ORDER_BASES` given in every order of its lines (AC-5, AC-14:
+    the order of a key history's lines never changes a verdict). The receipt names the honest
+    break's line digest (or, for ``copies-second-named``, its second envelope's). Each case:
+    ``{"id", "group", "receipt", "args", "files"}``; the cases of one ``group`` must all be
+    judged alike."""
+    import itertools
+    case = S.passing(route, fmt)
+    pinned = S.case_key(case, "plane")
+    others = [k for k in (S.PLANE, S.PLANE_NEXT, S.PLANE_THIRD, S.PLANE_FOURTH)
+              if k != pinned]
+    keys = {"A": others[0], "M": others[1], "L": others[2], "P": pinned,
+            "S": S.STRANGER, "T": S.STRANGER_P256}
+    marker = {n: S.sha256(f"ztip test only: era 0 seq {n}".encode()) for n in range(6)}
+    honest = S.chain_break(keys["L"], pinned, 3, last=marker[2])
+    again = S.chain_break(keys["L"], pinned, 3, last=marker[2], signers=(pinned, keys["L"]))
+    started = S.sha256(honest.split(b"\n")[0])
+
+    def line(item: str) -> bytes:
+        if item == "H":
+            return honest
+        if item == "H2":
+            return again
+        kind, _, item = item.rpartition(" ")
+        pair, _, at = item.partition("@")
+        old, new = (keys[k] for k in pair.split(">"))
+        era, _, seq = at.partition(".") if "." in at else ("0", "", at)
+        era, seq = int(era), int(seq)
+        last = started if (era, seq) == (1, 0) else marker[seq - 1]
+        if kind == "brk":
+            return S.chain_break(old, new, seq, last=last, era=era)
+        return S.key_change(old, new, seq, last=last, era=era)
+
+    for name, items in HISTORY_ORDER_BASES.items():
+        names = S.sha256(again.split(b"\n")[0]) if "name H2" in items else started
+        lines = [line(i) for i in items if not i.startswith("name ")]
+        one = copy.deepcopy(case)
+        S.set_chain(one, 0, names, era=1)
+        receipt = S.assemble(one)
+        for order in itertools.permutations(range(len(lines))):
+            yield {"id": f"{route}/history-order/{name}/" + "".join(str(i) for i in order),
+                   "group": f"{route}/history-order/{name}", "receipt": receipt, "args": [],
+                   "files": {"--key-history": b"".join(lines[i] for i in order)}}

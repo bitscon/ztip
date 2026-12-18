@@ -1499,8 +1499,9 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
     acceptance's seq). A valid signature by any other role (the gate key, the witness key)
     is refused. ``key_history_problem`` is why a key history given could not be used: it is
     refused ``KEY_INVALID``, and the pinned key alone is then in force.
-    ``key_history_untrusted`` is why the history holds a chain break after the pinned key
-    (AC-14): such a break is read as absent, and refused ``CHAIN_BREAK_UNTRUSTED``.
+    ``key_history_untrusted`` is why the history holds a chain break whose new key no walk
+    back from the pinned key reaches, wherever it sits (AC-14): such a break is read as
+    absent, and refused ``CHAIN_BREAK_UNTRUSTED``.
     """
     rule = "R22.signature"
     if not isinstance(anchors, TrustAnchors):
@@ -1921,7 +1922,7 @@ def era_start_fault(one: Held, history: Any) -> str:
     if history is None or getattr(history, "fork", "") or one.seq[1] != GENESIS_SEQ:
         return ""
     started = history.era_break(one.seq[0])
-    if started is None or one.link == started.line:
+    if started is None or one.link in started.lines:
         return ""
     return (f"the acceptance at {where(one.seq)}, where era {one.seq[0]} starts after a chain "
             "break, does not name the break record: a path across a break is never "

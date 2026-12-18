@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import collections
 import importlib.util
+import math
 import os
 import sys
 from pathlib import Path
@@ -153,6 +154,59 @@ def test_a_pair_whose_second_change_has_nothing_left_to_change_is_skipped():
     ("the body change changes nothing"): such a pair is skipped like one whose first change
     took away the place of the second, and the count asked for is still given."""
     assert len(list(W.pairs("public-good", 1500))) == 1500
+
+
+#: What each small history of ``v2_sweep.history_order_cases`` gives, in every order of its
+#: lines: (verdict, codes).
+HISTORY_ORDER = {
+    "honest": ("ACCEPTED", ()),
+    "idle-same-seq": ("ACCEPTED", ()),
+    "forged-before": ("REFUSED", ("CHAIN_BREAK_UNTRUSTED",)),
+    "forged-same-old": ("REFUSED", ("CHAIN_BREAK_UNTRUSTED",)),
+    "forged-p256": ("REFUSED", ("CHAIN_BREAK_UNTRUSTED",)),
+    "forged-from-pinned": ("REFUSED", ("CHAIN_BREAK_UNTRUSTED",)),
+    "trusted-fork": ("REFUSED", ("CONFLICTING_RECEIPTS",)),
+    "trusted-fork-and-forged": ("REFUSED", ("CHAIN_BREAK_UNTRUSTED",)),
+    "copies": ("ACCEPTED", ()),
+    "copies-second-named": ("ACCEPTED", ()),
+    "broken": ("REFUSED", ("KEY_INVALID",)),
+    "loop-beside": ("REFUSED", ("KEY_INVALID",)),
+}
+
+
+def test_the_history_orders_are_every_order_of_each_small_history():
+    assert set(W.HISTORY_ORDER_BASES) == set(HISTORY_ORDER)
+    for route in W.ROUTES:
+        found = list(W.history_order_cases(route))
+        assert len({c["id"] for c in found}) == len(found)
+        for name, items in W.HISTORY_ORDER_BASES.items():
+            lines = sum(1 for i in items if not i.startswith("name "))
+            group = [c for c in found if c["group"] == f"{route}/history-order/{name}"]
+            assert len(group) == math.factorial(lines), (route, name)
+            assert len({c["files"]["--key-history"] for c in group}) == len(group)
+
+
+@pytest.mark.requirement("AC-5")
+@pytest.mark.requirement("AC-14")
+def test_the_order_of_a_key_historys_lines_never_changes_the_verdict(tmp_path):
+    """Ruling B3: a verifier reads the whole history first, works out which breaks are trusted
+    by walking back from the pinned key, and only then judges each record; so every order of
+    each small history's lines gives this package's verifier one verdict, the history's."""
+    D = _differential()
+    from ztip.v2.conformance import load_manifest, text_args
+    vectors = {v["id"]: v for v in load_manifest(D.VECTORS)}
+    for route in ("level-1", "p256-level-1"):
+        vector = vectors[W.ROUTES[route]]
+        for number, case in enumerate(W.history_order_cases(route)):
+            receipt = tmp_path / f"{route}-{number}"
+            receipt.write_bytes(case["receipt"])
+            history = tmp_path / f"{route}-{number}-history"
+            history.write_bytes(case["files"]["--key-history"])
+            argv = [str(receipt)] + text_args(vector, D.VECTORS)[1:] + [
+                "--json", "--key-history", str(history)]
+            verdict, codes, _ = D.reference(argv)
+            name = case["group"].rsplit("/", 1)[1]
+            assert (verdict, codes) == HISTORY_ORDER[name], case["id"]
 
 
 @pytest.mark.skipif(not os.environ.get("ZTIP_SECOND_CHECKER"),

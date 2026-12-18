@@ -8247,6 +8247,116 @@ def _break_settled() -> dict:
         ch(m_scn(BRK + [brk(K1, KS, 0, era=1, signers=(K1,))], E1, previous=False,
                  pinned=K1, rlist=K1)),
         "REFUSED", ["KEY_INVALID"], ["R22.signature", "AC-11", "AC-14"])
+
+    # Review 27, finding 1, ruling B3: the order of a key history's lines never changes a
+    # verdict (AC-5, AC-14). A verifier reads the whole history, works out which breaks are
+    # trusted by walking back from the pinned key, and only then judges each record. Each
+    # forged break below is signed by a stranger's key alone and sits where the honest
+    # records would not put it: before, between or among them.
+    def order(*places):
+        """The history's lines in the order ``places`` gives (indexes of the events)."""
+        return lambda lines, chain: b"".join(lines[i] for i in places)
+
+    forged = "signed by that key alone"
+    handed = "K0 hands over to K1 at seq 4 (honest)"
+    for name, events, at, pin, places, why in (
+            ("before-handover-above", [change(K0, K1, IDLE_AT), brk(K0, KS, 6)], 6, K1,
+             (1, 0), f"{handed}, and a break from K0 to a stranger's key at seq 6, {forged}, "
+             "sits before the entry in the file; the real seq 6 signed by K1"),
+            ("before-handover-same", [change(K0, K1, IDLE_AT), brk(K0, KS, IDLE_AT)], 6, K1,
+             (1, 0), f"{handed}, and a break from K0 to a stranger's key at seq 4, the entry's "
+             f"own seq, {forged}, sits before the entry in the file; the real seq 6 signed by "
+             "K1"),
+            ("before-handover-below", [change(K0, K1, IDLE_AT), brk(K0, KS, 2)], 6, K1,
+             (1, 0), f"{handed}, and a break from K0 to a stranger's key at seq 2, below the "
+             f"entry's, {forged}, sits before the entry in the file; the real seq 6 signed by "
+             "K1"),
+            ("before-handover-p256",
+             [change(K0, K1, IDLE_AT), brk(K0, S.STRANGER_P256, 6)], 6, K1, (1, 0),
+             f"{handed}, and a break from K0 to a stranger's P-256 key at seq 6, {forged}, "
+             "sits before the entry in the file; the real seq 6 signed by K1"),
+            ("before-handover-other-last",
+             [change(K0, K1, IDLE_AT), brk(K0, KS, 6, last=_STAND_IN)], 6, K1, (1, 0),
+             f"{handed}, and a break from K0 to a stranger's key at seq 6 naming an acceptance "
+             f"the plane never signed as its last held, {forged}, sits before the entry in the "
+             "file; the real seq 6 signed by K1"),
+            ("between-entries",
+             [change(K0, K1, IDLE_AT), change(K1, K2, 6), brk(K1, KS, 5)], 7, K2, (0, 2, 1),
+             "K0 hands over to K1 at seq 4 and K1 to K2 at seq 6 (honest), and a break from K1 "
+             f"to a stranger's key at seq 5, {forged}, sits between the two entries; the real "
+             "seq 7 signed by K2"),
+            ("before-honest-break", BRK + [brk(K0, KS, BREAK_AT)], E1, K1, (1, 0),
+             "K0 signs seqs 0 to 4 and a break record signed by K1 ends era 0 at seq 5 "
+             f"(honest), and a second break from K0 to a stranger's key at seq 5, {forged}, "
+             "sits before it in the file; era 1 seq 0 signed by K1"),
+            ("later-era-between",
+             BRK + [change(K1, K2, 2, era=1), brk(K1, KS, 1, era=1)], (1, 3), K2, (0, 2, 1),
+             "a break to K1 ends era 0 at seq 5 and K1 hands over to K2 at era 1 seq 2 "
+             f"(honest), and a break from K1 to a stranger's key at era 1 seq 1, {forged}, "
+             "sits between them; era 1 seq 3 signed by K2"),
+            ("between-two-breaks",
+             BRK + [change(K1, K2, 2, era=1), brk(K2, K3, 3, era=1), brk(K1, KS, 1, era=1)],
+             (2, 0), K3, (0, 3, 1, 2),
+             "a break to K1 ends era 0 at seq 5, K1 hands over to K2 at era 1 seq 2 and a break "
+             f"to K3 ends era 1 at seq 3 (honest), and a break from K1 to a stranger's key at "
+             f"era 1 seq 1, {forged}, sits after the first break; era 2 seq 0 signed by K3"),
+            ("before-three-entries",
+             [change(K0, K1, IDLE_AT), change(K1, K2, 6), change(K2, K3, 8), brk(K0, KS, 2)],
+             9, K3, (3, 0, 1, 2),
+             "K0 hands over to K1 at seq 4, K1 to K2 at seq 6 and K2 to K3 at seq 8 (honest), "
+             f"and a break from K0 to a stranger's key at seq 2, {forged}, sits first in the "
+             "file; the real seq 9 signed by K3"),
+            ("from-pinned-before-handover", [change(K0, K1, IDLE_AT), brk(K1, KS, 6)], 6, K1,
+             (1, 0), f"{handed}, and a break from K1, the pinned key, to a stranger's key at "
+             f"seq 6, {forged}, sits before the entry that hands K1 the chain; the real seq 6 "
+             "signed by K1")):
+        add(f"break-untrusted-{name}",
+            f"{why}, the verifier pinning {'K1' if pin is K1 else 'K2' if pin is K2 else 'K3'}: "
+            "no walk back from the pinned key reaches the stranger's key, so the break is "
+            "untrusted wherever it sits in the file, never half of a second handover or fork "
+            f"evidence, {untrusted}",
+            ch(m_scn(events, at, previous=False, pinned=pin, rlist=pin, signer_at={at: pin},
+                     history=order(*places),
+                     # era 2 starts from the honest break, the third event
+                     link_at={(2, 0): lambda chain, lines: S.line_digest(lines[2])}
+                     if name == "between-two-breaks" else None)),
+            "REFUSED", [untrusted], ["R22.signature", "AC-5", "AC-14"], {})
+
+    # The same honest histories in another order are the same line (AC-5).
+    three = [change(K0, K1, 2), change(K1, K2, IDLE_AT), change(K2, K3, 6)]
+    add("history-order-reversed",
+        "K0 hands over to K1 at seq 2, K1 to K2 at seq 4 and K2 to K3 at seq 6, the history "
+        "holding the three entries newest first: the line is the same whatever the order of "
+        "its lines, so seq 7 signed by K3, the verifier pinning K3, is accepted",
+        ch(m_scn(three, 7, history=order(2, 1, 0))), "ACCEPTED", [], ["R22.signature", "AC-5"],
+        {})
+    add("history-order-idle-reversed",
+        "K0 signs seqs 0 to 3 and the chain is idle while it is handed on twice at seq 4 (K0 "
+        "to K1, K1 to K2), the history holding the K1 to K2 entry first: seq 4 signed by K2, "
+        "accepted",
+        ch(m_scn(idle(2), IDLE_AT, history=order(1, 0))), "ACCEPTED", [],
+        ["R22.signature", "AC-5", "AC-10"], {})
+    add("history-order-break-last",
+        "a break record signed by K1 ends era 0 at seq 5 and K1 hands over to K2 at era 1 seq "
+        "2, the history holding the entry before the break: era 1 seq 3 with its previous "
+        "receipt, signed by K2, the verifier pinning K2: the break is trusted wherever it sits, "
+        "accepted, the break shown",
+        ch(m_scn(BRK + [change(K1, K2, 2, era=1)], (1, 3), history=order(1, 0),
+                 limits=(limit,))), "ACCEPTED", [], ["R22.signature", "AC-5", "AC-14"], {})
+
+    # Two envelopes of one break record: either line is the break's (AC-6, AC-13).
+    def second_copy(chain, lines):
+        return S.chain_break(K0, K1, BREAK_AT, last=S.acceptance_digest(chain[(0, 4)]),
+                             signers=(K1, K0))
+
+    add("break-copy-second-named",
+        f"{lost}, the history holding the break twice, the second copy signed again by K1 and "
+        "by K0: one record, and era 1 seq 0 names the second copy's line digest: the first "
+        "acceptance of era 1 names its break, accepted",
+        ch(m_scn(BRK, E1, previous=False, limits=(limit,),
+                 history=lambda lines, chain: lines[0] + second_copy(chain, lines),
+                 link_at={E1: lambda chain, lines: S.line_digest(second_copy(chain, lines))})),
+        "ACCEPTED", [], ["R32", "AR-27", "AC-6", "AC-13"], {})
     return found
 
 

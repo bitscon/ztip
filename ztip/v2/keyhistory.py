@@ -14,13 +14,17 @@ signed by its new key alone, ends its era at its seq when the chain's current ke
 next era starts from seq 0 under the new key, and the keys of the era it ends are in force
 there only below its seq.
 
-:func:`read` checks every record by itself, then which breaks count: only a break at or
-before the record handing the chain to the pinned key counts (AC-14); a break after it is
-untrusted, read as absent and reported (``CHAIN_BREAK_UNTRUSTED``). Then the line of keys:
-each record's old key is the new key of the record before it, in the line's era where it
-sits, at its position or above it. An entry at the position of the entry before it names the
-same fork marker (AC-10). Two records from one old key with other signed content are a
-second handover: a fork, kept as evidence and never in force. A history that cannot be used
+:func:`read` reads the whole history and checks every record by itself before it judges
+any: the order of the file's lines never changes what it finds (AC-5). Then which breaks
+count: walking back from the pinned key, a record whose new key is a key reached is vouched
+for by that key's signature, and its old key is reached in turn; a break whose new key is
+never reached is untrusted wherever it sits in the file, read as absent and reported
+(``CHAIN_BREAK_UNTRUSTED``, AC-14). Two records from one old key with other signed content
+are a second handover: a fork, kept as evidence and never in force. Otherwise the records
+are put in the line's order, each after the record whose new key is its old key, and the
+line is checked: each record's old key is the new key of the record before it, in the
+line's era where it sits, at its position or above it. An entry at the position of the
+entry before it names the same fork marker (AC-10). A history that cannot be used
 is refused whole (``KEY_INVALID`` in rule R22.signature), and the pinned key alone is then in
 force. It never raises on the file's content.
 
@@ -61,8 +65,8 @@ class Change:
     ``old``; ``last`` is the line digest of the last acceptance ``old`` signed (the fork
     marker). A break record (``kind`` "break") is one too: it ends era ``era`` at ``seq``,
     ``old`` is the lost key, ``last`` the last acceptance the plane still holds in the era,
-    ``reason`` why, and ``line`` its own line digest, which the next era's first acceptance
-    names (AC-11)."""
+    ``reason`` why, and ``lines`` the line digest of every envelope of it the history holds,
+    one of which the next era's first acceptance names (AC-11, AC-13)."""
 
     seq: int
     old: bytes
@@ -72,7 +76,7 @@ class Change:
     number: int = 0
     kind: str = "change"
     reason: str = ""
-    line: str = ""
+    lines: tuple[str, ...] = ()
     era: int = 0
 
     @property
@@ -93,7 +97,8 @@ class KeyHistory:
     history holds that counts (``entries``, the fork marker test reads them), when it holds a
     second handover, why (``fork``): there is then no line. ``followed`` is True when a key
     history was given and read (its eras then bound where a key is in force), and
-    ``untrusted`` says why breaks after the pinned key were read as absent (AC-14)."""
+    ``untrusted`` says why breaks the pinned key does not reach were read as absent
+    (AC-14)."""
 
     pinned: bytes
     changes: tuple[Change, ...] = ()
@@ -211,7 +216,8 @@ def plane_line(history: KeyHistory, at: Any) -> PlaneLine:
 def read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
          repository_id: Any) -> tuple[KeyHistory, str]:
     """``(history, "")`` when the history holds, else ``(pinned only, why)``; either way
-    ``history.untrusted`` says why breaks after the pinned key were read as absent (AC-14)."""
+    ``history.untrusted`` says why breaks the pinned key does not reach were read as absent
+    (AC-14)."""
     try:
         history, why = _read(data, pinned=pinned, witness_key=witness_key, plane_id=plane_id,
                              repository_id=repository_id)
@@ -242,7 +248,7 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
         return KeyHistory(pinned), ("this acceptance has no chain whose repository the key "
                                     "history could be for")
     entries: list[Change] = []
-    seen: set[str] = set()
+    seen: dict[str, int] = {}
     for number, raw in enumerate(lines, start=1):
         where = f"key history entry {number}"
         change, statement, why = _entry(raw, witness_key, where)
@@ -255,22 +261,38 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
             return KeyHistory(pinned), (f"{where} is for another repository than this "
                                         "acceptance's chain")
         if change.content in seen:
-            continue                    # the same signed content twice counts once (AC-6)
-        seen.add(change.content)
+            # The same signed content twice counts once (AC-6), and every envelope of a break
+            # is its line, whichever comes first in the file (AC-13).
+            kept = entries[seen[change.content]]
+            entries[seen[change.content]] = replace(
+                kept, lines=kept.lines + tuple(d for d in change.lines if d not in kept.lines))
+            continue
+        seen[change.content] = len(entries)
         entries.append(replace(change, number=number))
-    # AC-14: a break counts only through the pinned key. Every break after the record that
-    # hands the chain to the pinned key (anywhere, when no record does) is untrusted: read as
-    # absent, never weighed, and refused with its own code.
-    handing = [i for i, c in enumerate(entries) if c.new == pinned]
-    upto = handing[0] if handing else -1
-    dropped = [c for i, c in enumerate(entries) if c.kind == "break" and i > upto]
+    # The whole history is read: from here on nothing depends on the order of its lines
+    # (AC-5). Records are taken by position, then by signed content.
+    entries.sort(key=lambda c: (c.at, c.content))
+    # AC-14: a break counts only through the pinned key. Walking back from it, a record whose
+    # new key is a key reached is vouched for by that key's signature, and its old key is
+    # reached in turn. A break whose new key is never reached is untrusted wherever it sits:
+    # read as absent, never weighed, and refused with its own code.
+    reached = {pinned}
+    grown = True
+    while grown:
+        grown = False
+        for change in entries:
+            if change.new in reached and change.old not in reached:
+                reached.add(change.old)
+                grown = True
+    dropped = [c for c in entries if c.kind == "break" and c.new not in reached]
     untrusted = ""
     if dropped:
+        numbers = sorted(c.number for c in dropped)
         untrusted = (f"key history entr{'y' if len(dropped) == 1 else 'ies'} "
-                     + ", ".join(str(c.number) for c in dropped)
+                     + ", ".join(str(n) for n in numbers)
                      + (" is a chain break" if len(dropped) == 1 else " are chain breaks")
-                     + " after the record handing the chain to the pinned key, signed by no key "
-                     "the pinned key reaches: untrusted, read as absent (AC-14)")
+                     + " whose new key no walk back from the pinned key reaches, wherever it "
+                     "sits in the file: untrusted, read as absent (AC-14)")
         entries = [c for c in entries if c not in dropped]
     by_old: dict[bytes, Change] = {}
     for change in entries:
@@ -284,28 +306,33 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
                               f"{first.era} seq {first.seq} and era {change.era} seq "
                               f"{change.seq}): a second handover, a fork",
                               followed=True, untrusted=untrusted), ""
+    entries = _line_order(entries, by_old)
     in_line = {entries[0].old} if entries else set()
     era = 0                              # the line's era where the next record sits (AC-10)
     named: dict[tuple[int, int], str] = {}   # what every record at a position names
-    starts: dict[int, str] = {}          # the line digest an era's seq 0 names (AC-12)
+    starts: dict[int, tuple[str, ...]] = {}  # the line digests an era's seq 0 names (AC-12)
     for i, change in enumerate(entries):
         where = f"key history entry {change.number}"
         if i and change.old != entries[i - 1].new:
             return KeyHistory(pinned, untrusted=untrusted), (
-                f"{where} hands over from another key than the new key of the entry before it")
+                f"{where} hands over from a key no other record of the history hands the "
+                "chain to: its records do not make one line of keys")
         if change.era != era:
             return KeyHistory(pinned, untrusted=untrusted), (
                 f"{where} carries era {change.era}, and the line is in era {era} where it "
                 "sits (AC-10)")
         if i and change.at < entries[i - 1].at:
             return KeyHistory(pinned, untrusted=untrusted), (
-                f"{where} has a position below the entry before it")
-        wanted = named.setdefault(change.at, starts.get(era, change.last)
-                                  if change.seq == 0 else change.last)
+                f"{where} has a position below the record before it in the line")
+        if change.seq == 0 and era in starts and change.last not in starts[era]:
+            return KeyHistory(pinned, untrusted=untrusted), (
+                f"{where} is at seq 0 of era {era} and names another line than the break "
+                "that started the era (AC-12)")
+        wanted = named.setdefault(change.at, change.last)
         if change.last != wanted:
             return KeyHistory(pinned, untrusted=untrusted), (
                 f"{where} names another acceptance or break than the record before it at its "
-                "position, or than the break that started its era (AC-10, AC-12)")
+                "position (AC-10, AC-12)")
         if change.new in in_line:
             return KeyHistory(pinned, untrusted=untrusted), (
                 f"{where} hands over to a key the line already holds: a retired key never comes "
@@ -313,12 +340,30 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
         in_line.add(change.new)
         if change.kind == "break":
             era += 1
-            starts[era] = change.line
+            starts[era] = change.lines
     if entries and pinned not in in_line:
         return KeyHistory(pinned, untrusted=untrusted), (
             "the key history's line of keys does not hold the pinned key")
     return KeyHistory(pinned, tuple(entries), tuple(entries), followed=True,
                       untrusted=untrusted), ""
+
+
+def _line_order(entries: list[Change], by_old: dict[bytes, Change]) -> list[Change]:
+    """``entries`` (each from its own old key, by position) in the line's order (AC-5): from
+    the first record whose old key is no record's new key (or, when every one is, the first),
+    each record after the one whose new key is its old key; records the walk does not reach
+    follow by position, so the line check refuses them."""
+    if not entries:
+        return []
+    news = {c.new for c in entries}
+    first = next((c for c in entries if c.old not in news), entries[0])
+    ordered = [first]
+    while len(ordered) < len(entries):
+        following = by_old.get(ordered[-1].new)
+        if following is None or following in ordered:
+            break
+        ordered.append(following)
+    return ordered + [c for c in entries if c not in ordered]
 
 
 def _key(member: Any, where: str, which: str) -> tuple[bytes | None, str]:
@@ -392,7 +437,7 @@ def _entry(raw: bytes, witness_key: bytes | None, where: str
         if "new" not in signed_by(envelope, {"new": new}):
             return None, None, f"{where} is a break record not signed by its new key"
         return Change(p["seq"], old, new, last, content, kind="break", reason=p["reason"],
-                      line=hashlib.sha256(raw).hexdigest(), era=p["era"]), statement, ""
+                      lines=(hashlib.sha256(raw).hexdigest(),), era=p["era"]), statement, ""
     last = p["lastAcceptanceDigest"]["sha256"]
     if last == GENESIS_DIGEST:
         return None, None, f"{where} names the genesis value as the old key's last acceptance"

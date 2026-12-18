@@ -193,9 +193,7 @@ REVIEWED = {
     ('keyhistory.py', '_read', 'by_old.setdefault(change.old, change)'):
         'key bytes the reader decoded and checked itself, in a dict of such bytes',
     ('keyhistory.py', '_read', 'change.content in seen'):
-        'signed content text the reader built from a line it split, in a set of such texts',
-    ('keyhistory.py', '_read', 'seen.add(change.content)'):
-        'signed content text the reader built from a line it split, in a set of such texts',
+        'signed content text the reader built from a line it split, in a dict of such texts',
     ('keyhistory.py', '_read', 'change.new in in_line'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
     ('keyhistory.py', '_read', 'in_line.add(change.new)'):
@@ -216,12 +214,40 @@ REVIEWED = {
         'a chain position chain_of read and checked as two ints before it is held',
     ('keyhistory.py', '_read', 'c not in dropped'):
         'a change the reader built, among the changes it built and set aside',
-    ('keyhistory.py', '_read',
-     'named.setdefault(change.at, starts.get(era, change.last) if change.seq == 0 else '
-     'change.last)'):
+    ('keyhistory.py', '_read', 'named.setdefault(change.at, change.last)'):
         'a position of two ints the reader matched against the schema, in a dict of such',
-    ('keyhistory.py', '_read', 'starts.get(era, change.last)'):
+    ('keyhistory.py', '_read', 'era in starts'):
         'an era the reader counts itself from 0, in a dict of such eras',
+    ('keyhistory.py', '_read', 'change.last not in starts[era]'):
+        'a line digest the reader matched against the schema, among line digests it computed',
+    ('keyhistory.py', '_read', '{pinned}'):
+        "the caller's pinned key bytes, in a set of key bytes",
+    ('keyhistory.py', '_read', 'change.new in reached'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'change.old not in reached'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'reached.add(change.old)'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'c.new not in reached'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_read', 'seen[change.content]'):
+        'signed content text the reader built from a line it split, in a dict of such texts',
+    ('keyhistory.py', '_read', 'entries[seen[change.content]]'):
+        'an int index the reader stored itself, over the list it built',
+    ('keyhistory.py', '_read', 'd not in kept.lines'):
+        'a line digest the package computed, among line digests it computed',
+    ('keyhistory.py', '_line_order', 'c.old not in news'):
+        'key bytes the reader decoded and checked itself, in a set of such bytes',
+    ('keyhistory.py', '_line_order', 'ordered[-1]'):
+        'the last of a non-empty list the function built, by the int literal -1',
+    ('keyhistory.py', '_line_order', 'by_old.get(ordered[-1].new)'):
+        'key bytes the reader decoded and checked itself, in a dict of such bytes',
+    ('keyhistory.py', '_line_order', 'following in ordered'):
+        'a change the reader built, among the changes it built',
+    ('keyhistory.py', '_line_order', 'c not in ordered'):
+        'a change the reader built, among the changes it built',
+    ('rules.py', 'era_start_fault', 'one.link in started.lines'):
+        'a line digest chain_of matched as a digest, among line digests the package computed',
     ('keyhistory.py', '_read', 'starts[era]'):
         'an era the reader counts itself from 0, in a dict of such eras',
     ('keyhistory.py', '_read', 'pinned not in in_line'):

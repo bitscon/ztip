@@ -13,7 +13,9 @@ route also gives its stale links, its chain links, its key-history cases (one en
 a key history changed once, ``v2_sweep.key_history_cases``) and its chain-break cases (the
 first acceptance of the era a chain break starts, the break record changed once, the paths
 across it, acceptances of the eras around it, and breaks that do not count,
-``v2_sweep.chain_break_cases``). With
+``v2_sweep.chain_break_cases``) and its history orders (small key histories given in every
+order of their lines, ``v2_sweep.history_order_cases``: the cases of one history must all be
+judged alike, by each verifier, or the history's order changed a verdict). With
 ``--pairs N`` each route also gives N cases of two faults at once, which is where the
 order of the stages shows. Any difference in verdict, reason codes or exit code is a
 difference (the runner's contract judges all three). With ``--command-line`` it also
@@ -89,6 +91,7 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
     manifest = load_manifest(VECTORS)
     vectors = {v["id"]: v for v in manifest}
     planned = []
+    groups: dict[str, str] = {}     # case id: the history whose orders must be judged alike
     if command_line:
         planned += list(CLI.cases(manifest, VECTORS, work / "command-line"))
     if rows:
@@ -107,12 +110,15 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
                 root_path.write_bytes(root)
                 argv[argv.index("--sigstore-root") + 1] = str(root_path)
             planned.append((case["id"], argv))
-        # link faults not linked again, every kind of chain link, key-history faults and
-        # chain-break faults
+        # link faults not linked again, every kind of chain link, key-history faults,
+        # chain-break faults and every order of the small key histories
         for number, case in enumerate(list(W.link_cases(route)) + list(W.chain_cases(route))
                                       + list(W.key_history_cases(route))
                                       + list(W.chain_break_cases(route))
-                                      + list(W.p256_cases(route))):
+                                      + list(W.p256_cases(route))
+                                      + list(W.history_order_cases(route))):
+            if "group" in case:
+                groups[case["id"]] = case["group"]
             path = work / f"{route}-link-{number}.intoto.jsonl"
             path.write_bytes(case["receipt"])
             argv = [str(path)] + text_args(vector, VECTORS)[1:] + ["--json"] + case["args"]
@@ -133,14 +139,24 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         theirs = list(pool.map(lambda item: other(checker, item[1]), planned))
     differences = []
+    judged: dict[str, tuple[set, set]] = {}
     for (case_id, argv), their in zip(planned, theirs):
         ours = reference(argv)
+        if case_id in groups:
+            mine, others = judged.setdefault(groups[case_id], (set(), set()))
+            mine.add(ours)
+            others.add(their)
         if ours != their:
             differences.append({"case": case_id,
                                 "reference": {"verdict": ours[0], "codes": list(ours[1]),
                                               "exitCode": ours[2]},
                                 "other": {"verdict": their[0], "codes": list(their[1]),
                                           "exitCode": their[2]}})
+    for group, (mine, others) in sorted(judged.items()):
+        if len(mine) > 1 or len(others) > 1:     # the order of the lines changed a verdict
+            differences.append({"case": group, "orderDependent": {
+                "reference": sorted([list(map(str, one)) for one in mine]),
+                "other": sorted([list(map(str, one)) for one in others])}})
     return {"cases": len(planned), "differences": differences}
 
 

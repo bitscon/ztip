@@ -149,7 +149,8 @@ acceptances, and that none was taken out, can be checked offline from the receip
 The plane's acceptance key may change. A key change is its own statement, a key-change
 entry: it names the old key, the new key, the seq from which the new key signs the
 repository's acceptances, and the line digest of the last acceptance the old key signed (the
-fork marker). The plane serves the entries of a repository, oldest first, as its key history;
+fork marker). The plane serves the entries of a repository, oldest first, as its key history,
+though no verdict depends on that order (AC-5);
 a verifier given the history (`--key-history`) and the key it pinned follows the chain across
 every change offline (R2, R22.signature). This is the rotation pattern of TUF's root role:
 each change is signed by the key it retires and by the key it brings in, so the history can
@@ -193,7 +194,13 @@ its own choosing for a verifier that pinned a newer key.
   key, forwards through each entry's signature by its old key), where each entry's old key
   MUST be the new key of the entry before it, at its position or above it (AC-10), and a history
   that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used
-  (`KEY_INVALID`); with a second handover it MUST instead take a line signed by the pinned key
+  (`KEY_INVALID`), where "before it" is in the line's order, never the file's: a verifier MUST read
+  every line of the history and check each record by itself before it judges any of them
+  (which breaks count, AC-14, which records are a second handover, AC-6, and the line), MUST
+  then put the records that count in the line's order, each after the record whose new key is
+  its old key, from the record whose old key is no record's new key, MUST hold records that do
+  not make one such line as a history that cannot be used, and MUST give the same verdict
+  whatever the order of the history's lines in the file; with a second handover it MUST instead take a line signed by the pinned key
   or by any key the history names as signed by the plane's acceptance key wherever a rule
   asks for one (R2, R3, R22.signature), so that the fork is refused at stage 7 (R23, R32)
   whatever key was pinned and wherever the entries sit. [AC-5]
@@ -317,12 +324,13 @@ from the plane, as at install, and a break counts only through that pinned key (
   not verify, MUST NOT ask for or read a signature by its previous key, and MUST hold a
   history holding a record it cannot use as one that cannot be used (`KEY_INVALID`). [AC-11]
 - A key history holding breaks is one line of keys in which a break hands the chain on as an
-  entry does: its previous key is the new key of the entry or break before it, at that
-  record's position or above it in its era (AC-10), and a break from one key beside an entry,
+  entry does: its previous key is the new key of the entry or break before it in the line's
+  order (AC-5), at that record's position or above it in its era (AC-10), and a break from one key beside an entry,
   or another break, from the same key with other signed content is a second handover (AC-6).
   Every entry and every break at one position name the same acceptance, as fork marker or as
   `lastHeldDigest`, and an entry or break at seq 0 of a later era names the line digest of
-  the break record that started the era. Without a key history, or with one that cannot be
+  the break record that started the era (of any envelope of its signed content the history
+  holds, AC-6). Without a key history, or with one that cannot be
   used, the pinned key is taken as in force at every position (AC-5). A break's new key is in force from seq 0 of the era
   the break starts, and every key of the era a break ends is in force there only below the
   break's seq: a verifier MUST judge an acceptance under the key in force at its position
@@ -331,8 +339,8 @@ from the plane, as at install, and a break counts only through that pinned key (
   R2, R22.signature), and MUST hold a history that does not hold this way as one that cannot
   be used (`KEY_INVALID`). [AC-12]
 - A verifier MUST hold every era as a chain of its own: an acceptance at seq 0 of a later era
-  whose `previousDigest` is not the line digest of the break record that started the era,
-  wherever the verifier holds it (this receipt's, the previous receipt's, an anchoring
+  whose `previousDigest` is not the line digest of the break record that started the era (of
+  any envelope of its signed content the history holds, AC-6), wherever the verifier holds it (this receipt's, the previous receipt's, an anchoring
   receipt's or another receipt's), and a previous receipt in another era than this
   acceptance, are `CHAIN_BREAK` (R32, R23, AR-27, AR-28), never a link, while the first
   acceptance of a later era that names its break holds its link without a previous receipt,
@@ -351,11 +359,15 @@ from the plane, as at install, and a break counts only through that pinned key (
   of keys, as one side of a second handover, or as anything else) only when its new key is
   the pinned key or a key anchored to it through the history, that is a key the line reaches
   walking back from the pinned key, each entry vouched for by its new key's signature and
-  each break by its new key's; every break that sits after the record handing the chain to
-  the pinned key (every break of the history, when no record hands the chain to the pinned
-  key: when the pinned key is its oldest key, or no key of it at all) is untrusted, and a
-  history whose records do not each read and verify by themselves (AC-11) cannot be used
-  before any break of it is judged untrusted. A verifier MUST NOT weigh an untrusted break for anything, a fork included,
+  each break by its new key's: starting from the pinned key, a record whose new key is a key
+  reached is vouched for, and its old key is reached in turn. Every other break is untrusted,
+  wherever it sits in the file (before, between or after the records that count, or in
+  another era), and so is every break of the history when no record hands the chain to the
+  pinned key (when the pinned key is its oldest key, or no key of it at all), and a history
+  whose records do not each read and verify by themselves (AC-11) cannot be used before any
+  break of it is judged untrusted. A verifier MUST work out which breaks are trusted from the
+  whole history before it judges any break or handover, MUST NOT weigh an untrusted break for
+  anything, a fork included (it is never one side of a second handover),
   MUST read the rest of the history without it, and MUST refuse it with its own code,
   `CHAIN_BREAK_UNTRUSTED` (R22.signature, stage 5), never `CONFLICTING_RECEIPTS`: so nobody
   without a key of the plane can make fork evidence out of a break, and a verifier that

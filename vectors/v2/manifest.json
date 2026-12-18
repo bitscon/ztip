@@ -99720,6 +99720,1238 @@
       }
     },
     {
+      "id": "settled-break-untrusted-before-handover-above-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 6, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-above-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-above-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-above-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-above-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-above-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 6, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-above-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-above-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-above-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-above-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-same-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 4, the entry's own seq, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-same-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-same-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-same-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-same-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-same-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 4, the entry's own seq, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-same-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-same-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-same-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-same-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-below-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 2, below the entry's, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-below-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-below-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-below-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-below-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-below-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 2, below the entry's, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-below-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-below-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-below-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-below-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-p256-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's P-256 key at seq 6, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-p256-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-p256-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-p256-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-p256-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-p256-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's P-256 key at seq 6, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-p256-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-p256-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-p256-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-p256-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-other-last-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 6 naming an acceptance the plane never signed as its last held, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-other-last-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-other-last-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-other-last-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-other-last-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-handover-other-last-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K0 to a stranger's key at seq 6 naming an acceptance the plane never signed as its last held, signed by that key alone, sits before the entry in the file; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-handover-other-last-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-handover-other-last-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-handover-other-last-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-handover-other-last-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-between-entries-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 and K1 to K2 at seq 6 (honest), and a break from K1 to a stranger's key at seq 5, signed by that key alone, sits between the two entries; the real seq 7 signed by K2, the verifier pinning K2: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-between-entries-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-between-entries-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-between-entries-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-between-entries-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-between-entries-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 and K1 to K2 at seq 6 (honest), and a break from K1 to a stranger's key at seq 5, signed by that key alone, sits between the two entries; the real seq 7 signed by K2, the verifier pinning K2: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-between-entries-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-between-entries-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-between-entries-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-between-entries-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-honest-break-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 and a break record signed by K1 ends era 0 at seq 5 (honest), and a second break from K0 to a stranger's key at seq 5, signed by that key alone, sits before it in the file; era 1 seq 0 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-honest-break-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-honest-break-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-honest-break-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-honest-break-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-honest-break-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 and a break record signed by K1 ends era 0 at seq 5 (honest), and a second break from K0 to a stranger's key at seq 5, signed by that key alone, sits before it in the file; era 1 seq 0 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-honest-break-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-honest-break-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-honest-break-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-honest-break-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-later-era-between-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "a break to K1 ends era 0 at seq 5 and K1 hands over to K2 at era 1 seq 2 (honest), and a break from K1 to a stranger's key at era 1 seq 1, signed by that key alone, sits between them; era 1 seq 3 signed by K2, the verifier pinning K2: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-later-era-between-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-later-era-between-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-later-era-between-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-later-era-between-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-later-era-between-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "a break to K1 ends era 0 at seq 5 and K1 hands over to K2 at era 1 seq 2 (honest), and a break from K1 to a stranger's key at era 1 seq 1, signed by that key alone, sits between them; era 1 seq 3 signed by K2, the verifier pinning K2: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-later-era-between-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-later-era-between-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-later-era-between-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-later-era-between-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-between-two-breaks-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "a break to K1 ends era 0 at seq 5, K1 hands over to K2 at era 1 seq 2 and a break to K3 ends era 1 at seq 3 (honest), and a break from K1 to a stranger's key at era 1 seq 1, signed by that key alone, sits after the first break; era 2 seq 0 signed by K3, the verifier pinning K3: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-between-two-breaks-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-between-two-breaks-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-between-two-breaks-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-between-two-breaks-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-between-two-breaks-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "a break to K1 ends era 0 at seq 5, K1 hands over to K2 at era 1 seq 2 and a break to K3 ends era 1 at seq 3 (honest), and a break from K1 to a stranger's key at era 1 seq 1, signed by that key alone, sits after the first break; era 2 seq 0 signed by K3, the verifier pinning K3: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-between-two-breaks-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-between-two-breaks-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-between-two-breaks-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-between-two-breaks-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-three-entries-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4, K1 to K2 at seq 6 and K2 to K3 at seq 8 (honest), and a break from K0 to a stranger's key at seq 2, signed by that key alone, sits first in the file; the real seq 9 signed by K3, the verifier pinning K3: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-three-entries-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-three-entries-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-three-entries-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-three-entries-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-before-three-entries-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4, K1 to K2 at seq 6 and K2 to K3 at seq 8 (honest), and a break from K0 to a stranger's key at seq 2, signed by that key alone, sits first in the file; the real seq 9 signed by K3, the verifier pinning K3: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-before-three-entries-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-before-three-entries-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-before-three-entries-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-before-three-entries-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-from-pinned-before-handover-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K1, the pinned key, to a stranger's key at seq 6, signed by that key alone, sits before the entry that hands K1 the chain; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-from-pinned-before-handover-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-from-pinned-before-handover-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-from-pinned-before-handover-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-from-pinned-before-handover-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-untrusted-from-pinned-before-handover-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 4 (honest), and a break from K1, the pinned key, to a stranger's key at seq 6, signed by that key alone, sits before the entry that hands K1 the chain; the real seq 6 signed by K1, the verifier pinning K1: no walk back from the pinned key reaches the stranger's key, so the break is untrusted wherever it sits in the file, never half of a second handover or fork evidence, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-untrusted-from-pinned-before-handover-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-untrusted-from-pinned-before-handover-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-untrusted-from-pinned-before-handover-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-untrusted-from-pinned-before-handover-sha256-history"
+      }
+    },
+    {
+      "id": "settled-history-order-reversed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 2, K1 to K2 at seq 4 and K2 to K3 at seq 6, the history holding the three entries newest first: the line is the same whatever the order of its lines, so seq 7 signed by K3, the verifier pinning K3, is accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-history-order-reversed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-history-order-reversed-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-history-order-reversed-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-history-order-reversed-sha1-previous",
+        "--key-history": "inputs/settled-history-order-reversed-sha1-history"
+      }
+    },
+    {
+      "id": "settled-history-order-reversed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 hands over to K1 at seq 2, K1 to K2 at seq 4 and K2 to K3 at seq 6, the history holding the three entries newest first: the line is the same whatever the order of its lines, so seq 7 signed by K3, the verifier pinning K3, is accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-history-order-reversed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-history-order-reversed-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-history-order-reversed-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-history-order-reversed-sha256-previous",
+        "--key-history": "inputs/settled-history-order-reversed-sha256-history"
+      }
+    },
+    {
+      "id": "settled-history-order-idle-reversed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and the chain is idle while it is handed on twice at seq 4 (K0 to K1, K1 to K2), the history holding the K1 to K2 entry first: seq 4 signed by K2, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-10",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-history-order-idle-reversed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-history-order-idle-reversed-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-history-order-idle-reversed-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-history-order-idle-reversed-sha1-previous",
+        "--key-history": "inputs/settled-history-order-idle-reversed-sha1-history"
+      }
+    },
+    {
+      "id": "settled-history-order-idle-reversed-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 3 and the chain is idle while it is handed on twice at seq 4 (K0 to K1, K1 to K2), the history holding the K1 to K2 entry first: seq 4 signed by K2, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-10",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-history-order-idle-reversed-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-history-order-idle-reversed-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-history-order-idle-reversed-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-history-order-idle-reversed-sha256-previous",
+        "--key-history": "inputs/settled-history-order-idle-reversed-sha256-history"
+      }
+    },
+    {
+      "id": "settled-history-order-break-last-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "a break record signed by K1 ends era 0 at seq 5 and K1 hands over to K2 at era 1 seq 2, the history holding the entry before the break: era 1 seq 3 with its previous receipt, signed by K2, the verifier pinning K2: the break is trusted wherever it sits, accepted, the break shown",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-history-order-break-last-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-history-order-break-last-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-history-order-break-last-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-history-order-break-last-sha1-previous",
+        "--key-history": "inputs/settled-history-order-break-last-sha1-history"
+      }
+    },
+    {
+      "id": "settled-history-order-break-last-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "a break record signed by K1 ends era 0 at seq 5 and K1 hands over to K2 at era 1 seq 2, the history holding the entry before the break: era 1 seq 3 with its previous receipt, signed by K2, the verifier pinning K2: the break is trusted wherever it sits, accepted, the break shown",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-history-order-break-last-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-history-order-break-last-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-history-order-break-last-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-history-order-break-last-sha256-previous",
+        "--key-history": "inputs/settled-history-order-break-last-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-copy-second-named-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record signed by K1 alone ends era 0 at seq 5 (KEY_LOST, naming the real seq 4); K1 signs era 1 from seq 0, the verifier pinning K1, the history holding the break twice, the second copy signed again by K1 and by K0: one record, and era 1 seq 0 names the second copy's line digest: the first acceptance of era 1 names its break, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-6",
+        "AR-27",
+        "R32"
+      ],
+      "receipt": "receipts/settled-break-copy-second-named-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-copy-second-named-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-copy-second-named-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-copy-second-named-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-copy-second-named-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record signed by K1 alone ends era 0 at seq 5 (KEY_LOST, naming the real seq 4); K1 signs era 1 from seq 0, the verifier pinning K1, the history holding the break twice, the second copy signed again by K1 and by K0: one record, and era 1 seq 0 names the second copy's line digest: the first acceptance of era 1 names its break, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-6",
+        "AR-27",
+        "R32"
+      ],
+      "receipt": "receipts/settled-break-copy-second-named-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-copy-second-named-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-copy-second-named-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-copy-second-named-sha256-history"
+      }
+    },
+    {
       "id": "settled-limit-uri-host-max-at-sha1",
       "code": null,
       "format": "sha1",

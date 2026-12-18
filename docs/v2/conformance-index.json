@@ -4,8 +4,8 @@
     "statements": 123,
     "rules": 34,
     "keywords": 89,
-    "vectors": 3265,
-    "tests": 231
+    "vectors": 3295,
+    "tests": 232
   },
   "statements": [
     {
@@ -8882,8 +8882,8 @@
         "KEY_INVALID",
         "SIGNATURE_INVALID"
       ],
-      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq (AC-4, AC-5): without a usable key history the key the verifier pinned; with one that holds a second handover, the pinned key or any key the history names; given one, the new key of the last change whose position is at or below its position, or of the last break whose next era it is in, and, below the first change or break, the history's oldest key, while no key is in force at a seq at or above a break's in the era that break ends, nor in an era the line does not reach (AC-12, `SIGNATURE_INVALID`); without an acceptance whose chain reads (a receipt with no acceptance line) the key history is not weighed: it gives no code, every line is judged under the pinned key alone, and the missing line decides at stage 6 (`ACCEPTANCE_MISSING`, R22); a valid signature by another role, or by a key the history retired at or below that seq, is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it, another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key. A break record that sits after the record handing the chain to the pinned key is untrusted (AC-14): it is read as if absent, never weighed for a fork, and refused `CHAIN_BREAK_UNTRUSTED` | `SIGNATURE_INVALID`, `KEY_INVALID`, `CHAIN_BREAK_UNTRUSTED` | line 3's envelope; the plane's public key; the key history | same |",
-      "sha256": "4e43ad41b658fe67e21b9689c788847793a030da4b1a5dac455aa13386508999",
+      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq (AC-4, AC-5): without a usable key history the key the verifier pinned; with one that holds a second handover, the pinned key or any key the history names; given one, the new key of the last change whose position is at or below its position, or of the last break whose next era it is in, and, below the first change or break, the history's oldest key, while no key is in force at a seq at or above a break's in the era that break ends, nor in an era the line does not reach (AC-12, `SIGNATURE_INVALID`); without an acceptance whose chain reads (a receipt with no acceptance line) the key history is not weighed: it gives no code, every line is judged under the pinned key alone, and the missing line decides at stage 6 (`ACCEPTANCE_MISSING`, R22); a valid signature by another role, or by a key the history retired at or below that seq, is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it in the line's order (AC-5, never the file's), another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key. A break record whose new key no walk back from the pinned key reaches is untrusted (AC-14), wherever it sits in the file: it is read as if absent, never weighed for a fork, and refused `CHAIN_BREAK_UNTRUSTED` | `SIGNATURE_INVALID`, `KEY_INVALID`, `CHAIN_BREAK_UNTRUSTED` | line 3's envelope; the plane's public key; the key history | same |",
+      "sha256": "c3f3c9691b2ba50ed4c8e01c0cf707ad70e4e4d15d991d8e7fc092a62cb8b9f4",
       "vectors": [
         "refuse-chain-break-untrusted-sha1",
         "refuse-chain-break-untrusted-sha256",
@@ -8917,7 +8917,29 @@
         "settled-break-unsigned-stranger-sha1",
         "settled-break-untrusted-after-handover-sha1",
         "settled-break-untrusted-after-handover-sha256",
+        "settled-break-untrusted-before-handover-above-sha1",
+        "settled-break-untrusted-before-handover-above-sha256",
+        "settled-break-untrusted-before-handover-below-sha1",
+        "settled-break-untrusted-before-handover-below-sha256",
+        "settled-break-untrusted-before-handover-other-last-sha1",
+        "settled-break-untrusted-before-handover-other-last-sha256",
+        "settled-break-untrusted-before-handover-p256-sha1",
+        "settled-break-untrusted-before-handover-p256-sha256",
+        "settled-break-untrusted-before-handover-same-sha1",
+        "settled-break-untrusted-before-handover-same-sha256",
+        "settled-break-untrusted-before-honest-break-sha1",
+        "settled-break-untrusted-before-honest-break-sha256",
+        "settled-break-untrusted-before-three-entries-sha1",
+        "settled-break-untrusted-before-three-entries-sha256",
         "settled-break-untrusted-beside-honest-break-sha1",
+        "settled-break-untrusted-between-entries-sha1",
+        "settled-break-untrusted-between-entries-sha256",
+        "settled-break-untrusted-between-two-breaks-sha1",
+        "settled-break-untrusted-between-two-breaks-sha256",
+        "settled-break-untrusted-from-pinned-before-handover-sha1",
+        "settled-break-untrusted-from-pinned-before-handover-sha256",
+        "settled-break-untrusted-later-era-between-sha1",
+        "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-not-the-pinned-sha1",
         "settled-break-untrusted-out-of-line-sha1",
         "settled-break-untrusted-pinned-not-in-history-sha1",
@@ -8928,6 +8950,12 @@
         "settled-fork-evidence-history-leading-space-sha1",
         "settled-fork-evidence-history-signature-added-sha1",
         "settled-fork-evidence-history-signatures-swapped-sha1",
+        "settled-history-order-break-last-sha1",
+        "settled-history-order-break-last-sha256",
+        "settled-history-order-idle-reversed-sha1",
+        "settled-history-order-idle-reversed-sha256",
+        "settled-history-order-reversed-sha1",
+        "settled-history-order-reversed-sha256",
         "settled-idle-1-next-signs-sha1",
         "settled-idle-1-next-signs-sha256",
         "settled-idle-1-old-key-signs-sha1",
@@ -9078,6 +9106,7 @@
         "tests/test_v2_signatures.py::test_level_1_wrong_role_is_refused"
       ],
       "mutants": [
+        "break-trusted-by-file-position",
         "break-untrusted-as-key-invalid",
         "break-untrusted-counted",
         "era-above-line-in-force",
@@ -9097,6 +9126,7 @@
         "key-history-line-unlinked",
         "key-history-payload-type-unchecked",
         "key-history-previous-key-unchecked",
+        "key-history-read-in-file-order",
         "key-history-seq-below-allowed",
         "key-history-signature-members-open",
         "key-history-unsigned-entry-counts",
@@ -9116,6 +9146,12 @@
         "settled-fork-evidence-history-leading-space-sha1",
         "settled-fork-evidence-history-signature-added-sha1",
         "settled-fork-evidence-history-signatures-swapped-sha1",
+        "settled-history-order-break-last-sha1",
+        "settled-history-order-break-last-sha256",
+        "settled-history-order-idle-reversed-sha1",
+        "settled-history-order-idle-reversed-sha256",
+        "settled-history-order-reversed-sha1",
+        "settled-history-order-reversed-sha256",
         "settled-idle-1-next-signs-sha1",
         "settled-idle-1-next-signs-sha256",
         "settled-idle-2-next-signs-sha1",
@@ -9184,7 +9220,29 @@
         "settled-break-unsigned-stranger-sha1",
         "settled-break-untrusted-after-handover-sha1",
         "settled-break-untrusted-after-handover-sha256",
+        "settled-break-untrusted-before-handover-above-sha1",
+        "settled-break-untrusted-before-handover-above-sha256",
+        "settled-break-untrusted-before-handover-below-sha1",
+        "settled-break-untrusted-before-handover-below-sha256",
+        "settled-break-untrusted-before-handover-other-last-sha1",
+        "settled-break-untrusted-before-handover-other-last-sha256",
+        "settled-break-untrusted-before-handover-p256-sha1",
+        "settled-break-untrusted-before-handover-p256-sha256",
+        "settled-break-untrusted-before-handover-same-sha1",
+        "settled-break-untrusted-before-handover-same-sha256",
+        "settled-break-untrusted-before-honest-break-sha1",
+        "settled-break-untrusted-before-honest-break-sha256",
+        "settled-break-untrusted-before-three-entries-sha1",
+        "settled-break-untrusted-before-three-entries-sha256",
         "settled-break-untrusted-beside-honest-break-sha1",
+        "settled-break-untrusted-between-entries-sha1",
+        "settled-break-untrusted-between-entries-sha256",
+        "settled-break-untrusted-between-two-breaks-sha1",
+        "settled-break-untrusted-between-two-breaks-sha256",
+        "settled-break-untrusted-from-pinned-before-handover-sha1",
+        "settled-break-untrusted-from-pinned-before-handover-sha256",
+        "settled-break-untrusted-later-era-between-sha1",
+        "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-not-the-pinned-sha1",
         "settled-break-untrusted-out-of-line-sha1",
         "settled-break-untrusted-pinned-not-in-history-sha1",
@@ -10208,6 +10266,8 @@
         "settled-anchored-pinned-first-sha1",
         "settled-anchored-same-twice-sha1",
         "settled-break-and-change-from-one-key-sha1",
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-break-crossing-anchor-sha1",
         "settled-break-crossing-anchor-sha256",
         "settled-break-crossing-previous-sha1",
@@ -10414,6 +10474,8 @@
         "settled-anchored-linked-sha256",
         "settled-anchored-pinned-first-sha1",
         "settled-anchored-same-twice-sha1",
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-break-first-new-sha1",
         "settled-break-first-new-sha256",
         "settled-break-second-new-sha1",
@@ -11168,6 +11230,8 @@
       "text": "A verifier MUST then refuse `CHAIN_BREAK` ([chain breaks](acceptance-v1.md#chain-breaks), AC-13) an acceptance at seq 0 of a later era (this receipt's, the previous receipt's or an anchoring receipt's) whose `previousDigest` is not the line digest of the break record of the key history's line that started that era, and a previous receipt in another era than this acceptance: a path across a break is never continuous, while the first acceptance of a later era that names its break holds its link without a previous receipt, as the genesis does, and without a key history whose line holds that break, the first acceptance of a later era is a link not checked (AR-20).",
       "sha256": "2dedd4f048e323a034d89063f905b933058bf5fb33b9e8bed1c0fe8dbeb168e9",
       "vectors": [
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-break-crossing-anchor-sha1",
         "settled-break-crossing-anchor-sha256",
         "settled-break-crossing-previous-sha1",
@@ -11211,6 +11275,8 @@
       "reason": "",
       "shownBy": "vectors",
       "holds": [
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-break-first-new-sha1",
         "settled-break-first-new-sha256",
         "settled-break-second-new-sha1",
@@ -12075,12 +12141,40 @@
       "codes": [
         "KEY_INVALID"
       ],
-      "text": "A verifier MAY pin any key of the history, the newest included, and MUST then walk the history from it (backwards to older keys through each entry's signature by its new key, forwards through each entry's signature by its old key), where each entry's old key MUST be the new key of the entry before it, at its position or above it (AC-10), and a history that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used (`KEY_INVALID`); with a second handover it MUST instead take a line signed by the pinned key or by any key the history names as signed by the plane's acceptance key wherever a rule asks for one (R2, R3, R22.signature), so that the fork is refused at stage 7 (R23, R32) whatever key was pinned and wherever the entries sit.",
-      "sha256": "2897273d943d01d9bbc3f9f261aee70b0e18b2ac0ac51ceade04f7154aefe868",
+      "text": "A verifier MAY pin any key of the history, the newest included, and MUST then walk the history from it (backwards to older keys through each entry's signature by its new key, forwards through each entry's signature by its old key), where each entry's old key MUST be the new key of the entry before it, at its position or above it (AC-10), and a history that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used (`KEY_INVALID`), where \"before it\" is in the line's order, never the file's: a verifier MUST read every line of the history and check each record by itself before it judges any of them (which breaks count, AC-14, which records are a second handover, AC-6, and the line), MUST then put the records that count in the line's order, each after the record whose new key is its old key, from the record whose old key is no record's new key, MUST hold records that do not make one such line as a history that cannot be used, and MUST give the same verdict whatever the order of the history's lines in the file; with a second handover it MUST instead take a line signed by the pinned key or by any key the history names as signed by the plane's acceptance key wherever a rule asks for one (R2, R3, R22.signature), so that the fork is refused at stage 7 (R23, R32) whatever key was pinned and wherever the entries sit.",
+      "sha256": "4e062a4ba162beeac6347ef0607b9aff9aa3f33b103de76903db05ee62adeb22",
       "vectors": [
         "settled-anchored-none-pinned-first-sha1",
         "settled-anchored-pinned-first-sha1",
+        "settled-break-untrusted-before-handover-above-sha1",
+        "settled-break-untrusted-before-handover-above-sha256",
+        "settled-break-untrusted-before-handover-below-sha1",
+        "settled-break-untrusted-before-handover-below-sha256",
+        "settled-break-untrusted-before-handover-other-last-sha1",
+        "settled-break-untrusted-before-handover-other-last-sha256",
+        "settled-break-untrusted-before-handover-p256-sha1",
+        "settled-break-untrusted-before-handover-p256-sha256",
+        "settled-break-untrusted-before-handover-same-sha1",
+        "settled-break-untrusted-before-handover-same-sha256",
+        "settled-break-untrusted-before-honest-break-sha1",
+        "settled-break-untrusted-before-honest-break-sha256",
+        "settled-break-untrusted-before-three-entries-sha1",
+        "settled-break-untrusted-before-three-entries-sha256",
+        "settled-break-untrusted-between-entries-sha1",
+        "settled-break-untrusted-between-entries-sha256",
+        "settled-break-untrusted-between-two-breaks-sha1",
+        "settled-break-untrusted-between-two-breaks-sha256",
+        "settled-break-untrusted-from-pinned-before-handover-sha1",
+        "settled-break-untrusted-from-pinned-before-handover-sha256",
+        "settled-break-untrusted-later-era-between-sha1",
+        "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-then-change-sha1",
+        "settled-history-order-break-last-sha1",
+        "settled-history-order-break-last-sha256",
+        "settled-history-order-idle-reversed-sha1",
+        "settled-history-order-idle-reversed-sha256",
+        "settled-history-order-reversed-sha1",
+        "settled-history-order-reversed-sha256",
         "settled-idle-1-next-signs-sha1",
         "settled-idle-1-next-signs-sha256",
         "settled-idle-1-pinned-oldest-sha1",
@@ -12123,12 +12217,16 @@
         "settled-two-changes-thief-path-pinned-first-sha1",
         "settled-two-changes-thief-path-pinned-middle-sha1"
       ],
-      "tests": [],
+      "tests": [
+        "tests/test_v2_differential.py::test_the_order_of_a_key_historys_lines_never_changes_the_verdict"
+      ],
       "mutants": [
+        "break-trusted-by-file-position",
         "key-history-line-unlinked",
         "key-history-pinned-anywhere",
         "key-history-pinned-is-oldest",
         "key-history-pinned-oldest-only",
+        "key-history-read-in-file-order",
         "key-history-second-handover-in-line",
         "no-history-limit-above-genesis-only",
         "second-handover-pinned-key-only"
@@ -12138,6 +12236,12 @@
       "shownBy": "vectors",
       "holds": [
         "settled-anchored-pinned-first-sha1",
+        "settled-history-order-break-last-sha1",
+        "settled-history-order-break-last-sha256",
+        "settled-history-order-idle-reversed-sha1",
+        "settled-history-order-idle-reversed-sha256",
+        "settled-history-order-reversed-sha1",
+        "settled-history-order-reversed-sha256",
         "settled-idle-1-next-signs-sha1",
         "settled-idle-1-next-signs-sha256",
         "settled-idle-1-pinned-oldest-sha1",
@@ -12165,6 +12269,28 @@
       ],
       "breaks": [
         "settled-anchored-none-pinned-first-sha1",
+        "settled-break-untrusted-before-handover-above-sha1",
+        "settled-break-untrusted-before-handover-above-sha256",
+        "settled-break-untrusted-before-handover-below-sha1",
+        "settled-break-untrusted-before-handover-below-sha256",
+        "settled-break-untrusted-before-handover-other-last-sha1",
+        "settled-break-untrusted-before-handover-other-last-sha256",
+        "settled-break-untrusted-before-handover-p256-sha1",
+        "settled-break-untrusted-before-handover-p256-sha256",
+        "settled-break-untrusted-before-handover-same-sha1",
+        "settled-break-untrusted-before-handover-same-sha256",
+        "settled-break-untrusted-before-honest-break-sha1",
+        "settled-break-untrusted-before-honest-break-sha256",
+        "settled-break-untrusted-before-three-entries-sha1",
+        "settled-break-untrusted-before-three-entries-sha256",
+        "settled-break-untrusted-between-entries-sha1",
+        "settled-break-untrusted-between-entries-sha256",
+        "settled-break-untrusted-between-two-breaks-sha1",
+        "settled-break-untrusted-between-two-breaks-sha256",
+        "settled-break-untrusted-from-pinned-before-handover-sha1",
+        "settled-break-untrusted-from-pinned-before-handover-sha256",
+        "settled-break-untrusted-later-era-between-sha1",
+        "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-then-change-sha1",
         "settled-idle-2-never-handed-sha1",
         "settled-idle-3-never-handed-sha1",
@@ -12201,6 +12327,8 @@
       "sha256": "21b6f2098ff9beb984c5de1088a732b3b72b781067dad0acd9c752be44921ba1",
       "vectors": [
         "settled-break-and-change-from-one-key-sha1",
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-break-trusted-second-handover-sha1",
         "settled-break-trusted-second-handover-sha256",
         "settled-fork-evidence-history-leading-space-sha1",
@@ -12256,6 +12384,8 @@
       "reason": "",
       "shownBy": "vectors",
       "holds": [
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-fork-evidence-history-leading-space-sha1",
         "settled-fork-evidence-history-signature-added-sha1",
         "settled-fork-evidence-history-signatures-swapped-sha1",
@@ -12320,6 +12450,8 @@
         "settled-break-then-idle-change-pinned-k1-sha1",
         "settled-break-then-idle-change-sha1",
         "settled-break-then-idle-change-sha256",
+        "settled-history-order-idle-reversed-sha1",
+        "settled-history-order-idle-reversed-sha256",
         "settled-idle-1-genesis-no-path-sha1",
         "settled-idle-1-genesis-path-sha1",
         "settled-idle-1-last-before-anchored-sha1",
@@ -12390,6 +12522,8 @@
         "settled-break-then-idle-change-pinned-k1-sha1",
         "settled-break-then-idle-change-sha1",
         "settled-break-then-idle-change-sha256",
+        "settled-history-order-idle-reversed-sha1",
+        "settled-history-order-idle-reversed-sha256",
         "settled-idle-1-genesis-path-sha1",
         "settled-idle-1-last-before-anchored-sha1",
         "settled-idle-1-last-before-anchored-sha256",
@@ -12911,13 +13045,15 @@
       "codes": [
         "CHAIN_BREAK"
       ],
-      "text": "A verifier MUST hold every era as a chain of its own: an acceptance at seq 0 of a later era whose `previousDigest` is not the line digest of the break record that started the era, wherever the verifier holds it (this receipt's, the previous receipt's, an anchoring receipt's or another receipt's), and a previous receipt in another era than this acceptance, are `CHAIN_BREAK` (R32, R23, AR-27, AR-28), never a link, while the first acceptance of a later era that names its break holds its link without a previous receipt, as the genesis does; an anchoring receipt in another era is no part of any path; anchoring stops at a break, so an acceptance in an era before the line's last era is never anchored, whatever anchoring receipts are given (they are weighed for a fork and for the tree's decision alone, AR-17, AR-25), and the verdict on it is at most partial, with `signed before a chain break, not anchored across it` in the report's limits (AR-20); and whenever it weighs a key history holding a break that counts (AC-14), it MUST list `chain break at era E seq S (REASON)` in the report's limits for each such break, whatever the verdict; a history that makes no line of keys (one that cannot be used, or one holding a second handover) lists no break, and an untrusted break is never listed (its code says it).",
-      "sha256": "40275e4e89e9ab9cd5134e34479098c39b62c98be25a67d48458b4d6323f616c",
+      "text": "A verifier MUST hold every era as a chain of its own: an acceptance at seq 0 of a later era whose `previousDigest` is not the line digest of the break record that started the era (of any envelope of its signed content the history holds, AC-6), wherever the verifier holds it (this receipt's, the previous receipt's, an anchoring receipt's or another receipt's), and a previous receipt in another era than this acceptance, are `CHAIN_BREAK` (R32, R23, AR-27, AR-28), never a link, while the first acceptance of a later era that names its break holds its link without a previous receipt, as the genesis does; an anchoring receipt in another era is no part of any path; anchoring stops at a break, so an acceptance in an era before the line's last era is never anchored, whatever anchoring receipts are given (they are weighed for a fork and for the tree's decision alone, AR-17, AR-25), and the verdict on it is at most partial, with `signed before a chain break, not anchored across it` in the report's limits (AR-20); and whenever it weighs a key history holding a break that counts (AC-14), it MUST list `chain break at era E seq S (REASON)` in the report's limits for each such break, whatever the verdict; a history that makes no line of keys (one that cannot be used, or one holding a second handover) lists no break, and an untrusted break is never listed (its code says it).",
+      "sha256": "d98a5af1209c934161b9548bed73fd745f3d072503f9ce476ae2681321d8d8f1",
       "vectors": [
         "settled-break-after-change-old-middle-sha1",
         "settled-break-after-change-sha1",
         "settled-break-after-change-sha256",
         "settled-break-compromised-sha1",
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-break-crossing-anchor-sha1",
         "settled-break-crossing-anchor-sha256",
         "settled-break-crossing-other-sha1",
@@ -12981,6 +13117,7 @@
       "tests": [],
       "mutants": [
         "before-break-limit-unsaid",
+        "break-copy-first-only",
         "chain-break-anchored-across",
         "chain-break-limit-unsaid",
         "chain-break-link-unchecked",
@@ -12997,6 +13134,8 @@
         "settled-break-after-change-sha1",
         "settled-break-after-change-sha256",
         "settled-break-compromised-sha1",
+        "settled-break-copy-second-named-sha1",
+        "settled-break-copy-second-named-sha256",
         "settled-break-first-new-sha1",
         "settled-break-first-new-sha256",
         "settled-break-last-held-other-held-sha1",
@@ -13073,8 +13212,8 @@
         "CHAIN_BREAK_UNTRUSTED",
         "CONFLICTING_RECEIPTS"
       ],
-      "text": "A verifier MUST NOT weigh an untrusted break for anything, a fork included, MUST read the rest of the history without it, and MUST refuse it with its own code, `CHAIN_BREAK_UNTRUSTED` (R22.signature, stage 5), never `CONFLICTING_RECEIPTS`: so nobody without a key of the plane can make fork evidence out of a break, and a verifier that pinned a key before a break the plane did make is told to pin the break's new key, written down apart from the plane.",
-      "sha256": "301fea5c2790968dafc1854ab49fa2c7266cf7f0763d4faf195dadd545494272",
+      "text": "A verifier MUST work out which breaks are trusted from the whole history before it judges any break or handover, MUST NOT weigh an untrusted break for anything, a fork included (it is never one side of a second handover), MUST read the rest of the history without it, and MUST refuse it with its own code, `CHAIN_BREAK_UNTRUSTED` (R22.signature, stage 5), never `CONFLICTING_RECEIPTS`: so nobody without a key of the plane can make fork evidence out of a break, and a verifier that pinned a key before a break the plane did make is told to pin the break's new key, written down apart from the plane.",
+      "sha256": "e25d98a36d5a561a9f63465f86979d05001a61b6b99c5efc987b2278cec47a1a",
       "vectors": [
         "settled-break-and-change-from-one-key-sha1",
         "settled-break-first-new-sha1",
@@ -13089,17 +13228,44 @@
         "settled-break-trusted-second-handover-sha256",
         "settled-break-untrusted-after-handover-sha1",
         "settled-break-untrusted-after-handover-sha256",
+        "settled-break-untrusted-before-handover-above-sha1",
+        "settled-break-untrusted-before-handover-above-sha256",
+        "settled-break-untrusted-before-handover-below-sha1",
+        "settled-break-untrusted-before-handover-below-sha256",
+        "settled-break-untrusted-before-handover-other-last-sha1",
+        "settled-break-untrusted-before-handover-other-last-sha256",
+        "settled-break-untrusted-before-handover-p256-sha1",
+        "settled-break-untrusted-before-handover-p256-sha256",
+        "settled-break-untrusted-before-handover-same-sha1",
+        "settled-break-untrusted-before-handover-same-sha256",
+        "settled-break-untrusted-before-honest-break-sha1",
+        "settled-break-untrusted-before-honest-break-sha256",
+        "settled-break-untrusted-before-three-entries-sha1",
+        "settled-break-untrusted-before-three-entries-sha256",
         "settled-break-untrusted-beside-honest-break-sha1",
+        "settled-break-untrusted-between-entries-sha1",
+        "settled-break-untrusted-between-entries-sha256",
+        "settled-break-untrusted-between-two-breaks-sha1",
+        "settled-break-untrusted-between-two-breaks-sha256",
+        "settled-break-untrusted-from-pinned-before-handover-sha1",
+        "settled-break-untrusted-from-pinned-before-handover-sha256",
+        "settled-break-untrusted-later-era-between-sha1",
+        "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-not-the-pinned-sha1",
         "settled-break-untrusted-out-of-line-sha1",
         "settled-break-untrusted-pinned-not-in-history-sha1",
         "settled-break-untrusted-same-seq-as-handover-sha1",
         "settled-break-untrusted-then-change-sha1",
-        "settled-break-untrusted-unreadable-sha1"
+        "settled-break-untrusted-unreadable-sha1",
+        "settled-history-order-break-last-sha1",
+        "settled-history-order-break-last-sha256"
       ],
-      "tests": [],
+      "tests": [
+        "tests/test_v2_differential.py::test_the_order_of_a_key_historys_lines_never_changes_the_verdict"
+      ],
       "mutants": [
         "break-handing-to-pinned-untrusted",
+        "break-trusted-by-file-position",
         "break-untrusted-as-key-invalid",
         "break-untrusted-counted",
         "untrusted-break-weighed-for-fork"
@@ -13111,7 +13277,9 @@
         "settled-break-first-new-sha1",
         "settled-break-first-new-sha256",
         "settled-break-second-new-sha1",
-        "settled-break-second-new-sha256"
+        "settled-break-second-new-sha256",
+        "settled-history-order-break-last-sha1",
+        "settled-history-order-break-last-sha256"
       ],
       "breaks": [
         "settled-break-and-change-from-one-key-sha1",
@@ -13123,7 +13291,29 @@
         "settled-break-trusted-second-handover-sha256",
         "settled-break-untrusted-after-handover-sha1",
         "settled-break-untrusted-after-handover-sha256",
+        "settled-break-untrusted-before-handover-above-sha1",
+        "settled-break-untrusted-before-handover-above-sha256",
+        "settled-break-untrusted-before-handover-below-sha1",
+        "settled-break-untrusted-before-handover-below-sha256",
+        "settled-break-untrusted-before-handover-other-last-sha1",
+        "settled-break-untrusted-before-handover-other-last-sha256",
+        "settled-break-untrusted-before-handover-p256-sha1",
+        "settled-break-untrusted-before-handover-p256-sha256",
+        "settled-break-untrusted-before-handover-same-sha1",
+        "settled-break-untrusted-before-handover-same-sha256",
+        "settled-break-untrusted-before-honest-break-sha1",
+        "settled-break-untrusted-before-honest-break-sha256",
+        "settled-break-untrusted-before-three-entries-sha1",
+        "settled-break-untrusted-before-three-entries-sha256",
         "settled-break-untrusted-beside-honest-break-sha1",
+        "settled-break-untrusted-between-entries-sha1",
+        "settled-break-untrusted-between-entries-sha256",
+        "settled-break-untrusted-between-two-breaks-sha1",
+        "settled-break-untrusted-between-two-breaks-sha256",
+        "settled-break-untrusted-from-pinned-before-handover-sha1",
+        "settled-break-untrusted-from-pinned-before-handover-sha256",
+        "settled-break-untrusted-later-era-between-sha1",
+        "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-not-the-pinned-sha1",
         "settled-break-untrusted-out-of-line-sha1",
         "settled-break-untrusted-pinned-not-in-history-sha1",
@@ -21705,12 +21895,12 @@
       {
         "id": "R22.signature",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it, another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key."
+        "text": "A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it in the line's order (AC-5, never the file's), another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key."
       },
       {
         "id": "R22.signature",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "A break record that sits after the record handing the chain to the pinned key is untrusted (AC-14): it is read as if absent, never weighed for a fork, and refused `CHAIN_BREAK_UNTRUSTED` | `SIGNATURE_INVALID`, `KEY_INVALID`, `CHAIN_BREAK_UNTRUSTED` | line 3's envelope; the plane's public key; the key history | same |"
+        "text": "A break record whose new key no walk back from the pinned key reaches is untrusted (AC-14), wherever it sits in the file: it is read as if absent, never weighed for a fork, and refused `CHAIN_BREAK_UNTRUSTED` | `SIGNATURE_INVALID`, `KEY_INVALID`, `CHAIN_BREAK_UNTRUSTED` | line 3's envelope; the plane's public key; the key history | same |"
       },
       {
         "id": "R24",
@@ -21785,7 +21975,7 @@
       {
         "id": "AC-5",
         "location": "docs/v2/acceptance-v1.md#key-changes",
-        "text": "A verifier MAY pin any key of the history, the newest included, and MUST then walk the history from it (backwards to older keys through each entry's signature by its new key, forwards through each entry's signature by its old key), where each entry's old key MUST be the new key of the entry before it, at its position or above it (AC-10), and a history that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used (`KEY_INVALID`); with a second handover it MUST instead take a line signed by the pinned key or by any key the history names as signed by the plane's acceptance key wherever a rule asks for one (R2, R3, R22.signature), so that the fork is refused at stage 7 (R23, R32) whatever key was pinned and wherever the entries sit."
+        "text": "A verifier MAY pin any key of the history, the newest included, and MUST then walk the history from it (backwards to older keys through each entry's signature by its new key, forwards through each entry's signature by its old key), where each entry's old key MUST be the new key of the entry before it, at its position or above it (AC-10), and a history that does not hold this way, or whose line of keys does not hold the pinned key, cannot be used (`KEY_INVALID`), where \"before it\" is in the line's order, never the file's: a verifier MUST read every line of the history and check each record by itself before it judges any of them (which breaks count, AC-14, which records are a second handover, AC-6, and the line), MUST then put the records that count in the line's order, each after the record whose new key is its old key, from the record whose old key is no record's new key, MUST hold records that do not make one such line as a history that cannot be used, and MUST give the same verdict whatever the order of the history's lines in the file; with a second handover it MUST instead take a line signed by the pinned key or by any key the history names as signed by the plane's acceptance key wherever a rule asks for one (R2, R3, R22.signature), so that the fork is refused at stage 7 (R23, R32) whatever key was pinned and wherever the entries sit."
       },
       {
         "id": "AC-10",
@@ -21805,12 +21995,12 @@
       {
         "id": "AC-13",
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
-        "text": "A verifier MUST hold every era as a chain of its own: an acceptance at seq 0 of a later era whose `previousDigest` is not the line digest of the break record that started the era, wherever the verifier holds it (this receipt's, the previous receipt's, an anchoring receipt's or another receipt's), and a previous receipt in another era than this acceptance, are `CHAIN_BREAK` (R32, R23, AR-27, AR-28), never a link, while the first acceptance of a later era that names its break holds its link without a previous receipt, as the genesis does; an anchoring receipt in another era is no part of any path; anchoring stops at a break, so an acceptance in an era before the line's last era is never anchored, whatever anchoring receipts are given (they are weighed for a fork and for the tree's decision alone, AR-17, AR-25), and the verdict on it is at most partial, with `signed before a chain break, not anchored across it` in the report's limits (AR-20); and whenever it weighs a key history holding a break that counts (AC-14), it MUST list `chain break at era E seq S (REASON)` in the report's limits for each such break, whatever the verdict; a history that makes no line of keys (one that cannot be used, or one holding a second handover) lists no break, and an untrusted break is never listed (its code says it)."
+        "text": "A verifier MUST hold every era as a chain of its own: an acceptance at seq 0 of a later era whose `previousDigest` is not the line digest of the break record that started the era (of any envelope of its signed content the history holds, AC-6), wherever the verifier holds it (this receipt's, the previous receipt's, an anchoring receipt's or another receipt's), and a previous receipt in another era than this acceptance, are `CHAIN_BREAK` (R32, R23, AR-27, AR-28), never a link, while the first acceptance of a later era that names its break holds its link without a previous receipt, as the genesis does; an anchoring receipt in another era is no part of any path; anchoring stops at a break, so an acceptance in an era before the line's last era is never anchored, whatever anchoring receipts are given (they are weighed for a fork and for the tree's decision alone, AR-17, AR-25), and the verdict on it is at most partial, with `signed before a chain break, not anchored across it` in the report's limits (AR-20); and whenever it weighs a key history holding a break that counts (AC-14), it MUST list `chain break at era E seq S (REASON)` in the report's limits for each such break, whatever the verdict; a history that makes no line of keys (one that cannot be used, or one holding a second handover) lists no break, and an untrusted break is never listed (its code says it)."
       },
       {
         "id": "AC-14",
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
-        "text": "A verifier MUST NOT weigh an untrusted break for anything, a fork included, MUST read the rest of the history without it, and MUST refuse it with its own code, `CHAIN_BREAK_UNTRUSTED` (R22.signature, stage 5), never `CONFLICTING_RECEIPTS`: so nobody without a key of the plane can make fork evidence out of a break, and a verifier that pinned a key before a break the plane did make is told to pin the break's new key, written down apart from the plane."
+        "text": "A verifier MUST work out which breaks are trusted from the whole history before it judges any break or handover, MUST NOT weigh an untrusted break for anything, a fork included (it is never one side of a second handover), MUST read the rest of the history without it, and MUST refuse it with its own code, `CHAIN_BREAK_UNTRUSTED` (R22.signature, stage 5), never `CONFLICTING_RECEIPTS`: so nobody without a key of the plane can make fork evidence out of a break, and a verifier that pinned a key before a break the plane did make is told to pin the break's new key, written down apart from the plane."
       },
       {
         "id": "GK-6",
@@ -22121,8 +22311,8 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#stated-limits",
-        "text": "Anyone can write a break record with a key of their own; it counts for no verifier whose pinned key does not reach its new key, and only refuses, never accuses the plane.",
-        "sha256": "daa103bd4187b157365451f233a144d954cc5f0fd66469537d5e801cfe447b4a"
+        "text": "Anyone can write a break record with a key of their own and put it anywhere in the history; it counts for no verifier whose pinned key does not reach its new key, wherever it sits, and only refuses, never accuses the plane.",
+        "sha256": "cd6ca747b5c207a566e8e4421ea7d9259870f371e7cd1081524e9e0fd71d3f00"
       },
       {
         "location": "docs/v2/acceptance-rules.md#stated-limits",
@@ -22331,8 +22521,13 @@
       },
       {
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
-        "text": "A break record is signed by its new key alone, which can be anybody's key, so a break counts only through the key the verifier pinned: a break counts (as a break, as a step of the line of keys, as one side of a second handover, or as anything else) only when its new key is the pinned key or a key anchored to it through the history, that is a key the line reaches walking back from the pinned key, each entry vouched for by its new key's signature and each break by its new key's; every break that sits after the record handing the chain to the pinned key (every break of the history, when no record hands the chain to the pinned key: when the pinned key is its oldest key, or no key of it at all) is untrusted, and a history whose records do not each read and verify by themselves (AC-11) cannot be used before any break of it is judged untrusted.",
-        "sha256": "fa81ca435f997dce172874de5ebc526788043266ce6c86ffca58b88c0a82cdde"
+        "text": "A break record is signed by its new key alone, which can be anybody's key, so a break counts only through the key the verifier pinned: a break counts (as a break, as a step of the line of keys, as one side of a second handover, or as anything else) only when its new key is the pinned key or a key anchored to it through the history, that is a key the line reaches walking back from the pinned key, each entry vouched for by its new key's signature and each break by its new key's: starting from the pinned key, a record whose new key is a key reached is vouched for, and its old key is reached in turn.",
+        "sha256": "c5e225a9dbb0aa67285b71acf99f635b3aaf7dfa2e77eebbc9e3d0de33d47828"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#chain-breaks",
+        "text": "Every other break is untrusted, wherever it sits in the file (before, between or after the records that count, or in another era), and so is every break of the history when no record hands the chain to the pinned key (when the pinned key is its oldest key, or no key of it at all), and a history whose records do not each read and verify by themselves (AC-11) cannot be used before any break of it is judged untrusted.",
+        "sha256": "7364b55cc8a223bac7cfaa19d199b33ab8731d7cebf17fd246e893bbf7dcdaa4"
       },
       {
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
@@ -23081,8 +23276,13 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
-        "text": "The verifier walks it from `--plane-key`, which may be any key of it after its last chain break (AC-5, AC-12), and judges each line under the key in force at its position, era and seq (AC-4, AC-12); a chain break it holds starts a new era of the chain, shown in `limits` (AC-11 to AC-13, AC-15), and a break after the pinned key is untrusted, refused `CHAIN_BREAK_UNTRUSTED` and never weighed (AC-14); what a retired key signed counts only when anchored (AC-7, AC-8, `--anchor-receipt`).",
-        "sha256": "04794b3e5b3297ac5f37217e38a21ba7361c6b789a04486d41c16d4724dbdc11"
+        "text": "| `--key-history FILE` | no | The plane's key history for the repository, oldest first (the order of its lines never changes a verdict, AC-5), in the form [key changes](acceptance-v1.md#key-changes) gives.",
+        "sha256": "5fa5810a3a94c3b633c424e9443a70d08c8a0457c62b3551e88dd372f44afb57"
+      },
+      {
+        "location": "docs/v2/verifier.md#inputs",
+        "text": "The verifier walks it from `--plane-key`, which may be any key of it after its last chain break (AC-5, AC-12), and judges each line under the key in force at its position, era and seq (AC-4, AC-12); a chain break it holds starts a new era of the chain, shown in `limits` (AC-11 to AC-13, AC-15), and a break whose new key no walk back from the pinned key reaches is untrusted wherever it sits, refused `CHAIN_BREAK_UNTRUSTED` and never weighed (AC-14); what a retired key signed counts only when anchored (AC-7, AC-8, `--anchor-receipt`).",
+        "sha256": "0cc5e2e9946a530b79668fab230b3af96b8c239365adbef2daa2b65964b563a7"
       },
       {
         "location": "docs/v2/verifier.md#inputs",
