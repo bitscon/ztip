@@ -7,7 +7,7 @@
         [--witness-key FILE --witness-key-id ALGORITHM:SHA256:<hex>] \\
         [--sigstore-root FILE] [--sigstore-test-instance] [--revocations FILE] [--revocation-max-age DAYS] \\
         [--check-output ID=FILE ...] [--other-receipt FILE ...] \\
-        [--previous-receipt FILE] [--key-history FILE] [--anchor-receipt FILE ...] \\
+        [--previous-receipt FILE] [--key-history FILE ...] [--anchor-receipt FILE ...] \\
         [--now TIME] [--partial] [--json] [--debug]
 
 It reads only the files it is given, never the network, and writes nothing but
@@ -144,7 +144,7 @@ class OnceSwitch(argparse.Action):
 
 class AppendFlag(argparse._AppendAction):
     """A repeatable flag (``--contract``, ``--check-output``, ``--other-receipt``,
-    ``--anchor-receipt``)."""
+    ``--anchor-receipt``, ``--key-history``)."""
 
 
 class _Help(argparse.Action):
@@ -234,9 +234,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the receipt holding the repository's previous acceptance, the one "
                         "this acceptance's chain link names; without it the link is not "
                         "checked and the verdict is at best PARTIAL", **once)
-    p.add_argument("--key-history", metavar="FILE",
-                   help="the plane's key history: its key-change entries, oldest first, "
-                        "each signed by the key before it, starting from --plane-key", **once)
+    p.add_argument("--key-history", action=AppendFlag, default=[], metavar="FILE",
+                   help="the plane's key history: its key-change entries and chain breaks, "
+                        "one file for each era (repeatable), walked from --plane-key"),
     p.add_argument("--anchor-receipt", action=AppendFlag, default=[], metavar="FILE",
                    help="a receipt on the anchoring path of an acceptance signed by a retired "
                         "key, up to the acceptance its key change's fork marker names; "
@@ -462,8 +462,8 @@ def gather(args: argparse.Namespace) -> dict:
                            for path in args.other_receipt],
         "previous_receipt": (_read(args.previous_receipt, MAX_RECEIPT_BYTES, "previous receipt",
                                    over_cap_ok=True) if args.previous_receipt else None),
-        "key_history": (_read(args.key_history, MAX_KEY_HISTORY_BYTES, "key history",
-                              over_cap_ok=True) if args.key_history else None),
+        "key_history": ([_read(path, MAX_KEY_HISTORY_BYTES, "key history", over_cap_ok=True)
+                         for path in args.key_history] if args.key_history else None),
         "anchor_receipts": [_read(path, MAX_RECEIPT_BYTES, "anchoring receipt",
                                   over_cap_ok=True) for path in args.anchor_receipt],
         "now": now,

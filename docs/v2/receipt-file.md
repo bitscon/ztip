@@ -364,8 +364,8 @@ and uniqueness is checked in linear time. The values are in
 | `MAX_REVOCATION_BYTES` | 1 048 576 | the revocation list file, one line; a list of `MAX_REVOKED_KEYS` entries is about 600 KiB |
 | `MAX_REVOKED_KEYS` | 4096 | keys one revocation list names: one gate key per developer machine, replaced every 90 days, and retired keys may be dropped once their enrollments have expired |
 | `MAX_KEY_FILE_BYTES` | 4096 | a public key file given to the verifier |
-| `MAX_KEY_HISTORY_BYTES` | 65 536 | the plane's key history file given to the verifier, with room for `MAX_KEY_CHANGES` entries at their largest |
-| `MAX_KEY_CHANGES` | 16 | key-change entries in one key history; a change of the plane's acceptance key is rare and planned |
+| `MAX_KEY_HISTORY_BYTES` | 65 536 | one key history file given to the verifier, one era's history, with room for `MAX_KEY_CHANGES` records at their largest |
+| `MAX_KEY_CHANGES` | 16 | records in one era's key history, the break that starts it included, and lines in one key history file; a change of the plane's acceptance key is rare and planned, and each chain break starts a fresh history (AC-16) |
 | `MAX_TRUSTED_ROOT_BYTES` | 1 048 576 | a Sigstore trusted root given to the verifier; real ones are 7 to 32 KiB |
 | `MAX_OUTPUT_BYTES` | 16 777 216 | a kept check output given to the verifier (R25) |
 

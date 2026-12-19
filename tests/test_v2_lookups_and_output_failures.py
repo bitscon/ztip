@@ -186,6 +186,18 @@ PROC = "a process id the watcher parsed with int() from /proc, never read from a
 REVIEWED = {
     ('keyhistory.py', 'KeyHistory.newest', 'self.changes[-1]'):
         'the last change of a tuple the reader built, by the int literal -1',
+    ('keyhistory.py', 'KeyHistory.last_era', 'ends[-1]'):
+        'the last of a non-empty list of ints the method built, by the int literal -1',
+    ('keyhistory.py', '_read', 'count.get(change.history_era, 0)'):
+        'an era the schema checked as a whole number, plus one for a break, in a dict the '
+        'reader built',
+    ('keyhistory.py', '_read', 'count[change.history_era]'):
+        'an era the schema checked as a whole number, plus one for a break, in a dict the '
+        'reader built',
+    ('keyhistory.py', '_read', 'count[over[0]]'):
+        'a key of the dict itself, taken from its own items',
+    ('verify.py', 'verify_receipt', "p.split(': ', 1)[-1]"):
+        'the last part of a str split of a detail the package wrote, by the int literal -1',
     ('keyhistory.py', '_read', 'entries[i - 1]'):
         'an int index from enumerate, one below it, over a list the reader built',
     ('keyhistory.py', '_read', '{entries[0].old}'):

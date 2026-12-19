@@ -1,11 +1,11 @@
 {
   "note": "ZTIP 2.0 conformance index, written by scripts/build-conformance-index.py from docs/v2, the requirement markers of the tests and vectors/v2/manifest.json; never edit it by hand. Each entry is one normative statement: its identifier, where it is, the rules and reason codes it names, the SHA-256 of its text, the vectors and tests that prove it, the vectors it holds and breaks in (holds, breaks), and what a runner pass shows of it (shownBy, mutants, harness, reason). requirementLanguage lists every sentence with requirement words, identified or left out.",
   "counts": {
-    "statements": 123,
+    "statements": 127,
     "rules": 34,
-    "keywords": 89,
-    "vectors": 3295,
-    "tests": 232
+    "keywords": 93,
+    "vectors": 3348,
+    "tests": 233
   },
   "statements": [
     {
@@ -755,8 +755,8 @@
       "kind": "MUST NOT",
       "rules": [],
       "codes": [],
-      "text": "A verifier MUST then list `link not checked`, `signed by a retired key, not anchored to its key change`, or `signed before a chain break, not anchored across it`, in the report's limits for each, MUST NOT report the receipt accepted, and, when the link, the anchoring and revocation, one or more of them, are all that was not checked, MUST make the verdict **partial** without being asked for.",
-      "sha256": "f35f996c202743aea7d03622eac76c54825a18dbfe581d2f16b89dd64b2c91b4",
+      "text": "A verifier MUST then list `link not checked`, `signed by a retired key, not anchored to its key change`, `signed before a chain break, not anchored across it`, or `key history before era F not given, signatures in it not checked`, in the report's limits for each, MUST NOT report the receipt accepted, and, when the link, the anchoring, an era's key history and revocation, one or more of them, are all that was not checked, MUST make the verdict **partial** without being asked for.",
+      "sha256": "b2a98a4ebf2e967dedce4d40ecf9b64c598a6658f47c875c866615cc92a11194",
       "vectors": [
         "settled-break-after-change-old-middle-sha1",
         "settled-break-last-held-judged-not-held-sha1",
@@ -772,6 +772,17 @@
         "settled-chain-link-not-checked-and-revocation-sha1",
         "settled-chain-link-not-checked-sha1",
         "settled-chain-link-not-checked-sha256",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256",
+        "settled-era-history-middle-not-given-sha1",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
+        "settled-era-history-old-receipt-stranger-not-given-sha1",
+        "settled-era-history-other-not-given-sha1",
+        "settled-era-history-other-not-given-sha256",
+        "settled-era-history-previous-across-not-given-sha1",
         "settled-idle-1-genesis-no-path-sha1",
         "settled-idle-2-genesis-no-path-sha1",
         "settled-idle-3-genesis-no-path-sha1",
@@ -796,6 +807,8 @@
       "mutants": [
         "before-break-limit-unsaid",
         "chain-genesis-one-above",
+        "era-not-given-incomplete",
+        "era-unweighed-silent",
         "limit-genesis-seq-minus-one",
         "limit-genesis-seq-plus-one",
         "link-not-checked-not-partial"
@@ -820,6 +833,17 @@
         "settled-chain-link-not-checked-and-revocation-sha1",
         "settled-chain-link-not-checked-sha1",
         "settled-chain-link-not-checked-sha256",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256",
+        "settled-era-history-middle-not-given-sha1",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
+        "settled-era-history-old-receipt-stranger-not-given-sha1",
+        "settled-era-history-other-not-given-sha1",
+        "settled-era-history-other-not-given-sha256",
+        "settled-era-history-previous-across-not-given-sha1",
         "settled-idle-1-genesis-no-path-sha1",
         "settled-idle-2-genesis-no-path-sha1",
         "settled-idle-3-genesis-no-path-sha1",
@@ -6477,6 +6501,10 @@
         "settled-cli-witness-key-missing-sha256",
         "settled-cli-witness-key-other-pair-sha1",
         "settled-cli-witness-key-other-pair-sha256",
+        "settled-era-history-enrollment-given-sha1",
+        "settled-era-history-enrollment-given-sha256",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256",
         "settled-first-signature-sha1",
         "settled-first-signature-sha256",
         "settled-key-change-followed-sha1",
@@ -6730,6 +6758,8 @@
         "settled-anchored-enrollment-before-change-sha256",
         "settled-bundle-keyid-other-sha1",
         "settled-bundle-keyid-other-sha256",
+        "settled-era-history-enrollment-given-sha1",
+        "settled-era-history-enrollment-given-sha256",
         "settled-first-signature-sha1",
         "settled-first-signature-sha256",
         "settled-key-change-followed-sha1",
@@ -6796,6 +6826,8 @@
         "settled-cli-witness-key-missing-sha256",
         "settled-cli-witness-key-other-pair-sha1",
         "settled-cli-witness-key-other-pair-sha256",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256",
         "settled-key-change-not-given-sha1",
         "settled-key-change-not-given-sha256",
         "settled-key-change-old-key-after-sha1",
@@ -8882,8 +8914,8 @@
         "KEY_INVALID",
         "SIGNATURE_INVALID"
       ],
-      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq (AC-4, AC-5): without a usable key history the key the verifier pinned; with one that holds a second handover, the pinned key or any key the history names; given one, the new key of the last change whose position is at or below its position, or of the last break whose next era it is in, and, below the first change or break, the history's oldest key, while no key is in force at a seq at or above a break's in the era that break ends, nor in an era the line does not reach (AC-12, `SIGNATURE_INVALID`); without an acceptance whose chain reads (a receipt with no acceptance line) the key history is not weighed: it gives no code, every line is judged under the pinned key alone, and the missing line decides at stage 6 (`ACCEPTANCE_MISSING`, R22); a valid signature by another role, or by a key the history retired at or below that seq, is refused. A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it in the line's order (AC-5, never the file's), another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key. A break record whose new key no walk back from the pinned key reaches is untrusted (AC-14), wherever it sits in the file: it is read as if absent, never weighed for a fork, and refused `CHAIN_BREAK_UNTRUSTED` | `SIGNATURE_INVALID`, `KEY_INVALID`, `CHAIN_BREAK_UNTRUSTED` | line 3's envelope; the plane's public key; the key history | same |",
-      "sha256": "c3f3c9691b2ba50ed4c8e01c0cf707ad70e4e4d15d991d8e7fc092a62cb8b9f4",
+      "text": "| R22.signature | The acceptance line is signed by the plane acceptance key in force at its seq (AC-4, AC-5): without a usable key history the key the verifier pinned; with one that holds a second handover, the pinned key or any key the history names; given one, the new key of the last change whose position is at or below its position, or of the last break whose next era it is in, and, below the first change or break, the history's oldest key, while no key is in force at a seq at or above a break's in the era that break ends, nor in an era the line does not reach (AC-12, `SIGNATURE_INVALID`), and below the line's first era, whose key history was not given, the signature is not checked (AC-18); without an acceptance whose chain reads (a receipt with no acceptance line) the key history is not weighed: it gives no code, every line is judged under the pinned key alone, and the missing line decides at stage 6 (`ACCEPTANCE_MISSING`, R22); a valid signature by another role, or by a key the history retired at or below that seq, is refused. A key history is every file given, one for each era or the histories of more than one era in one (AC-16, AC-17). A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or lines), an era whose history holds more records than its cap over every file (AC-17), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it in the line's order (AC-5, never the file's), another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key. A break record whose new key no walk back from the pinned key reaches is untrusted (AC-14), wherever it sits in the file: it is read as if absent, never weighed for a fork, and refused `CHAIN_BREAK_UNTRUSTED` | `SIGNATURE_INVALID`, `KEY_INVALID`, `CHAIN_BREAK_UNTRUSTED` | line 3's envelope; the plane's public key; the key history | same |",
+      "sha256": "9405e060e6750fc1850a50886c0320a2bdb7729e879922654db243f6626fd015",
       "vectors": [
         "refuse-chain-break-untrusted-sha1",
         "refuse-chain-break-untrusted-sha256",
@@ -8892,12 +8924,16 @@
         "settled-break-era-above-line-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
         "settled-break-forged-appended-sha1",
         "settled-break-forged-appended-sha256",
         "settled-break-last-genesis-sha1",
         "settled-break-new-is-old-sha1",
+        "settled-break-old-chain-stranger-sha1",
+        "settled-break-old-key-above-era-0-given-sha1",
+        "settled-break-old-key-above-era-0-given-sha256",
         "settled-break-old-key-above-sha1",
         "settled-break-old-key-above-sha256",
         "settled-break-other-plane-sha1",
@@ -8907,6 +8943,9 @@
         "settled-break-previous-key-stranger-sha1",
         "settled-break-reason-lower-case-sha1",
         "settled-break-reason-other-sha1",
+        "settled-break-restored-lower-case-sha1",
+        "settled-break-restored-tail-refused-sha1",
+        "settled-break-restored-tail-refused-sha256",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
         "settled-break-seq-genesis-sha1",
@@ -8947,6 +8986,32 @@
         "settled-break-untrusted-then-change-sha1",
         "settled-break-untrusted-unreadable-sha1",
         "settled-era-above-empty-history-sha1",
+        "settled-era-history-cap-full-break-same-file-sha1",
+        "settled-era-history-cap-full-break-same-file-sha256",
+        "settled-era-history-cap-full-then-break-sha1",
+        "settled-era-history-cap-full-then-break-sha256",
+        "settled-era-history-current-only-sha1",
+        "settled-era-history-current-only-sha256",
+        "settled-era-history-gap-sha1",
+        "settled-era-history-gap-sha256",
+        "settled-era-history-old-above-break-not-given-sha1",
+        "settled-era-history-old-above-break-not-given-sha256",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
+        "settled-era-history-old-receipt-stranger-archived-sha1",
+        "settled-era-history-old-receipt-stranger-not-given-sha1",
+        "settled-era-history-over-cap-sha1",
+        "settled-era-history-over-cap-sha256",
+        "settled-era-history-two-files-sha1",
+        "settled-era-history-two-files-sha256",
+        "settled-era-history-untrusted-in-archive-sha1",
+        "settled-era-history-untrusted-in-archive-sha256",
+        "settled-era-history-untrusted-old-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha256",
         "settled-fork-evidence-history-leading-space-sha1",
         "settled-fork-evidence-history-signature-added-sha1",
         "settled-fork-evidence-history-signatures-swapped-sha1",
@@ -9110,6 +9175,9 @@
         "break-untrusted-as-key-invalid",
         "break-untrusted-counted",
         "era-above-line-in-force",
+        "era-cap-per-file-only",
+        "era-history-other-files-unread",
+        "era-not-given-refused",
         "key-change-in-force-late",
         "key-change-marker-genesis-allowed",
         "key-change-new-signature-optional",
@@ -9143,6 +9211,12 @@
       "reason": "R2 checks the acceptance line's signatures under the plane acceptance key first and refuses the same receipts with the same code",
       "shownBy": "not testable",
       "holds": [
+        "settled-era-history-cap-full-then-break-sha1",
+        "settled-era-history-cap-full-then-break-sha256",
+        "settled-era-history-current-only-sha1",
+        "settled-era-history-current-only-sha256",
+        "settled-era-history-two-files-sha1",
+        "settled-era-history-two-files-sha256",
         "settled-fork-evidence-history-leading-space-sha1",
         "settled-fork-evidence-history-signature-added-sha1",
         "settled-fork-evidence-history-signatures-swapped-sha1",
@@ -9195,12 +9269,16 @@
         "settled-break-era-above-line-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
         "settled-break-forged-appended-sha1",
         "settled-break-forged-appended-sha256",
         "settled-break-last-genesis-sha1",
         "settled-break-new-is-old-sha1",
+        "settled-break-old-chain-stranger-sha1",
+        "settled-break-old-key-above-era-0-given-sha1",
+        "settled-break-old-key-above-era-0-given-sha256",
         "settled-break-old-key-above-sha1",
         "settled-break-old-key-above-sha256",
         "settled-break-other-plane-sha1",
@@ -9210,6 +9288,9 @@
         "settled-break-previous-key-stranger-sha1",
         "settled-break-reason-lower-case-sha1",
         "settled-break-reason-other-sha1",
+        "settled-break-restored-lower-case-sha1",
+        "settled-break-restored-tail-refused-sha1",
+        "settled-break-restored-tail-refused-sha256",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
         "settled-break-seq-genesis-sha1",
@@ -9250,6 +9331,26 @@
         "settled-break-untrusted-then-change-sha1",
         "settled-break-untrusted-unreadable-sha1",
         "settled-era-above-empty-history-sha1",
+        "settled-era-history-cap-full-break-same-file-sha1",
+        "settled-era-history-cap-full-break-same-file-sha256",
+        "settled-era-history-gap-sha1",
+        "settled-era-history-gap-sha256",
+        "settled-era-history-old-above-break-not-given-sha1",
+        "settled-era-history-old-above-break-not-given-sha256",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
+        "settled-era-history-old-receipt-stranger-archived-sha1",
+        "settled-era-history-old-receipt-stranger-not-given-sha1",
+        "settled-era-history-over-cap-sha1",
+        "settled-era-history-over-cap-sha256",
+        "settled-era-history-untrusted-in-archive-sha1",
+        "settled-era-history-untrusted-in-archive-sha256",
+        "settled-era-history-untrusted-old-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha256",
         "settled-idle-1-old-key-signs-sha1",
         "settled-idle-2-handed-key-signs-sha1",
         "settled-idle-2-handed-key-signs-sha256",
@@ -9419,6 +9520,8 @@
         "settled-break-order-era-before-seq-sha256",
         "settled-break-other-names-its-break-sha1",
         "settled-break-other-names-its-break-sha256",
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
         "settled-break-same-seq-other-era-not-fork-sha1",
         "settled-break-same-seq-other-era-not-fork-sha256",
         "settled-break-trusted-second-handover-sha1",
@@ -9452,6 +9555,9 @@
         "settled-cli-other-receipt-two-cannot-count-level-1-sha256",
         "settled-cli-value-dash-after-equals-sha1",
         "settled-cli-value-dash-after-equals-sha256",
+        "settled-era-history-other-given-sha1",
+        "settled-era-history-other-not-given-sha1",
+        "settled-era-history-other-not-given-sha256",
         "settled-exact-other-receipt-owner-upper-case-level-1-sha1",
         "settled-exact-other-receipt-owner-upper-case-level-1-sha256",
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha1",
@@ -9607,6 +9713,7 @@
         "settled-cli-other-receipt-same-twice-level-1-sha256",
         "settled-cli-value-dash-after-equals-sha1",
         "settled-cli-value-dash-after-equals-sha256",
+        "settled-era-history-other-given-sha1",
         "settled-fork-evidence-other-keyid-sha1",
         "settled-fork-evidence-other-keyid-sha256",
         "settled-fork-evidence-other-leading-space-sha1",
@@ -9642,6 +9749,8 @@
         "settled-break-lost-key-continues-other-sha1",
         "settled-break-order-era-before-seq-sha1",
         "settled-break-order-era-before-seq-sha256",
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
         "settled-break-trusted-second-handover-sha1",
         "settled-break-trusted-second-handover-sha256",
         "settled-chain-previous-another-repository-same-seq-sha1",
@@ -9665,6 +9774,8 @@
         "settled-cli-other-receipt-no-own-acceptance-level-1-sha256",
         "settled-cli-other-receipt-two-cannot-count-level-1-sha1",
         "settled-cli-other-receipt-two-cannot-count-level-1-sha256",
+        "settled-era-history-other-not-given-sha1",
+        "settled-era-history-other-not-given-sha256",
         "settled-exact-other-receipt-owner-upper-case-level-1-sha1",
         "settled-exact-other-receipt-owner-upper-case-level-1-sha256",
         "settled-exact-other-receipt-owner-upper-case-plane-witnessed-sha1",
@@ -10285,6 +10396,10 @@
         "settled-break-previous-across-gap-sha1",
         "settled-break-previous-across-sha1",
         "settled-break-previous-across-sha256",
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256",
         "settled-break-second-new-no-previous-sha1",
         "settled-break-second-new-sha1",
         "settled-break-second-new-sha256",
@@ -10327,6 +10442,8 @@
         "settled-chain-previous-zero-not-genesis-sha1",
         "settled-chain-reordered-sha1",
         "settled-chain-reordered-sha256",
+        "settled-era-history-previous-across-given-sha1",
+        "settled-era-history-previous-across-not-given-sha1",
         "settled-fork-evidence-previous-copy-at-change-sha1",
         "settled-fork-evidence-previous-copy-at-change-sha256",
         "settled-idle-1-genesis-no-path-sha1",
@@ -10478,6 +10595,8 @@
         "settled-break-copy-second-named-sha256",
         "settled-break-first-new-sha1",
         "settled-break-first-new-sha256",
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256",
         "settled-break-second-new-sha1",
         "settled-break-second-new-sha256",
         "settled-chain-gap-one-short-sha1",
@@ -10558,6 +10677,8 @@
         "settled-break-previous-across-gap-sha1",
         "settled-break-previous-across-sha1",
         "settled-break-previous-across-sha256",
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
         "settled-break-second-new-no-previous-sha1",
         "settled-break-then-idle-change-links-old-sha1",
         "settled-break-trusted-second-handover-sha1",
@@ -10592,6 +10713,8 @@
         "settled-chain-previous-zero-not-genesis-sha1",
         "settled-chain-reordered-sha1",
         "settled-chain-reordered-sha256",
+        "settled-era-history-previous-across-given-sha1",
+        "settled-era-history-previous-across-not-given-sha1",
         "settled-fork-evidence-previous-copy-at-change-sha1",
         "settled-fork-evidence-previous-copy-at-change-sha256",
         "settled-idle-1-genesis-no-path-sha1",
@@ -11253,6 +11376,7 @@
         "settled-chain-previous-later-era-sha1",
         "settled-chain-previous-other-era-sha1",
         "settled-chain-previous-other-era-sha256",
+        "settled-era-history-previous-across-given-sha1",
         "settled-idle-then-lost-first-new-sha1",
         "settled-idle-then-lost-first-new-sha256",
         "settled-idle-then-lost-links-marker-sha1",
@@ -11306,6 +11430,7 @@
         "settled-chain-previous-later-era-sha1",
         "settled-chain-previous-other-era-sha1",
         "settled-chain-previous-other-era-sha256",
+        "settled-era-history-previous-across-given-sha1",
         "settled-idle-then-lost-links-marker-sha1",
         "settled-idle-then-lost-links-marker-sha256",
         "settled-two-breaks-empty-era-links-first-sha1",
@@ -12013,6 +12138,8 @@
         "settled-anchored-none-sha256",
         "settled-anchored-old-list-stale-sha1",
         "settled-break-old-list-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
         "settled-idle-1-old-key-signs-sha1",
         "settled-idle-2-old-key-signs-sha1",
         "settled-idle-3-old-key-signs-sha1",
@@ -12089,6 +12216,8 @@
         "settled-anchored-none-sha256",
         "settled-anchored-old-list-stale-sha1",
         "settled-break-old-list-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
         "settled-idle-1-old-key-signs-sha1",
         "settled-idle-2-old-key-signs-sha1",
         "settled-idle-3-old-key-signs-sha1",
@@ -12169,6 +12298,9 @@
         "settled-break-untrusted-later-era-between-sha1",
         "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-then-change-sha1",
+        "settled-era-history-files-reversed-sha1",
+        "settled-era-history-gap-sha1",
+        "settled-era-history-gap-sha256",
         "settled-history-order-break-last-sha1",
         "settled-history-order-break-last-sha256",
         "settled-history-order-idle-reversed-sha1",
@@ -12236,6 +12368,7 @@
       "shownBy": "vectors",
       "holds": [
         "settled-anchored-pinned-first-sha1",
+        "settled-era-history-files-reversed-sha1",
         "settled-history-order-break-last-sha1",
         "settled-history-order-break-last-sha256",
         "settled-history-order-idle-reversed-sha1",
@@ -12292,6 +12425,8 @@
         "settled-break-untrusted-later-era-between-sha1",
         "settled-break-untrusted-later-era-between-sha256",
         "settled-break-untrusted-then-change-sha1",
+        "settled-era-history-gap-sha1",
+        "settled-era-history-gap-sha256",
         "settled-idle-2-never-handed-sha1",
         "settled-idle-3-never-handed-sha1",
         "settled-key-history-line-broken-sha1",
@@ -12329,8 +12464,11 @@
         "settled-break-and-change-from-one-key-sha1",
         "settled-break-copy-second-named-sha1",
         "settled-break-copy-second-named-sha256",
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
         "settled-break-trusted-second-handover-sha1",
         "settled-break-trusted-second-handover-sha256",
+        "settled-era-history-same-record-two-files-sha1",
         "settled-fork-evidence-history-leading-space-sha1",
         "settled-fork-evidence-history-signature-added-sha1",
         "settled-fork-evidence-history-signatures-swapped-sha1",
@@ -12386,6 +12524,7 @@
       "holds": [
         "settled-break-copy-second-named-sha1",
         "settled-break-copy-second-named-sha256",
+        "settled-era-history-same-record-two-files-sha1",
         "settled-fork-evidence-history-leading-space-sha1",
         "settled-fork-evidence-history-signature-added-sha1",
         "settled-fork-evidence-history-signatures-swapped-sha1",
@@ -12395,6 +12534,8 @@
       ],
       "breaks": [
         "settled-break-and-change-from-one-key-sha1",
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
         "settled-break-trusted-second-handover-sha1",
         "settled-break-trusted-second-handover-sha256",
         "settled-fork-evidence-previous-copy-at-change-sha1",
@@ -12442,6 +12583,7 @@
       "text": "A chain's current key is the key that last signed an acceptance in it or the key a valid key-change entry in that chain handed it to, whichever is later, and the next key change comes from that key: a plane MUST sign each key-change entry of a chain with the chain's current key as its old key, so that a chain idle across any number of key changes is handed on from key to key without anyone keeping a retired private key; a plane MUST give each entry and break record the era of the line where it sits (0 until the history's first break, then one more after each break), MUST give an entry the position of the entry before it only when the key it hands over from signed no acceptance in the chain, and MUST then name the fork marker of the entry before it, since the last acceptance signed is the same one; and a verifier MUST take an entry at the position of the entry before it, whose old key is that entry's new key and whose fork marker is that entry's, as the next change of the line, so that a key handed the chain and handed it on at one position is in force at no position, and MUST hold a history holding an entry or break whose era is not the line's era where it sits, or at a position below the entry before it, or at its position with another fork marker, as one that cannot be used (`KEY_INVALID`).",
       "sha256": "f72c31ec9f4d140f15906c4198c60b73d12a4c1131109e37aefc9f95fc340ba3",
       "vectors": [
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
@@ -12553,6 +12695,7 @@
         "settled-key-history-seq-not-above-last-key-signs-sha1"
       ],
       "breaks": [
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
@@ -12790,7 +12933,11 @@
         "settled-anchored-enrollment-after-change-sha1",
         "settled-anchored-enrollment-before-change-sha1",
         "settled-anchored-enrollment-before-change-sha256",
-        "settled-anchored-enrollment-stranger-sha1"
+        "settled-anchored-enrollment-stranger-sha1",
+        "settled-era-history-enrollment-given-sha1",
+        "settled-era-history-enrollment-given-sha256",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256"
       ],
       "tests": [
         "tests/test_v2_records.py::test_the_enrollment_code_of_ac8_is_under_a_key_word"
@@ -12804,10 +12951,14 @@
       "holds": [
         "settled-anchored-enrollment-after-change-sha1",
         "settled-anchored-enrollment-before-change-sha1",
-        "settled-anchored-enrollment-before-change-sha256"
+        "settled-anchored-enrollment-before-change-sha256",
+        "settled-era-history-enrollment-given-sha1",
+        "settled-era-history-enrollment-given-sha256"
       ],
       "breaks": [
-        "settled-anchored-enrollment-stranger-sha1"
+        "settled-anchored-enrollment-stranger-sha1",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256"
       ]
     },
     {
@@ -12819,13 +12970,14 @@
       "codes": [
         "KEY_INVALID"
       ],
-      "text": "A plane that cannot sign a key change for a chain because the chain's current key (AC-10) is lost MUST instead sign a break record with the new key, naming as its previous key that current key; as its era the era it ends, the line's era where it sits; as its seq the first seq of that era the plane does not hold, one above the last acceptance it still holds in that era, or 0 when it holds none there (only in a later era than 0); as `lastHeldDigest` the line digest of that last acceptance, or, at seq 0, the line digest of the break record that started the era, never the genesis value; and its reason from the closed list of the field table below; it MUST NOT sign with the lost key again, and MUST start the next era, the break's era plus one, with the new key from seq 0, giving that era's first acceptance, as its `previousDigest`, the break record's line digest (the SHA-256 of its exact envelope bytes without the LF, signatures included), so that the new era names the exact break it starts from; and a verifier MUST NOT use a break record that a signature by its new key does not verify, MUST NOT ask for or read a signature by its previous key, and MUST hold a history holding a record it cannot use as one that cannot be used (`KEY_INVALID`).",
-      "sha256": "420b9ff08d02e9d95d84fc914e9ff4c61e3f936ee883d69b1da9d0f38497ac5f",
+      "text": "A plane that cannot sign a key change for a chain because the chain's current key (AC-10) is lost, or that was restored from a backup (AC-19), MUST instead sign a break record with the new key, naming as its previous key that current key; as its era the era it ends, the line's era where it sits; as its seq the first seq of that era the plane does not hold, one above the last acceptance it still holds in that era, or 0 when it holds none there (only in a later era than 0); as `lastHeldDigest` the line digest of that last acceptance, or, at seq 0, the line digest of the break record that started the era, never the genesis value; and its reason from the closed list of the field table below; it MUST NOT sign with the lost key again, and MUST start the next era, the break's era plus one, with the new key from seq 0, giving that era's first acceptance, as its `previousDigest`, the break record's line digest (the SHA-256 of its exact envelope bytes without the LF, signatures included), so that the new era names the exact break it starts from; and a verifier MUST NOT use a break record that a signature by its new key does not verify, MUST NOT ask for or read a signature by its previous key, and MUST hold a history holding a record it cannot use as one that cannot be used (`KEY_INVALID`).",
+      "sha256": "4ea9be73260545b74c4e4f4f848a15168e0b5c331736835179855c53d8e33c61",
       "vectors": [
         "settled-break-comeback-sha1",
         "settled-break-compromised-sha1",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
         "settled-break-first-new-sha1",
@@ -12837,6 +12989,9 @@
         "settled-break-previous-key-stranger-sha1",
         "settled-break-reason-lower-case-sha1",
         "settled-break-reason-other-sha1",
+        "settled-break-restored-lower-case-sha1",
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
         "settled-break-seq-genesis-sha1",
@@ -12870,6 +13025,8 @@
         "settled-break-compromised-sha1",
         "settled-break-first-new-sha1",
         "settled-break-first-new-sha256",
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256",
         "settled-break-signed-by-both-sha1",
         "settled-idle-then-lost-compromised-sha1",
         "settled-idle-then-lost-compromised-sha256",
@@ -12886,6 +13043,7 @@
         "settled-break-comeback-sha1",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
         "settled-break-last-genesis-sha1",
@@ -12895,6 +13053,7 @@
         "settled-break-previous-key-stranger-sha1",
         "settled-break-reason-lower-case-sha1",
         "settled-break-reason-other-sha1",
+        "settled-break-restored-lower-case-sha1",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
         "settled-break-seq-genesis-sha1",
@@ -12930,6 +13089,7 @@
         "settled-break-era-above-line-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
         "settled-break-first-new-sha1",
@@ -12937,6 +13097,8 @@
         "settled-break-last-genesis-sha1",
         "settled-break-lost-key-continues-other-sha1",
         "settled-break-new-is-old-sha1",
+        "settled-break-old-key-above-era-0-given-sha1",
+        "settled-break-old-key-above-era-0-given-sha256",
         "settled-break-old-key-above-sha1",
         "settled-break-old-key-above-sha256",
         "settled-break-old-list-sha1",
@@ -12945,6 +13107,8 @@
         "settled-break-previous-key-stranger-sha1",
         "settled-break-reason-lower-case-sha1",
         "settled-break-reason-other-sha1",
+        "settled-break-restored-tail-refused-sha1",
+        "settled-break-restored-tail-refused-sha256",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
         "settled-break-seq-genesis-sha1",
@@ -12959,6 +13123,8 @@
         "settled-break-unsigned-stranger-sha1",
         "settled-break-untrusted-pinned-not-in-history-sha1",
         "settled-era-above-empty-history-sha1",
+        "settled-era-history-old-above-break-not-given-sha1",
+        "settled-era-history-old-above-break-not-given-sha256",
         "settled-idle-then-lost-handed-key-signs-sha1",
         "settled-idle-then-lost-handed-key-signs-sha256",
         "settled-idle-then-lost-then-idle-sha1",
@@ -12974,6 +13140,7 @@
         "chain-break-not-a-handover",
         "chain-break-not-in-force",
         "change-after-break-names-held",
+        "era-above-break-unknown",
         "era-above-line-in-force",
         "key-history-era-unchecked",
         "lost-key-signs-above-break"
@@ -13005,11 +13172,14 @@
         "settled-break-era-above-line-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
         "settled-break-last-genesis-sha1",
         "settled-break-lost-key-continues-other-sha1",
         "settled-break-new-is-old-sha1",
+        "settled-break-old-key-above-era-0-given-sha1",
+        "settled-break-old-key-above-era-0-given-sha256",
         "settled-break-old-key-above-sha1",
         "settled-break-old-key-above-sha256",
         "settled-break-old-list-sha1",
@@ -13018,6 +13188,8 @@
         "settled-break-previous-key-stranger-sha1",
         "settled-break-reason-lower-case-sha1",
         "settled-break-reason-other-sha1",
+        "settled-break-restored-tail-refused-sha1",
+        "settled-break-restored-tail-refused-sha256",
         "settled-break-same-seq-other-last-sha1",
         "settled-break-seq-below-sha1",
         "settled-break-seq-genesis-sha1",
@@ -13028,6 +13200,8 @@
         "settled-break-unsigned-stranger-sha1",
         "settled-break-untrusted-pinned-not-in-history-sha1",
         "settled-era-above-empty-history-sha1",
+        "settled-era-history-old-above-break-not-given-sha1",
+        "settled-era-history-old-above-break-not-given-sha256",
         "settled-idle-then-lost-handed-key-signs-sha1",
         "settled-idle-then-lost-handed-key-signs-sha256",
         "settled-two-breaks-empty-era-k1-signs-sha1"
@@ -13078,6 +13252,8 @@
         "settled-break-previous-across-gap-sha1",
         "settled-break-previous-across-sha1",
         "settled-break-previous-across-sha256",
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256",
         "settled-break-same-seq-other-era-not-fork-sha1",
         "settled-break-same-seq-other-era-not-fork-sha256",
         "settled-break-second-new-no-previous-sha1",
@@ -13092,6 +13268,12 @@
         "settled-break-then-idle-change-sha256",
         "settled-chain-previous-other-era-sha1",
         "settled-chain-previous-other-era-sha256",
+        "settled-era-history-middle-archived-sha1",
+        "settled-era-history-middle-not-given-sha1",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
         "settled-idle-then-lost-compromised-sha1",
         "settled-idle-then-lost-compromised-sha256",
         "settled-idle-then-lost-first-new-sha1",
@@ -13125,6 +13307,7 @@
         "chain-break-previous-across",
         "chain-break-restart-unseen",
         "chain-era-start-wrong-break",
+        "era-not-given-before-break-unsaid",
         "other-crossing-break-counts"
       ],
       "harness": [],
@@ -13144,6 +13327,8 @@
         "settled-break-last-held-other-not-fork-sha256",
         "settled-break-other-names-its-break-sha1",
         "settled-break-other-names-its-break-sha256",
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256",
         "settled-break-same-seq-other-era-not-fork-sha1",
         "settled-break-same-seq-other-era-not-fork-sha256",
         "settled-break-second-new-sha1",
@@ -13191,6 +13376,12 @@
         "settled-break-then-idle-change-links-old-sha1",
         "settled-chain-previous-other-era-sha1",
         "settled-chain-previous-other-era-sha256",
+        "settled-era-history-middle-archived-sha1",
+        "settled-era-history-middle-not-given-sha1",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
         "settled-idle-then-lost-links-marker-sha1",
         "settled-idle-then-lost-links-marker-sha256",
         "settled-idle-then-lost-old-last-sha1",
@@ -13257,6 +13448,10 @@
         "settled-break-untrusted-same-seq-as-handover-sha1",
         "settled-break-untrusted-then-change-sha1",
         "settled-break-untrusted-unreadable-sha1",
+        "settled-era-history-untrusted-in-archive-sha1",
+        "settled-era-history-untrusted-in-archive-sha256",
+        "settled-era-history-untrusted-old-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha256",
         "settled-history-order-break-last-sha1",
         "settled-history-order-break-last-sha256"
       ],
@@ -13268,6 +13463,7 @@
         "break-trusted-by-file-position",
         "break-untrusted-as-key-invalid",
         "break-untrusted-counted",
+        "era-untrusted-signature-refused",
         "untrusted-break-weighed-for-fork"
       ],
       "harness": [],
@@ -13319,7 +13515,11 @@
         "settled-break-untrusted-pinned-not-in-history-sha1",
         "settled-break-untrusted-same-seq-as-handover-sha1",
         "settled-break-untrusted-then-change-sha1",
-        "settled-break-untrusted-unreadable-sha1"
+        "settled-break-untrusted-unreadable-sha1",
+        "settled-era-history-untrusted-in-archive-sha1",
+        "settled-era-history-untrusted-in-archive-sha256",
+        "settled-era-history-untrusted-old-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha256"
       ]
     },
     {
@@ -13374,6 +13574,259 @@
         "settled-idle-then-lost-old-last-sha1",
         "settled-idle-then-lost-old-last-sha256",
         "settled-two-breaks-middle-chain-sha1"
+      ]
+    },
+    {
+      "id": "AC-16",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+      "kind": "MUST NOT",
+      "rules": [],
+      "codes": [],
+      "text": "A plane MUST serve the history of every era of a repository, the current era's and each ended era's, each as a file of its own, MUST NOT change an ended era's history once the break that ends it is signed (that history is archived as it stood), and MUST NOT put more than `MAX_KEY_CHANGES` records in one era's history.",
+      "sha256": "f091a82d59738b140fe5272f9833366a3388998c57de2e0f90e0adb37bca36bb",
+      "vectors": [
+        "settled-era-history-cap-full-then-break-sha1",
+        "settled-era-history-cap-full-then-break-sha256",
+        "settled-era-history-current-only-sha1",
+        "settled-era-history-current-only-sha256",
+        "settled-era-history-enrollment-given-sha1",
+        "settled-era-history-enrollment-given-sha256",
+        "settled-era-history-middle-archived-sha1",
+        "settled-era-history-newest-only-sha1",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
+        "settled-era-history-old-receipt-stranger-archived-sha1",
+        "settled-era-history-other-given-sha1",
+        "settled-era-history-previous-across-given-sha1",
+        "settled-era-history-three-files-sha1",
+        "settled-era-history-three-files-sha256",
+        "settled-era-history-two-files-sha1",
+        "settled-era-history-two-files-sha256"
+      ],
+      "tests": [
+        "tests/test_v2_differential.py::test_each_era_history_group_is_judged_alike_however_its_files_are_given"
+      ],
+      "mutants": [
+        "era-line-starts-era-zero"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-era-history-cap-full-then-break-sha1",
+        "settled-era-history-cap-full-then-break-sha256",
+        "settled-era-history-current-only-sha1",
+        "settled-era-history-current-only-sha256",
+        "settled-era-history-enrollment-given-sha1",
+        "settled-era-history-enrollment-given-sha256",
+        "settled-era-history-newest-only-sha1",
+        "settled-era-history-other-given-sha1",
+        "settled-era-history-three-files-sha1",
+        "settled-era-history-three-files-sha256",
+        "settled-era-history-two-files-sha1",
+        "settled-era-history-two-files-sha256"
+      ],
+      "breaks": [
+        "settled-era-history-middle-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha1",
+        "settled-era-history-old-receipt-archived-sha256",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
+        "settled-era-history-old-receipt-stranger-archived-sha1",
+        "settled-era-history-previous-across-given-sha1"
+      ]
+    },
+    {
+      "id": "AC-17",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+      "kind": "MUST",
+      "rules": [],
+      "codes": [
+        "KEY_INVALID"
+      ],
+      "text": "A verifier MUST take every file given with `--key-history` as part of one key history, MUST read every line of every file before it judges any of them (AC-5), MUST count a record that two files hold once (AC-6), and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of that era and the break records that start it, each signed content once).",
+      "sha256": "36f01f1b03a278d3820f6e777b911d0c4c939b9b91dd25a96e7a699c63e926f9",
+      "vectors": [
+        "settled-break-era-skips-sha1",
+        "settled-break-old-chain-stranger-sha1",
+        "settled-break-old-key-above-era-0-given-sha1",
+        "settled-break-old-key-above-era-0-given-sha256",
+        "settled-cli-key-history-twice-sha1",
+        "settled-era-history-cap-full-break-same-file-sha1",
+        "settled-era-history-cap-full-break-same-file-sha256",
+        "settled-era-history-cap-full-then-break-sha1",
+        "settled-era-history-cap-full-then-break-sha256",
+        "settled-era-history-files-reversed-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
+        "settled-era-history-over-cap-sha1",
+        "settled-era-history-over-cap-sha256",
+        "settled-era-history-same-record-two-files-sha1",
+        "settled-era-history-three-files-sha1",
+        "settled-era-history-three-files-sha256",
+        "settled-era-history-two-files-sha1",
+        "settled-era-history-two-files-sha256",
+        "settled-era-history-untrusted-in-archive-sha1",
+        "settled-era-history-untrusted-in-archive-sha256"
+      ],
+      "tests": [
+        "tests/test_v2_differential.py::test_each_era_history_group_is_judged_alike_however_its_files_are_given"
+      ],
+      "mutants": [
+        "era-cap-per-file-only",
+        "era-history-other-files-unread",
+        "era0-empty-file-unread"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-cli-key-history-twice-sha1",
+        "settled-era-history-cap-full-then-break-sha1",
+        "settled-era-history-cap-full-then-break-sha256",
+        "settled-era-history-files-reversed-sha1",
+        "settled-era-history-same-record-two-files-sha1",
+        "settled-era-history-three-files-sha1",
+        "settled-era-history-three-files-sha256",
+        "settled-era-history-two-files-sha1",
+        "settled-era-history-two-files-sha256"
+      ],
+      "breaks": [
+        "settled-break-era-skips-sha1",
+        "settled-break-old-chain-stranger-sha1",
+        "settled-break-old-key-above-era-0-given-sha1",
+        "settled-break-old-key-above-era-0-given-sha256",
+        "settled-era-history-cap-full-break-same-file-sha1",
+        "settled-era-history-cap-full-break-same-file-sha256",
+        "settled-era-history-old-receipt-archived-wrong-key-sha1",
+        "settled-era-history-old-receipt-archived-wrong-key-sha256",
+        "settled-era-history-over-cap-sha1",
+        "settled-era-history-over-cap-sha256",
+        "settled-era-history-untrusted-in-archive-sha1",
+        "settled-era-history-untrusted-in-archive-sha256"
+      ]
+    },
+    {
+      "id": "AC-18",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+      "kind": "MUST NOT",
+      "rules": [
+        "R2",
+        "R22.signature"
+      ],
+      "codes": [
+        "SIGNATURE_INVALID"
+      ],
+      "text": "In an era below the first era a verifier MUST still take an acceptance at or above the seq of a break of the line that ends that era as signed by no key in force (`SIGNATURE_INVALID`, AC-12), MUST NOT check any other signature there (the signature of this receipt's acceptance there is not checked, nor, when the first era is not era 0, that of an enrollment no key of the line verifies, the completion then being checked under the gate key that enrollment names; R2, R22.signature), MUST weigh an acceptance there that a previous, anchoring or other receipt holds for nothing, as if that receipt were not given, MUST list `key history before era F not given, signatures in it not checked` in the report's limits, F being the line's first era, MUST NOT report the receipt accepted, and, when that and AR-20's limits are all that was not checked, MUST make the verdict partial without being asked for (AR-20).",
+      "sha256": "9788c7b0daa7d692252499fcc64309428cce96bcd80d748c2bf854e13ff0e815",
+      "vectors": [
+        "settled-break-era-skips-sha1",
+        "settled-break-old-chain-stranger-sha1",
+        "settled-era-history-current-only-sha1",
+        "settled-era-history-current-only-sha256",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256",
+        "settled-era-history-gap-sha1",
+        "settled-era-history-gap-sha256",
+        "settled-era-history-middle-not-given-sha1",
+        "settled-era-history-newest-only-sha1",
+        "settled-era-history-old-above-break-not-given-sha1",
+        "settled-era-history-old-above-break-not-given-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
+        "settled-era-history-old-receipt-stranger-not-given-sha1",
+        "settled-era-history-other-not-given-sha1",
+        "settled-era-history-other-not-given-sha256",
+        "settled-era-history-previous-across-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha256"
+      ],
+      "tests": [
+        "tests/test_v2_differential.py::test_each_era_history_group_is_judged_alike_however_its_files_are_given"
+      ],
+      "mutants": [
+        "era-above-break-unknown",
+        "era-enrollment-gate-unread",
+        "era-enrollment-refused",
+        "era-first-always-zero",
+        "era-gap-allowed",
+        "era-line-starts-era-zero",
+        "era-not-given-before-break-unsaid",
+        "era-not-given-incomplete",
+        "era-not-given-refused",
+        "era-previous-unweighed-given",
+        "era-r2-acceptance-refused",
+        "era-untrusted-signature-refused",
+        "era-unweighed-counted",
+        "era-unweighed-silent",
+        "era0-empty-file-unread"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-era-history-current-only-sha1",
+        "settled-era-history-current-only-sha256",
+        "settled-era-history-newest-only-sha1"
+      ],
+      "breaks": [
+        "settled-break-era-skips-sha1",
+        "settled-break-old-chain-stranger-sha1",
+        "settled-era-history-enrollment-not-given-sha1",
+        "settled-era-history-enrollment-not-given-sha256",
+        "settled-era-history-gap-sha1",
+        "settled-era-history-gap-sha256",
+        "settled-era-history-middle-not-given-sha1",
+        "settled-era-history-old-above-break-not-given-sha1",
+        "settled-era-history-old-above-break-not-given-sha256",
+        "settled-era-history-old-receipt-not-given-sha1",
+        "settled-era-history-old-receipt-not-given-sha256",
+        "settled-era-history-old-receipt-stranger-not-given-sha1",
+        "settled-era-history-other-not-given-sha1",
+        "settled-era-history-other-not-given-sha256",
+        "settled-era-history-previous-across-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha1",
+        "settled-era-history-untrusted-old-not-given-sha256"
+      ]
+    },
+    {
+      "id": "AC-19",
+      "document": "docs/v2/acceptance-v1.md",
+      "location": "docs/v2/acceptance-v1.md#a-plane-restored-from-a-backup",
+      "kind": "MUST NOT",
+      "rules": [],
+      "codes": [],
+      "text": "A plane restored from a backup MUST, before it signs anything again for a chained repository, break that repository's chain as AC-11 says, with the reason `PLANE_RESTORED` and a new key that no backup holds, ending the era it holds at the first seq above the last acceptance it holds there and naming that acceptance as `lastHeldDigest` (so an acceptance it signed above that before the restore is refused, AC-12, and the next era starts clean), and MUST NOT sign at a position of an era the restore gave back.",
+      "sha256": "068b09ef5be6ba4215008b407c31d21a121a08d9997a14592138dce5501760df",
+      "vectors": [
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256",
+        "settled-break-restored-tail-refused-sha1",
+        "settled-break-restored-tail-refused-sha256"
+      ],
+      "tests": [],
+      "mutants": [
+        "restored-reason-refused"
+      ],
+      "harness": [],
+      "reason": "",
+      "shownBy": "vectors",
+      "holds": [
+        "settled-break-restored-sha1",
+        "settled-break-restored-sha256"
+      ],
+      "breaks": [
+        "settled-break-restored-after-lost-change-sha1",
+        "settled-break-restored-after-lost-change-sha256",
+        "settled-break-restored-tail-refused-sha1",
+        "settled-break-restored-tail-refused-sha256"
       ]
     },
     {
@@ -13493,6 +13946,7 @@
         "settled-cli-contract-twice-sha256",
         "settled-cli-debug-pass-sha1",
         "settled-cli-debug-pass-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-other-receipt-same-twice-level-1-sha1",
         "settled-cli-other-receipt-same-twice-level-1-sha256",
         "settled-current-contract-listed-first-sha1",
@@ -13507,7 +13961,6 @@
         "settled-cli-debug-twice-sha256",
         "settled-cli-end-twice-sha1",
         "settled-cli-end-twice-sha256",
-        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-twice-sha1",
         "settled-cli-now-twice-sha256",
         "settled-cli-other-receipt-another-tree-twice-level-1-sha1",
@@ -16633,6 +17086,7 @@
         "settled-cli-end-of-options-plane-witnessed-sha256",
         "settled-cli-end-of-options-public-good-sha1",
         "settled-cli-end-of-options-public-good-sha256",
+        "settled-cli-key-history-twice-sha1",
         "settled-cli-other-receipt-newest-passed-level-1-sha1",
         "settled-cli-other-receipt-newest-passed-level-1-sha256",
         "settled-cli-other-receipt-same-twice-level-1-sha1",
@@ -16698,7 +17152,6 @@
         "settled-cli-end-twice-sha256",
         "settled-cli-flag-after-end-of-options-sha1",
         "settled-cli-flag-after-end-of-options-sha256",
-        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-before-1970-sha1",
         "settled-cli-now-before-1970-sha256",
         "settled-cli-now-last-second-level-1-sha1",
@@ -17136,7 +17589,6 @@
         "settled-cli-end-twice-sha256",
         "settled-cli-flag-after-end-of-options-sha1",
         "settled-cli-flag-after-end-of-options-sha256",
-        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-before-1970-sha1",
         "settled-cli-now-before-1970-sha256",
         "settled-cli-now-offset-sha1",
@@ -17493,7 +17945,6 @@
         "settled-cli-end-twice-sha256",
         "settled-cli-flag-after-end-of-options-sha1",
         "settled-cli-flag-after-end-of-options-sha256",
-        "settled-cli-key-history-twice-sha1",
         "settled-cli-now-before-1970-sha1",
         "settled-cli-now-before-1970-sha256",
         "settled-cli-now-offset-sha1",
@@ -21895,7 +22346,7 @@
       {
         "id": "R22.signature",
         "location": "docs/v2/acceptance-rules.md#the-rules",
-        "text": "A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or entries), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it in the line's order (AC-5, never the file's), another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key."
+        "text": "A key history that cannot be used is refused, and the pinned key alone is then in force: a file over its caps (bytes or lines), an era whose history holds more records than its cap over every file (AC-17), an entry that is not one exact envelope line holding a statement that matches its closed schema, or that is not signed by both its old and its new key, an old key that is not the new key of the change before it in the line's order (AC-5, never the file's), another plane or another repository than this acceptance's chain, an era that is not the line's era where the entry sits, a position below the change before it, or at its position naming another acceptance than the change before it (AC-10), an entry at seq 0 of era 0, a fork marker that is the genesis value, a break record ([chain breaks](acceptance-v1.md#chain-breaks)) that is not one exact envelope line matching its closed schema or is not signed by its new key, whose reason is not one its list names, whose last held acceptance is the genesis value, or that does not hold in the line as AC-12 says, an old or a new key that is not a key of the algorithm its id names in its one form (small-order, non-canonical, a P-256 point not on the curve, the other algorithm's key; VF-17, VF-20) or that is the witness key, a new key that is a key the line already holds (the old key, the oldest key or an earlier entry's new key), a key id that is not its key's or a subject that is not the new key's, or a line of keys without the pinned key."
       },
       {
         "id": "R22.signature",
@@ -21985,7 +22436,7 @@
       {
         "id": "AC-11",
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
-        "text": "A plane that cannot sign a key change for a chain because the chain's current key (AC-10) is lost MUST instead sign a break record with the new key, naming as its previous key that current key; as its era the era it ends, the line's era where it sits; as its seq the first seq of that era the plane does not hold, one above the last acceptance it still holds in that era, or 0 when it holds none there (only in a later era than 0); as `lastHeldDigest` the line digest of that last acceptance, or, at seq 0, the line digest of the break record that started the era, never the genesis value; and its reason from the closed list of the field table below; it MUST NOT sign with the lost key again, and MUST start the next era, the break's era plus one, with the new key from seq 0, giving that era's first acceptance, as its `previousDigest`, the break record's line digest (the SHA-256 of its exact envelope bytes without the LF, signatures included), so that the new era names the exact break it starts from; and a verifier MUST NOT use a break record that a signature by its new key does not verify, MUST NOT ask for or read a signature by its previous key, and MUST hold a history holding a record it cannot use as one that cannot be used (`KEY_INVALID`)."
+        "text": "A plane that cannot sign a key change for a chain because the chain's current key (AC-10) is lost, or that was restored from a backup (AC-19), MUST instead sign a break record with the new key, naming as its previous key that current key; as its era the era it ends, the line's era where it sits; as its seq the first seq of that era the plane does not hold, one above the last acceptance it still holds in that era, or 0 when it holds none there (only in a later era than 0); as `lastHeldDigest` the line digest of that last acceptance, or, at seq 0, the line digest of the break record that started the era, never the genesis value; and its reason from the closed list of the field table below; it MUST NOT sign with the lost key again, and MUST start the next era, the break's era plus one, with the new key from seq 0, giving that era's first acceptance, as its `previousDigest`, the break record's line digest (the SHA-256 of its exact envelope bytes without the LF, signatures included), so that the new era names the exact break it starts from; and a verifier MUST NOT use a break record that a signature by its new key does not verify, MUST NOT ask for or read a signature by its previous key, and MUST hold a history holding a record it cannot use as one that cannot be used (`KEY_INVALID`)."
       },
       {
         "id": "AC-12",
@@ -22001,6 +22452,11 @@
         "id": "AC-14",
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
         "text": "A verifier MUST work out which breaks are trusted from the whole history before it judges any break or handover, MUST NOT weigh an untrusted break for anything, a fork included (it is never one side of a second handover), MUST read the rest of the history without it, and MUST refuse it with its own code, `CHAIN_BREAK_UNTRUSTED` (R22.signature, stage 5), never `CONFLICTING_RECEIPTS`: so nobody without a key of the plane can make fork evidence out of a break, and a verifier that pinned a key before a break the plane did make is told to pin the break's new key, written down apart from the plane."
+      },
+      {
+        "id": "AC-17",
+        "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+        "text": "A verifier MUST take every file given with `--key-history` as part of one key history, MUST read every line of every file before it judges any of them (AC-5), MUST count a record that two files hold once (AC-6), and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of that era and the break records that start it, each signed content once)."
       },
       {
         "id": "GK-6",
@@ -22116,8 +22572,8 @@
       },
       {
         "location": "docs/v2/acceptance-rules.md#the-verdict",
-        "text": "The chain link of a seq above 0 without the previous receipt is not checked either, and an acceptance signed by a retired key without its anchoring path is not anchored ([anchoring](acceptance-v1.md#anchoring-what-a-retired-key-signed), AC-7), and an acceptance below a chain break is never anchored ([chain breaks](acceptance-v1.md#chain-breaks), AC-13).",
-        "sha256": "361bcd580d7f8454e5e0b96f9453b3a400c99d4d4e7c5d1dc51dc7a61d1cf819"
+        "text": "The chain link of a seq above 0 without the previous receipt is not checked either, and an acceptance signed by a retired key without its anchoring path is not anchored ([anchoring](acceptance-v1.md#anchoring-what-a-retired-key-signed), AC-7), and an acceptance below a chain break is never anchored ([chain breaks](acceptance-v1.md#chain-breaks), AC-13), and a signature in an era whose key history was not given is not checked ([one key history per era](acceptance-v1.md#one-key-history-per-era), AC-18).",
+        "sha256": "66479439bfb0c6f3ccacdf09c06a27437e400941b9b593f5fedd42612025f174"
       },
       {
         "location": "docs/v2/acceptance-rules.md#the-stage-order",
@@ -22328,6 +22784,21 @@
         "location": "docs/v2/acceptance-rules.md#stated-limits",
         "text": "A verifier that is not given the history does not see the break: it judges the new era's first acceptance as a link it cannot check without the break record, and the old era's receipts as before.",
         "sha256": "e5956103a80c40a0b214ac8e2192dd5048dd5745830050b7c59f4dd86e7e0cdf"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "**An older era's key history.** A verifier given only the history of the current era (AC-16) cannot tell which key was in force in an era before it: it checks no signature there and says so (AC-18), and a receipt of that era is partial at best.",
+        "sha256": "f0dcd0e3ff16d303908dbf3c1988d30ba68c0d8ab1d91cfff2a4ffb5b17bd9c0"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "**A restore.** A plane restored from a backup that does not break its chains (AC-19) signs positions a second time; only a verifier that holds both acceptances at one position sees it (`CONFLICTING_RECEIPTS`).",
+        "sha256": "8133dd0ec22499bb52b078e6154ee03c4e0c45569025dba5f9d6519179632bdc"
+      },
+      {
+        "location": "docs/v2/acceptance-rules.md#stated-limits",
+        "text": "A `PLANE_RESTORED` break is the plane's word that it was restored; a verifier cannot check it, and it changes nothing a verifier trusts (AC-14).",
+        "sha256": "6344647d25d3933037b453244496991bcdc8f6e8636aac4390d6d95f02d74a72"
       },
       {
         "location": "docs/v2/acceptance-rules.md#stated-limits",
@@ -22561,13 +23032,43 @@
       },
       {
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
-        "text": "| `predicate.reason` | yes | Exactly `KEY_LOST` (the private key is gone) or `KEY_COMPROMISED` (it may be in other hands, and the plane will not sign with it again); any other value is refused, never read as absent. |",
-        "sha256": "ddb93ad5abe8b93c2062547af27db332b5b1fa2caa432a78d9c03b0f9077dde7"
+        "text": "| `predicate.reason` | yes | Exactly `KEY_LOST` (the private key is gone), `KEY_COMPROMISED` (it may be in other hands, and the plane will not sign with it again) or `PLANE_RESTORED` (the plane was restored from a backup, and its chains continue in a new era, AC-19); any other value is refused, never read as absent. |",
+        "sha256": "c369d37ea37e50d8edac8228616d21cccc9a9e922e5b045235a4c47639d9738e"
       },
       {
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
         "text": "It names the key; it never signs. |",
         "sha256": "320487dfb0be19343efaa8f607e9ff8ebe8f709db75a998df87daa6999dc8ba0"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+        "text": "Each era's history has its own cap, so a break can always be written, however many key changes the eras before it made: there is no point after which a lost key can never be recovered.",
+        "sha256": "57f8c909dd5be1abe8386b193eebec178493f4b0fa41bd4d4194b92a9e8f6304"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+        "text": "A plane keeps a repository's key history one era at a time: the history of era 0 holds the key-change entries of era 0, and the history of a later era holds, first, the break record that started that era and then the key-change entries of that era; a break record is in the history of the era it starts, never of the era it ends.",
+        "sha256": "0e706e377c26e5cebdc9002aa7f1649c0e789b165bfeea2cdab701c400946144"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+        "text": "Each era's history holds at most `MAX_KEY_CHANGES` records, the break that starts it included, so a plane can always sign a break, which is the first record of the next era's history.",
+        "sha256": "8831f8e2731c98f9393c92b73d9e757f636c803f1105e568fb5b13c7d7a5e26f"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+        "text": "The history of every era from the first era to the line's last era is given; the history of an era below the first era is not, and a verifier cannot know which key was in force there.",
+        "sha256": "c9deaa2d2eee5ed207b7b32cf94cfc846fab6fa2731cb4a79f5bb8c5e27c3125"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
+        "text": "To judge a receipt in full, a verifier is given the history of every era from the receipt's own era up to the era of the key it pins: histories that leave out an era between two eras they hold make no one line of keys, and cannot be used (AC-5, `KEY_INVALID`).",
+        "sha256": "f498b7ba373bcc6bd0c7a6f81207ab9f47b5a7588544a550824e04b417ecd370"
+      },
+      {
+        "location": "docs/v2/acceptance-v1.md#a-plane-restored-from-a-backup",
+        "text": "A `PLANE_RESTORED` break is a break like any other: it counts only through the pinned key (AC-14), and a verifier judges it, and the eras it ends and starts, as AC-11 to AC-18 say; its reason only says why, in its limit line (AC-13).",
+        "sha256": "8838d540e331c8ee5e2d84f3932d238aebf9025edf4d008f54bf1e765d297098"
       },
       {
         "location": "docs/v2/completion-v1.md#predicate-ztip-completion-v1",
@@ -23276,8 +23777,8 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
-        "text": "| `--key-history FILE` | no | The plane's key history for the repository, oldest first (the order of its lines never changes a verdict, AC-5), in the form [key changes](acceptance-v1.md#key-changes) gives.",
-        "sha256": "5fa5810a3a94c3b633c424e9443a70d08c8a0457c62b3551e88dd372f44afb57"
+        "text": "| `--key-history FILE` | no, repeatable | The plane's key history for the repository, one file for each era, in any order, or the histories of more than one era in one file (AC-16, AC-17), each oldest first (the order of the files and of their lines never changes a verdict, AC-5), in the form [key changes](acceptance-v1.md#key-changes) gives.",
+        "sha256": "e46624e2b7a80793983aba17bbee765ea41166bb8e38943f2b98c9226bf47cca"
       },
       {
         "location": "docs/v2/verifier.md#inputs",
@@ -23316,8 +23817,8 @@
       },
       {
         "location": "docs/v2/verifier.md#inputs",
-        "text": "Only `--contract`, `--check-output`, `--other-receipt` and `--anchor-receipt` repeat, and the printing flags `-h`, `--help` and `--version`, which may be given more than once.",
-        "sha256": "ecb52bb6f5cc1235e30c7a624a02baf5d6dfd6236506af22935179879764e00b"
+        "text": "Only `--contract`, `--check-output`, `--other-receipt`, `--anchor-receipt` and `--key-history` repeat, and the printing flags `-h`, `--help` and `--version`, which may be given more than once.",
+        "sha256": "c9b944b2e2e54974a37605ea778c8d31e5535f97df736d0e71ea7af8f41efc21"
       },
       {
         "location": "docs/v2/verifier.md#inputs",
@@ -23326,8 +23827,8 @@
       },
       {
         "location": "docs/v2/verifier.md#the-command-line",
-        "text": "A single-valued flag given twice is bad input, even with the same value; only `--contract`, `--check-output`, `--other-receipt` and `--anchor-receipt` repeat.",
-        "sha256": "a28610e1c9fba36c4ad8b16cbd71ae1469ae7efa488ec325648a3d83c68fd4e2"
+        "text": "A single-valued flag given twice is bad input, even with the same value; only `--contract`, `--check-output`, `--other-receipt`, `--anchor-receipt` and `--key-history` repeat.",
+        "sha256": "85ed5b3a9d7d77f2bae2cbd1acc2b0447901b1207173063bf175079917a9e9e8"
       },
       {
         "location": "docs/v2/verifier.md#the-command-line",
@@ -23386,8 +23887,8 @@
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",
-        "text": "| 4 | `PARTIAL` | only the revocation list was left out or too old, the chain link was not checked (no previous receipt), or an acceptance signed by a retired key was not anchored (no anchoring path, or a chain break above it), one or more of these, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |",
-        "sha256": "698bbee097a4c041502bf201b02098f3962526b9c2dbf5c439bbcb22ea288e73"
+        "text": "| 4 | `PARTIAL` | only the revocation list was left out or too old, the chain link was not checked (no previous receipt), or an acceptance signed by a retired key was not anchored (no anchoring path, or a chain break above it), or a signature in an era whose key history was not given was not checked, one or more of these, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |",
+        "sha256": "5fdb5e8628450d534e41c0c759a54cceaee9f97268c08d03eb4b781ffbc763d9"
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",

@@ -150,6 +150,7 @@ The plane's acceptance key may change. A key change is its own statement, a key-
 entry: it names the old key, the new key, the seq from which the new key signs the
 repository's acceptances, and the line digest of the last acceptance the old key signed (the
 fork marker). The plane serves the entries of a repository, oldest first, as its key history,
+one era at a time ([one key history per era](#one-key-history-per-era), AC-16),
 though no verdict depends on that order (AC-5);
 a verifier given the history (`--key-history`) and the key it pinned follows the chain across
 every change offline (R2, R22.signature). This is the rotation pattern of TUF's root role:
@@ -299,18 +300,19 @@ every depth.
 A key change needs the old key's signature (AC-3). When the plane has lost the acceptance key
 a repository's chain is in (the private key is gone, or it may be in other hands and the plane
 will not sign with it again), nothing can sign that handover, and the plane breaks the chain
+(it breaks it too when it was restored from a backup, AC-19)
 instead: it ends the chain's era and starts the next one, from seq 0, under a new key. A chain
 break is its own statement, a break record, signed by the new key alone: it names the
 repository, the lost key, the new key, the era it ends and the seq in that era where the
 plane stops holding acceptances, the line digest of the last acceptance the plane still holds
-there, and the reason. It sits in the repository's key history, in its place among the
-key-change entries, and reaches the verifier through `--key-history`; no other input carries
+there, and the reason. It is the first record of the key history of the era it starts
+(AC-16), and reaches the verifier through `--key-history`; no other input carries
 it. Nothing before a break vouches for what comes after it, so a break is never a link: the
 new key is trusted only because the verifier pins it, or a key after it, written down apart
 from the plane, as at install, and a break counts only through that pinned key (AC-14).
 
 - A plane that cannot sign a key change for a chain because the chain's current key (AC-10)
-  is lost MUST instead sign a break record with the new key, naming as its previous key that
+  is lost, or that was restored from a backup (AC-19), MUST instead sign a break record with the new key, naming as its previous key that
   current key; as its era the era it ends, the line's era where it sits; as its seq the first
   seq of that era the plane does not hold, one above the last acceptance it still holds in
   that era, or 0 when it holds none there (only in a later era than 0); as `lastHeldDigest`
@@ -399,11 +401,81 @@ at every depth.
 | `predicate.era` | yes | The era the break ends: the line's era where it sits (AC-10). The next era, this one plus one, starts from seq 0 under the new key (AC-11). An integer, never negative. |
 | `predicate.seq` | yes | The first seq of that era the plane does not hold: one above the last acceptance it still holds in the era, or 0 when it holds none there, which only a later era than 0 may (AC-11). The era's keys are in force below it only (AC-12, AC-15). |
 | `predicate.lastHeldDigest` | yes | `{"sha256": ...}`, closed: the line digest of the last acceptance the plane still holds in that era, or at seq 0 the line digest of the break record that started the era; never the genesis value (AC-11). Compared with the acceptance the verifier holds there (AC-15). |
-| `predicate.reason` | yes | Exactly `KEY_LOST` (the private key is gone) or `KEY_COMPROMISED` (it may be in other hands, and the plane will not sign with it again); any other value is refused, never read as absent. |
+| `predicate.reason` | yes | Exactly `KEY_LOST` (the private key is gone), `KEY_COMPROMISED` (it may be in other hands, and the plane will not sign with it again) or `PLANE_RESTORED` (the plane was restored from a backup, and its chains continue in a new era, AC-19); any other value is refused, never read as absent. |
 | `predicate.previousKey.keyId` | yes | The lost key's id: its algorithm, `:SHA256:` and the hex SHA-256 of its bytes ([key algorithms](verifier.md#key-algorithms)). It names the key; it never signs. |
 | `predicate.previousKey.publicKey` | yes | The lost key's bytes in the one form its algorithm takes, standard base64 with padding. |
 | `predicate.newKey.keyId` | yes | The new key's id, in the same form. |
 | `predicate.newKey.publicKey` | yes | The new key's bytes in the one form its algorithm takes, standard base64 with padding. |
+
+### One key history per era
+
+A trusted break begins a fresh key history for the era it starts. Nothing before a break
+vouches for what comes after it (AC-11), so the era it starts needs no record of the eras
+before it, and a receipt of an older era is judged with that era's own history, archived as
+it stood when the era ended. Each era's history has its own cap, so a break can always be
+written, however many key changes the eras before it made: there is no point after which a
+lost key can never be recovered.
+
+- A plane keeps a repository's key history one era at a time: the history of era 0 holds
+  the key-change entries of era 0, and the history of a later era holds, first, the break
+  record that started that era and then the key-change entries of that era; a break record is
+  in the history of the era it starts, never of the era it ends. Each era's history holds at
+  most `MAX_KEY_CHANGES` records, the break that starts it included, so a plane can always
+  sign a break, which is the first record of the next era's history. A plane MUST serve the
+  history of every era of a repository, the current era's and each ended era's, each as a
+  file of its own, MUST NOT change an ended era's history once the break that ends it is
+  signed (that history is archived as it stood), and MUST NOT put more than
+  `MAX_KEY_CHANGES` records in one era's history. [AC-16]
+- A verifier obtains each era's history from the plane, which serves it (AC-16), or from
+  whoever hands it the receipts, who keeps each era's history beside the receipts of that era
+  as it keeps the receipts. `--key-history` repeats: one file for each era, in any order, or
+  a file holding the histories of more than one era one after another, read the same way; an
+  empty file is the history of era 0 with no key change. A verifier MUST take every file
+  given with `--key-history` as part of one key history, MUST read every line of every file
+  before it judges any of them (AC-5), MUST count a record that two files hold once (AC-6),
+  and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over
+  `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history
+  holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of
+  that era and the break records that start it, each signed content once). [AC-17]
+- The line of keys starts in its first era: era 0 when its first record in the line's order
+  (AC-5) is a key-change entry, or when it has no record; when that record is a break, the
+  era that break starts, or era 0 when that break ends era 0 and an empty file was given as
+  era 0's history. The history of every era from the first era to the line's last era is
+  given; the history of an era below the first era is not, and a verifier cannot know which
+  key was in force there. To judge a receipt in full, a verifier is given the history of
+  every era from the receipt's own era up to the era of the key it pins: histories that leave
+  out an era between two eras they hold make no one line of keys, and cannot be used (AC-5,
+  `KEY_INVALID`). In an era below the first era a verifier MUST still take an acceptance at
+  or above the seq of a break of the line that ends that era as signed by no key in force
+  (`SIGNATURE_INVALID`, AC-12), MUST NOT check any other signature there (the signature of
+  this receipt's acceptance there is not checked, nor, when the first era is not era 0, that
+  of an enrollment no key of the line verifies, the completion then being checked under the
+  gate key that enrollment names; R2, R22.signature), MUST weigh an acceptance there that a
+  previous, anchoring or other receipt holds for nothing, as if that receipt were not given,
+  MUST list `key history before era F not given, signatures in it not checked` in the
+  report's limits, F being the line's first era, MUST NOT report the receipt accepted, and,
+  when that and AR-20's limits are all that was not checked, MUST make the verdict partial
+  without being asked for (AR-20). [AC-18]
+
+### A plane restored from a backup
+
+A plane restored from a backup holds its chains as they stood when the backup was taken. The
+acceptances, key changes and breaks it signed after that are gone from it, though others may
+hold them, and every key in the backup may have been copied with it. Signing on from the
+restored head would sign positions a second time; a break with the reason `PLANE_RESTORED`
+is the plane's honest record that it was restored, and its chains continue in a new era.
+
+- A `PLANE_RESTORED` break is a break like any other: it counts only through the pinned key
+  (AC-14), and a verifier judges it, and the eras it ends and starts, as AC-11 to AC-18 say;
+  its reason only says why, in its limit line (AC-13). A key-change entry the plane signed
+  after the backup, from the key the break hands over from, is a second handover beside the
+  break (AC-6) for a verifier that holds it, refused `CONFLICTING_RECEIPTS`: it is one. A
+  plane restored from a backup MUST, before it signs anything again for a chained
+  repository, break that repository's chain as AC-11 says, with the reason `PLANE_RESTORED`
+  and a new key that no backup holds, ending the era it holds at the first seq above the last
+  acceptance it holds there and naming that acceptance as `lastHeldDigest` (so an acceptance
+  it signed above that before the restore is refused, AC-12, and the next era starts clean),
+  and MUST NOT sign at a position of an era the restore gave back. [AC-19]
 
 Wherever a screen shows a `ZTIP_COMPLETION_EARLY_WARNING` summary, it says
 "Early warning: not proof".

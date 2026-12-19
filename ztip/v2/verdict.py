@@ -168,7 +168,7 @@ class Inputs:
     other_receipts: tuple[bytes, ...] = ()
     revocation_max_age: timedelta = R.DEFAULT_REVOCATION_MAX_AGE
     previous_receipt: bytes | None = None
-    key_history: bytes | None = None
+    key_history: bytes | tuple[bytes, ...] | None = None
     anchor_receipts: tuple[bytes, ...] = ()
 
 
@@ -260,6 +260,9 @@ class _Context:
     #: those that do not, each ``(number, code, why)`` (R32, AR-25).
     anchor_held: tuple[tuple[int, Any, str | None, str | None], ...] = ()
     anchor_refused: tuple[tuple[int, str, str], ...] = ()
+    #: AC-18: the receipts whose acceptance sits in an era whose key history was not given,
+    #: weighed for nothing.
+    unweighed: tuple[str, ...] = ()
 
 
 def _context(inputs: Inputs) -> _Context:
@@ -306,10 +309,12 @@ def _context(inputs: Inputs) -> _Context:
             if anchors is not None and isinstance(route, str) else None,
             test_instance=anchors is not None and anchors.sigstore_test_instance is True)
     history, history_problem, anchors_in_force = _key_history(inputs, acceptance)
-    others, other_digests, refused_others, other_contents = _other_receipts(inputs, history)
+    unweighed: list[str] = []
+    others, other_digests, refused_others, other_contents = _other_receipts(inputs, history,
+                                                                            unweighed)
     previous, previous_digest, previous_refused, previous_content = \
-        _previous_receipt(inputs, history)
-    anchor_held, anchor_refused = _anchor_receipts(inputs, history)
+        _previous_receipt(inputs, history, unweighed)
+    anchor_held, anchor_refused = _anchor_receipts(inputs, history, unweighed)
     return _Context(
         inputs=inputs,
         receipt=receipt,
@@ -341,6 +346,7 @@ def _context(inputs: Inputs) -> _Context:
         other_contents=other_contents,
         anchor_held=anchor_held,
         anchor_refused=anchor_refused,
+        unweighed=tuple(unweighed),
     )
 
 
@@ -371,11 +377,14 @@ def _key_history(inputs: Inputs, acceptance: Any
     return history, problem, anchors
 
 
-def _acceptance_of(data: Any, what: str, history: keyhistory.KeyHistory | None
+def _acceptance_of(data: Any, what: str, history: keyhistory.KeyHistory | None,
+                   unweighed: list[str] | None = None
                    ) -> tuple[Any, str | None, tuple[str, str] | None, str | None]:
     """Of another receipt's exact bytes, only the acceptance line signed by the plane's
     acceptance key in force at that acceptance's seq: ``(statement, line digest, None,
-    signed content)``, or ``(None, None, (code, why), None)``."""
+    signed content)``, or ``(None, None, (code, why), None)``. One whose acceptance sits in
+    an era whose key history was not given (AC-18) is weighed for nothing: ``(None, None,
+    None, None)``, as if it were not given, and ``what`` is added to ``unweighed``."""
     if not isinstance(data, (bytes, bytearray)):
         return None, None, (C.SIGNATURE_INVALID, f"{what} is not a file's bytes"), None
     whole = over_caps(bytes(data))
@@ -391,6 +400,11 @@ def _acceptance_of(data: Any, what: str, history: keyhistory.KeyHistory | None
                                                  "taken"), None
     line = parsed.line("acceptance")
     link = R.chain_of(line.statement) if line is not None else None
+    if line is not None and link is not None and history is not None \
+            and not history.given(link[0]):
+        if unweighed is not None:
+            unweighed.append(what)
+        return None, None, None, None
     keys = history.keys_at(link[0] if link else None) if history is not None else ()
     if line is None or not keys or not signatures.signed_by(
             line.envelope, {str(i): key for i, key in enumerate(keys)}):
@@ -400,14 +414,16 @@ def _acceptance_of(data: Any, what: str, history: keyhistory.KeyHistory | None
     return line.statement, line.digest, None, R.line_content(line.envelope)
 
 
-def _previous_receipt(inputs: Inputs, history: keyhistory.KeyHistory | None
+def _previous_receipt(inputs: Inputs, history: keyhistory.KeyHistory | None,
+                      unweighed: list[str] | None = None
                       ) -> tuple[Any, str | None, tuple[str, str] | None, str | None]:
     if inputs.previous_receipt is None:
         return None, None, None, None
-    return _acceptance_of(inputs.previous_receipt, "the previous receipt", history)
+    return _acceptance_of(inputs.previous_receipt, "the previous receipt", history, unweighed)
 
 
-def _anchor_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None
+def _anchor_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None,
+                     unweighed: list[str] | None = None
                      ) -> tuple[tuple[tuple[int, Any, str | None, str | None], ...],
                                 tuple[tuple[int, str, str], ...]]:
     """The anchoring receipts (AC-7): those that count, each ``(number, statement, line
@@ -419,15 +435,16 @@ def _anchor_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None
     held, refused = [], []
     for number, data in enumerate(files, start=1):
         statement, digest, why, content = _acceptance_of(
-            data, f"anchoring receipt {number}", history)
+            data, f"anchoring receipt {number}", history, unweighed)
         if why is not None:
             refused.append((number, why[0], why[1]))
-        else:
+        elif statement is not None:
             held.append((number, statement, digest, content))
     return tuple(held), tuple(refused)
 
 
-def _other_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None = None
+def _other_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None = None,
+                    unweighed: list[str] | None = None
                     ) -> tuple[tuple[Any, ...], tuple[str | None, ...],
                                tuple[tuple[str, str], ...], tuple[str | None, ...]]:
     """The acceptances of the other receipts that count, their line digests (None for a
@@ -442,9 +459,11 @@ def _other_receipts(inputs: Inputs, history: keyhistory.KeyHistory | None = None
     contents: list[str | None] = [None] * len(given)
     for number, data in enumerate(files, start=1):
         statement, digest, why, content = _acceptance_of(data, f"other receipt {number}",
-                                                         history)
+                                                         history, unweighed)
         if why is not None:
             refused.append(why)
+            continue
+        if statement is None:
             continue
         found.append(statement)
         digests.append(digest)
@@ -521,7 +540,8 @@ _APPLY = {
         acceptance_envelope=(c.receipt.line("acceptance").envelope
                              if c.receipt.line("acceptance") else None),
         anchors=c.anchors, receipt=c.receipt, key_history_problem=c.key_history_problem,
-        key_history_untrusted=getattr(c.history, "untrusted", "") or ""),
+        key_history_untrusted=getattr(c.history, "untrusted", "") or "",
+        unweighed=c.unweighed),
     "R23": lambda c: R.r23_receipt_history(c.acceptance, others=c.other_acceptances,
                                            refused_others=c.refused_others,
                                            now=c.inputs.now,
@@ -555,7 +575,8 @@ _APPLY = {
     "R32": lambda c: R.r32_chain_link(c.acceptance, previous=c.previous,
                                       previous_digest=c.previous_digest,
                                       previous_refused=c.previous_refused,
-                                      given=c.inputs.previous_receipt is not None,
+                                      given=c.inputs.previous_receipt is not None
+                                      and "the previous receipt" not in c.unweighed,
                                       own_digest=c.receipt.digest("acceptance"),
                                       history=c.history,
                                       own_content=_own_content(c),
@@ -635,7 +656,7 @@ def evaluate(inputs: Inputs, *, partial: bool = False) -> Verdict:
         if needs & BLOCKING:
             outcome = INCOMPLETE
         elif partial or needs <= {R.NEEDS_REVOCATION_LIST, R.NEEDS_PREVIOUS_RECEIPT,
-                                  R.NEEDS_ANCHORING_PATH}:
+                                  R.NEEDS_ANCHORING_PATH, R.NEEDS_ERA_HISTORY}:
             outcome = PARTIAL
         else:
             outcome = INCOMPLETE

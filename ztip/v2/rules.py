@@ -47,7 +47,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
 
-from . import certificates, signatures
+from . import certificates, keyhistory, signatures
 from . import codes as C
 from . import revocations as revocation_list
 from . import schema
@@ -298,6 +298,9 @@ NEEDS_REVOCATION_LIST = "revocation-list"
 NEEDS_PREVIOUS_RECEIPT = "previous-receipt"
 #: R32 without the whole anchoring path of an acceptance signed by a retired key (AC-7).
 NEEDS_ANCHORING_PATH = "anchoring-path"
+#: AC-18: a signature in an era whose key history was not given is not checked; like the
+#: previous receipt, it makes the verdict PARTIAL, never ACCEPTED (AR-20).
+NEEDS_ERA_HISTORY = "era-key-history"
 #: The beginnings of R32's not-checked reasons, and of the report's limits for them (AR-20).
 LINK_NOT_CHECKED = "link not checked"
 NOT_ANCHORED = "signed by a retired key, not anchored to its key change"
@@ -351,7 +354,8 @@ def role_keys(receipt: Any, anchors: Any) -> dict[str, bytes | None]:
     keys: dict[str, bytes | None] = {"plane": anchors.plane_key, "witness": anchors.witness_key,
                                      "gate": None}
     line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
-    if line is not None and _plane_signer(line.envelope, anchors, "enrollment") is not None:
+    if line is not None and (_plane_signer(line.envelope, anchors, "enrollment") is not None
+                             or _enrollment_unknown(anchors)):
         raw = _b64_std(_get(line.statement, "predicate", "key", "publicKey"))
         if raw is not None \
                 and signatures.is_key_of(_get(line.statement, "predicate", "key", "algorithm"),
@@ -362,6 +366,13 @@ def role_keys(receipt: Any, anchors: Any) -> dict[str, bytes | None]:
     return keys
 
 
+def _enrollment_unknown(anchors: Any) -> bool:
+    """AC-18: whether an enrollment that no key of the line verifies is not checked, the
+    line's first era being above 0 (the key that signed it may be of an era not given). The
+    completion is then checked under the gate key that enrollment names."""
+    return (getattr(getattr(anchors, "plane_line", None), "first_era", 0) or 0) > 0
+
+
 def _unsafe_gate_key(receipt: Any, anchors: Any) -> bool:
     """True when the plane-signed enrollment names a gate key that is not a key of the
     algorithm its ``key.algorithm`` names, in its one form: a small-order or
@@ -369,7 +380,8 @@ def _unsafe_gate_key(receipt: Any, anchors: Any) -> bool:
     of the other algorithm (VF-17, VF-20): refused ``KEY_INVALID``, never used."""
     line = receipt.line("enrollment") if isinstance(receipt, Receipt) else None
     if line is None or not isinstance(anchors, TrustAnchors) or \
-            _plane_signer(line.envelope, anchors, "enrollment") is None:
+            (_plane_signer(line.envelope, anchors, "enrollment") is None
+             and not _enrollment_unknown(anchors)):
         return False
     key = _get(line.statement, "predicate", "key")
     raw = _b64_std(_get(key, "publicKey"))
@@ -427,6 +439,9 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
     signers: dict[str, str] = {}
     unchecked = None
     witness_missing = False
+    era_unchecked: list[str] = []
+    plane_line = anchors.plane_line
+    first_era = getattr(plane_line, "first_era", 0) or 0
     for line in receipt.lines:
         kind = line.kind
         if kind is None:
@@ -482,6 +497,13 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
             if signer is not None:
                 signers[kind] = f"{role} key {signatures.key_id(signer)}"
                 continue
+            # AC-18: in an era whose key history was not given no key is known, so the
+            # signature is not checked: this acceptance's there, and an enrollment no key of
+            # the line verifies while the line's first era is above 0.
+            if (kind == "acceptance" and getattr(plane_line, "unknown", False)) or \
+                    (kind == "enrollment" and first_era > 0):
+                era_unchecked.append(kind)
+                continue
         why = _signed_line(line.envelope, role, keys, kind)
         if why:
             problems.append(why)
@@ -497,6 +519,10 @@ def r2_signatures(*, receipt: Receipt | None = None, anchors: TrustAnchors | Non
     if unchecked is not None:
         return RuleResult(rule, NOT_CHECKED, (), unchecked.detail, unchecked.needs,
                           {"signers": signers})
+    if era_unchecked:
+        return RuleResult(rule, NOT_CHECKED, (), f"{keyhistory.not_given(first_era)}: the "
+                          f"{' and the '.join(era_unchecked)} line's signature",
+                          NEEDS_ERA_HISTORY, {"signers": signers})
     return _ok(rule, "every line is signed by its role's key", {"signers": signers})
 
 
@@ -1490,7 +1516,8 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
                              anchors: TrustAnchors | None = None,
                              receipt: Receipt | None = None,
                              key_history_problem: str = "",
-                             key_history_untrusted: str = "") -> RuleResult:
+                             key_history_untrusted: str = "",
+                             unweighed: tuple[str, ...] = ()) -> RuleResult:
     """R22, signature half. The acceptance line is signed by the plane acceptance key in
     force at its seq.
 
@@ -1501,7 +1528,9 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
     refused ``KEY_INVALID``, and the pinned key alone is then in force.
     ``key_history_untrusted`` is why the history holds a chain break whose new key no walk
     back from the pinned key reaches, wherever it sits (AC-14): such a break is read as
-    absent, and refused ``CHAIN_BREAK_UNTRUSTED``.
+    absent, and refused ``CHAIN_BREAK_UNTRUSTED``. ``unweighed`` names the other, previous
+    and anchoring receipts whose acceptance sits in an era whose key history was not given
+    (AC-18): weighed for nothing, and the rule is then not checked.
     """
     rule = "R22.signature"
     if not isinstance(anchors, TrustAnchors):
@@ -1514,8 +1543,11 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
                 acceptance_envelope, "plane",
                 role_keys(receipt, anchors) or {"plane": anchors.plane_key}, "acceptance")
         else:
+            # AC-18: in an era whose key history was not given no signature is checked, an
+            # untrusted break beside the line or not.
             unsigned = acceptance_envelope is not None and \
-                _plane_signer(acceptance_envelope, anchors, "acceptance") is None
+                _plane_signer(acceptance_envelope, anchors, "acceptance") is None \
+                and not getattr(anchors.plane_line, "unknown", False)
         if unsigned:
             codes.append(C.SIGNATURE_INVALID)
         return _refuse(rule, codes, "; ".join(
@@ -1523,6 +1555,16 @@ def r22_acceptance_signature(*, acceptance_envelope: Any = None,
     if acceptance_envelope is None:
         return _not_checked(rule, "no acceptance line to verify (R22 refuses its absence)")
     signer = _plane_signer(acceptance_envelope, anchors, "acceptance")
+    line = anchors.plane_line
+    first_era = getattr(line, "first_era", 0) or 0
+    if signer is None and getattr(line, "unknown", False):
+        return RuleResult(rule, NOT_CHECKED, (), f"{keyhistory.not_given(first_era)}: this "
+                          "acceptance sits in that era, and no key is known there (AC-18)",
+                          NEEDS_ERA_HISTORY)
+    if signer is not None and unweighed:
+        return RuleResult(rule, NOT_CHECKED, (), f"{keyhistory.not_given(first_era)}: "
+                          f"{', '.join(unweighed)} weighed for nothing (AC-18)",
+                          NEEDS_ERA_HISTORY)
     if signer is not None:
         return _ok(rule, "signed by the plane acceptance key " + signatures.key_id(signer))
     keys = role_keys(receipt, anchors) or {"plane": anchors.plane_key}
@@ -1959,7 +2001,9 @@ def anchoring(own: Held, path: Iterable[Held], history: Any) -> tuple[str, str]:
     if history is None or getattr(history, "fork", "") or not history.changes:
         return "", ""
     key = history.key_at(own.seq)
-    if key is None or key == history.newest():
+    # AC-18: in an era whose key history was not given no key is known, and the acceptance
+    # is still before a break.
+    if (key is None and history.given(own.seq)) or key == history.newest():
         return "", ""
     era, mine = own.seq
     if era < history.last_era():

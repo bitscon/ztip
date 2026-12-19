@@ -867,6 +867,85 @@ def chain_break_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
         yield made(f"file/{name}", history, names=one[:-1])
 
 
+#: The receipts of :func:`era_history_cases`, by name: (era, seq, the key that signs the
+#: enrollment and the acceptance, the key that signs the acceptance instead or None).
+ERA_RECEIPTS = {
+    "era-2-first": (2, 0, "P", None),
+    "era-1-held": (1, 1, "M", None),
+    "era-1-late": (1, 3, "L", None),
+    "era-1-stranger": (1, 1, "M", "S"),
+    "era-1-handed-over": (1, 3, "M", None),
+    "era-1-above-break": (1, 5, "L", None),
+    "era-0-held": (0, 1, "A", None),
+    "era-0-stranger": (0, 1, "A", "S"),
+}
+
+
+def era_history_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
+    """Owner decision 39 (AC-16 to AC-18) and the restore break (AC-19): a line of three eras,
+    each with its own key history. Era 0 is under A and a break from A to M ends it at seq 3;
+    in era 1 M hands over to L at seq 2, and a break from L to the pinned key P ends it at
+    seq 4; era 2 is under P. Era 0's history is empty of records but its own (the break
+    belongs to the era it starts): era 1's history holds the first break and M's handover,
+    era 2's the second break. Each receipt of :data:`ERA_RECEIPTS` is judged with the
+    histories given in many ways: every era in its own file, in every order of the files; all
+    in one file, in order and reversed; a file given twice; and some eras left out (an
+    older era not given, the middle era not given, era 0 given as an empty file before a
+    gap). Then the same with both breaks' reason ``PLANE_RESTORED``. The cases of one
+    ``group`` hold the same records and must all be judged alike. Each case:
+    ``{"id", "receipt", "args", "files"}`` (and ``group``), ``files["--key-history"]`` a list
+    of files."""
+    import itertools
+    case = S.passing(route, fmt)
+    pinned = S.case_key(case, "plane")
+    others = [k for k in (S.PLANE, S.PLANE_NEXT, S.PLANE_THIRD, S.PLANE_FOURTH)
+              if k != pinned]
+    keys = {"A": others[0], "M": others[1], "L": others[2], "P": pinned, "S": S.STRANGER}
+    marker = {(e, n): S.sha256(f"ztip test only: era {e} seq {n}".encode())
+              for e in range(3) for n in range(6)}
+
+    for reason in ("KEY_LOST", "PLANE_RESTORED"):
+        first = S.chain_break(keys["A"], keys["M"], 3, last=marker[(0, 2)], reason=reason)
+        handover = S.key_change(keys["M"], keys["L"], 2, last=marker[(1, 1)], era=1)
+        second = S.chain_break(keys["L"], keys["P"], 4, last=marker[(1, 3)], reason=reason,
+                               era=1)
+        era = {1: first + handover, 2: second}
+        starts = {1: S.sha256(first.split(b"\n")[0]), 2: S.sha256(second.split(b"\n")[0])}
+        whole = [era[1], era[2]]
+        sets = {
+            "split": (whole, "all"),
+            "split-reversed": ([era[2], era[1]], "all"),
+            "one-file": ([era[1] + era[2]], "all"),
+            "one-file-reversed": ([second + handover + first], "all"),
+            "era-1-twice": ([era[1], era[2], era[1]], "all"),
+            "split-and-one-file": ([era[1], era[1] + era[2]], "all"),
+            "era-0-empty": ([b"", era[1], era[2]], "from-0"),
+            "era-0-empty-last": ([era[2], era[1], b""], "from-0"),
+            "era-0-empty-one-file": ([b"", era[1] + era[2]], "from-0"),
+            "era-2-only": ([era[2]], "era-2"),
+            "era-1-only": ([era[1]], "era-1"),
+            "era-0-empty-gap": ([b"", era[2]], "gap"),
+            "handover-left-out": ([first, era[2]], "handover-left-out"),
+            "first-break-only": ([first], "first-break"),
+        }
+        if reason != "KEY_LOST":       # the restore break: as written, and an era left out
+            sets = {n: sets[n] for n in ("split", "one-file-reversed", "era-0-empty",
+                                         "era-2-only")}
+        tag = "lost" if reason == "KEY_LOST" else "restored"
+        for name, (era_no, seq, signer, instead) in ERA_RECEIPTS.items():
+            one = copy.deepcopy(case)
+            previous = starts[era_no] if seq == 0 else marker[(era_no, seq - 1)]
+            S.set_chain(one, seq, previous, era=era_no)
+            receipt = S.assemble(one, signers={
+                "enrollment": (keys[signer],),
+                "acceptance": (keys[instead or signer],)})
+            for history, (files, group) in sets.items():
+                yield {"id": f"{route}/era-history/{tag}/{name}/{history}",
+                       "group": f"{route}/era-history/{tag}/{name}/{group}",
+                       "receipt": receipt, "args": [],
+                       "files": {"--key-history": list(files)}}
+
+
 # -- P-256 keys and signatures (VF-17 to VF-20) ------------------------------------------------
 
 def _role(kind: str) -> str:

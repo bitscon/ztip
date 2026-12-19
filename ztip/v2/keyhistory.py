@@ -28,6 +28,11 @@ entry before it names the same fork marker (AC-10). A history that cannot be use
 is refused whole (``KEY_INVALID`` in rule R22.signature), and the pinned key alone is then in
 force. It never raises on the file's content.
 
+A trusted break begins a fresh key history for the era it starts (AC-16): the verifier may be
+given one file for each era, in any order, or more than one era's in one file, and reads them as one
+history (AC-17), each file and each era within ``MAX_KEY_CHANGES``. The line of keys starts in
+its first era (AC-18): an era below it is not given, and no signature there is checked.
+
 Two records are the same record when their signed content (payload type and payload) is the
 same, whatever envelope bytes are around it (AC-6). A retired key never comes back (AC-4).
 """
@@ -80,6 +85,12 @@ class Change:
     era: int = 0
 
     @property
+    def history_era(self) -> int:
+        """The era whose key history holds this record (AC-16): an entry's own, a break's next
+        era."""
+        return self.era + 1 if self.kind == "break" else self.era
+
+    @property
     def at(self) -> tuple[int, int]:
         """The record's position: where the old key stops."""
         return (self.era, self.seq)
@@ -106,6 +117,22 @@ class KeyHistory:
     fork: str = ""
     followed: bool = False
     untrusted: str = ""
+    first: int = 0
+
+    def first_era(self) -> int:
+        """The line's first era (AC-18): every era below it is not given (0 without a line)."""
+        return self.first if self.followed and not self.fork else 0
+
+    def given(self, at: Any) -> bool:
+        """Whether the history of the era of position ``at`` was given (AC-18): True unless a
+        key history was followed and ``at`` sits in an era below the line's first era, below
+        the break of the line that ends that era when the line holds it. A position that
+        does not read is given (AC-4 judges it)."""
+        at = position(at)
+        if at is None or at[0] >= self.first_era():
+            return True
+        ended = self.ending_break(at[0])
+        return ended is not None and ended.seq <= at[1]
 
     def newest(self) -> bytes:
         """The newest key of the line (AC-5): the last change's new key, else the pinned
@@ -142,8 +169,9 @@ class KeyHistory:
         return () if self.fork else tuple(k for k in self.line_keys() if k != self.newest())
 
     def last_era(self) -> int:
-        """The era the line ends in: the number of its breaks (era 0 when it has none)."""
-        return sum(1 for c in self.changes if c.kind == "break")
+        """The era the line ends in: the one its last break starts, else its first era."""
+        ends = [c.era + 1 for c in self.changes if c.kind == "break"]
+        return ends[-1] if ends else self.first_era()
 
     def key_at(self, at: Any) -> bytes | None:
         """The acceptance key in force at position ``at`` (AC-4, AC-12): the new key of the
@@ -157,8 +185,10 @@ class KeyHistory:
             return self.newest()
         if not self.followed:
             return self.pinned if not self.changes else self.newest()
-        if at[0] > self.last_era():
+        if at[0] > self.last_era() or not self.given(at):
             return None
+        if at[0] < self.first_era():
+            return None                  # at or above the break that ends an era not given
         key = self.changes[0].old if self.changes else self.pinned
         for change in self.changes:
             if change.kind == "break" and change.era == at[0] and change.seq <= at[1]:
@@ -205,12 +235,20 @@ class PlaneLine:
     enrollment: tuple[bytes, ...]
     revocations: tuple[bytes, ...]
     retired: tuple[bytes, ...]
+    #: AC-18: the line's first era, and whether this acceptance sits in an era not given.
+    first_era: int = 0
+    unknown: bool = False
 
 
 def plane_line(history: KeyHistory, at: Any) -> PlaneLine:
     """The :class:`PlaneLine` of ``history`` for an acceptance at position ``at``."""
     return PlaneLine(history.keys_at(at), history.line_keys(), history.list_keys(),
-                     history.retired())
+                     history.retired(), history.first_era(), not history.given(at))
+
+
+def not_given(first: int) -> str:
+    """The limit line of AC-18 for a line whose first era is ``first``."""
+    return f"key history before era {first} not given, signatures in it not checked"
 
 
 def read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
@@ -228,29 +266,48 @@ def read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
     return history, ""
 
 
+def _files(data: Any) -> list[bytes] | None:
+    """The key history's files: one file's bytes, or a list or tuple of them (AC-17)."""
+    if isinstance(data, (bytes, bytearray)):
+        return [bytes(data)]
+    if isinstance(data, (list, tuple)) and data and \
+            all(isinstance(one, (bytes, bytearray)) for one in data):
+        return [bytes(one) for one in data]
+    return None
+
+
 def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
           repository_id: Any) -> tuple[KeyHistory, str]:
-    if not isinstance(data, (bytes, bytearray)):
+    files = _files(data)
+    if files is None:
         return KeyHistory(pinned), "the key history is not bytes"
-    data = bytes(data)
-    if len(data) > MAX_KEY_HISTORY_BYTES:
-        return KeyHistory(pinned), (f"the key history is {len(data)} bytes, over the cap of "
-                                    f"{MAX_KEY_HISTORY_BYTES}")
-    if not data:
+    many = len(files) > 1
+    named = []                           # (where, line) of every line of every file
+    era0 = False                         # an empty file: era 0's history, no change (AC-17)
+    for f, one in enumerate(files, start=1):
+        what = f"key history file {f}" if many else "the key history"
+        if len(one) > MAX_KEY_HISTORY_BYTES:
+            return KeyHistory(pinned), (f"{what} is {len(one)} bytes, over the cap of "
+                                        f"{MAX_KEY_HISTORY_BYTES}")
+        if not one:
+            era0 = True
+            continue
+        if b"\r" in one or not one.endswith(b"\n"):
+            return KeyHistory(pinned), f"{what} is not lines each ending in a single LF"
+        lines = one[:-1].split(b"\n")
+        if len(lines) > MAX_KEY_CHANGES:
+            return KeyHistory(pinned), (f"{what} has {len(lines)} entries, over the cap "
+                                        f"of {MAX_KEY_CHANGES}")
+        named += [((f"key history file {f} entry {n}" if many else f"key history entry {n}"),
+                   raw) for n, raw in enumerate(lines, start=1)]
+    if not named:
         return KeyHistory(pinned, followed=True), ""
-    if b"\r" in data or not data.endswith(b"\n"):
-        return KeyHistory(pinned), "the key history is not lines each ending in a single LF"
-    lines = data[:-1].split(b"\n")
-    if len(lines) > MAX_KEY_CHANGES:
-        return KeyHistory(pinned), (f"the key history has {len(lines)} entries, over the cap "
-                                    f"of {MAX_KEY_CHANGES}")
     if not isinstance(repository_id, str):
         return KeyHistory(pinned), ("this acceptance has no chain whose repository the key "
                                     "history could be for")
     entries: list[Change] = []
     seen: dict[str, int] = {}
-    for number, raw in enumerate(lines, start=1):
-        where = f"key history entry {number}"
+    for number, (where, raw) in enumerate(named, start=1):
         change, statement, why = _entry(raw, witness_key, where)
         if why:
             return KeyHistory(pinned), why
@@ -269,6 +326,16 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
             continue
         seen[change.content] = len(entries)
         entries.append(replace(change, number=number))
+    # AC-16, AC-17: each era's history, over every file given, holds at most the cap, each
+    # signed content once; a break counts in the era it starts.
+    count: dict[int, int] = {}
+    for change in entries:
+        count[change.history_era] = count.get(change.history_era, 0) + 1
+    over = sorted(era for era, n in count.items() if n > MAX_KEY_CHANGES)
+    if over:
+        return KeyHistory(pinned), (f"the key history of era {over[0]} holds {count[over[0]]} "
+                                    f"records over the files given, over the cap of "
+                                    f"{MAX_KEY_CHANGES} for one era (AC-17)")
     # The whole history is read: from here on nothing depends on the order of its lines
     # (AC-5). Records are taken by position, then by signed content.
     entries.sort(key=lambda c: (c.at, c.content))
@@ -308,7 +375,19 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
                               followed=True, untrusted=untrusted), ""
     entries = _line_order(entries, by_old)
     in_line = {entries[0].old} if entries else set()
-    era = 0                              # the line's era where the next record sits (AC-10)
+    # AC-18: a line whose first record is a break starts in the era that break starts (or in
+    # era 0, when the break ends era 0 and era 0's history was given as an empty file); the
+    # break itself sits in the era it ends. Any other line starts in era 0.
+    era = entries[0].era if entries and entries[0].kind == "break" else 0
+    first = era + 1 if entries and entries[0].kind == "break" and not (era == 0 and era0) \
+        else 0
+    if era0 and era > 0:
+        # Era 0's history given, and the line starts with a break ending a later era: the
+        # histories of the eras between are left out, and the records make no one line.
+        return KeyHistory(pinned, untrusted=untrusted), (
+            f"key history entry {entries[0].number} begins the line with a break ending era "
+            f"{era}, while era 0's history is given: the history of the eras between is left "
+            "out, so the records make no one line of keys (AC-18)")
     named: dict[tuple[int, int], str] = {}   # what every record at a position names
     starts: dict[int, tuple[str, ...]] = {}  # the line digests an era's seq 0 names (AC-12)
     for i, change in enumerate(entries):
@@ -345,7 +424,7 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
         return KeyHistory(pinned, untrusted=untrusted), (
             "the key history's line of keys does not hold the pinned key")
     return KeyHistory(pinned, tuple(entries), tuple(entries), followed=True,
-                      untrusted=untrusted), ""
+                      untrusted=untrusted, first=first), ""
 
 
 def _line_order(entries: list[Change], by_old: dict[bytes, Change]) -> list[Change]:

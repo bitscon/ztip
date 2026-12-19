@@ -1312,7 +1312,10 @@
         "--revocations": "inputs/refuse-chain-break-sha1-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/refuse-chain-break-sha1-previous",
-        "--key-history": "inputs/refuse-chain-break-sha1-history"
+        "--key-history": [
+          "inputs/refuse-chain-break-sha1-history",
+          "inputs/refuse-chain-break-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -1352,7 +1355,10 @@
         "--revocations": "inputs/refuse-chain-break-sha256-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/refuse-chain-break-sha256-previous",
-        "--key-history": "inputs/refuse-chain-break-sha256-history"
+        "--key-history": [
+          "inputs/refuse-chain-break-sha256-history",
+          "inputs/refuse-chain-break-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -83949,19 +83955,19 @@
       "code": null,
       "format": "sha1",
       "how": "settled",
-      "description": "level-1, --key-history given twice: a single-valued flag, bad input",
+      "description": "level-1, --key-history given twice with the same file: the flag repeats, one file for each era, and a copy counts once, accepted",
       "normative": true,
       "route": "gate-key",
       "requirements": [
+        "AC-17",
         "CF-1",
-        "VF-15",
-        "VF-16"
+        "VF-15"
       ],
       "receipt": "receipts/settled-cli-key-history-twice-sha1.intoto.jsonl",
       "expect": {
-        "verdict": "BAD_INPUT",
+        "verdict": "ACCEPTED",
         "codes": [],
-        "exitCode": 6
+        "exitCode": 0
       },
       "args": {
         "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
@@ -95052,7 +95058,10 @@
         "--revocations": "inputs/settled-break-old-chain-last-sha1-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-break-old-chain-last-sha1-previous",
-        "--key-history": "inputs/settled-break-old-chain-last-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-old-chain-last-sha1-history",
+          "inputs/settled-break-old-chain-last-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -95098,7 +95107,10 @@
         "--revocations": "inputs/settled-break-old-chain-last-sha256-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-break-old-chain-last-sha256-previous",
-        "--key-history": "inputs/settled-break-old-chain-last-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-old-chain-last-sha256-history",
+          "inputs/settled-break-old-chain-last-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -95148,7 +95160,10 @@
           "inputs/settled-break-old-chain-anchors-given-sha1-anchor-1",
           "inputs/settled-break-old-chain-anchors-given-sha1-anchor-2"
         ],
-        "--key-history": "inputs/settled-break-old-chain-anchors-given-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-old-chain-anchors-given-sha1-history",
+          "inputs/settled-break-old-chain-anchors-given-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -95198,7 +95213,54 @@
           "inputs/settled-break-old-chain-anchors-given-sha256-anchor-1",
           "inputs/settled-break-old-chain-anchors-given-sha256-anchor-2"
         ],
-        "--key-history": "inputs/settled-break-old-chain-anchors-given-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-old-chain-anchors-given-sha256-history",
+          "inputs/settled-break-old-chain-anchors-given-sha256-history-era-0"
+        ]
+      }
+    },
+    {
+      "id": "settled-break-old-chain-stranger-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record signed by K1 alone ends era 0 at seq 5 (KEY_LOST, naming the real seq 4); K1 signs era 1 from seq 0, the verifier pinning K1: era 0 seq 4 signed by a stranger's key, era 0's history given as an empty file: era 0 is given, so its signature is checked, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-17",
+        "AC-18",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-old-chain-stranger-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-old-chain-stranger-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-old-chain-stranger-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-break-old-chain-stranger-sha1-history",
+          "inputs/settled-break-old-chain-stranger-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -96177,7 +96239,10 @@
         "--other-receipt": [
           "inputs/settled-break-last-held-other-not-fork-sha1-other-0"
         ],
-        "--key-history": "inputs/settled-break-last-held-other-not-fork-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-last-held-other-not-fork-sha1-history",
+          "inputs/settled-break-last-held-other-not-fork-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -96222,7 +96287,10 @@
         "--other-receipt": [
           "inputs/settled-break-last-held-other-not-fork-sha256-other-0"
         ],
-        "--key-history": "inputs/settled-break-last-held-other-not-fork-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-last-held-other-not-fork-sha256-history",
+          "inputs/settled-break-last-held-other-not-fork-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -96267,7 +96335,10 @@
         "--other-receipt": [
           "inputs/settled-break-last-held-other-held-sha1-other-0"
         ],
-        "--key-history": "inputs/settled-break-last-held-other-held-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-last-held-other-held-sha1-history",
+          "inputs/settled-break-last-held-other-held-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -96312,7 +96383,10 @@
         "--other-receipt": [
           "inputs/settled-break-last-held-other-held-sha256-other-0"
         ],
-        "--key-history": "inputs/settled-break-last-held-other-held-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-last-held-other-held-sha256-history",
+          "inputs/settled-break-last-held-other-held-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -96355,7 +96429,10 @@
         "--revocations": "inputs/settled-break-last-held-judged-not-held-sha1-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-break-last-held-judged-not-held-sha1-previous",
-        "--key-history": "inputs/settled-break-last-held-judged-not-held-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-last-held-judged-not-held-sha1-history",
+          "inputs/settled-break-last-held-judged-not-held-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -96398,7 +96475,10 @@
         "--revocations": "inputs/settled-break-last-held-judged-not-held-sha256-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-break-last-held-judged-not-held-sha256-previous",
-        "--key-history": "inputs/settled-break-last-held-judged-not-held-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-last-held-judged-not-held-sha256-history",
+          "inputs/settled-break-last-held-judged-not-held-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -97030,6 +97110,8 @@
         "AC-10",
         "AC-11",
         "AC-12",
+        "AC-17",
+        "AC-18",
         "R22.signature"
       ],
       "receipt": "receipts/settled-break-era-skips-sha1.intoto.jsonl",
@@ -97057,7 +97139,52 @@
         "--sigstore-test-instance": true,
         "--revocations": "inputs/settled-break-era-skips-sha1-list",
         "--now": "2026-12-03T19:00:00Z",
-        "--key-history": "inputs/settled-break-era-skips-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-era-skips-sha1-history",
+          "inputs/settled-break-era-skips-sha1-history-era-0"
+        ]
+      }
+    },
+    {
+      "id": "settled-break-era-skips-after-entry-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record signed by K1 alone ends era 0 at seq 5 (KEY_LOST, naming the real seq 4); K1 signs era 1 from seq 0, the verifier pinning K1, but the break record carrying era 1 after an entry of era 0, while the line is in era 0: the history cannot be used, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-era-skips-after-entry-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-era-skips-after-entry-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-era-skips-after-entry-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-era-skips-after-entry-sha1-history"
       }
     },
     {
@@ -97388,7 +97515,10 @@
         "--revocations": "inputs/settled-break-previous-across-sha1-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-break-previous-across-sha1-previous",
-        "--key-history": "inputs/settled-break-previous-across-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-previous-across-sha1-history",
+          "inputs/settled-break-previous-across-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -97430,7 +97560,10 @@
         "--revocations": "inputs/settled-break-previous-across-sha256-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-break-previous-across-sha256-previous",
-        "--key-history": "inputs/settled-break-previous-across-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-previous-across-sha256-history",
+          "inputs/settled-break-previous-across-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -97472,7 +97605,10 @@
         "--revocations": "inputs/settled-break-previous-across-gap-sha1-list",
         "--now": "2026-12-03T19:00:00Z",
         "--previous-receipt": "inputs/settled-break-previous-across-gap-sha1-previous",
-        "--key-history": "inputs/settled-break-previous-across-gap-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-previous-across-gap-sha1-history",
+          "inputs/settled-break-previous-across-gap-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -97818,6 +97954,94 @@
       }
     },
     {
+      "id": "settled-break-old-key-above-era-0-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record signed by K1 alone ends era 0 at seq 5 (KEY_LOST, naming the real seq 4); K1 signs era 1 from seq 0, the verifier pinning K1, era 0's history given as an empty file, and era 0 seq 5 signed by the lost K0, linked to the real seq 4: the break ends K0's force at seq 5, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-12",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-old-key-above-era-0-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-old-key-above-era-0-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-old-key-above-era-0-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-break-old-key-above-era-0-given-sha1-history",
+          "inputs/settled-break-old-key-above-era-0-given-sha1-history-era-0"
+        ]
+      }
+    },
+    {
+      "id": "settled-break-old-key-above-era-0-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane loses K0, and a break record signed by K1 alone ends era 0 at seq 5 (KEY_LOST, naming the real seq 4); K1 signs era 1 from seq 0, the verifier pinning K1, era 0's history given as an empty file, and era 0 seq 5 signed by the lost K0, linked to the real seq 4: the break ends K0's force at seq 5, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-12",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-old-key-above-era-0-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-old-key-above-era-0-given-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-old-key-above-era-0-given-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-break-old-key-above-era-0-given-sha256-history",
+          "inputs/settled-break-old-key-above-era-0-given-sha256-history-era-0"
+        ]
+      }
+    },
+    {
       "id": "settled-break-lost-key-continues-other-sha1",
       "code": null,
       "format": "sha1",
@@ -98025,7 +98249,10 @@
         "--other-receipt": [
           "inputs/settled-break-same-seq-other-era-not-fork-sha1-other-0"
         ],
-        "--key-history": "inputs/settled-break-same-seq-other-era-not-fork-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-same-seq-other-era-not-fork-sha1-history",
+          "inputs/settled-break-same-seq-other-era-not-fork-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -98071,7 +98298,10 @@
         "--other-receipt": [
           "inputs/settled-break-same-seq-other-era-not-fork-sha256-other-0"
         ],
-        "--key-history": "inputs/settled-break-same-seq-other-era-not-fork-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-same-seq-other-era-not-fork-sha256-history",
+          "inputs/settled-break-same-seq-other-era-not-fork-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -98116,7 +98346,10 @@
         "--other-receipt": [
           "inputs/settled-break-order-era-before-seq-sha1-other-0"
         ],
-        "--key-history": "inputs/settled-break-order-era-before-seq-sha1-history"
+        "--key-history": [
+          "inputs/settled-break-order-era-before-seq-sha1-history",
+          "inputs/settled-break-order-era-before-seq-sha1-history-era-0"
+        ]
       }
     },
     {
@@ -98161,7 +98394,10 @@
         "--other-receipt": [
           "inputs/settled-break-order-era-before-seq-sha256-other-0"
         ],
-        "--key-history": "inputs/settled-break-order-era-before-seq-sha256-history"
+        "--key-history": [
+          "inputs/settled-break-order-era-before-seq-sha256-history",
+          "inputs/settled-break-order-era-before-seq-sha256-history-era-0"
+        ]
       }
     },
     {
@@ -100949,6 +101185,2162 @@
         "--revocations": "inputs/settled-break-copy-second-named-sha256-list",
         "--now": "2026-12-03T19:00:00Z",
         "--key-history": "inputs/settled-break-copy-second-named-sha256-history"
+      }
+    },
+    {
+      "id": "settled-era-history-two-files-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; the key history given as two files, one for each era: era 1 seq 1 with its previous receipt, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-two-files-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-two-files-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-two-files-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-two-files-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-two-files-sha1-history-0",
+          "inputs/settled-era-history-two-files-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-two-files-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; the key history given as two files, one for each era: era 1 seq 1 with its previous receipt, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-two-files-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-two-files-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-two-files-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-two-files-sha256-previous",
+        "--key-history": [
+          "inputs/settled-era-history-two-files-sha256-history-0",
+          "inputs/settled-era-history-two-files-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-current-only-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; only era 1's history given, which begins with its break: era 1 seq 1 with its previous receipt, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-18",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-current-only-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-current-only-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-current-only-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-current-only-sha1-previous",
+        "--key-history": "inputs/settled-era-history-current-only-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-current-only-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; only era 1's history given, which begins with its break: era 1 seq 1 with its previous receipt, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-18",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-current-only-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-current-only-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-current-only-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-current-only-sha256-previous",
+        "--key-history": "inputs/settled-era-history-current-only-sha256-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-files-reversed-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; the two files given newest era first: era 1 seq 1, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-17",
+        "AC-5"
+      ],
+      "receipt": "receipts/settled-era-history-files-reversed-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-files-reversed-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-files-reversed-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-files-reversed-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-files-reversed-sha1-history-0",
+          "inputs/settled-era-history-files-reversed-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-same-record-two-files-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0's file holding the break as well, as one file for both eras would, and era 1's file: a record two files hold counts once, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-17",
+        "AC-6"
+      ],
+      "receipt": "receipts/settled-era-history-same-record-two-files-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-same-record-two-files-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-same-record-two-files-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-same-record-two-files-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-same-record-two-files-sha1-history-0",
+          "inputs/settled-era-history-same-record-two-files-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-archived-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1, signed by K0, with its previous receipt and both eras' histories: judged under the key in force there, before the break, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-16",
+        "AR-20",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-archived-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed before a chain break, not anchored across it"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-archived-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-archived-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-old-receipt-archived-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-old-receipt-archived-sha1-history-0",
+          "inputs/settled-era-history-old-receipt-archived-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-archived-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1, signed by K0, with its previous receipt and both eras' histories: judged under the key in force there, before the break, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-16",
+        "AR-20",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-archived-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed before a chain break, not anchored across it"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-archived-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-archived-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-old-receipt-archived-sha256-previous",
+        "--key-history": [
+          "inputs/settled-era-history-old-receipt-archived-sha256-history-0",
+          "inputs/settled-era-history-old-receipt-archived-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-archived-wrong-key-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1 signed by K1, which is in force only from seq 2, with both eras' histories (era 1's first): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17",
+        "AC-4",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-archived-wrong-key-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-archived-wrong-key-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-archived-wrong-key-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-old-receipt-archived-wrong-key-sha1-history-0",
+          "inputs/settled-era-history-old-receipt-archived-wrong-key-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-archived-wrong-key-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1 signed by K1, which is in force only from seq 2, with both eras' histories (era 1's first): SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17",
+        "AC-4",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-archived-wrong-key-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-archived-wrong-key-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-archived-wrong-key-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-old-receipt-archived-wrong-key-sha256-history-0",
+          "inputs/settled-era-history-old-receipt-archived-wrong-key-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-stranger-archived-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1 signed by a stranger's key, with both eras' histories: SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-stranger-archived-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-stranger-archived-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-stranger-archived-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-old-receipt-stranger-archived-sha1-history-0",
+          "inputs/settled-era-history-old-receipt-stranger-archived-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1, signed by K0, with its previous receipt and only era 1's history: era 0's history not given, its signatures not checked, partial, never accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-18",
+        "AR-20",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked",
+          "signed before a chain break, not anchored across it"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-old-receipt-not-given-sha1-previous",
+        "--key-history": "inputs/settled-era-history-old-receipt-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-not-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1, signed by K0, with its previous receipt and only era 1's history: era 0's history not given, its signatures not checked, partial, never accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-18",
+        "AR-20",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-not-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked",
+          "signed before a chain break, not anchored across it"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-not-given-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-not-given-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-old-receipt-not-given-sha256-previous",
+        "--key-history": "inputs/settled-era-history-old-receipt-not-given-sha256-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-old-receipt-stranger-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 1 signed by a stranger's key, with only era 1's history: not checked, partial, never accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AR-20",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-receipt-stranger-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked",
+          "signed before a chain break, not anchored across it"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-receipt-stranger-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-receipt-stranger-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-era-history-old-receipt-stranger-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-old-above-break-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 5 signed by the lost K1, linked to the real seq 4, with only era 1's history: at or above the break that ends era 0, signed by no key in force, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-12",
+        "AC-18",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-above-break-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-above-break-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-above-break-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-era-history-old-above-break-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-old-above-break-not-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0 seq 5 signed by the lost K1, linked to the real seq 4, with only era 1's history: at or above the break that ends era 0, signed by no key in force, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-12",
+        "AC-18",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-old-above-break-not-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-old-above-break-not-given-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-old-above-break-not-given-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-era-history-old-above-break-not-given-sha256-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-other-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 1, and as another receipt the real era 0 seq 4, with only era 1's history: the other receipt is weighed for nothing, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AR-20",
+        "R23"
+      ],
+      "receipt": "receipts/settled-era-history-other-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-other-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-other-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-other-not-given-sha1-previous",
+        "--other-receipt": [
+          "inputs/settled-era-history-other-not-given-sha1-other-0"
+        ],
+        "--key-history": "inputs/settled-era-history-other-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-other-not-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 1, and as another receipt the real era 0 seq 4, with only era 1's history: the other receipt is weighed for nothing, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AR-20",
+        "R23"
+      ],
+      "receipt": "receipts/settled-era-history-other-not-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-other-not-given-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-other-not-given-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-other-not-given-sha256-previous",
+        "--other-receipt": [
+          "inputs/settled-era-history-other-not-given-sha256-other-0"
+        ],
+        "--key-history": "inputs/settled-era-history-other-not-given-sha256-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-other-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 1, and as another receipt the real era 0 seq 4, with both eras' histories: weighed, no fork, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "R23"
+      ],
+      "receipt": "receipts/settled-era-history-other-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-other-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-other-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-other-given-sha1-previous",
+        "--other-receipt": [
+          "inputs/settled-era-history-other-given-sha1-other-0"
+        ],
+        "--key-history": [
+          "inputs/settled-era-history-other-given-sha1-history-0",
+          "inputs/settled-era-history-other-given-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-previous-across-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 0 with the real era 0 seq 4 as its previous receipt and only era 1's history: the previous receipt is weighed for nothing, and the first acceptance of era 1 names its break: partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AR-20",
+        "R32"
+      ],
+      "receipt": "receipts/settled-era-history-previous-across-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-previous-across-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-previous-across-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-previous-across-not-given-sha1-previous",
+        "--key-history": "inputs/settled-era-history-previous-across-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-previous-across-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 0 with the real era 0 seq 4 as its previous receipt and both eras' histories: CHAIN_BREAK",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AR-27",
+        "R32"
+      ],
+      "receipt": "receipts/settled-era-history-previous-across-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-previous-across-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-previous-across-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-previous-across-given-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-previous-across-given-sha1-history-0",
+          "inputs/settled-era-history-previous-across-given-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-enrollment-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 1 whose enrollment line K0 signed in era 0, with only era 1's history: no key of the line verifies the enrollment, which is not checked, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AC-8",
+        "AR-20",
+        "R2"
+      ],
+      "receipt": "receipts/settled-era-history-enrollment-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-enrollment-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-enrollment-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-enrollment-not-given-sha1-previous",
+        "--key-history": "inputs/settled-era-history-enrollment-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-enrollment-not-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 1 whose enrollment line K0 signed in era 0, with only era 1's history: no key of the line verifies the enrollment, which is not checked, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AC-8",
+        "AR-20",
+        "R2"
+      ],
+      "receipt": "receipts/settled-era-history-enrollment-not-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 1 not given, signatures in it not checked"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-enrollment-not-given-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-enrollment-not-given-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-enrollment-not-given-sha256-previous",
+        "--key-history": "inputs/settled-era-history-enrollment-not-given-sha256-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-enrollment-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 1 whose enrollment line K0 signed in era 0, with both eras' histories: K0 is a key of the line, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-8",
+        "R2"
+      ],
+      "receipt": "receipts/settled-era-history-enrollment-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-enrollment-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-enrollment-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-enrollment-given-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-enrollment-given-sha1-history-0",
+          "inputs/settled-era-history-enrollment-given-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-enrollment-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 1 seq 1 whose enrollment line K0 signed in era 0, with both eras' histories: K0 is a key of the line, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-8",
+        "R2"
+      ],
+      "receipt": "receipts/settled-era-history-enrollment-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-enrollment-given-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-enrollment-given-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-enrollment-given-sha256-previous",
+        "--key-history": [
+          "inputs/settled-era-history-enrollment-given-sha256-history-0",
+          "inputs/settled-era-history-enrollment-given-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-three-files-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; the three eras' histories as three files: era 2 seq 0, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17"
+      ],
+      "receipt": "receipts/settled-era-history-three-files-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)",
+          "chain break at era 1 seq 3 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-three-files-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-three-files-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-three-files-sha1-history-0",
+          "inputs/settled-era-history-three-files-sha1-history-1",
+          "inputs/settled-era-history-three-files-sha1-history-2"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-three-files-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; the three eras' histories as three files: era 2 seq 0, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17"
+      ],
+      "receipt": "receipts/settled-era-history-three-files-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (KEY_LOST)",
+          "chain break at era 1 seq 3 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-three-files-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-three-files-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-three-files-sha256-history-0",
+          "inputs/settled-era-history-three-files-sha256-history-1",
+          "inputs/settled-era-history-three-files-sha256-history-2"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-gap-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; only the histories of eras 0 and 2: era 1's is left out, the records make no one line of keys, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-gap-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-gap-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-gap-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-gap-sha1-history-0",
+          "inputs/settled-era-history-gap-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-gap-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; only the histories of eras 0 and 2: era 1's is left out, the records make no one line of keys, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-18",
+        "AC-5",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-gap-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-gap-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-gap-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-gap-sha256-history-0",
+          "inputs/settled-era-history-gap-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-newest-only-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; only era 2's history: era 2 seq 0, accepted",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-18"
+      ],
+      "receipt": "receipts/settled-era-history-newest-only-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 1 seq 3 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-newest-only-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-newest-only-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-era-history-newest-only-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-middle-archived-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; era 1 seq 1 with its previous receipt and the histories of eras 1 and 2: judged under K2, before a break, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-16"
+      ],
+      "receipt": "receipts/settled-era-history-middle-archived-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "signed before a chain break, not anchored across it"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-middle-archived-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-middle-archived-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-middle-archived-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-middle-archived-sha1-history-0",
+          "inputs/settled-era-history-middle-archived-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-middle-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; era 1 seq 1 with its previous receipt and only era 2's history: era 1's history not given, partial",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-13",
+        "AC-18",
+        "AR-20"
+      ],
+      "receipt": "receipts/settled-era-history-middle-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "PARTIAL",
+        "codes": [],
+        "exitCode": 4,
+        "limits": [
+          "key history before era 2 not given, signatures in it not checked",
+          "signed before a chain break, not anchored across it"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-middle-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-middle-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-middle-not-given-sha1-previous",
+        "--key-history": "inputs/settled-era-history-middle-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-cap-full-then-break-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "sixteen key changes in era 0, each at the next seq, and the newest key lost: a break to a seventeenth key ends era 0 at seq 17; era 0's history (16 records, the cap) and era 1's (the break) as two files: era 1 seq 0, accepted, so a lost key is recovered after the cap",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-cap-full-then-break-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 17 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-cap-full-then-break-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:63461395f39eb50ea93b436094f0be09224bd5a95e3bf80e98ca74978ae32a9f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-cap-full-then-break-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-cap-full-then-break-sha1-history-0",
+          "inputs/settled-era-history-cap-full-then-break-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-cap-full-then-break-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "sixteen key changes in era 0, each at the next seq, and the newest key lost: a break to a seventeenth key ends era 0 at seq 17; era 0's history (16 records, the cap) and era 1's (the break) as two files: era 1 seq 0, accepted, so a lost key is recovered after the cap",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-16",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-cap-full-then-break-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 17 (KEY_LOST)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-cap-full-then-break-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:63461395f39eb50ea93b436094f0be09224bd5a95e3bf80e98ca74978ae32a9f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-cap-full-then-break-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-cap-full-then-break-sha256-history-0",
+          "inputs/settled-era-history-cap-full-then-break-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-cap-full-break-same-file-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "sixteen key changes in era 0, each at the next seq, and the newest key lost: a break to a seventeenth key ends era 0 at seq 17; the 17 records in one file: over a file's cap of 16 lines, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-cap-full-break-same-file-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-cap-full-break-same-file-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:63461395f39eb50ea93b436094f0be09224bd5a95e3bf80e98ca74978ae32a9f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-cap-full-break-same-file-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-era-history-cap-full-break-same-file-sha1-history"
+      }
+    },
+    {
+      "id": "settled-era-history-cap-full-break-same-file-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "sixteen key changes in era 0, each at the next seq, and the newest key lost: a break to a seventeenth key ends era 0 at seq 17; the 17 records in one file: over a file's cap of 16 lines, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-cap-full-break-same-file-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-cap-full-break-same-file-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:63461395f39eb50ea93b436094f0be09224bd5a95e3bf80e98ca74978ae32a9f",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-cap-full-break-same-file-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-era-history-cap-full-break-same-file-sha256-history"
+      }
+    },
+    {
+      "id": "settled-era-history-over-cap-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "eighteen key changes in era 0, each at the next seq, given as two files of nine: era 0's history holds 18 records over the files, over its cap of 16, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-over-cap-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-over-cap-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:e48314b8d46cc4a921a9c433a81158caaf46c36f4757a2c8d280b243f3ce5e96",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-over-cap-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-over-cap-sha1-history-0",
+          "inputs/settled-era-history-over-cap-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-over-cap-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "eighteen key changes in era 0, each at the next seq, given as two files of nine: era 0's history holds 18 records over the files, over its cap of 16, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-over-cap-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-over-cap-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:e48314b8d46cc4a921a9c433a81158caaf46c36f4757a2c8d280b243f3ce5e96",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-over-cap-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-era-history-over-cap-sha256-history-0",
+          "inputs/settled-era-history-over-cap-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-untrusted-in-archive-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0's file holding, beside its entry, a break from K0 to a stranger's key: untrusted wherever it sits, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-untrusted-in-archive-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-untrusted-in-archive-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-untrusted-in-archive-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-untrusted-in-archive-sha1-previous",
+        "--key-history": [
+          "inputs/settled-era-history-untrusted-in-archive-sha1-history-0",
+          "inputs/settled-era-history-untrusted-in-archive-sha1-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-untrusted-in-archive-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; era 0's file holding, beside its entry, a break from K0 to a stranger's key: untrusted wherever it sits, CHAIN_BREAK_UNTRUSTED",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-17",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-untrusted-in-archive-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-untrusted-in-archive-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:a26150f84209ff29660241b878d03d12a98fae6c91c1fa451a9b3246fcfc4441",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-untrusted-in-archive-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-untrusted-in-archive-sha256-previous",
+        "--key-history": [
+          "inputs/settled-era-history-untrusted-in-archive-sha256-history-0",
+          "inputs/settled-era-history-untrusted-in-archive-sha256-history-1"
+        ]
+      }
+    },
+    {
+      "id": "settled-era-history-untrusted-old-not-given-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; era 1 seq 1, signed by K2, with only era 2's history, its file holding beside the break a break from K0 to a stranger's key: the stranger's break is untrusted, CHAIN_BREAK_UNTRUSTED, and era 1 is not given, so its signature is not checked, never SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-18",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-untrusted-old-not-given-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-untrusted-old-not-given-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-untrusted-old-not-given-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-untrusted-old-not-given-sha1-previous",
+        "--key-history": "inputs/settled-era-history-untrusted-old-not-given-sha1-history-0"
+      }
+    },
+    {
+      "id": "settled-era-history-untrusted-old-not-given-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 and 1 of era 0, K1 from seq 2, the plane loses K1, and a break record signed by K2 alone ends era 0 at seq 5; K2 signs era 1 from seq 0, the verifier pinning K2; as before, and K2 lost in turn: a break to K3 ends era 1 at seq 3, K3 signs era 2 from seq 0, the verifier pinning K3; era 1 seq 1, signed by K2, with only era 2's history, its file holding beside the break a break from K0 to a stranger's key: the stranger's break is untrusted, CHAIN_BREAK_UNTRUSTED, and era 1 is not given, so its signature is not checked, never SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-14",
+        "AC-18",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-era-history-untrusted-old-not-given-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CHAIN_BREAK_UNTRUSTED"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-era-history-untrusted-old-not-given-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:84b50aeb96c91b5e067b68254a61cd71a392f96f5b4bb476de2803906daf4f3b",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-era-history-untrusted-old-not-given-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--previous-receipt": "inputs/settled-era-history-untrusted-old-not-given-sha256-previous",
+        "--key-history": "inputs/settled-era-history-untrusted-old-not-given-sha256-history-0"
+      }
+    },
+    {
+      "id": "settled-break-restored-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane is restored from a backup holding seq 4 as its last, and a break record signed by K1 alone, reason PLANE_RESTORED, ends era 0 at seq 5; K1 signs era 1 from seq 0, the verifier pinning K1: era 1 seq 0, accepted, the break shown with its reason",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-11",
+        "AC-13",
+        "AC-19",
+        "R32"
+      ],
+      "receipt": "receipts/settled-break-restored-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (PLANE_RESTORED)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-restored-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-restored-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-restored-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-restored-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane is restored from a backup holding seq 4 as its last, and a break record signed by K1 alone, reason PLANE_RESTORED, ends era 0 at seq 5; K1 signs era 1 from seq 0, the verifier pinning K1: era 1 seq 0, accepted, the break shown with its reason",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-11",
+        "AC-13",
+        "AC-19",
+        "R32"
+      ],
+      "receipt": "receipts/settled-break-restored-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "ACCEPTED",
+        "codes": [],
+        "exitCode": 0,
+        "limits": [
+          "chain break at era 0 seq 5 (PLANE_RESTORED)"
+        ]
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-restored-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-restored-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-restored-sha256-history"
+      }
+    },
+    {
+      "id": "settled-break-restored-tail-refused-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane is restored from a backup holding seq 4 as its last, and a break record signed by K1 alone, reason PLANE_RESTORED, ends era 0 at seq 5; K1 signs era 1 from seq 0, the verifier pinning K1; era 0 seq 5, which K0 signed before the restore and the plane lost, given with era 0's history: at or above the break, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-12",
+        "AC-19",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-restored-tail-refused-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-restored-tail-refused-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-restored-tail-refused-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-break-restored-tail-refused-sha1-history",
+          "inputs/settled-break-restored-tail-refused-sha1-history-era-0"
+        ]
+      }
+    },
+    {
+      "id": "settled-break-restored-tail-refused-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane is restored from a backup holding seq 4 as its last, and a break record signed by K1 alone, reason PLANE_RESTORED, ends era 0 at seq 5; K1 signs era 1 from seq 0, the verifier pinning K1; era 0 seq 5, which K0 signed before the restore and the plane lost, given with era 0's history: at or above the break, SIGNATURE_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-12",
+        "AC-19",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-restored-tail-refused-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "SIGNATURE_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-restored-tail-refused-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-restored-tail-refused-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": [
+          "inputs/settled-break-restored-tail-refused-sha256-history",
+          "inputs/settled-break-restored-tail-refused-sha256-history-era-0"
+        ]
+      }
+    },
+    {
+      "id": "settled-break-restored-lower-case-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane is restored from a backup holding seq 4 as its last, and a break record signed by K1 alone, reason PLANE_RESTORED, ends era 0 at seq 5; K1 signs era 1 from seq 0, the verifier pinning K1, but the reason written restored: not one its list names, KEY_INVALID",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-11",
+        "R22.signature"
+      ],
+      "receipt": "receipts/settled-break-restored-lower-case-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "KEY_INVALID"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-restored-lower-case-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-restored-lower-case-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-restored-lower-case-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-restored-after-lost-change-sha1",
+      "code": null,
+      "format": "sha1",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane is restored from a backup holding seq 4 as its last, and a break record signed by K1 alone, reason PLANE_RESTORED, ends era 0 at seq 5; K1 signs era 1 from seq 0, the verifier pinning K1; the history also holding a key change from K0 to a third key at seq 6 that the plane signed after the backup: two handovers from K0, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-19",
+        "AC-6",
+        "R23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-break-restored-after-lost-change-sha1.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-restored-after-lost-change-sha1-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "1813be90555ebce12f8c98e4d189f43fb0fdd99d",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-restored-after-lost-change-sha1-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-restored-after-lost-change-sha1-history"
+      }
+    },
+    {
+      "id": "settled-break-restored-after-lost-change-sha256",
+      "code": null,
+      "format": "sha256",
+      "how": "settled",
+      "description": "K0 signs seqs 0 to 4 of era 0, the plane is restored from a backup holding seq 4 as its last, and a break record signed by K1 alone, reason PLANE_RESTORED, ends era 0 at seq 5; K1 signs era 1 from seq 0, the verifier pinning K1; the history also holding a key change from K0 to a third key at seq 6 that the plane signed after the backup: two handovers from K0, CONFLICTING_RECEIPTS",
+      "normative": true,
+      "route": "gate-key",
+      "requirements": [
+        "AC-19",
+        "AC-6",
+        "R23",
+        "R32"
+      ],
+      "receipt": "receipts/settled-break-restored-after-lost-change-sha256.intoto.jsonl",
+      "expect": {
+        "verdict": "REFUSED",
+        "codes": [
+          "CONFLICTING_RECEIPTS"
+        ],
+        "exitCode": 1
+      },
+      "args": {
+        "--plane-id": "urn:uuid:6f1c2a9e-3b7d-4e55-9a01-2c8d5e7f9b14",
+        "--plane-key": "inputs/settled-break-restored-after-lost-change-sha256-pin",
+        "--plane-key-id": "ed25519:SHA256:6e40085e22c15e4760950cf01fa18be6c8b1e62ead2312dfcf05d8fc8ef14129",
+        "--repository": "example-org/example-repo",
+        "--repository-uri": "https://github.com/example-org/example-repo",
+        "--repository-id": "100001",
+        "--contract": [
+          "contracts/contract-02947b6f4d66942a.json"
+        ],
+        "--tree": "0a46e631828c47ffc62e3ec824c8da4fdc868af7ec18f37e6ed25ada6d97231c",
+        "--witness-key": "keys/witness.pem",
+        "--witness-key-id": "ed25519:SHA256:dac073e0123bdea59dd9b3bda9cf6037f63aca82627d7abcd5c4ac29dd74003e",
+        "--sigstore-root": "trust/public-good-trusted-root.json",
+        "--sigstore-test-instance": true,
+        "--revocations": "inputs/settled-break-restored-after-lost-change-sha256-list",
+        "--now": "2026-12-03T19:00:00Z",
+        "--key-history": "inputs/settled-break-restored-after-lost-change-sha256-history"
       }
     },
     {

@@ -642,7 +642,7 @@ def key_change(old: bytes, new: bytes, seq: int, *, plane_id: str = PLANE_ID,
 #: TEST ONLY: a fourth plane acceptance key, for the vectors of a chain idle across three key
 #: changes. Seed derived from a fixed label, never enrolled or trusted anywhere.
 PLANE_FOURTH = hashlib.sha256(b"ztip test only: plane acceptance key, fourth").digest()
-BREAK_REASONS = ("KEY_LOST", "KEY_COMPROMISED")
+BREAK_REASONS = ("KEY_LOST", "KEY_COMPROMISED", "PLANE_RESTORED")
 
 
 def chain_break(old: bytes, new: bytes, seq: int, *, last: str, reason: str = "KEY_LOST",

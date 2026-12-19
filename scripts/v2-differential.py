@@ -15,7 +15,11 @@ first acceptance of the era a chain break starts, the break record changed once,
 across it, acceptances of the eras around it, and breaks that do not count,
 ``v2_sweep.chain_break_cases``) and its history orders (small key histories given in every
 order of their lines, ``v2_sweep.history_order_cases``: the cases of one history must all be
-judged alike, by each verifier, or the history's order changed a verdict). With
+judged alike, by each verifier, or the history's order changed a verdict) and its era
+histories (a line of three eras, each era's key history given in its own file or with
+others, in every order, with eras left out, and broken for a restore,
+``v2_sweep.era_history_cases``: the cases of one group hold the same records and must be
+judged alike). With
 ``--pairs N`` each route also gives N cases of two faults at once, which is where the
 order of the stages shows. Any difference in verdict, reason codes or exit code is a
 difference (the runner's contract judges all three). With ``--command-line`` it also
@@ -116,16 +120,19 @@ def sweep(checker: list[str], routes: list[str], work: Path, jobs: int = 2,
                                       + list(W.key_history_cases(route))
                                       + list(W.chain_break_cases(route))
                                       + list(W.p256_cases(route))
-                                      + list(W.history_order_cases(route))):
+                                      + list(W.history_order_cases(route))
+                                      + list(W.era_history_cases(route))):
             if "group" in case:
                 groups[case["id"]] = case["group"]
             path = work / f"{route}-link-{number}.intoto.jsonl"
             path.write_bytes(case["receipt"])
             argv = [str(path)] + text_args(vector, VECTORS)[1:] + ["--json"] + case["args"]
             for flag, data in case.get("files", {}).items():
-                extra = work / f"{route}-link-{number}{flag}"
-                extra.write_bytes(data)
-                argv += [flag, str(extra)]
+                # a list: the flag given once for each file, in that order (AC-16, AC-17)
+                for part, one in enumerate(data if isinstance(data, list) else [data]):
+                    extra = work / f"{route}-link-{number}{flag}-{part}"
+                    extra.write_bytes(one)
+                    argv += [flag, str(extra)]
             for flag, value in case.get("set", {}).items():   # a value the case replaces
                 if isinstance(value, bytes):
                     extra = work / f"{route}-link-{number}{flag}"

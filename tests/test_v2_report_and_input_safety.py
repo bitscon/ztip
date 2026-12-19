@@ -639,7 +639,7 @@ def test_the_internal_error_exit_code_is_documented():
 KNOWN_SINGLE = ["--plane-id", "--plane-key", "--plane-key-id", "--repository",
                 "--repository-uri", "--repository-id", "--tree", "--commit", "--witness-key",
                 "--witness-key-id", "--sigstore-root", "--revocations", "--revocation-max-age",
-                "--previous-receipt", "--key-history", "--now"]
+                "--previous-receipt", "--now"]
 
 
 def _parser_flags():
@@ -668,7 +668,7 @@ def test_the_parser_knows_every_flag():
     assert hasattr(command, "build_parser")
     assert set(SINGLE) == set(KNOWN_SINGLE)
     assert set(REPEATABLE) == {"--contract", "--check-output", "--other-receipt",
-                               "--anchor-receipt"}
+                               "--anchor-receipt", "--key-history"}
     assert set(SWITCHES) == {"--partial", "--json", "--debug", "--sigstore-test-instance"}
 
 

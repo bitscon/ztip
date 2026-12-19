@@ -118,7 +118,7 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
                    other_receipts: Sequence[bytes] = (),
                    other_acceptances: Sequence[Any] = (), now: datetime,
                    previous_receipt: bytes | None = None,
-                   key_history: bytes | None = None,
+                   key_history: bytes | Sequence[bytes] | None = None,
                    anchor_receipts: Sequence[bytes] = (),
                    partial: bool = False) -> Report:
     """Judge ``receipt`` offline. ``contracts`` are contract files' exact bytes;
@@ -128,7 +128,7 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
     and one that does not refuses the verdict. ``previous_receipt`` is the receipt
     holding the repository's previous acceptance (rule R32); without it a chain link
     above seq 0 is not checked. ``key_history`` is the plane's key history, followed
-    from the pinned key. ``anchor_receipts`` hold the anchoring path of an acceptance
+    from the pinned key: one file's bytes, or a sequence of files, one for each era (AC-17). ``anchor_receipts`` hold the anchoring path of an acceptance
     signed by a retired key (AC-7); without the whole path the verdict is at best
     PARTIAL. Never raises on the content of the receipt, the contracts, the revocation
     list, the other, previous or anchoring receipts or the key history."""
@@ -139,7 +139,9 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
                               other_receipts=tuple(other_receipts), now=now,
                               revocations=revocations, revocation_max_age=revocation_max_age,
                               anchors=anchors, previous_receipt=previous_receipt,
-                              key_history=key_history,
+                              key_history=(key_history if key_history is None or
+                                           isinstance(key_history, (bytes, bytearray))
+                                           else tuple(key_history)),
                               anchor_receipts=tuple(anchor_receipts)),
                        partial=partial)
     parsed = parse(receipt)
@@ -190,6 +192,14 @@ def verify_receipt(receipt: bytes, *, repository: JudgedRepository, plane_id: st
             elif part.startswith(R.BEFORE_BREAK):
                 limits.append(f"{part}; the receipts before a break are another chain, and "
                               "anchoring stops at a break")
+    era_parts = [r.detail for r in verdict.results
+                 if r.status == R.NOT_CHECKED and r.needs == R.NEEDS_ERA_HISTORY]
+    if era_parts:
+        # acceptance-v1.md, AC-18: one line, whatever was not checked in an era not given.
+        head = era_parts[0].split(": ", 1)[0]
+        limits.append(f"{head}: " + "; ".join(p.split(": ", 1)[-1] for p in era_parts)
+                      + "; give the history of every era from the receipt's own era up to "
+                      "the era of the key you pin")
     link = R.chain_of(acceptance)
     if key_history is not None and link is not None:
         # acceptance-v1.md, AC-13: every break of a key history weighed, whatever the verdict.

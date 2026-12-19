@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "chain-break-v1.schema.json",
   "title": "ZTIP chain break record, predicate v1",
-  "description": "An in-toto Statement v1, signed by the new plane acceptance key alone, breaking one repository chain when the key it was in is lost: it names the lost key and the new key, the era it ends and the first seq of that era the plane does not hold, the line digest of the last acceptance the plane still holds there (or at seq 0 of the break record that started the era) and the reason; the next era starts from seq 0 under the new key. One line of the plane key history. Closed at every depth.",
+  "description": "An in-toto Statement v1, signed by the new plane acceptance key alone, breaking one repository chain when the key it was in is lost or the plane was restored from a backup: it names the lost key and the new key, the era it ends and the first seq of that era the plane does not hold, the line digest of the last acceptance the plane still holds there (or at seq 0 of the break record that started the era) and the reason; the next era starts from seq 0 under the new key. One line of the plane key history. Closed at every depth.",
   "type": "object",
   "required": ["_type", "subject", "predicateType", "predicate"],
   "additionalProperties": false,
@@ -75,7 +75,7 @@
           "additionalProperties": false,
           "properties": {"sha256": {"$ref": "common.schema.json#/$defs/sha256Hex"}}
         },
-        "reason": {"enum": ["KEY_LOST", "KEY_COMPROMISED"]},
+        "reason": {"enum": ["KEY_LOST", "KEY_COMPROMISED", "PLANE_RESTORED"]},
         "previousKey": {"$ref": "#/$defs/key"},
         "newKey": {"$ref": "#/$defs/key"}
       }

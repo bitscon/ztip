@@ -209,6 +209,77 @@ def test_the_order_of_a_key_historys_lines_never_changes_the_verdict(tmp_path):
             assert (verdict, codes) == HISTORY_ORDER[name], case["id"]
 
 
+#: What some groups of ``v2_sweep.era_history_cases`` give on the level-1 route, however the
+#: histories of the group are given: (verdict, codes). "all" is eras 1 and 2 (era 0's
+#: history not given), "from-0" every era with era 0's history an empty file, "era-2" the
+#: newest era alone, "gap" era 0 given empty beside era 2 alone.
+ERA_HISTORY = {
+    "lost/era-2-first/all": ("ACCEPTED", ()),
+    "lost/era-2-first/from-0": ("ACCEPTED", ()),
+    "lost/era-2-first/era-2": ("ACCEPTED", ()),
+    "lost/era-2-first/gap": ("REFUSED", ("KEY_INVALID",)),
+    "lost/era-1-held/all": ("PARTIAL", ()),
+    "lost/era-1-held/era-2": ("PARTIAL", ()),
+    "lost/era-1-stranger/all": ("REFUSED", ("SIGNATURE_INVALID",)),
+    "lost/era-1-stranger/era-2": ("PARTIAL", ()),
+    "lost/era-1-handed-over/all": ("REFUSED", ("SIGNATURE_INVALID",)),
+    "lost/era-1-handed-over/era-2": ("PARTIAL", ()),
+    "lost/era-1-above-break/era-2": ("REFUSED", ("SIGNATURE_INVALID",)),
+    "lost/era-0-stranger/all": ("PARTIAL", ()),
+    "lost/era-0-stranger/from-0": ("REFUSED", ("SIGNATURE_INVALID",)),
+    "restored/era-2-first/all": ("ACCEPTED", ()),
+    "restored/era-1-held/era-2": ("PARTIAL", ()),
+    "restored/era-1-stranger/from-0": ("REFUSED", ("SIGNATURE_INVALID",)),
+}
+
+
+def test_the_era_histories_give_each_receipt_every_way_of_giving_the_histories():
+    """Owner decision 39: each receipt of ``v2_sweep.ERA_RECEIPTS`` with the histories of a
+    line of three eras given one file for each era in either order, all in one file in
+    order and reversed, a file twice, and eras left out; then broken for a restore
+    (AC-16 to AC-19)."""
+    for route in W.ROUTES:
+        found = list(W.era_history_cases(route))
+        assert len(found) == 144 and len({c["id"] for c in found}) == 144, route
+        for c in found:
+            assert isinstance(c["files"]["--key-history"], list), c["id"]
+        for name in W.ERA_RECEIPTS:
+            for tag, ways in (("lost", 14), ("restored", 4)):
+                ids = [c for c in found if c["id"].startswith(f"{route}/era-history/{tag}/"
+                                                               f"{name}/")]
+                assert len(ids) == ways, (route, tag, name)
+        assert any(c["files"]["--key-history"][0] == b"" for c in found)
+
+
+@pytest.mark.requirement("AC-16")
+@pytest.mark.requirement("AC-17")
+@pytest.mark.requirement("AC-18")
+def test_each_era_history_group_is_judged_alike_however_its_files_are_given(tmp_path):
+    """The histories of one group hold the same records: given one file per era in any
+    order, all in one file in any order of lines, or a file twice, this package's verifier
+    gives the group one verdict, and the groups of :data:`ERA_HISTORY` the one written."""
+    import collections
+    D = _differential()
+    from ztip.v2.conformance import load_manifest, text_args
+    vectors = {v["id"]: v for v in load_manifest(D.VECTORS)}
+    vector = vectors[W.ROUTES["level-1"]]
+    judged = collections.defaultdict(set)
+    for number, case in enumerate(W.era_history_cases("level-1")):
+        receipt = tmp_path / f"{number}"
+        receipt.write_bytes(case["receipt"])
+        argv = [str(receipt)] + text_args(vector, D.VECTORS)[1:] + ["--json"]
+        for part, data in enumerate(case["files"]["--key-history"]):
+            history = tmp_path / f"{number}-{part}"
+            history.write_bytes(data)
+            argv += ["--key-history", str(history)]
+        verdict, codes, _ = D.reference(argv)
+        judged[case["group"].split("/", 2)[2]].add((verdict, tuple(codes)))
+    for group, found in judged.items():
+        assert len(found) == 1, (group, found)
+    for group, wanted in ERA_HISTORY.items():
+        assert judged[group] == {wanted}, group
+
+
 @pytest.mark.skipif(not os.environ.get("ZTIP_SECOND_CHECKER"),
                     reason="ZTIP_SECOND_CHECKER names no second verifier")
 def test_a_second_verifier_gives_the_same_verdict_and_codes_for_every_case(tmp_path):
