@@ -6096,6 +6096,19 @@ def full_history(n: int, *, first_seq: int = 1) -> bytes:
     return b"".join(S.key_change(keys[i], keys[i + 1], first_seq + i) for i in range(n))
 
 
+def m_history_files(make, files):
+    """``make``'s vector with its key history file replaced by ``files(history)``: the files
+    by name and the names in the order --key-history gives them, a name given as often as it
+    is listed."""
+    def wrapped(case):
+        out = make(case)
+        named, order = files(out["files"].pop("history"))
+        out["files"].update(named)
+        out["args"]["--key-history"] = order
+        return out
+    return wrapped
+
+
 def padded_history(size: int) -> bytes:
     """One valid change (pinned to the second key at seq 1), its line padded with blanks
     after the first brace so the file is ``size`` bytes."""
@@ -6773,6 +6786,51 @@ def _chain_settled() -> dict:
         "the acceptance's signature and the revocation list fail under the pinned key)",
         ch(m_key_change(1, lambda: padded_history(b + 1))), "REFUSED",
         ["KEY_INVALID", "KEY_REVOKED", "SIGNATURE_INVALID"], ["R22.signature", "VF-15"])
+    # The whole key history given, over every file and every era, has its own caps (AC-17):
+    # a file given twice counts twice.
+    tl, tb = LIMITS.MAX_KEY_HISTORY_TOTAL_LINES, LIMITS.MAX_KEY_HISTORY_TOTAL_BYTES
+    assert tl % n == 0 and tb % b == 0
+    add("limit-max-key-history-total-lines-at",
+        f"level-1 at seq {n}, the key history of MAX_KEY_CHANGES ({n}) changes in a row given "
+        f"{tl // n} times: MAX_KEY_HISTORY_TOTAL_LINES ({tl}) lines over the files, each copy "
+        "counting once as a record: read, followed, accepted",
+        ch(m_history_files(m_many(n, n, lambda: full_history(n)),
+                           lambda h: ({"history": h}, ["history"] * (tl // n)))),
+        "ACCEPTED", [], ["R22.signature", "VF-15", "AC-17"])
+    add("limit-max-key-history-total-lines-over",
+        f"the same and one file more, holding a copy of the first change: {tl + 1} lines over "
+        "the files, over the cap, so the history cannot be used before any line of it is read "
+        "(KEY_INVALID; the acceptance's signature and the revocation list fail under the "
+        "pinned key)",
+        ch(m_history_files(m_many(n, n, lambda: full_history(n)),
+                           lambda h: ({"history": h, "history-line": h.split(b"\n")[0] + b"\n"},
+                                      ["history"] * (tl // n) + ["history-line"]))),
+        "REFUSED", ["KEY_INVALID", "KEY_REVOKED", "SIGNATURE_INVALID"],
+        ["R22.signature", "VF-15", "AC-17"])
+
+    def total_bytes(extra: int):
+        """Files of one change, given so that together they are MAX_KEY_HISTORY_TOTAL_BYTES
+        and ``extra`` bytes: the change padded to a file's cap, given all but once, then once
+        padded short of it by the change's own line, and that line as a file of its own."""
+        def files(h: bytes):
+            line = b"{" + h[1:].lstrip(b" ")
+            short = b"{" + b" " * (b - 2 * len(line) + extra) + line[1:]
+            return ({"history": h, "history-short": short, "history-line": line},
+                    ["history"] * (tb // b - 1) + ["history-short", "history-line"])
+        return files
+    add("limit-max-key-history-total-bytes-at",
+        f"level-1 at seq 1 under the next key, its one change in files that together are "
+        f"exactly MAX_KEY_HISTORY_TOTAL_BYTES ({tb}) bytes (padded with blanks, a file given "
+        "many times counting each time): read, accepted",
+        ch(m_history_files(m_key_change(1, lambda: padded_history(b)), total_bytes(0))),
+        "ACCEPTED", [], ["R22.signature", "VF-15", "AC-17"])
+    add("limit-max-key-history-total-bytes-over",
+        "the same with one blank more in one file: over the cap, the history cannot be used "
+        "before any line of it is read (KEY_INVALID; the acceptance's signature and the "
+        "revocation list fail under the pinned key)",
+        ch(m_history_files(m_key_change(1, lambda: padded_history(b)), total_bytes(1))),
+        "REFUSED", ["KEY_INVALID", "KEY_REVOKED", "SIGNATURE_INVALID"],
+        ["R22.signature", "VF-15", "AC-17"])
     add("cli-previous-receipt-twice",
         "level-1 at seq 1, --previous-receipt given twice: a single-valued flag, bad input",
         ch(lambda c: dict(m_linked(1)(c), args={"--previous-receipt": ["previous",
@@ -8399,6 +8457,13 @@ ROT0 = [change(K0, K1, 2), brk(K1, K2, BREAK_AT)]
 #: Two breaks: as ROT0, and K2 lost in turn, a break to K3 ends era 1 at seq 3.
 TWO_ERAS = ROT0 + [brk(K2, K3, 3, era=1)]
 NOT_GIVEN_1 = "key history before era 1 not given, signatures in it not checked"
+
+
+def not_given(first: int) -> str:
+    """AC-18's limit line for a line whose first era is ``first``."""
+    return f"key history before era {first} not given, signatures in it not checked"
+
+
 NOT_GIVEN_2 = "key history before era 2 not given, signatures in it not checked"
 
 
@@ -8632,6 +8697,44 @@ def _era_history_settled() -> dict:
         ch(m_scn(restored, E1, previous=False,
                  history=lambda lines, chain: lines[0] + S.key_change(K0, KX, 6, last=_STAND_IN))),
         "REFUSED", ["CONFLICTING_RECEIPTS"], ["R23", "R32", "AC-6", "AC-19"], {})
+
+    # A break's era is at most MAX_EXACT_INTEGER - 1: the era it starts is still exact.
+    top_era = LIMITS.MAX_EXACT_INTEGER
+
+    def m_far_break(era: int, *, receipt_era: int | None = None, limits=()):
+        """A lone break signed by the pinned key, from a lost key, ending era ``era`` at seq
+        1; this receipt at seq 0 of ``receipt_era`` naming the break (None: the case's own
+        era 0 seq 0, signed by the pinned key)."""
+        def make(case):
+            pinned = S.case_key(case, "plane")
+            lost = S.PLANE_THIRD if pinned == S.PLANE_NEXT else S.PLANE_NEXT
+            record = S.chain_break(lost, pinned, 1, last=_STAND_IN, era=era)
+            out = {"files": {"history": record}, "args": {"--key-history": "history"}}
+            if limits:
+                out["limits"] = list(limits)
+            if receipt_era is not None:
+                one = copy.deepcopy(case)
+                S.set_chain(one, 0, S.sha256(record.split(b"\n")[0]), era=receipt_era)
+                data = S.assemble(one)
+                out["receipt"] = lambda c: data
+            return out
+        return make
+    add("break-era-largest",
+        f"a lone break ending era MAX_EXACT_INTEGER - 1 ({top_era - 1}) at seq 1, signed by the "
+        f"pinned key: era {top_era}, the largest exact integer, seq 0 naming it, accepted",
+        ch(m_far_break(top_era - 1, receipt_era=top_era,
+                       limits=(_break_limit(1, era=top_era - 1),))), "ACCEPTED", [],
+        ["R22.signature", "AC-11", "RF-5"], {})
+    add("break-era-largest-old-receipt",
+        f"the same break; this receipt at era 0 seq 0: below the line's first era ({top_era}), "
+        "not checked, partial",
+        ch(m_far_break(top_era - 1, limits=(not_given(top_era), BEFORE_BREAK_LIMIT))),
+        "PARTIAL", [], ["R22.signature", "AR-20", "AC-11", "AC-18"], {})
+    add("break-era-over-largest",
+        f"a lone break ending era MAX_EXACT_INTEGER ({top_era}): the era it would start is "
+        "not an exact integer, the record does not match its schema, KEY_INVALID",
+        ch(m_far_break(top_era)), "REFUSED", ["KEY_INVALID"],
+        ["R22.signature", "AC-11", "RF-5"], {})
     return found
 
 

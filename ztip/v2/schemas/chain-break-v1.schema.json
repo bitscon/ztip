@@ -66,7 +66,7 @@
           "properties": {"id": {"$ref": "common.schema.json#/$defs/planeId"}}
         },
         "repositoryId": {"$ref": "common.schema.json#/$defs/numericId"},
-        "era": {"type": "integer", "minimum": 0},
+        "era": {"type": "integer", "minimum": 0, "maximum": 9007199254740990},
         "seq": {"type": "integer", "minimum": 0},
         "lastHeldDigest": {
           "description": "The line digest of the last acceptance the plane still holds for the repository, never the genesis value.",

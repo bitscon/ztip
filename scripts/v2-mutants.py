@@ -45,6 +45,9 @@ PACKAGE = REPO_ROOT / "ztip"
 INDEX = REPO_ROOT / "docs" / "v2" / "conformance-index.json"
 TIMEOUT_SECONDS = 60.0
 TOTAL_SECONDS = 600.0
+#: The unbroken copy runs every mutant's proof (about 1450 vectors) one at a time: it has the
+#: runner's default budget, not one mutant's.
+BASELINE_TOTAL_SECONDS = 3600.0
 #: Starts the copy of the package in the folder given as its first argument.
 STARTER = ("import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); "
            "sys.argv[0] = 'ztip'; sys.argv.insert(1, 'verify-receipt'); "
@@ -2503,7 +2506,7 @@ FURTHER = (
     Mutant("untrusted-break-weighed-for-fork",
            "an untrusted break is weighed with the history, a fork included",
            "ztip/v2/keyhistory.py",
-           "        entries = [c for c in entries if c not in dropped]",
+           "        entries = [c for c in entries if not (c.kind == \"break\" and c.new not in reached)]",
            "        pass",
            ("settled-break-untrusted-out-of-line-sha1",),
            ('AC-14',)),
@@ -2673,6 +2676,50 @@ FURTHER = (
            "\"KEY_COMPROMISED\"]",
            _both("break-restored") + _both("break-restored-tail-refused"),
            ('AC-19',)),
+    Mutant("key-history-total-bytes-unchecked",
+           "the key history files given are not held to their cap of bytes together",
+           "ztip/v2/keyhistory.py",
+           "    if total > MAX_KEY_HISTORY_TOTAL_BYTES:\n",
+           "    if False:\n",
+           ("settled-limit-max-key-history-total-bytes-over-sha1",),
+           ('R22.signature', 'AC-17')),
+    Mutant("key-history-total-lines-unchecked",
+           "the key history files given are not held to their cap of lines together",
+           "ztip/v2/keyhistory.py",
+           "    if total > MAX_KEY_HISTORY_TOTAL_LINES:\n",
+           "    if False:\n",
+           ("settled-limit-max-key-history-total-lines-over-sha1",),
+           ('R22.signature', 'AC-17')),
+    Mutant("key-history-total-bytes-copies-once",
+           "a key history file given more than once counts once toward the bytes cap of the "
+           "files together",
+           "ztip/v2/keyhistory.py",
+           "    total = sum(len(one) for one in files)\n",
+           "    total = sum(len(one) for one in set(files))\n",
+           ("settled-limit-max-key-history-total-bytes-over-sha1",),
+           ('R22.signature', 'AC-17')),
+    Mutant("key-history-total-lines-copies-once",
+           "a key history file given more than once counts once toward the lines cap of the "
+           "files together",
+           "ztip/v2/keyhistory.py",
+           "                for one in files)\n",
+           "                for one in set(files))\n",
+           ("settled-limit-max-key-history-total-lines-over-sha1",),
+           ('R22.signature', 'AC-17')),
+    Mutant("break-era-largest-allowed",
+           "a break may end the era MAX_EXACT_INTEGER, starting an era past it",
+           "ztip/v2/schemas/chain-break-v1.schema.json",
+           "\"era\": {\"type\": \"integer\", \"minimum\": 0, \"maximum\": 9007199254740990}",
+           "\"era\": {\"type\": \"integer\", \"minimum\": 0}",
+           _both("break-era-over-largest"),
+           ('R22.signature', 'AC-11')),
+    Mutant("break-era-largest-refused",
+           "a break may not end the era one below MAX_EXACT_INTEGER",
+           "ztip/v2/schemas/chain-break-v1.schema.json",
+           "\"maximum\": 9007199254740990}",
+           "\"maximum\": 9007199254740989}",
+           _both("break-era-largest") + _both("break-era-largest-old-receipt"),
+           ('R22.signature', 'AC-11')),
     Mutant("key-history-witness-key-allowed",
            "the witness key may become the acceptance key",
            "ztip/v2/keyhistory.py",
@@ -2735,8 +2782,8 @@ FURTHER = (
     Mutant("key-history-second-handover-ignored",
            "a second handover the key history holds is not reported as a fork",
            "ztip/v2/rules.py",
-           "    fork = getattr(history, \"fork\", \"\")\n    if fork:\n        return fork\n    held = list(held)",
-           "    held = list(held)",
+           "    fork = getattr(history, \"fork\", \"\")\n    if fork:\n        return fork\n",
+           "",
            ("settled-key-rotation-second-handover-sha1", "settled-key-rotation-second-handover-sha256"),
            ("AC-6",)),
     Mutant("key-history-second-handover-in-line",
@@ -2765,7 +2812,7 @@ FURTHER = (
     Mutant("key-change-marker-at-unchecked",
            "the fork marker is not compared with the link of the acceptance at the change's position",
            "ztip/v2/rules.py",
-           "            if one.seq == change.at and one.link != change.last:",
+           "            if one.link != change.last:",
            "            if False:",
            ("settled-key-rotation-marker-disagrees-link-sha1",),
            ('AC-6',)),
@@ -3367,10 +3414,10 @@ def prepare(folder: Path, mutant: Mutant | None) -> Path:
     return folder
 
 
-def run_against(copy: Path, only: list) -> list:
+def run_against(copy: Path, only: list, total: float = TOTAL_SECONDS) -> list:
     template = [sys.executable, "-B", "-c", STARTER, str(copy)]
     return conformance.run(template, VECTORS, only=list(only), jobs=1,
-                           timeout=TIMEOUT_SECONDS, total=TOTAL_SECONDS)
+                           timeout=TIMEOUT_SECONDS, total=total)
 
 
 def proofs(mutants=MUTANTS) -> list:
@@ -3392,7 +3439,8 @@ def check(scratch: Path, mutants=MUTANTS, jobs: int = 1) -> list:
     problems found."""
     problems = []
     with tempfile.TemporaryDirectory(prefix="unbroken-", dir=scratch) as folder:
-        results = run_against(prepare(Path(folder), None), proofs(mutants))
+        results = run_against(prepare(Path(folder), None), proofs(mutants),
+                              total=BASELINE_TOTAL_SECONDS)
         bad = [r.vector for r in results if not r.passed]
         if bad or not results:
             # Nothing a mutant shows is worth anything then: the mutants are not run.

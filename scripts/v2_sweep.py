@@ -1139,3 +1139,50 @@ def history_order_cases(route: str, fmt: str = "sha1") -> Iterator[dict]:
             yield {"id": f"{route}/history-order/{name}/" + "".join(str(i) for i in order),
                    "group": f"{route}/history-order/{name}", "receipt": receipt, "args": [],
                    "files": {"--key-history": b"".join(lines[i] for i in order)}}
+
+
+def long_line_case(route: str, eras: int, *, per_era: int = 16, fmt: str = "sha1",
+                   forged: bool = False) -> dict:
+    """Conformance review 28's long lines: a line of ``eras`` eras, one key history file an
+    era, and ``route``'s passing receipt in the last era, signed by the line's newest key, the
+    pinned one. Era 0 holds ``per_era`` key changes at seqs 1 onward; each later era holds the
+    break that starts it (ending the era before at the seq above that era's last change), then
+    ``per_era - 1`` key changes, so every era's history holds ``per_era`` records.
+
+    ``forged``: whoever holds the key a published ``KEY_COMPROMISED`` break hands over from
+    made every record before that break, in made-up eras; the break itself, the last era's
+    only record, ends era 0 as the real one did, so the made-up eras do not line up with it
+    (``KEY_INVALID``). Returns ``{"receipt", "files": {"--key-history": [one file an era]}}``."""
+    case = S.passing(route, fmt)
+    pinned = S.case_key(case, "plane")
+    steps = []                            # (kind, era, seq, reason) in the line's order
+    for era in range(eras):
+        last = era == eras - 1
+        if era:
+            ended = per_era + 1 if era == 1 else per_era
+            steps.append(("break", 0 if forged and last else era - 1, ended,
+                          "KEY_COMPROMISED" if forged and last else "KEY_LOST"))
+        changes = per_era if era == 0 else (0 if forged and last else per_era - 1)
+        steps += [("change", era, seq, None) for seq in range(1, changes + 1)]
+    keys = [bytes.fromhex(S.sha256(b"ztip test only: long line key %d" % i))
+            for i in range(len(steps))] + [pinned]
+    files: list[list[bytes]] = [[] for _ in range(eras)]
+    era_of = 0
+    for i, (kind, era, seq, reason) in enumerate(steps):
+        last = S.sha256(f"ztip test only: long line era {era} seq {seq - 1}".encode())
+        if kind == "break":
+            era_of += 1
+            files[era_of].append(S.chain_break(keys[i], keys[i + 1], seq, last=last,
+                                               reason=reason, era=era))
+        else:
+            files[era_of].append(S.key_change(keys[i], keys[i + 1], seq, last=last, era=era))
+    kind, era, seq, _ = steps[-1]
+    one = copy.deepcopy(case)
+    if kind == "break":
+        S.set_chain(one, 0, S.sha256(files[-1][-1].split(b"\n")[0]), era=era + 1)
+    else:
+        # Its link names the acceptance the last key change names as the old key's last.
+        S.set_chain(one, seq, S.sha256(f"ztip test only: long line era {era} seq {seq - 1}"
+                                       .encode()), era=era)
+    return {"receipt": S.assemble(one),
+            "files": {"--key-history": [b"".join(lines) for lines in files]}}

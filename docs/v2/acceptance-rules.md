@@ -73,7 +73,11 @@ to its key change`, `signed before a chain break, not anchored across it`, or `k
 before era F not given, signatures in it not checked`, in the report's limits for each, MUST
 NOT report the receipt accepted, and, when the link, the anchoring, an era's key history and
 revocation, one or more of them, are all that was not checked, MUST make the verdict
-**partial** without being asked for. [AR-20]
+**partial** without being asked for; a partial verdict says nothing of who signed what was
+not checked (a receipt in an era whose key history was not given is partial whoever signed
+its lines, a stranger included, and only `notChecked` tells it from a receipt checked in
+full before a break), so a relying party whose policy takes a partial receipt MUST also
+require that R2 and R22.signature are not in the report's `notChecked`. [AR-20]
 
 ## The stage order
 

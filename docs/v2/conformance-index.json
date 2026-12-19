@@ -4,8 +4,8 @@
     "statements": 127,
     "rules": 34,
     "keywords": 93,
-    "vectors": 3348,
-    "tests": 233
+    "vectors": 3358,
+    "tests": 239
   },
   "statements": [
     {
@@ -753,12 +753,17 @@
       "document": "docs/v2/acceptance-rules.md",
       "location": "docs/v2/acceptance-rules.md#the-verdict",
       "kind": "MUST NOT",
-      "rules": [],
+      "rules": [
+        "R2",
+        "R22.signature"
+      ],
       "codes": [],
-      "text": "A verifier MUST then list `link not checked`, `signed by a retired key, not anchored to its key change`, `signed before a chain break, not anchored across it`, or `key history before era F not given, signatures in it not checked`, in the report's limits for each, MUST NOT report the receipt accepted, and, when the link, the anchoring, an era's key history and revocation, one or more of them, are all that was not checked, MUST make the verdict **partial** without being asked for.",
-      "sha256": "b2a98a4ebf2e967dedce4d40ecf9b64c598a6658f47c875c866615cc92a11194",
+      "text": "A verifier MUST then list `link not checked`, `signed by a retired key, not anchored to its key change`, `signed before a chain break, not anchored across it`, or `key history before era F not given, signatures in it not checked`, in the report's limits for each, MUST NOT report the receipt accepted, and, when the link, the anchoring, an era's key history and revocation, one or more of them, are all that was not checked, MUST make the verdict **partial** without being asked for; a partial verdict says nothing of who signed what was not checked (a receipt in an era whose key history was not given is partial whoever signed its lines, a stranger included, and only `notChecked` tells it from a receipt checked in full before a break), so a relying party whose policy takes a partial receipt MUST also require that R2 and R22.signature are not in the report's `notChecked`.",
+      "sha256": "0648ec5fad7f79e53e7cccdc294cf60262bcd089a7041a45eba69ffcf6de93fc",
       "vectors": [
         "settled-break-after-change-old-middle-sha1",
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
         "settled-break-last-held-judged-not-held-sha1",
         "settled-break-last-held-judged-not-held-sha256",
         "settled-break-no-history-sha1",
@@ -803,7 +808,9 @@
         "settled-two-changes-thief-path-sha1",
         "settled-two-changes-thief-path-sha256"
       ],
-      "tests": [],
+      "tests": [
+        "tests/test_v2_key_history_size.py::test_a_partial_verdict_shows_in_not_checked_whether_its_signatures_were_checked"
+      ],
       "mutants": [
         "before-break-limit-unsaid",
         "chain-genesis-one-above",
@@ -822,6 +829,8 @@
       ],
       "breaks": [
         "settled-break-after-change-old-middle-sha1",
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
         "settled-break-last-held-judged-not-held-sha1",
         "settled-break-last-held-judged-not-held-sha256",
         "settled-break-no-history-sha1",
@@ -8922,8 +8931,14 @@
         "settled-break-comeback-sha1",
         "settled-break-era-above-line-sha1",
         "settled-break-era-above-line-sha256",
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
+        "settled-break-era-largest-sha1",
+        "settled-break-era-largest-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-over-largest-sha1",
+        "settled-break-era-over-largest-sha256",
         "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
@@ -9111,6 +9126,10 @@
         "settled-limit-max-key-changes-over-sha1",
         "settled-limit-max-key-history-bytes-at-sha1",
         "settled-limit-max-key-history-bytes-over-sha1",
+        "settled-limit-max-key-history-total-bytes-at-sha1",
+        "settled-limit-max-key-history-total-bytes-over-sha1",
+        "settled-limit-max-key-history-total-lines-at-sha1",
+        "settled-limit-max-key-history-total-lines-over-sha1",
         "settled-missing-acceptance-history-alone-sha1",
         "settled-missing-acceptance-history-no-list-sha1",
         "settled-missing-acceptance-history-old-enrollment-path-sha1",
@@ -9171,6 +9190,8 @@
         "tests/test_v2_signatures.py::test_level_1_wrong_role_is_refused"
       ],
       "mutants": [
+        "break-era-largest-allowed",
+        "break-era-largest-refused",
         "break-trusted-by-file-position",
         "break-untrusted-as-key-invalid",
         "break-untrusted-counted",
@@ -9197,6 +9218,10 @@
         "key-history-read-in-file-order",
         "key-history-seq-below-allowed",
         "key-history-signature-members-open",
+        "key-history-total-bytes-copies-once",
+        "key-history-total-bytes-unchecked",
+        "key-history-total-lines-copies-once",
+        "key-history-total-lines-unchecked",
         "key-history-unsigned-entry-counts",
         "key-history-weighed-without-acceptance",
         "key-history-witness-key-allowed",
@@ -9205,12 +9230,18 @@
         "limit-max-key-changes-plus-one",
         "limit-max-key-history-bytes-minus-one",
         "limit-max-key-history-bytes-plus-one",
+        "limit-max-key-history-total-bytes-minus-one",
+        "limit-max-key-history-total-bytes-plus-one",
+        "limit-max-key-history-total-lines-minus-one",
+        "limit-max-key-history-total-lines-plus-one",
         "lost-key-signs-above-break"
       ],
       "harness": [],
       "reason": "R2 checks the acceptance line's signatures under the plane acceptance key first and refuses the same receipts with the same code",
       "shownBy": "not testable",
       "holds": [
+        "settled-break-era-largest-sha1",
+        "settled-break-era-largest-sha256",
         "settled-era-history-cap-full-then-break-sha1",
         "settled-era-history-cap-full-then-break-sha256",
         "settled-era-history-current-only-sha1",
@@ -9250,6 +9281,8 @@
         "settled-key-rotation-same-entry-twice-sha1",
         "settled-limit-max-key-changes-at-sha1",
         "settled-limit-max-key-history-bytes-at-sha1",
+        "settled-limit-max-key-history-total-bytes-at-sha1",
+        "settled-limit-max-key-history-total-lines-at-sha1",
         "settled-p256-key-change-ed25519-to-p256-pinned-old-sha1",
         "settled-p256-key-change-ed25519-to-p256-sha1",
         "settled-p256-key-change-p256-to-ed25519-pinned-old-sha1",
@@ -9267,8 +9300,12 @@
         "settled-break-comeback-sha1",
         "settled-break-era-above-line-sha1",
         "settled-break-era-above-line-sha256",
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-over-largest-sha1",
+        "settled-break-era-over-largest-sha256",
         "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
@@ -9417,6 +9454,8 @@
         "settled-key-rotation-retired-key-with-history-sha256",
         "settled-limit-max-key-changes-over-sha1",
         "settled-limit-max-key-history-bytes-over-sha1",
+        "settled-limit-max-key-history-total-bytes-over-sha1",
+        "settled-limit-max-key-history-total-lines-over-sha1",
         "settled-missing-acceptance-history-alone-sha1",
         "settled-missing-acceptance-history-no-list-sha1",
         "settled-missing-acceptance-history-old-enrollment-path-sha1",
@@ -12975,8 +13014,14 @@
       "vectors": [
         "settled-break-comeback-sha1",
         "settled-break-compromised-sha1",
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
+        "settled-break-era-largest-sha1",
+        "settled-break-era-largest-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-over-largest-sha1",
+        "settled-break-era-over-largest-sha256",
         "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
@@ -13014,6 +13059,8 @@
       ],
       "tests": [],
       "mutants": [
+        "break-era-largest-allowed",
+        "break-era-largest-refused",
         "chain-break-last-genesis-allowed",
         "chain-break-lost-key-signs",
         "chain-break-unsigned-allowed"
@@ -13023,6 +13070,8 @@
       "shownBy": "vectors",
       "holds": [
         "settled-break-compromised-sha1",
+        "settled-break-era-largest-sha1",
+        "settled-break-era-largest-sha256",
         "settled-break-first-new-sha1",
         "settled-break-first-new-sha256",
         "settled-break-restored-sha1",
@@ -13041,8 +13090,12 @@
       ],
       "breaks": [
         "settled-break-comeback-sha1",
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
         "settled-break-era-missing-sha1",
         "settled-break-era-negative-sha1",
+        "settled-break-era-over-largest-sha1",
+        "settled-break-era-over-largest-sha256",
         "settled-break-era-skips-after-entry-sha1",
         "settled-break-era-skips-sha1",
         "settled-break-extra-member-sha1",
@@ -13648,8 +13701,8 @@
       "codes": [
         "KEY_INVALID"
       ],
-      "text": "A verifier MUST take every file given with `--key-history` as part of one key history, MUST read every line of every file before it judges any of them (AC-5), MUST count a record that two files hold once (AC-6), and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of that era and the break records that start it, each signed content once).",
-      "sha256": "36f01f1b03a278d3820f6e777b911d0c4c939b9b91dd25a96e7a699c63e926f9",
+      "text": "A verifier MUST take every file given with `--key-history` as part of one key history, MUST read every line of every file before it judges any of them (AC-5), MUST count a record that two files hold once (AC-6), and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of that era and the break records that start it, each signed content once), or with files that together, a file given twice counted twice, are over `MAX_KEY_HISTORY_TOTAL_BYTES` bytes or `MAX_KEY_HISTORY_TOTAL_LINES` lines, and MUST check each file's caps and the caps of the files together as it reads them, before it parses any line or checks any signature.",
+      "sha256": "bde123238aa6a727e01437f75f53c2bd20f0c787d132d47932fc25533bf2799b",
       "vectors": [
         "settled-break-era-skips-sha1",
         "settled-break-old-chain-stranger-sha1",
@@ -13671,15 +13724,32 @@
         "settled-era-history-two-files-sha1",
         "settled-era-history-two-files-sha256",
         "settled-era-history-untrusted-in-archive-sha1",
-        "settled-era-history-untrusted-in-archive-sha256"
+        "settled-era-history-untrusted-in-archive-sha256",
+        "settled-limit-max-key-history-total-bytes-at-sha1",
+        "settled-limit-max-key-history-total-bytes-over-sha1",
+        "settled-limit-max-key-history-total-lines-at-sha1",
+        "settled-limit-max-key-history-total-lines-over-sha1"
       ],
       "tests": [
-        "tests/test_v2_differential.py::test_each_era_history_group_is_judged_alike_however_its_files_are_given"
+        "tests/test_v2_differential.py::test_each_era_history_group_is_judged_alike_however_its_files_are_given",
+        "tests/test_v2_key_history_size.py::test_a_forged_line_within_the_caps_is_refused_within_a_second",
+        "tests/test_v2_key_history_size.py::test_a_line_of_eras_at_the_whole_history_caps_is_judged_within_a_second",
+        "tests/test_v2_key_history_size.py::test_judging_a_history_takes_time_in_proportion_to_its_size",
+        "tests/test_v2_key_history_size.py::test_review_28s_long_lines_are_answered_within_a_second",
+        "tests/test_v2_key_history_size.py::test_the_whole_history_caps_count_a_file_given_twice_twice"
       ],
       "mutants": [
         "era-cap-per-file-only",
         "era-history-other-files-unread",
-        "era0-empty-file-unread"
+        "era0-empty-file-unread",
+        "key-history-total-bytes-copies-once",
+        "key-history-total-bytes-unchecked",
+        "key-history-total-lines-copies-once",
+        "key-history-total-lines-unchecked",
+        "limit-max-key-history-total-bytes-minus-one",
+        "limit-max-key-history-total-bytes-plus-one",
+        "limit-max-key-history-total-lines-minus-one",
+        "limit-max-key-history-total-lines-plus-one"
       ],
       "harness": [],
       "reason": "",
@@ -13693,7 +13763,9 @@
         "settled-era-history-three-files-sha1",
         "settled-era-history-three-files-sha256",
         "settled-era-history-two-files-sha1",
-        "settled-era-history-two-files-sha256"
+        "settled-era-history-two-files-sha256",
+        "settled-limit-max-key-history-total-bytes-at-sha1",
+        "settled-limit-max-key-history-total-lines-at-sha1"
       ],
       "breaks": [
         "settled-break-era-skips-sha1",
@@ -13707,7 +13779,9 @@
         "settled-era-history-over-cap-sha1",
         "settled-era-history-over-cap-sha256",
         "settled-era-history-untrusted-in-archive-sha1",
-        "settled-era-history-untrusted-in-archive-sha256"
+        "settled-era-history-untrusted-in-archive-sha256",
+        "settled-limit-max-key-history-total-bytes-over-sha1",
+        "settled-limit-max-key-history-total-lines-over-sha1"
       ]
     },
     {
@@ -13725,6 +13799,8 @@
       "text": "In an era below the first era a verifier MUST still take an acceptance at or above the seq of a break of the line that ends that era as signed by no key in force (`SIGNATURE_INVALID`, AC-12), MUST NOT check any other signature there (the signature of this receipt's acceptance there is not checked, nor, when the first era is not era 0, that of an enrollment no key of the line verifies, the completion then being checked under the gate key that enrollment names; R2, R22.signature), MUST weigh an acceptance there that a previous, anchoring or other receipt holds for nothing, as if that receipt were not given, MUST list `key history before era F not given, signatures in it not checked` in the report's limits, F being the line's first era, MUST NOT report the receipt accepted, and, when that and AR-20's limits are all that was not checked, MUST make the verdict partial without being asked for (AR-20).",
       "sha256": "9788c7b0daa7d692252499fcc64309428cce96bcd80d748c2bf854e13ff0e815",
       "vectors": [
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
         "settled-break-era-skips-sha1",
         "settled-break-old-chain-stranger-sha1",
         "settled-era-history-current-only-sha1",
@@ -13775,6 +13851,8 @@
         "settled-era-history-newest-only-sha1"
       ],
       "breaks": [
+        "settled-break-era-largest-old-receipt-sha1",
+        "settled-break-era-largest-old-receipt-sha256",
         "settled-break-era-skips-sha1",
         "settled-break-old-chain-stranger-sha1",
         "settled-era-history-enrollment-not-given-sha1",
@@ -16158,6 +16236,10 @@
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
         "pass-public-good-sha256",
+        "settled-break-era-largest-sha1",
+        "settled-break-era-largest-sha256",
+        "settled-break-era-over-largest-sha1",
+        "settled-break-era-over-largest-sha256",
         "settled-limit-max-exact-integer-completion-at-sha1",
         "settled-limit-max-exact-integer-completion-at-sha256",
         "settled-limit-max-exact-integer-completion-over-sha1",
@@ -16213,12 +16295,16 @@
         "pass-plane-witnessed-sha256",
         "pass-public-good-sha1",
         "pass-public-good-sha256",
+        "settled-break-era-largest-sha1",
+        "settled-break-era-largest-sha256",
         "settled-limit-max-exact-integer-completion-at-sha1",
         "settled-limit-max-exact-integer-completion-at-sha256",
         "settled-limit-max-exact-integer-contract-at-sha1",
         "settled-limit-max-exact-integer-contract-at-sha256"
       ],
       "breaks": [
+        "settled-break-era-over-largest-sha1",
+        "settled-break-era-over-largest-sha256",
         "settled-limit-max-exact-integer-completion-over-sha1",
         "settled-limit-max-exact-integer-completion-over-sha256",
         "settled-limit-max-exact-integer-contract-over-sha1",
@@ -16981,6 +17067,10 @@
         "settled-limit-max-key-changes-over-sha1",
         "settled-limit-max-key-history-bytes-at-sha1",
         "settled-limit-max-key-history-bytes-over-sha1",
+        "settled-limit-max-key-history-total-bytes-at-sha1",
+        "settled-limit-max-key-history-total-bytes-over-sha1",
+        "settled-limit-max-key-history-total-lines-at-sha1",
+        "settled-limit-max-key-history-total-lines-over-sha1",
         "settled-limit-max-output-bytes-at-sha1",
         "settled-limit-max-output-bytes-over-sha1",
         "settled-limit-max-revocation-age-days-at-sha1",
@@ -17034,6 +17124,10 @@
         "limit-max-key-changes-plus-one",
         "limit-max-key-history-bytes-minus-one",
         "limit-max-key-history-bytes-plus-one",
+        "limit-max-key-history-total-bytes-minus-one",
+        "limit-max-key-history-total-bytes-plus-one",
+        "limit-max-key-history-total-lines-minus-one",
+        "limit-max-key-history-total-lines-plus-one",
         "limit-max-output-bytes-minus-one",
         "limit-max-output-bytes-plus-one",
         "limit-max-revocation-age-days-minus-one",
@@ -17106,6 +17200,8 @@
         "settled-limit-max-fraction-digits-now-at-sha256",
         "settled-limit-max-key-changes-at-sha1",
         "settled-limit-max-key-history-bytes-at-sha1",
+        "settled-limit-max-key-history-total-bytes-at-sha1",
+        "settled-limit-max-key-history-total-lines-at-sha1",
         "settled-limit-max-output-bytes-at-sha1",
         "settled-limit-max-revocation-age-days-at-sha1",
         "settled-limit-max-revocation-age-days-at-sha256",
@@ -17346,6 +17442,8 @@
         "settled-limit-max-fraction-digits-now-over-sha256",
         "settled-limit-max-key-changes-over-sha1",
         "settled-limit-max-key-history-bytes-over-sha1",
+        "settled-limit-max-key-history-total-bytes-over-sha1",
+        "settled-limit-max-key-history-total-lines-over-sha1",
         "settled-limit-max-output-bytes-over-sha1",
         "settled-limit-max-revocation-age-days-over-sha1",
         "settled-limit-max-revocation-age-days-over-sha256",
@@ -22269,6 +22367,11 @@
         "text": "When revocation is the only thing not checked, the verdict MUST be **partial** without being asked for, never accepted."
       },
       {
+        "id": "AR-20",
+        "location": "docs/v2/acceptance-rules.md#the-verdict",
+        "text": "A verifier MUST then list `link not checked`, `signed by a retired key, not anchored to its key change`, `signed before a chain break, not anchored across it`, or `key history before era F not given, signatures in it not checked`, in the report's limits for each, MUST NOT report the receipt accepted, and, when the link, the anchoring, an era's key history and revocation, one or more of them, are all that was not checked, MUST make the verdict **partial** without being asked for; a partial verdict says nothing of who signed what was not checked (a receipt in an era whose key history was not given is partial whoever signed its lines, a stranger included, and only `notChecked` tells it from a receipt checked in full before a break), so a relying party whose policy takes a partial receipt MUST also require that R2 and R22.signature are not in the report's `notChecked`."
+      },
+      {
         "id": "R0",
         "location": "docs/v2/acceptance-rules.md#the-rules",
         "text": "| R0 | Every statement and every contract text in hand matches its JSON Schema; each line's payload is one strict JSON statement; a receipt holds one completion and at most one statement of each known kind, counted in the lines that are read ([receipt file](receipt-file.md#carriers-a-verifier-recognises)); a known-kind line the completion's binding does not use is refused (an enrollment line unless the binding is `plane-enrollment`, a witness line unless it is `plane-witnessed`); a payload that is not one strict JSON value is a stage 1 finding, one that is not an object or has a `predicateType` that is not a string a stage 2 finding, every other one stage 4 ([stage order](#the-stage-order)); a contract text in hand that does not match its schema, which is closed at every level ([contract terms](contract-terms-v1.md)), or is not UTF-8 JSON as a line is, or is over its cap, is `CONTRACT_INVALID` at stage 4: a member the schema does not name and a value it does not list are refused, never read as absent, and an absent member takes its default | `STATEMENT_INVALID`, `CONTRACT_INVALID` | the receipt; the contract texts | same |"
@@ -22456,7 +22559,7 @@
       {
         "id": "AC-17",
         "location": "docs/v2/acceptance-v1.md#one-key-history-per-era",
-        "text": "A verifier MUST take every file given with `--key-history` as part of one key history, MUST read every line of every file before it judges any of them (AC-5), MUST count a record that two files hold once (AC-6), and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of that era and the break records that start it, each signed content once)."
+        "text": "A verifier MUST take every file given with `--key-history` as part of one key history, MUST read every line of every file before it judges any of them (AC-5), MUST count a record that two files hold once (AC-6), and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of that era and the break records that start it, each signed content once), or with files that together, a file given twice counted twice, are over `MAX_KEY_HISTORY_TOTAL_BYTES` bytes or `MAX_KEY_HISTORY_TOTAL_LINES` lines, and MUST check each file's caps and the caps of the files together as it reads them, before it parses any line or checks any signature."
       },
       {
         "id": "GK-6",
@@ -23012,8 +23115,8 @@
       },
       {
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
-        "text": "An integer, never negative. |",
-        "sha256": "0454e52173f037813cf09061a4bc973f86d7b7788f9abcf35813ecad67f164f2"
+        "text": "An integer, never negative, and below `MAX_EXACT_INTEGER`, so that the era it starts, one more, is an exact integer too. |",
+        "sha256": "a56a7fd1d6229c58b8f5bdb1d275136c7c4746aaf2f006bd5a735d6542ac4a7e"
       },
       {
         "location": "docs/v2/acceptance-v1.md#chain-breaks",
@@ -23887,8 +23990,13 @@
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",
-        "text": "| 4 | `PARTIAL` | only the revocation list was left out or too old, the chain link was not checked (no previous receipt), or an acceptance signed by a retired key was not anchored (no anchoring path, or a chain break above it), or a signature in an era whose key history was not given was not checked, one or more of these, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`) |",
-        "sha256": "5fdb5e8628450d534e41c0c759a54cceaee9f97268c08d03eb4b781ffbc763d9"
+        "text": "| 4 | `PARTIAL` | only the revocation list was left out or too old, the chain link was not checked (no previous receipt), or an acceptance signed by a retired key was not anchored (no anchoring path, or a chain break above it), or a signature in an era whose key history was not given was not checked, one or more of these, or something else was left unchecked and `--partial` was given (with nothing unchecked the verdict stays `ACCEPTED`).",
+        "sha256": "f39ced182b6546b84aec2bd3f6ba6ac1f7973a967da218a3706241265d3b51af"
+      },
+      {
+        "location": "docs/v2/verifier.md#exit-codes",
+        "text": "So a policy that takes a partial receipt also requires that `R2` and `R22.signature` are not in `notChecked` (AR-20) |",
+        "sha256": "578d5062a06113a974381ca39370ec101249f3a83dcb706008f56f48e07d8edc"
       },
       {
         "location": "docs/v2/verifier.md#exit-codes",

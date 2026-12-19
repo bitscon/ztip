@@ -1026,6 +1026,10 @@ CODE_LIMITS: dict[str, dict] = {
     "MAX_KEY_HISTORY_BYTES": {"sites": ["command.py:gather", "keyhistory.py:_read"],
                               "pairs": _pairs("max-key-history-bytes")},
     "MAX_KEY_CHANGES": {"sites": ["keyhistory.py:_read"], "pairs": _pairs("max-key-changes")},
+    "MAX_KEY_HISTORY_TOTAL_BYTES": {"sites": ["keyhistory.py:_read"],
+                                    "pairs": _pairs("max-key-history-total-bytes")},
+    "MAX_KEY_HISTORY_TOTAL_LINES": {"sites": ["keyhistory.py:_read"],
+                                    "pairs": _pairs("max-key-history-total-lines")},
     # The chain (C1): seq 0 is the genesis, and holds without a previous receipt.
     "GENESIS_SEQ": {"sites": ["rules.py:chain_of", "rules.py:era_start_fault",
                              "rules.py:r32_chain_link"], "pairs": [
@@ -1084,6 +1088,10 @@ NOT_LIMITS: dict[str, str] = {
        for name in ("LARGEST_COMPLETION_LINE_BYTES", "LARGEST_CONTRACT_BYTES",
                     "LARGEST_REVOCATION_LIST_BYTES", "REAL_TRUSTED_ROOT_MIN_BYTES",
                     "REAL_TRUSTED_ROOT_MAX_BYTES", "GITHUB_MATRIX_JOBS")},
+    "KEY_HISTORY_TOTAL_ERAS": "why the whole key history's caps have their values: the "
+                              "histories of that many eras at their cap; the caps themselves "
+                              "(MAX_KEY_HISTORY_TOTAL_BYTES, MAX_KEY_HISTORY_TOTAL_LINES) have "
+                              "their vectors",
     "ENROLLMENT_VALIDITY_DAYS": "the plane's default when it enrolls a key; the verifier reads "
                                 "validFrom and validUntil (R3), whose vectors hold them",
     "REVOCATION_LIST_INTERVAL_DAYS": "how often a plane serves a list; the verifier holds the "

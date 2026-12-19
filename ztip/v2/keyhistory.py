@@ -30,8 +30,14 @@ force. It never raises on the file's content.
 
 A trusted break begins a fresh key history for the era it starts (AC-16): the verifier may be
 given one file for each era, in any order, or more than one era's in one file, and reads them as one
-history (AC-17), each file and each era within ``MAX_KEY_CHANGES``. The line of keys starts in
-its first era (AC-18): an era below it is not given, and no signature there is checked.
+history (AC-17), each file and each era within ``MAX_KEY_CHANGES``, and the files together
+within ``MAX_KEY_HISTORY_TOTAL_BYTES`` and ``MAX_KEY_HISTORY_TOTAL_LINES``, a file given twice
+counted twice: every cap is checked before any line is parsed. The line of keys starts in its
+first era (AC-18): an era below it is not given, and no signature there is checked.
+
+Judging a history takes time in proportion to its size (AC-17): the records are indexed by
+their new key and by their old key, the walk back from the pinned key visits each record once,
+and the line is put in order by following the index.
 
 Two records are the same record when their signed content (payload type and payload) is the
 same, whatever envelope bytes are around it (AC-6). A retired key never comes back (AC-4).
@@ -45,7 +51,8 @@ from typing import Any
 
 from . import jsonio, schema
 from .keys import UNSAFE_KEY_REASON, is_key_of, is_unsafe_key
-from .limits import MAX_KEY_CHANGES, MAX_KEY_HISTORY_BYTES
+from .limits import (MAX_KEY_CHANGES, MAX_KEY_HISTORY_BYTES, MAX_KEY_HISTORY_TOTAL_BYTES,
+                     MAX_KEY_HISTORY_TOTAL_LINES)
 from .receipt import (ENVELOPE_MEMBERS, _members_problem, _signature_members_problem,
                       decode_base64, encoding_problem, envelope_shape_problem,
                       non_ascii_name, read_payload)
@@ -251,19 +258,35 @@ def not_given(first: int) -> str:
     return f"key history before era {first} not given, signatures in it not checked"
 
 
+#: The last history read and what it was read with. One verification reads one history
+#: more than once (the verdict, then the report's chain-break limits); reading is pure, so the
+#: second reading is the first one's result, and a history's signatures are checked once
+#: (AC-17: judging it takes time in proportion to its size). Compared by equality, never
+#: hashed.
+_last: list = []
+
+
 def read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
          repository_id: Any) -> tuple[KeyHistory, str]:
     """``(history, "")`` when the history holds, else ``(pinned only, why)``; either way
     ``history.untrusted`` says why breaks the pinned key does not reach were read as absent
     (AC-14)."""
+    given = _files(data)
+    asked = None
+    if given is not None and all(isinstance(v, (str, bytes)) or v is None
+                                 for v in (pinned, witness_key, plane_id, repository_id)):
+        asked = (tuple(given), pinned, witness_key, plane_id, repository_id)
+        if _last and _last[0] == asked:
+            return _last[1]
     try:
         history, why = _read(data, pinned=pinned, witness_key=witness_key, plane_id=plane_id,
                              repository_id=repository_id)
     except (TypeError, ValueError, KeyError):
         return KeyHistory(pinned), "the key history cannot be read"
-    if why:
-        return KeyHistory(pinned, untrusted=history.untrusted), why
-    return history, ""
+    found = (KeyHistory(pinned, untrusted=history.untrusted), why) if why else (history, "")
+    if asked is not None:
+        _last[:] = [asked, found]
+    return found
 
 
 def _files(data: Any) -> list[bytes] | None:
@@ -282,6 +305,16 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
     if files is None:
         return KeyHistory(pinned), "the key history is not bytes"
     many = len(files) > 1
+    # AC-17: the files together, a file given twice counted twice, before any line is read.
+    total = sum(len(one) for one in files)
+    if total > MAX_KEY_HISTORY_TOTAL_BYTES:
+        return KeyHistory(pinned), (f"the key history files given are {total} bytes together, "
+                                    f"over the cap of {MAX_KEY_HISTORY_TOTAL_BYTES} (AC-17)")
+    total = sum(one.count(b"\n") + (1 if one and not one.endswith(b"\n") else 0)
+                for one in files)
+    if total > MAX_KEY_HISTORY_TOTAL_LINES:
+        return KeyHistory(pinned), (f"the key history files given hold {total} lines together, "
+                                    f"over the cap of {MAX_KEY_HISTORY_TOTAL_LINES} (AC-17)")
     named = []                           # (where, line) of every line of every file
     era0 = False                         # an empty file: era 0's history, no change (AC-17)
     for f, one in enumerate(files, start=1):
@@ -336,21 +369,30 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
         return KeyHistory(pinned), (f"the key history of era {over[0]} holds {count[over[0]]} "
                                     f"records over the files given, over the cap of "
                                     f"{MAX_KEY_CHANGES} for one era (AC-17)")
+    return _judge(entries, pinned=pinned, era0=era0)
+
+
+def _judge(entries: list[Change], *, pinned: bytes, era0: bool) -> tuple[KeyHistory, str]:
+    """The history whose distinct records are ``entries`` (each verified by itself), judged
+    whole (AC-5, AC-6, AC-14, AC-18), in time in proportion to their number (AC-17)."""
     # The whole history is read: from here on nothing depends on the order of its lines
     # (AC-5). Records are taken by position, then by signed content.
-    entries.sort(key=lambda c: (c.at, c.content))
+    entries = sorted(entries, key=lambda c: (c.at, c.content))
     # AC-14: a break counts only through the pinned key. Walking back from it, a record whose
     # new key is a key reached is vouched for by that key's signature, and its old key is
     # reached in turn. A break whose new key is never reached is untrusted wherever it sits:
-    # read as absent, never weighed, and refused with its own code.
+    # read as absent, never weighed, and refused with its own code. The records are indexed
+    # by their new key, so the walk visits each of them once.
+    by_new: dict[bytes, list[Change]] = {}
+    for change in entries:
+        by_new.setdefault(change.new, []).append(change)
     reached = {pinned}
-    grown = True
-    while grown:
-        grown = False
-        for change in entries:
-            if change.new in reached and change.old not in reached:
+    waiting = [pinned]
+    while waiting:
+        for change in by_new.pop(waiting.pop(), ()):
+            if change.old not in reached:
                 reached.add(change.old)
-                grown = True
+                waiting.append(change.old)
     dropped = [c for c in entries if c.kind == "break" and c.new not in reached]
     untrusted = ""
     if dropped:
@@ -360,7 +402,7 @@ def _read(data: Any, *, pinned: bytes, witness_key: bytes | None, plane_id: Any,
                      + (" is a chain break" if len(dropped) == 1 else " are chain breaks")
                      + " whose new key no walk back from the pinned key reaches, wherever it "
                      "sits in the file: untrusted, read as absent (AC-14)")
-        entries = [c for c in entries if c not in dropped]
+        entries = [c for c in entries if not (c.kind == "break" and c.new not in reached)]
     by_old: dict[bytes, Change] = {}
     for change in entries:
         first = by_old.setdefault(change.old, change)
@@ -437,12 +479,14 @@ def _line_order(entries: list[Change], by_old: dict[bytes, Change]) -> list[Chan
     news = {c.new for c in entries}
     first = next((c for c in entries if c.old not in news), entries[0])
     ordered = [first]
+    taken = {id(first)}                  # each record once: a set, not a search of the list
     while len(ordered) < len(entries):
         following = by_old.get(ordered[-1].new)
-        if following is None or following in ordered:
+        if following is None or id(following) in taken:
             break
         ordered.append(following)
-    return ordered + [c for c in entries if c not in ordered]
+        taken.add(id(following))
+    return ordered + [c for c in entries if id(c) not in taken]
 
 
 def _key(member: Any, where: str, which: str) -> tuple[bytes | None, str]:

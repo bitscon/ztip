@@ -1790,14 +1790,19 @@ def history_fork(held: Iterable[Held], history: Any) -> str:
     fork = getattr(history, "fork", "")
     if fork:
         return fork
-    held = list(held)
+    # The acceptances held, by position: each record is weighed against those at its own
+    # position alone, so the test takes time in proportion to the records and the acceptances
+    # (AC-17), in the order they were given.
+    at: dict[tuple[int, int], list[Held]] = {}
+    for one in held:
+        at.setdefault(one.seq, []).append(one)
     for change in history.markers():
         # At seq 0 of a later era the acceptance names the era's break, never a marker
         # (AR-24, AC-13, AR-27); a break is never a marker.
         if getattr(change, "kind", "change") == "break" or change.seq == 0:
             continue
-        for one in held:
-            if one.seq == change.at and one.link != change.last:
+        for one in at.get(change.at, ()):
+            if one.link != change.last:
                 return (f"the acceptance held at {where(one.seq)} links to another acceptance "
                         "than the key change there names as the old key's last: a fork")
     return ""

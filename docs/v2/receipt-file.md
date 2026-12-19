@@ -366,6 +366,8 @@ and uniqueness is checked in linear time. The values are in
 | `MAX_KEY_FILE_BYTES` | 4096 | a public key file given to the verifier |
 | `MAX_KEY_HISTORY_BYTES` | 65 536 | one key history file given to the verifier, one era's history, with room for `MAX_KEY_CHANGES` records at their largest |
 | `MAX_KEY_CHANGES` | 16 | records in one era's key history, the break that starts it included, and lines in one key history file; a change of the plane's acceptance key is rare and planned, and each chain break starts a fresh history (AC-16) |
+| `MAX_KEY_HISTORY_TOTAL_BYTES` | 4 194 304 | every key history file given to the verifier together, a file given twice counted twice: room for the histories of 64 eras at their largest |
+| `MAX_KEY_HISTORY_TOTAL_LINES` | 1024 | lines in every key history file given to the verifier together, a file given twice counted twice: the histories of 64 eras, each at its cap; a receipt more eras back than that is judged by pinning a key of a nearer era (AC-18) |
 | `MAX_TRUSTED_ROOT_BYTES` | 1 048 576 | a Sigstore trusted root given to the verifier; real ones are 7 to 32 KiB |
 | `MAX_OUTPUT_BYTES` | 16 777 216 | a kept check output given to the verifier (R25) |
 

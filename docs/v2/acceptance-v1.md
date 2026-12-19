@@ -398,7 +398,7 @@ at every depth.
 | `subject` | yes | Exactly one subject, `{"digest": {"sha256": ...}}`: the SHA-256 of the new key's bytes. |
 | `predicate.plane.id` | yes | The plane id, `urn:uuid:...`: the plane the verifier trusts. |
 | `predicate.repositoryId` | yes | The repository whose chain restarts: its numeric id, as in the chain block. |
-| `predicate.era` | yes | The era the break ends: the line's era where it sits (AC-10). The next era, this one plus one, starts from seq 0 under the new key (AC-11). An integer, never negative. |
+| `predicate.era` | yes | The era the break ends: the line's era where it sits (AC-10). The next era, this one plus one, starts from seq 0 under the new key (AC-11). An integer, never negative, and below `MAX_EXACT_INTEGER`, so that the era it starts, one more, is an exact integer too. |
 | `predicate.seq` | yes | The first seq of that era the plane does not hold: one above the last acceptance it still holds in the era, or 0 when it holds none there, which only a later era than 0 may (AC-11). The era's keys are in force below it only (AC-12, AC-15). |
 | `predicate.lastHeldDigest` | yes | `{"sha256": ...}`, closed: the line digest of the last acceptance the plane still holds in that era, or at seq 0 the line digest of the break record that started the era; never the genesis value (AC-11). Compared with the acceptance the verifier holds there (AC-15). |
 | `predicate.reason` | yes | Exactly `KEY_LOST` (the private key is gone), `KEY_COMPROMISED` (it may be in other hands, and the plane will not sign with it again) or `PLANE_RESTORED` (the plane was restored from a backup, and its chains continue in a new era, AC-19); any other value is refused, never read as absent. |
@@ -436,7 +436,14 @@ lost key can never be recovered.
   and MUST hold as a history that cannot be used (`KEY_INVALID`) one with a file over
   `MAX_KEY_HISTORY_BYTES` bytes or `MAX_KEY_CHANGES` lines, or with an era whose history
   holds more than `MAX_KEY_CHANGES` records over every file given (the key-change entries of
-  that era and the break records that start it, each signed content once). [AC-17]
+  that era and the break records that start it, each signed content once), or with files
+  that together, a file given twice counted twice, are over `MAX_KEY_HISTORY_TOTAL_BYTES`
+  bytes or `MAX_KEY_HISTORY_TOTAL_LINES` lines, and MUST check each file's caps and the caps
+  of the files together as it reads them, before it parses any line or checks any
+  signature. [AC-17] The whole history a verifier is handed is so bounded, whoever chose it,
+  and judging it takes time in proportion to its size. A plane still writes as many eras as
+  it needs (AC-16): a verifier judging a receipt so many eras older than the key it would pin
+  that their histories are over these caps pins a key of a nearer era instead (AC-18).
 - The line of keys starts in its first era: era 0 when its first record in the line's order
   (AC-5) is a key-change entry, or when it has no record; when that record is a break, the
   era that break starts, or era 0 when that break ends era 0 and an empty file was given as

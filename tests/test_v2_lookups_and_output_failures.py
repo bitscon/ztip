@@ -198,17 +198,17 @@ REVIEWED = {
         'a key of the dict itself, taken from its own items',
     ('verify.py', 'verify_receipt', "p.split(': ', 1)[-1]"):
         'the last part of a str split of a detail the package wrote, by the int literal -1',
-    ('keyhistory.py', '_read', 'entries[i - 1]'):
+    ('keyhistory.py', '_judge', 'entries[i - 1]'):
         'an int index from enumerate, one below it, over a list the reader built',
-    ('keyhistory.py', '_read', '{entries[0].old}'):
+    ('keyhistory.py', '_judge', '{entries[0].old}'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'by_old.setdefault(change.old, change)'):
+    ('keyhistory.py', '_judge', 'by_old.setdefault(change.old, change)'):
         'key bytes the reader decoded and checked itself, in a dict of such bytes',
     ('keyhistory.py', '_read', 'change.content in seen'):
         'signed content text the reader built from a line it split, in a dict of such texts',
-    ('keyhistory.py', '_read', 'change.new in in_line'):
+    ('keyhistory.py', '_judge', 'change.new in in_line'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'in_line.add(change.new)'):
+    ('keyhistory.py', '_judge', 'in_line.add(change.new)'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
     ('rules.py', 'role_keys', "raw not in plane_keys(anchors, 'enrollment')"):
         "key bytes decoded and checked as 32 bytes, among the key bytes of the plane's line",
@@ -224,23 +224,19 @@ REVIEWED = {
         'an int one below a key change seq, which the key history reader checked as an int',
     ('rules.py', 'seq_fork', 'first.setdefault(one.seq, one)'):
         'a chain position chain_of read and checked as two ints before it is held',
-    ('keyhistory.py', '_read', 'c not in dropped'):
-        'a change the reader built, among the changes it built and set aside',
-    ('keyhistory.py', '_read', 'named.setdefault(change.at, change.last)'):
+    ('keyhistory.py', '_judge', 'named.setdefault(change.at, change.last)'):
         'a position of two ints the reader matched against the schema, in a dict of such',
-    ('keyhistory.py', '_read', 'era in starts'):
+    ('keyhistory.py', '_judge', 'era in starts'):
         'an era the reader counts itself from 0, in a dict of such eras',
-    ('keyhistory.py', '_read', 'change.last not in starts[era]'):
+    ('keyhistory.py', '_judge', 'change.last not in starts[era]'):
         'a line digest the reader matched against the schema, among line digests it computed',
-    ('keyhistory.py', '_read', '{pinned}'):
+    ('keyhistory.py', '_judge', '{pinned}'):
         "the caller's pinned key bytes, in a set of key bytes",
-    ('keyhistory.py', '_read', 'change.new in reached'):
+    ('keyhistory.py', '_judge', 'change.old not in reached'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'change.old not in reached'):
+    ('keyhistory.py', '_judge', 'reached.add(change.old)'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'reached.add(change.old)'):
-        'key bytes the reader decoded and checked itself, in a set of such bytes',
-    ('keyhistory.py', '_read', 'c.new not in reached'):
+    ('keyhistory.py', '_judge', 'c.new not in reached'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
     ('keyhistory.py', '_read', 'seen[change.content]'):
         'signed content text the reader built from a line it split, in a dict of such texts',
@@ -248,21 +244,33 @@ REVIEWED = {
         'an int index the reader stored itself, over the list it built',
     ('keyhistory.py', '_read', 'd not in kept.lines'):
         'a line digest the package computed, among line digests it computed',
+    ('keyhistory.py', '_judge', 'by_new.setdefault(change.new, [])'):
+        'key bytes the reader decoded and checked itself, in a dict of such bytes',
+    ('keyhistory.py', '_judge', 'by_new.pop(waiting.pop(), ())'):
+        'key bytes the walk took from that dict or the pinned key, in a dict of such bytes',
+    ('keyhistory.py', '_line_order', '{id(first)}'):
+        'the id of a record the reader built, an int, in a set of such ints',
+    ('keyhistory.py', '_line_order', 'id(following) in taken'):
+        'the id of a record the reader built, an int, in a set of such ints',
+    ('keyhistory.py', '_line_order', 'taken.add(id(following))'):
+        'the id of a record the reader built, an int, in a set of such ints',
+    ('keyhistory.py', '_line_order', 'id(c) not in taken'):
+        'the id of a record the reader built, an int, in a set of such ints',
+    ('rules.py', 'history_fork', 'at.setdefault(one.seq, [])'):
+        'a position chain_of built as a tuple of two ints, in a dict of such tuples',
+    ('rules.py', 'history_fork', 'at.get(change.at, ())'):
+        'a position the key history reader built as a tuple of two ints, in a dict of such tuples',
     ('keyhistory.py', '_line_order', 'c.old not in news'):
         'key bytes the reader decoded and checked itself, in a set of such bytes',
     ('keyhistory.py', '_line_order', 'ordered[-1]'):
         'the last of a non-empty list the function built, by the int literal -1',
     ('keyhistory.py', '_line_order', 'by_old.get(ordered[-1].new)'):
         'key bytes the reader decoded and checked itself, in a dict of such bytes',
-    ('keyhistory.py', '_line_order', 'following in ordered'):
-        'a change the reader built, among the changes it built',
-    ('keyhistory.py', '_line_order', 'c not in ordered'):
-        'a change the reader built, among the changes it built',
     ('rules.py', 'era_start_fault', 'one.link in started.lines'):
         'a line digest chain_of matched as a digest, among line digests the package computed',
-    ('keyhistory.py', '_read', 'starts[era]'):
+    ('keyhistory.py', '_judge', 'starts[era]'):
         'an era the reader counts itself from 0, in a dict of such eras',
-    ('keyhistory.py', '_read', 'pinned not in in_line'):
+    ('keyhistory.py', '_judge', 'pinned not in in_line'):
         "the caller's pinned key bytes, among key bytes the reader decoded itself",
     ('rules.py', 'anchoring', 'by_seq.setdefault(one.seq[1], [])'):
         'the seq of a chain position chain_of read and checked as an int before it is held',
